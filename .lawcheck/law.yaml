@@ -1,0 +1,177 @@
+lawcheck: 0.1.0
+
+# A file with no type stands in no known place, so it is an error (untyped-file).
+required: ["**", "!.lawcheck/**", "!LICENSE", "!.gitignore", "!.gitattributes"]
+
+rules:
+  areas-apart:
+    why: The worker shares an account with bad code, so it is built from two areas that know nothing worth taking; the others change one by one (architecture 3).
+  nothing-from-outside:
+    why: Code that reaches a file, a program or the network by itself cannot be played on invented computers (architecture 15).
+  time-and-chance-through-ports:
+    why: A hidden clock, timer or random number makes a test wait, or pass once and fail the next time (architecture 15).
+  refusals-are-returned:
+    why: When a refusal is a value, every exception in a run is a defect, and a world can be judged without a list of exceptions (architecture 3).
+  faults-reach-the-door:
+    why: A failure that somebody swallows looks like an answer; "could not ask" must never read as "nothing runs" (architecture 5).
+  port-has-two-sides:
+    why: One suite run on both sides is the only proof that an invented computer behaves like a real one (architecture 14).
+  sentences-in-one-place:
+    why: An agent obeys a line of lease, so it is made outside the fence, from codes, in one place (architecture 4).
+  texts-are-named:
+    why: A text that may be anything could carry an order that is then printed as if lease had said it (architecture 4, 6).
+  five-calls:
+    why: Whatever passes between the job's account and the person's is a way in; five are guarded, each with its largest size, and a sixth is a hole (architecture 6).
+  account-decided-in-one-place:
+    why: A job that runs as the person has all their keys; one file says when, so one test can show every ground (architecture 6).
+  ends-only-its-own:
+    why: In the person's account a worker often stands in the group of the agent that started it, and to end that group ends the agent (architecture 6).
+  one-way-out:
+    why: A program without a limit, half a file, a second connection, a shell that reads a text or a lost lock are each prevented once (architecture 5, 14).
+  one-way-to-root:
+    why: A second way to administrator's rights is one that nobody guards, and a container that sees the whole disk is such a way (architecture 7).
+  errand-takes-nothing:
+    why: Each of these runs with all rights where jobs can reach it; an errand that follows a link laid by a job empties a folder of somebody else (architecture 7).
+  jobs-number-is-chosen:
+    why: The first number that Linux gives away is also the usual user of images, so a job could end a container of the person's (architecture 7).
+  ways-stay-guarded:
+    why: A fence can look whole while one of these ways is open; each stays on the list and in the test that opens it on purpose (architecture 6).
+  system-is-chosen-once:
+    why: The same command means two things on Linux and macOS; one file for each system keeps both testable (architecture 14).
+  codes-are-closed:
+    why: Another program knows these codes one by one, and shows a new one as something unusual (architecture 12).
+  form-has-an-example:
+    why: Computers are updated at different times; only a saved example shows that a neighbour's words are still understood (architecture 8).
+  installer-runs-whole:
+    why: The first command pipes a script into sh; a download that breaks off would run its first half (design 1).
+  tests-never-wait:
+    why: A wait is too long on a fast computer and too short on a busy one; move the clock or hold the operation (architecture 15).
+  english-only:
+    why: Everybody reads this repository, and a line in another language shuts most of them out (CLAUDE.md).
+  nobody-real:
+    why: Every push is seen at once, and a real address, key or folder cannot be taken back (CLAUDE.md).
+  old-code-only-shrinks:
+    why: Files from elsewhere are replaced piece by piece; what may grow meanwhile never ends (architecture 17).
+  document-names-the-law:
+    why: A type or a rule that the architecture does not explain gets loosened by the first person it stops (architecture 16).
+
+types:
+  # An area of the program, src/<area>/. Which area may use which stands in AREAS, rules/lib/project.mjs.
+  domain:
+    about: What the area knows and decides. It reaches nothing, the clock included.
+    paths: ["src/*/domain/**"]
+    rules: [ways-stay-guarded, codes-are-closed, texts-are-named, areas-apart, nothing-from-outside, time-and-chance-through-ports, refusals-are-returned, faults-reach-the-door, sentences-in-one-place, account-decided-in-one-place, one-way-to-root, english-only, nobody-real]
+    may_use: [domain, offers]
+  port:
+    about: One thing the area needs from outside, as a type.
+    paths: ["src/*/ports/*.ts"]
+    rules: [port-has-two-sides, areas-apart, nothing-from-outside, time-and-chance-through-ports, sentences-in-one-place, english-only, nobody-real]
+    may_use: [domain, port, call, form, offers]
+  act:
+    about: Does one thing with ports, and gives back what came of it or a refusal with its name.
+    paths: ["src/*/acts/**"]
+    rules: &inner [areas-apart, nothing-from-outside, time-and-chance-through-ports, refusals-are-returned, faults-reach-the-door, sentences-in-one-place, account-decided-in-one-place, one-way-to-root, english-only, nobody-real]
+    may_use: [domain, port, act, call, form, offers]
+  call:
+    about: One of the five calls between the jobs' account and the person's, with its largest size.
+    paths: ["src/passage/calls/*.ts"]
+    rules: [five-calls, texts-are-named, areas-apart, nothing-from-outside, time-and-chance-through-ports, refusals-are-returned, sentences-in-one-place, english-only, nobody-real]
+    may_use: [domain, call]
+  form:
+    about: One thing that is stored or sent, with its number and the reading of the number before it.
+    paths: ["src/*/forms/*.ts"]
+    rules: [form-has-an-example, codes-are-closed, texts-are-named, areas-apart, nothing-from-outside, time-and-chance-through-ports, refusals-are-returned, sentences-in-one-place, english-only, nobody-real]
+    may_use: [domain, form, offers]
+  sentence:
+    about: Makes the lines that a person or an agent reads, out of codes and numbers. Decides nothing.
+    paths: ["src/words/sentences/**"]
+    rules: [texts-are-named, areas-apart, nothing-from-outside, time-and-chance-through-ports, refusals-are-returned, faults-reach-the-door, account-decided-in-one-place, one-way-to-root, english-only, nobody-real]
+    may_use: [domain, sentence, form, offers]
+  offers:
+    about: What other areas may use of this one.
+    paths: ["src/*/offers.ts"]
+    rules: *inner
+    may_use: [domain, port, act, call, form, sentence]
+  adapter:
+    about: The real side of the port its folder is named after, one file for each system it differs on.
+    paths: ["src/*/adapters/**"]
+    rules: [port-has-two-sides, areas-apart, ends-only-its-own, one-way-out, one-way-to-root, jobs-number-is-chosen, system-is-chosen-once, time-and-chance-through-ports, faults-reach-the-door, sentences-in-one-place, account-decided-in-one-place, english-only, nobody-real]
+    may_use: [domain, port, call, form, offers, adapter, careful]
+
+  # Around the areas.
+  careful:
+    about: The one way to start a program, change a file, open a connection or keep a state.
+    paths: ["src/careful/*.ts"]
+    rules: [ends-only-its-own, one-way-out, one-way-to-root, system-is-chosen-once, time-and-chance-through-ports, faults-reach-the-door, sentences-in-one-place, english-only, nobody-real]
+    may_use: [careful]
+  app:
+    about: Puts one of the five programs together from the ports it is given. The real program and the simulator share it.
+    paths: ["src/apps/*.ts"]
+    rules: *inner
+    may_use: [domain, port, offers]
+  program:
+    about: Starts one of the five programs. The only place that chooses the system and hands in real adapters.
+    paths: ["src/programs/*.ts"]
+    rules: [areas-apart, ends-only-its-own, one-way-out, one-way-to-root, time-and-chance-through-ports, sentences-in-one-place, account-decided-in-one-place, english-only, nobody-real]
+    may_use: [app, adapter]
+  errand:
+    about: The two small scripts with administrator's rights, one file for each system. One ends the programs of the jobs' account, the other brings a newer queue.
+    paths: ["errand/*"]
+    rules: [errand-takes-nothing, english-only, nobody-real]
+  laid-file:
+    about: What the administrator lays and no release changes. The doors and services of the system, the network rule, the settings of the jobs' account. Its blanks are filled in when it is laid.
+    paths: ["laid/**", "!laid/*/clean-up", "!laid/*/keep"]
+    rules: [english-only, nobody-real]
+  rule-keeper:
+    about: Keeps the network rule standing on a Mac, as administrator, and opens the door to a worker only while it stands.
+    paths: ["laid/*/keep"]
+    rules: [errand-takes-nothing, english-only, nobody-real]
+  clean-up:
+    about: Runs in the jobs' account before anything else of that account. It lays the settings anew and takes "start again" from the containers, with no more rights than a job.
+    paths: ["laid/*/clean-up"]
+    rules: [english-only, nobody-real]
+  rented-script:
+    about: Builds the image of a rented computer, or empties one between two projects and proves it. Never runs anywhere else.
+    paths: ["rented/*"]
+    rules: [english-only, nobody-real]
+  installer:
+    about: The script of the first command.
+    paths: ["install/install"]
+    rules: [installer-runs-whole, jobs-number-is-chosen, english-only, nobody-real]
+
+  # Files that were not written for this repository. They may use the new code, and nothing new may use them.
+  old-code:
+    about: A file that comes from elsewhere, on its way out. The list in rules/lib/today.mjs says how long it may be.
+    paths: ["today/**"]
+    rules: [old-code-only-shrinks, english-only, nobody-real]
+    may_use: [old-code, domain, port, act, call, form, sentence, offers, adapter, careful, app]
+
+  # What proves the program. Nothing above may use it.
+  simulator:
+    about: Invented computers and people, the simulated side of each port, the worlds, and what opens and moves them.
+    paths: ["sim/**"]
+    rules: [nothing-from-outside, time-and-chance-through-ports, english-only, nobody-real]
+    may_use: [app, domain, port, call, form, offers, simulator]
+  test:
+    about: Tests, each in the folder that says what it proves, and what they share.
+    paths: ["test/**", "!test/saved/**"]
+    rules: [ways-stay-guarded, nothing-from-outside, port-has-two-sides, tests-never-wait, english-only, nobody-real]
+    may_use: [domain, port, call, form, offers, adapter, simulator, test, saved]
+  saved:
+    about: A form as a released version wrote it. Never edited afterwards.
+    paths: ["test/saved/**"]
+    rules: [english-only, nobody-real]
+
+  # The documents.
+  root-file:
+    about: What readers, agents and tools look for in a repository.
+    paths: ["{README,CLAUDE,CHANGELOG,SECURITY,CONTRIBUTING,Agents}.md", "{package,tsconfig,lease}.json", ".devcontainer/**", ".github/workflows/*"]
+    rules: [english-only, nobody-real]
+  law-document:
+    about: The architecture and the law it explains.
+    paths: ["docs/architecture.md", ".lawcheck/law.yaml"]
+    rules: [document-names-the-law, english-only, nobody-real]
+  design:
+    about: What a person sees, and what the author of another program relies on.
+    paths: ["docs/**", "!docs/architecture.md"]
+    rules: [english-only, nobody-real]
