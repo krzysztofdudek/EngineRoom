@@ -134,7 +134,7 @@ test('whoever may not see the money, or has no queue, reads why', async () => {
   }
 });
 test('design: part 13, a job that waits says when nothing more is rented, and after a minute only', async () => {
-  const full = { on: 'Anvil', why: 'cores', free: 2, needs: 4, holds: [{ number: '495', project: 'brook/harbour', cores: 6, runs_seconds: 780, usual_seconds: 1500 }] } as unknown as ReturnType<typeof waits>['reasons'][number];
+  const full = { on: 'Anvil', why: 'cores', free: 2, needs: 4, holds: [{ number: '495', project: 'brook/harbour', cores: 6, runs_seconds: 780, usual_seconds: 1500 }], tuned: null } as unknown as ReturnType<typeof waits>['reasons'][number];
   const mac = { on: 'Heron', why: 'system', has: 'macos' } as unknown as typeof full;
   const says = async (renting: ReturnType<typeof waits>['renting'], reasons: readonly (typeof full)[], rest = 61_000) => {
     const { screen } = await types(WORDS, { says: [waits('497', { reasons, renting }), { rest }, over('497')] });

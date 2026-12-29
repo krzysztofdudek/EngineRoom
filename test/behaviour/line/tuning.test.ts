@@ -1,7 +1,7 @@
 // The file by which the queue is tuned.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { called } from '../../../sim/things/queued.ts';
+import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { DEFAULTS, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
 import { FIELDS } from '../../../src/line/domain/tuning.ts';
 import { tuningOf } from '../../driver/saved.ts';
@@ -57,4 +57,23 @@ test('what nobody knows is named, and what is no tuning changes nothing', () => 
     { path: ['ahead'], why: 'wrong-value', holds: null }, { path: ['setAside', 'brook/tidebook'], why: 'wrong-value', holds: null },
   ]);
   for (const some of [undefined, null, 3, 'text', [], {}, { form: 2 }, { form: '1', agedMinutes: 4 }]) assert.equal(readTuning(some, UNTUNED), undefined);
+});
+
+test('a job that waits because of the tuning alone hears what its computer is held to', () => {
+  const holds = (its: { readonly jobs?: number; readonly cores?: number }, runs: number, takes = 2) => {
+    const queue = hand(setting({ computers: new Map([[ANVIL, its]]) }));
+    queue.begins('Anvil');
+    queue.says('Anvil', { cores: 8 });
+    const measured = { cores: takes, memory_mb: null, seconds: 60 };
+    for (let nth = 0; nth < runs; nth += 1) queue.hands(`r${nth}`, { command: `run ${nth}`, project: `brook/${nth}`, may_go: ['Anvil'], measured });
+    queue.hands('a', { may_go: ['Anvil'], measured });
+    const said = queue.stands('Heron').find((tell) => tell.tell === 'waits' && tell.mark === 'a');
+    const [reason] = said?.tell === 'waits' ? said.reasons : [];
+    return reason?.why === 'cores' ? reason.tuned : reason?.why ?? 'has a place';
+  };
+  assert.deepEqual(holds({ jobs: 1 }, 1), { what: 'jobs', most: 1 });
+  assert.deepEqual(holds({ cores: 4 }, 2), { what: 'cores', most: 4 });
+  assert.equal(holds({ jobs: 4, cores: 8 }, 4), null, 'its own eight cores are taken');
+  assert.equal(holds({ cores: 6 }, 4, 3), null, 'without the tuning it would have no room either');
+  assert.equal(holds({ jobs: 2, cores: 6 }, 1), 'has a place');
 });

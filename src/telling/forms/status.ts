@@ -1,4 +1,5 @@
 // What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
+import type { HeldTo } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNotMore, type WhyWaiting } from '../domain/codes.ts';
@@ -23,8 +24,8 @@ export type RunForm = Common & {
 type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; readonly starts_about: Instant | null;
-  /** How many cores it needs and how many are free, where only they are missing. Older queues do not say it. */
-  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null }[];
+  /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. Older queues do not say it. */
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo }[];
 };
 type GroupForm = {
   readonly name: Name | null; readonly cores: number; readonly given: number;
@@ -83,7 +84,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { what: tuned.what, most: tuned.most } } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,

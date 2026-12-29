@@ -28,7 +28,7 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
 }
 
 /** What was kept before 0.6.1 says nothing of these fields, and is read as if it had said that nothing is known. */
-const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' ? { ...value, stays: null } : value);
+const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value);
 
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
   const kept = talkOf(way, form)[side];

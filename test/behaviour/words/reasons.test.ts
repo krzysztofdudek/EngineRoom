@@ -11,7 +11,7 @@ import { begun, over, waits, WORDS } from '../../driver/evening.ts';
 import { COMPUTES, SCRIPT, two, typed } from '../../driver/two.ts';
 
 const [ANVIL, HERON, KETTLE] = [nameOf('Anvil'), nameOf('Heron'), nameOf('Kettle')];
-const FULL: Reason = { on: ANVIL, why: 'cores', free: 1, needs: 4, holds: [{ number: nameOf('415'), project: null, cores: 6, runs_seconds: 60, usual_seconds: null }] };
+const FULL: Reason = { on: ANVIL, why: 'cores', free: 1, needs: 4, holds: [{ number: nameOf('415'), project: null, cores: 6, runs_seconds: 60, usual_seconds: null }], tuned: null };
 const reasonOf = (why: CouldNot, on = HERON): Reason => {
   switch (why) {
     case 'cores': return { ...FULL, on };
@@ -95,6 +95,16 @@ test('beside a computer without free cores the others say what is in their way, 
   const end = 'When a place comes free is not known. This command ends with the result';
   assert.equal(await saysAfter(61_000, FULL, reasonOf('short-disk'), reasonOf('no-jobs', KETTLE)), `${front} Heron has too little free disk. ${end}`);
   for (const why of ['system', 'may-not-go', 'no-jobs'] as const) assert.equal(await saysAfter(61_000, FULL, reasonOf(why)), `${front} ${end}`, why);
+});
+test('a job that the tuning keeps waiting says what its computer is held to, and speaks of no free cores there', async () => {
+  const [jobs, cores] = [{ ...FULL, tuned: { what: 'jobs', most: 1 } }, { ...FULL, on: HERON, holds: [], tuned: { what: 'cores', most: 4 } }] as const;
+  const end = 'When a place comes free is not known. This command ends with the result';
+  const there = 'job 415 on 6 cores, for 60 s.';
+  assert.equal(await saysAfter(61_000, jobs), `lease: job 418 waits for a place: Anvil is held to 1 job at once by the tuning. There: ${there} ${end}`);
+  assert.equal(await saysAfter(61_000, jobs, cores), `lease: job 418 waits for a place: Anvil is held to 1 job at once by the tuning, and Heron is held to 4 cores for jobs by the tuning. On Anvil: ${there} ${end}`);
+  assert.equal(await saysAfter(61_000, FULL, cores), `lease: job 418 waits for 4 free cores on Anvil. On Anvil: ${there} Heron is held to 4 cores for jobs by the tuning. ${end}`);
+  const { screen } = await types(['wait', '418', '--max', '1m'], { says: [waits('418', { reasons: [jobs] })] });
+  assert.match(screen.shown, /^lease: job 418 is number 1 in the queue, takes the first free computer \(Anvil is held to 1 job at once by the tuning\)\. Wait on with/m);
 });
 test('a job that the last computer leaves to another one says for which one it waits, and why', async () => {
   assert.equal(await saysAfter(61_000, reasonOf('others-can', KETTLE), reasonOf('only-own-jobs')),

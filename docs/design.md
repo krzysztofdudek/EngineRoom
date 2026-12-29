@@ -1187,7 +1187,7 @@ unusual: the money for rented computers ends for today at about 14:58
 [0]
 ```
 
-A job that was typed on this computer stands there with its folder and its command. Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12).
+A job that was typed on this computer stands there with its folder and its command. Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
 
 A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
@@ -1235,7 +1235,11 @@ Ended without a result             times   how
 
 The rest of a row is the few seconds in which each job starts. A job can also end without a result because it had nowhere to run, a program was missing or a disk was almost full. A report shows only the areas that this computer may see by name. The queue writes to nobody: a scheduled task that runs `lease report` brings the numbers. Whatever else it measures is in its own record, which `lease report --json` prints (part 15).
 
-How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`.
+How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. The command that waits says it too:
+
+```
+lease: job 485 waits for a place: Anvil is held to 1 job at once by the tuning. There: job 478 of brook/tidebook on 4 cores, for 6 min of its usual 9. When a place comes free is not known. This command ends with the result
+```
 
 ---
 
@@ -1304,7 +1308,7 @@ These are all codes of this form:
 | `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
-**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. The codes of `why` there come in three groups.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "what": "jobs", "most": 1 }`; elsewhere there is no `tuned`. The codes of `why` there come in three groups.
 
 For this job it stays so:
 

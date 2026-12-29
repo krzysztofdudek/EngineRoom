@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Bar, type Fewer, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Bar, type Fewer, type HeldTo, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -22,8 +22,8 @@ export type OwnJob = { readonly number: Name | null; readonly state: (typeof OWN
 export type Holds = { readonly number: Name | null; readonly project: Name | null; readonly cores: number; readonly runs_seconds: number; readonly usual_seconds: number | null };
 /** Why one computer does not take the job now. `on` is `null` for a laptop alone, which has no name, and `other` is every code that this version does not know. */
 export type Reason = { readonly on: Name | null } & (
-  /** `free` cores are left for this job, and it `needs` so many to start. */
-  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[] }
+  /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: without so many jobs or cores at the most, which the tuning says, it would have room there. */
+  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. */
@@ -168,12 +168,13 @@ const same = <T>(codes: readonly string[], read: Read<T>): Readonly<Record<strin
 const on = orNull(name);
 export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name) }));
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
+const tuned = later(orNull(record<HeldTo>({ what: oneOf('jobs', 'cores'), most: count })), null);
 export const readRenting: Read<Renting | null> = later(orNull(oneOf(...RENTING)), null);
 export const readTrouble = oneOf(...TROUBLES);
 const since = record<With<Reason, 'why', 'out'>>({ on, why: oneOf('out', 'silent'), since: orNull(amount) });
 const bar = record<With<Reason, 'why', 'other'>>({ on, why: oneOf(...BARS, 'other') });
 export const readReason: Read<Reason> = known<Reason>('why', {
-  cores: record<With<Reason, 'why', 'cores'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds }),
+  cores: record<With<Reason, 'why', 'cores'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds, tuned }),
   'busy-beside': record<With<Reason, 'why', 'busy-beside'>>({ on, why: oneOf('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
   'short-memory': record<With<Reason, 'why', 'short-memory'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount) }),
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),

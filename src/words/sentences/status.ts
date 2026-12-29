@@ -3,7 +3,7 @@ import type { Status } from '../../telling/offers.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
-import { barely, beside, ONLY_OWN } from './because.ts';
+import { barely, beside, isFull, ONLY_OWN } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, gigabytes, joined, listed, long, many, sinceTime } from './pieces.ts';
 import { money, runLines, spentLine } from './rented.ts';
@@ -28,7 +28,7 @@ const others = (jobs: number) => jobs === 1 ? 'one job of another computer' : `$
 /** The computer where the fewest are missing. An older queue tells no numbers. */
 function lacksCores({ reasons, why: whole }: Waits): string | null {
   if (whole === 'after-other-work') return null;
-  const [soon] = reasons.flatMap(({ on, why, needs_cores: needs, free_cores: some }) => why === 'cores' && needs != null && some != null ? [{ on, needs, some }] : []).sort((a, b) => a.needs - a.some - (b.needs - b.some));
+  const [soon] = reasons.flatMap(({ needs_cores: needs, free_cores: some, ...one }) => isFull(one) && needs != null && some != null ? [{ on: one.on, needs, some }] : []).sort((a, b) => a.needs - a.some - (b.needs - b.some));
   return soon ? `, needs ${many(soon.needs, 'free core')} on ${soon.on}, and ${soon.some === 0 ? 'none is' : soon.some === 1 ? '1 is' : `${soon.some} are`} free` : null;
 }
 function waitsFor(one: Waits): string {
@@ -39,7 +39,7 @@ function waitsFor(one: Waits): string {
   if (cores !== null) return cores;
   if (system !== 'any') return `, waits for a computer with ${called(system)}`;
   switch (why) {
-    case 'no-free-cores': case 'no-free-mac': return gpu ? ', waits for a free graphics card' : ', waits for free cores';
+    case 'no-free-cores': case 'no-free-mac': return gpu ? ', waits for a free graphics card' : one.reasons.some(({ tuned }) => tuned) && !one.reasons.some(isFull) ? ', waits for a place' : ', waits for free cores';
     case 'one-computer-only': return on === null ? ', waits for the only computer that can run it' : `, waits for ${on}`;
     case 'after-other-work': return ', waits for the jobs before it';
     case 'needs-quiet': return ', waits until nothing else runs';
@@ -90,7 +90,7 @@ function groupLines(group: Group, own: OwnJobs, now: number): string[] {
   const notes = [...away, ...kept, ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
   const front = `${name} cpu${given ? ` (${given} of ${many(cores, 'core')} given)` : ''}: `;
   const lines = [
-    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
+    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${one.on === group.name ? '' : ` on ${one.on}`}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
   const cards = cardLines(group, own, now);

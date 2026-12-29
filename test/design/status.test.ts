@@ -46,7 +46,7 @@ test('design: part 1, a laptop alone', async () => {
   assert.equal(await typed({ ...form, groups: [], waiting: [] }, []), 'nothing runs, and nothing waits\n');
 });
 
-type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null };
+type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly what: string; readonly most: number } };
 const row = (on: string, why: string, program: string | null = null): Row => ({ on, why, program });
 const showsOf = async (reasons: readonly Row[], more: object = {}) => {
   const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], reasons }] }), time: '14:10', ...more });
@@ -71,6 +71,10 @@ test('the status says how many cores a job needs and how many are free, of the c
   assert.equal(await says([full('Anvil', 6, 1), full('Heron', 2, 1), full('Gable', 4, 0)], { system: 'any' }), 'needs 2 free cores on Heron, and 1 is free');
   assert.equal(await says([full('Anvil', 1, 0)], { why: 'one-computer-only', on: 'Anvil' }), 'needs 1 free core on Anvil, and none is free');
   assert.equal(await says([row('Anvil', 'only-own-jobs'), row('Kettle', 'others-can')], { why: 'nobody-takes-work', system: 'any' }), 'waits for another computer (Anvil takes only its own jobs, and Kettle takes a job only when no other computer can)');
+  const held = (on: string, what: string, most: number) => ({ ...full(on, 2, 0), tuned: { what, most } });
+  assert.equal(await says([held('Anvil', 'jobs', 1)], { why: 'no-free-cores', system: 'any' }), 'waits for a place (Anvil is held to 1 job at once by the tuning)');
+  assert.equal(await says([held('Anvil', 'cores', 4), full('Heron', 6, 5)], { system: 'any' }), 'needs 6 free cores on Heron, and 5 are free (Anvil is held to 4 cores for jobs by the tuning)');
+  assert.equal(await says([held('Anvil', 'jobs', 3)], { why: 'one-computer-only', on: 'Anvil', system: 'any' }), 'waits for Anvil (Anvil is held to 3 jobs at once by the tuning)');
   assert.equal(await says([full('Anvil', 6, 5)], { why: 'after-other-work', system: 'any' }), 'waits for the jobs before it', 'free cores would not help it');
 });
 test('a job that waits for memory alone says so, and not which system it needs', async () => {
@@ -115,6 +119,14 @@ test('the graphics card has lines of its own beside those of the cores', async (
   assert.equal((await cards({ limits: ['one-at-a-time'] })).length, 2);
   assert.equal((await cards({}, { state: 'silent', since: saved.at })).length, 1);
   for (const gpu of [null, undefined]) assert.deepEqual(await cards({}, { gpu }), ['Heron cpu: free'], 'an older queue does not say it');
+});
+test('a run in a group names its computer when the group is called after another one', async () => {
+  const heron = saved.groups[1];
+  const group = { ...heron, runs: [heron.runs[0], { ...heron.runs[0], number: 474, on: 'Mill', cores: 2, state: 'starts' }], computers: [heron.computers[0], { ...heron.computers[0], name: 'Mill', gpu: null }] };
+  const { screen } = await types(['status'], { form: local(JSON.stringify({ ...saved, waiting: [], groups: [group] })), time: '14:10' });
+  assert.deepEqual(screen.out.split('\n').filter((line) => /^Heron cpu/.test(line)).map((line) => line.split(' since')[0]), [
+    'Heron cpu (3 of 6 cores given): runs, 3 cores: job 470 of Heron "Tides page" brook/tidebook', 'Heron cpu (3 of 6 cores given): starts on Mill, 2 cores: job 474 of Heron "Tides page" brook/tidebook',
+  ]);
 });
 test('when only a part of a group is out, the status says which computer', async () => {
   const heron = saved.groups[1];

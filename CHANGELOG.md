@@ -2,6 +2,11 @@
 
 ## 0.6.1 (2026-12-29)
 
+### Changed
+
+- When a limit in `tuning.json` keeps a job waiting, `lease status` and the waiting command name that limit, such as "Anvil is held to 1 job at once by the tuning". Before, they said that the job needs free cores, also while cores were free. `lease status --json` has it as `tuned`.
+- In a group of computers that share a processor, `lease status` names the computer on which a job runs when the line begins with another name: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores`.
+
 ### Fixed
 
 - A job ended with "The command did not run" when the queue refused its code, also when the computer where you typed it could have run it. It now waits for that computer and runs there. It ends only when that computer can never run it, such as a job for Linux typed on a Mac. The refused code still goes to no other computer.

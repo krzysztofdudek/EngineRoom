@@ -21,11 +21,15 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
 const GB = 1024;
+type HeldTo = { readonly what: 'jobs' | 'cores'; readonly most: number };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why'] };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null };
+const heldTo = ({ what, most }: HeldTo) => `is held to ${what === 'jobs' ? `${many(most, 'job')} at once` : `${many(most, 'core')} for jobs`} by the tuning`;
+/** Only cores are missing there, and no limit that a person has set. */
+export const isFull = ({ why, tuned }: Bare): boolean => why === 'cores' && !tuned;
 function because(reason: Reason, now: number): string {
   switch (reason.why) {
-    case 'cores': return `has fewer than ${many(reason.needs, 'free core')}`;
+    case 'cores': return reason.tuned ? heldTo(reason.tuned) : `has fewer than ${many(reason.needs, 'free core')}`;
     case 'busy-beside': {
       const { free, needs, uses, of, spare } = reason;
       const more = spare === 0 ? '' : ` and ${spare === 1 ? 'one more stays' : `${spare} more stay`} free for it`;
@@ -47,9 +51,9 @@ function because(reason: Reason, now: number): string {
   }
 }
 /** The same without the numbers. */
-export function barely({ why, program }: Bare & { readonly program: string | null }): string {
+export function barely({ why, program, tuned }: Bare & { readonly program: string | null }): string {
   switch (why) {
-    case 'cores': return 'has too few free cores';
+    case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
     case 'short-memory': return SHORT_MEMORY;
     case 'system': return 'has another system';
@@ -69,6 +73,6 @@ export const reasons = (all: readonly Reason[], now: number): string => joined(a
 const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs'];
 /** What stands in the way beside too few free cores, which has a sentence of its own. When nothing is left to wait for, all of it. */
 export function beside<T extends Bare>(all: readonly T[]): readonly T[] {
-  const news = all.filter(({ why }) => why !== 'cores' && !NEVER_MEANT.includes(why));
-  return news.length || all.some(({ why }) => why === 'cores') ? news : all;
+  const news = all.filter((one) => !isFull(one) && !NEVER_MEANT.includes(one.why));
+  return news.length || all.some(isFull) ? news : all;
 }

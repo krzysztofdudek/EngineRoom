@@ -1,5 +1,5 @@
 import { called, listed, long, many } from './pieces.ts';
-import { beside, name, reasons } from './because.ts';
+import { beside, isFull, name, reasons } from './because.ts';
 import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Reason, State, Trouble } from '../../talk/offers.ts';
@@ -27,7 +27,7 @@ export const looksLater = (): string => 'lease: before code may leave, this comp
 /** Where a job stands when somebody has waited long enough. */
 export function stands({ state, now }: Of<'stands'>): string {
   const on = 'on' in state && state.on !== null ? ` on ${state.on}` : '';
-  const [others, full] = state.what === 'waits' ? [beside(state.reasons), state.reasons.filter(isCores)] : [[], []];
+  const [others, full] = state.what === 'waits' ? [beside(state.reasons), state.reasons.filter(isCores).filter(isFull)] : [[], []];
   // How many are free may have changed since this was heard.
   const how = state.what === 'waits' ? `${full.length > 0 && !state.lone ? place(state, `, needs ${coresOf(full)}`) : place(state)}${others.length ? ` (${reasons(others, now)})` : ''}`
     : state.what === 'back' ? `job ${state.number} is back in its place in the queue`
@@ -45,11 +45,12 @@ const RENTS: Readonly<Record<NonNullable<Waits['renting']>, string>> = {
   'money-of-the-day': ' Nothing more is rented today.', 'money-of-the-month': ' Nothing more is rented this month.',
 };
 export function waitsFor({ number, system, reasons: all, renting, now }: Of<'waits-for'>): string {
-  const [full, rents] = [all.filter(isCores), renting === null ? '' : RENTS[renting]];
-  if (full.length) {
-    const there = full.filter(({ holds }) => holds.length).map((one) => ` ${full.length === 1 ? 'There' : `On ${name(one.on)}`}: ${holding(one)}.`).join('');
-    const others = beside(all);
-    return `lease: job ${number} waits for ${coresOf(full)}.${there}${others.length ? ` ${reasons(others, now)}.` : ''}${rents} When a place comes free is not known. ${ENDS}`;
+  const [taken, rents] = [all.filter(isCores), renting === null ? '' : RENTS[renting]];
+  if (taken.length) {
+    const [full, tuned] = [taken.filter(isFull), taken.filter((one) => !isFull(one))];
+    const there = taken.filter(({ holds }) => holds.length).map((one) => ` ${taken.length === 1 ? 'There' : `On ${name(one.on)}`}: ${holding(one)}.`).join('');
+    const others = beside(all).filter((one) => full.length > 0 || !tuned.some((its) => its === one));
+    return `lease: job ${number} waits for ${full.length ? coresOf(full) : `a place: ${reasons(tuned, now)}`}.${there}${others.length ? ` ${reasons(others, now)}.` : ''}${rents} When a place comes free is not known. ${ENDS}`;
   }
   const needs = system === 'any' ? '' : `. It needs ${called(system)}`;
   const [last, others] = [all.filter(({ why }) => why === 'others-can'), beside(all).filter(({ why }) => why !== 'others-can')];

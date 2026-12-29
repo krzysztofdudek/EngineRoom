@@ -425,7 +425,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **What an agent is told at the start of a session** comes from the program, so it always fits the version and the computer. `lease hook <start|child> <claude|codex|copilot>` prints a few sentences, which end with `lease help agents`, in the envelope of that harness: `start` when a session begins, `child` when an agent starts another one. The plugin holds no such text, and its one script in `plugin/hooks/` only hands over what the program prints. The script has one sentence of its own, for a file that is there and a program that does not answer within two seconds: heavy commands one after the other. When there is neither a program nor a file, it says nothing. It never stops a session, and it does not know where jobs go. Front Desk does the same with its own program and file.
 
-**The tuning only narrows what a person allowed.** It gives a computer fewer cores than `computer.json` says and never more. What cannot be tuned at all: a limit of money, which area may see what, and whether code may leave.
+**The tuning only narrows what a person allowed.** It gives a computer fewer cores than `computer.json` says and never more. When only that keeps a job waiting, the reason `cores` carries what the computer is held to, in `tuned`, which an older version leaves out. What cannot be tuned at all: a limit of money, which area may see what, and whether code may leave.
 
 ---
 

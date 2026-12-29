@@ -94,7 +94,7 @@ test('a refusal of the picture ends with 2, and no job was handed in', async () 
 });
 
 test('why a job waits is said after a minute, and again only when that changes', async () => {
-  const full = (needs: number, runs: number, free = 1) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free, needs, holds: [{ number: nameOf('415'), project: null, cores: 6, runs_seconds: runs, usual_seconds: null }] }] });
+  const full = (needs: number, runs: number, free = 1) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free, needs, holds: [{ number: nameOf('415'), project: null, cores: 6, runs_seconds: runs, usual_seconds: null }], tuned: null }] });
   const { screen, took } = await types(WORDS, { says: [full(4, 60), { rest: 59_000 }, full(4, 119), { rest: 60_000 }, full(4, 179, 2), { rest: 60_000 }, full(2, 240), { rest: 1_000 }, over('418')] });
   assert.equal(took, 180_000);
   assert.deepEqual(linesOf(screen.shown).slice(1, -1).map((one) => /for \d.*?cores? on Anvil/.exec(one)?.[0]), ['for 4 free cores on Anvil', 'for 2 free cores on Anvil']);

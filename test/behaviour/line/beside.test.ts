@@ -47,7 +47,7 @@ test('what somebody uses comes off all cores of the computer, and jobs get at mo
   const desk = { group: { name: called('Desk'), cores: 6, alone: called('Heron') } };
   const both = place({ Anvil: { cores: 6, processors: 4, outside_cores: 0, ...desk }, Heron: { system: 'macos', cores: 6, processors: 12, outside_cores: 7, ...desk } });
   both.hands('a', takes(4)); both.hands('b', takes(3));
-  assert.deepEqual([both.runOf('a').cores, both.why('b')], [4, { on: 'Anvil', why: 'cores', free: 0, needs: 3, holds: [{ number: '1', project: 'brook/tidebook', cores: 4, usual_seconds: 60, runs_seconds: 0 }] }]);
+  assert.deepEqual([both.runOf('a').cores, both.why('b')], [4, { on: 'Anvil', why: 'cores', free: 0, needs: 3, holds: [{ number: '1', project: 'brook/tidebook', cores: 4, usual_seconds: 60, runs_seconds: 0 }], tuned: null }]);
   both.hands('m', { may_go: ['Heron'], system: 'macos', typed_on: 'Anvil', measured: { cores: 2, memory_mb: null, seconds: 60 } });
   const said = both.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === 'm');
   assert.deepEqual(said?.tell === 'waits' && said.reasons.find(({ on }) => on === 'Heron'), { on: 'Heron', why: 'busy-beside', free: 1, needs: 2, uses: 7, of: 12, spare: 0 }, 'the numbers of the group');

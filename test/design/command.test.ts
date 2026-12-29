@@ -37,7 +37,7 @@ example('part 1, the second job there', WORDS, {
   ...KILN, says: [waits('2', { lone: true, after: nameOf('1'), reasons: [{ on: null, why: 'one-at-a-time' }] }), { rest: 90_000 }, begun('2', KILN_RUNS), over('2', { on: HERON, elsewhere: false })],
 }, `${NO_SETTINGS}lease: job 2 is number 1 in the queue, after job 1, is ended after 30 min. When this command is cut: lease wait 2\nlease: job 2 runs, on commit c3d90e17 of main with 1 uncommitted file, as the folder was at 16:20 (tree 77a1f0c58be3)\nlease: job 2 ran on this computer\n`, 0);
 
-const FULL = [{ on: ANVIL, why: 'cores', free: 2, needs: 4, holds: [{ number: nameOf('415'), project: nameOf('brook/harbour'), cores: 6, runs_seconds: 780, usual_seconds: 1500 }] }] as const;
+const FULL = [{ on: ANVIL, why: 'cores', free: 2, needs: 4, holds: [{ number: nameOf('415'), project: nameOf('brook/harbour'), cores: 6, runs_seconds: 780, usual_seconds: 1500 }], tuned: null }] as const;
 const WAITS = waits('418', { system: 'linux', usual_seconds: 360, reasons: FULL });
 const WAITS_FOR = 'lease: job 418 waits for 4 free cores on Anvil. There: job 415 of brook/harbour on 6 cores, for 13 min of its usual 25. When a place comes free is not known. This command ends with the result\n';
 const CUT = 'lease: this command was cut, the job was not: lease wait 418 gives its result, lease cancel 418 withdraws it\n';

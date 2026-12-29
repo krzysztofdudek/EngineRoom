@@ -186,10 +186,12 @@ export type Job = {
   readonly let_go: boolean;
 };
 
+/** The tuning gives a computer so many jobs at once, or so many cores for all of them, and without that this job would have room there. */
+export type HeldTo = { readonly what: 'jobs' | 'cores'; readonly most: number };
 /** Why one computer does not take a job now. */
 export type Reason = { readonly on: Name } & (
-  /** `free` cores are left for this job, and it `needs` so many to start. */
-  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[] }
+  /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: what keeps it out is no lack of cores, but the tuning. */
+  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. Nobody says what it is. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. */

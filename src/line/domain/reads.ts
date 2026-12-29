@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Bar, type Because, type Handed, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
 
@@ -38,9 +38,11 @@ export const readRun = shape<Run>({
 });
 
 const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: whole, usual_seconds: orNull(amount) });
+/** An older version has not said it. */
+const readHeldTo = orUnsaid(shape<HeldTo>({ what: one('jobs', 'cores'), most: count }));
 const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair'].includes(code)) as readonly Bar[];
 export const readReason: Read<Reason> = either<Reason>(
-  shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds) }),
+  shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }),
   shape<Extract<Reason, { why: 'busy-beside' }>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
   shape<Extract<Reason, { why: 'short-memory' }>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount) }),
   shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),

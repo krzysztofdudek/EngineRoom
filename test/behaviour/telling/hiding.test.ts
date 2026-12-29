@@ -59,7 +59,7 @@ test('work without an area is counted for everybody but the computer where it wa
 test('what was typed on a computer is shown there whatever its card says, and shows nothing else of that area', () => {
   for (const outside of ['nothing', 'counts'] as const) {
     const theirs = (number: number, typedOn: string) => job(number, typedOn, name('osprey/booking'), name('Booking form'), '12:07:00', { ...CLIENT, outside });
-    const more = { runs: [runs(theirs(510, 'Anvil'), 'Gable', '12:07:05', 1), runs(theirs(511, 'Gable'), 'Gable', '12:07:05', 2)], waits: [waits(theirs(512, 'Anvil'), 0, { why: 'one-computer-only', on: name('Gable'), reasons: [{ on: name('Gable'), why: 'cores', program: null, cores: { needs: 4, free: 1 } }] }), waits(theirs(513, 'Gable'), 1)] };
+    const more = { runs: [runs(theirs(510, 'Anvil'), 'Gable', '12:07:05', 1), runs(theirs(511, 'Gable'), 'Gable', '12:07:05', 2)], waits: [waits(theirs(512, 'Anvil'), 0, { why: 'one-computer-only', on: name('Gable'), reasons: [{ on: name('Gable'), why: 'cores', program: null, tuned: null, cores: { needs: 4, free: 1 } }] }), waits(theirs(513, 'Gable'), 1)] };
     const { groups, waiting, waiting_hidden } = told(ANVIL, more);
     assert.deepEqual(groups.flatMap((one) => one.runs.map(({ number }) => number)), [510]);
     assert.deepEqual(groups[2], { ...groups[2], name: null, given: 3, computers: [], held: null, limits: null, only_own_jobs: null, hidden: outside === 'counts' ? { jobs: 1, cores: 2, computers: 1, gpu_jobs: 0 } : { jobs: 0, cores: 0, computers: 1, gpu_jobs: 0 } });

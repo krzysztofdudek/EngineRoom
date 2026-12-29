@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { Wrong } from '../../line/offers.ts';
+import type { HeldTo, Wrong } from '../../line/offers.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
 export const SYSTEMS = ['any', 'linux', 'macos'] as const;
@@ -38,8 +38,8 @@ export type Job = Whose & {
   readonly typedAt: number;
 };
 export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; readonly state: JobState };
-/** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free. */
-export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null };
+/** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free, and `tuned` what the tuning holds that computer to, when only that is in the way. */
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null };
 export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; readonly startsAbout: number | null };
 
 export type Money = {

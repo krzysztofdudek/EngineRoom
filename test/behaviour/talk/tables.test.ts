@@ -117,6 +117,14 @@ test('a code that only a newer version knows becomes other, and a known one with
   assert.equal(readState({ ...WAITS, reasons: [{ on: ANVIL, why: 'full-moon' }] })?.what, 'waits');
 });
 
+test('what the tuning holds a computer to comes to the command, and without it only cores are missing', () => {
+  const full = { on: ANVIL, why: 'cores', free: 0, needs: 2, holds: [] };
+  const held = { ...full, tuned: { what: 'jobs', most: 1 } };
+  assert.deepEqual([readReason(held), readReason(full), readReason({ ...full, tuned: { what: 'phases', most: 1 } })], [held, { ...full, tuned: null }, { ...full, tuned: null }]);
+  const over = (reasons: readonly object[]) => ({ how: 'did-not-run', because: 'nobody-can', reasons, stays: null });
+  assert.deepEqual([readKept(over([held])), readKept(over([full]))], [over([held]), over([{ ...full, tuned: null }])]);
+});
+
 test('how much is free on a disk that is getting full comes all the way to the command, and is kept', () => {
   const its = { on: ANVIL, why: 'only-own-jobs', free_mb: 22_000 };
   const over = { how: 'did-not-run', because: 'nobody-can', reasons: [its], stays: null };

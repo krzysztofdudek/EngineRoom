@@ -45,7 +45,7 @@ export const START: Tell = { tell: 'start', to: ANVIL, mark: JOB, run: RUN, numb
 
 export const WAITS: State = {
   what: 'waits', number: NUMBER, place: 1, after: null, lone: false, system: 'any', usual_seconds: 360, minutes: 20,
-  reasons: [{ on: ANVIL, why: 'cores', free: 2, needs: 4, holds: [{ number: name('410'), project: null, cores: 6, runs_seconds: 780, usual_seconds: null }] }, { on: HERON, why: 'hot' }], renting: null,
+  reasons: [{ on: ANVIL, why: 'cores', free: 2, needs: 4, holds: [{ number: name('410'), project: null, cores: 6, runs_seconds: 780, usual_seconds: null }], tuned: null }, { on: HERON, why: 'hot' }], renting: null,
 };
 export const GIVEN: State = { what: 'given', number: NUMBER, on: ANVIL };
 export const BEGUN: State = { what: 'begun', number: NUMBER, on: ANVIL, run: RUN, again: false, folder: 'copy', code: null, fewer: null, smaller: null };
