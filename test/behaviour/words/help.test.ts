@@ -15,7 +15,9 @@ test('an agent reads what fits its computer, and never much', async () => {
     assert.match(text, /^- A job runs as this account, with its keys and sign-ins\.$/m);
   }
   assert.deepEqual([alone, among, silent].map(({ text }) => [/--system any\|linux\|macos/.test(text), /does not answer just now/.test(text)]), [[false, false], [true, false], [true, true]]);
-  assert.ok(among.text.startsWith(alone.text.trimEnd()) && silent.text.startsWith(among.text.trimEnd()), 'the same text, and more of it');
+  const [first, more, most] = [alone, among, silent].map(({ text }) => text.split('\n').slice(0, -2).join('\n')) as [string, string, string];
+  assert.ok(more.startsWith(first) && most.startsWith(more), 'the same text, and more of it');
+  for (const { text } of [alone, among, silent]) assert.ok(text.endsWith('\n- `lease` itself does something wrong: `lease help fault`.\n'), 'and the same last line');
 });
 test('an agent reads all that it needs when nobody else tells it', async () => {
   const { text } = await said('help agents');
@@ -56,6 +58,12 @@ test('design: part 16, whoever shares the account of a job, and what stays of a 
     '  images that a job has built, in the Docker where it ran           until somebody removes them',
     "  of a client's code, on any other computer                         the line and the images",
   ]) assert.ok(lines.includes(line), line);
+});
+test('design: part 2, how a fault of Engine Room itself is reported', async () => {
+  const { text } = await said('help fault');
+  assert.match(text, /^\*\*A fault of Engine Room itself\.\*\* When it does something else than its texts say, /);
+  for (const part of ['Ten lines at most', '`lease check`', 'by an invented one', '--search "<words>"', 'only after their yes']) assert.ok(text.includes(part), part);
+  assert.match((await said('help')).text, /^When Engine Room itself does something wrong: lease help fault$/m);
 });
 test('nobody is told that a job is held back', async () => {
   const { text } = await said('help trust');

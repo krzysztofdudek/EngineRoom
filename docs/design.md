@@ -221,13 +221,21 @@ typed in the root of the repository:
 - One test file, or a check of a few seconds, needs no lease.
 - Whatever acts on the outside, such as a push or a release, never goes through it.
 - The rest, such as a run of more than 30 minutes: `lease help`.
+- `lease` itself does something wrong: `lease help fault`.
 ```
 
-With several computers there is one line more, and another one while the queue is silent (part 11):
+With several computers one line more stands before the last one, and another one while the queue is silent (part 11):
 
 ```markdown
 - There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. `any` runs the same everywhere. A command that lease.json names needs none of it, and `lease gpu` neither: only a computer with a card gets it.
 - The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.
+```
+
+`lease help fault` says how to report a fault of Engine Room itself, and what to leave out of the report:
+
+```markdown
+**A fault of Engine Room itself.** When it does something else than its texts say, and doing what `lease check` advises does not mend it, report it. Ten lines at most: what you did, what happened, what should have happened, the version, the system, and what `lease check` says. Replace every name, address, path and key by an invented one.
+When a conversation called "Engine Room • Lead" is among this person's, send the report there. Otherwise look whether the fault is known (`gh issue list -R krzysztofdudek/EngineRoom --state all --search "<words>"`, with general words, never a name or a path of the person). When it is not, show the person the exact text, and open the issue only after their yes.
 ```
 
 An agent hears the short form of this without being asked, at the start of each session, from the plugin of Engine Room for Claude Code, Codex and Copilot:
@@ -1496,6 +1504,7 @@ lease: heavy commands take turns
   lease join <address> <word>       this computer goes into a queue; lease join --cores <n>: so many cores for jobs
 * lease leave ["<computer>"]        this computer goes out of the queue for good; on the one that keeps it, with a name: one that is silent for good
 What a job can do, and what leaves this computer: lease help trust
+When Engine Room itself does something wrong: lease help fault
 For the file that your agents read first: lease help agents
 This is Engine Room 1.0.0, and 1.1.0 is out. The first command of the installation, typed again, brings it
 [0]

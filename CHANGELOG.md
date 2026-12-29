@@ -2,6 +2,10 @@
 
 ## 0.6.1 (2026-12-29)
 
+### Added
+
+- `lease help fault` says how to report a fault of Engine Room itself, and what to leave out of the report. `lease help agents` names it in its last line.
+
 ### Changed
 
 - When a limit in `tuning.json` keeps a job waiting, `lease status` and the waiting command name that limit, such as "Anvil is held to 1 job at once by the tuning". Before, they said that the job needs free cores, also while cores were free. `lease status --json` has it as `tuned`.

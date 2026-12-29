@@ -101,7 +101,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       else await shown.answer({ say: 'check', checked });
       return checked.form.whole ? DONE : NOT_DONE;
     }
-    case 'help': await shown.answer(what.about === 'agents' ? await forAgents('agents', parts) : what.about === 'trust' ? { say: 'trust' } : { say: 'help', lone: mine.lone }); return DONE;
+    case 'help': await shown.answer(what.about === 'agents' ? await forAgents('agents', parts) : what.about === 'trust' || what.about === 'fault' ? { say: what.about } : { say: 'help', lone: mine.lone }); return DONE;
     case 'hook': await shown.form(new TextEncoder().encode(what.host ? enveloped(what.host, speaks.say(await forAgents('session', parts))) : '{}')); return DONE;
     case 'rent': return rent(what.rent, shown, parts);
     case 'guard': return guard(what.how, shown, parts);

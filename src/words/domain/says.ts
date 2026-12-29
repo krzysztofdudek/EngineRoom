@@ -134,6 +134,7 @@ export type Says =
   | { readonly say: 'agents'; readonly lone: boolean; readonly silent: boolean }
   | { readonly say: 'session'; readonly lone: boolean; readonly silent: boolean }
   | { readonly say: 'trust' }
+  | { readonly say: 'fault' }
   /** What `lease check` found. `number` is that of the program of the receiver. */
   | { readonly say: 'check'; readonly checked: Looked }
   | { readonly say: 'later'; readonly word: Later };

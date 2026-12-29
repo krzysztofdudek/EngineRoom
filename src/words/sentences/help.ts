@@ -38,6 +38,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['  lease rent limit <day> <month>    how much they may cost', SEVERAL],
   ['  lease leave ["<computer>"]        this computer goes out of the queue for good; on the one that keeps it, with a name: one that is silent for good', SEVERAL],
   ['What a job can do, and what leaves this computer: lease help trust'],
+  ['When Engine Room itself does something wrong: lease help fault'],
   ['For the file that your agents read first: lease help agents'],
 ];
 export const help = ({ lone }: Of<'help'>): string => HELP.filter(([, among]) => !(among && lone)).map(([line]) => line).join('\n');
@@ -64,9 +65,13 @@ typed in the root of the repository:
 - Whatever acts on the outside, such as a push or a release, never goes through it.
 - The rest, such as a run of more than 30 minutes: \`lease help\`.${lone ? '' : `
 - There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. \`any\` runs the same everywhere. A command that lease.json names needs none of it, and \`lease gpu\` neither: only a computer with a card gets it.`}${silent ? `
-- ${SILENT}` : ''}`;
+- ${SILENT}` : ''}
+- \`lease\` itself does something wrong: \`lease help fault\`.`;
 /** The same for whoever has not asked: in one piece, as each session begins with it. */
 export const session = ({ lone, silent }: Of<'session'>): string => `Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu ${lone ? '' : '--system any|linux|macos '}-- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. ${silent ? `${SILENT} ` : ''}The rest: lease help agents`;
+
+export const fault = (): string => `**A fault of Engine Room itself.** When it does something else than its texts say, and doing what \`lease check\` advises does not mend it, report it. Ten lines at most: what you did, what happened, what should have happened, the version, the system, and what \`lease check\` says. Replace every name, address, path and key by an invented one.
+When a conversation called "Engine Room • Lead" is among this person's, send the report there. Otherwise look whether the fault is known (\`gh issue list -R krzysztofdudek/EngineRoom --state all --search "<words>"\`, with general words, never a name or a path of the person). When it is not, show the person the exact text, and open the issue only after their yes.`;
 
 export const trust = (): string => `What a job can do on this computer
   Whatever you can. It runs in your account, with your programs, keys and sign-ins. A package that a job installs can read them.

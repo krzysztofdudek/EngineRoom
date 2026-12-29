@@ -51,6 +51,7 @@ test('the short commands', () => {
   wrong('status --json x', { why: 'usage', of: 'status' });
   for (const line of ['help', '--help', '-h']) assert.deepEqual(at(line), { do: 'help', about: 'all' });
   assert.deepEqual(at('help agents'), { do: 'help', about: 'agents' });
+  assert.deepEqual(at('help fault'), { do: 'help', about: 'fault' });
   wrong('help me', { why: 'usage', of: 'help' });
   assert.deepEqual([at('leave'), typed(['leave', 'Big Heron'])], [{ do: 'leave', of: null }, { do: 'leave', of: 'Big Heron' }]);
   for (const line of ['leave --now', 'leave Big Heron']) wrong(line, { why: 'usage', of: 'leave' });

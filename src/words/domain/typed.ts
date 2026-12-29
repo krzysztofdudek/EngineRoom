@@ -35,7 +35,7 @@ export type Typed =
   | { readonly do: 'in'; readonly of: Name | null; readonly as: Name | null }
   /** `of`: a silent computer that somebody at the queue lets go of, and nothing for this one. */
   | { readonly do: 'leave'; readonly of: Name | null }
-  | { readonly do: 'help'; readonly about: 'all' | 'agents' | 'trust' }
+  | { readonly do: 'help'; readonly about: 'all' | 'agents' | 'trust' | 'fault' }
   /** The start of a session, or of an agent that another one has started. Nobody is told off here: a session never stops for this. */
   | { readonly do: 'hook'; readonly host: Host | null }
   | { readonly do: 'report'; readonly days: number; readonly project: Name | null }
@@ -148,7 +148,7 @@ export function typed(words: readonly string[]): Typed {
   if (first === undefined) return wrong({ why: 'nothing' });
   if (first === 'help' || first === '--help' || first === '-h') {
     if (second === undefined) return { do: 'help', about: 'all' };
-    return isOf(second, ['agents', 'trust']) && !more.length ? { do: 'help', about: second } : wrong({ why: 'usage', of: 'help' });
+    return isOf(second, ['agents', 'trust', 'fault']) && !more.length ? { do: 'help', about: second } : wrong({ why: 'usage', of: 'help' });
   }
   if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) ? { name: more[0], moment: second } : null };
   if (isOf(first, ['status', 'check'])) return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
