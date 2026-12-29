@@ -144,7 +144,7 @@ types:
     paths: ["{README,CLAUDE,CHANGELOG,SECURITY,CONTRIBUTING,Agents}.md", "{package,package-lock,tsconfig,lease}.json", ".devcontainer/**", ".github/workflows/*"]
     rules: [english-only, nobody-real]
   plugin:
-    about: What Claude Code, Codex, Copilot, Cursor and Antigravity read to tell an agent about lease at the start of a session. The text itself comes from the program.
+    about: What Claude Code, Codex, Copilot, Cursor and Antigravity read to tell an agent about lease at the start of a session, and after a failed command what the guard has ended. The text itself comes from the program.
     paths: [".claude-plugin/marketplace.json", "plugin/{.claude-plugin,.codex-plugin,.plugin,.cursor-plugin,.antigravity-plugin}/plugin.json", "plugin/hooks/*"]
     rules: [english-only, nobody-real]
   law-document:
