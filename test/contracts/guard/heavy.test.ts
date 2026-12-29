@@ -72,3 +72,12 @@ contract('real', async (job) => {
   await once(child.stdout as NonNullable<ChildProcess['stdout']>, 'data');
   return { heavy: IS_MAC ? heavyOnMac(realClock) : heavyOnLinux(), number: child.pid as number, words, over: once(child, 'close'), heard: () => readFileSync(join(own, 'errors'), 'utf8'), close: () => { child.kill('SIGKILL'); rmSync(own, { recursive: true, force: true }); } };
 }, NOT_REAL);
+test('real guard/heavy: a shell of the system shows its words and its parent, and on a Mac its environment to nobody', { skip: NOT_REAL }, async (t) => {
+  const words = ['/bin/bash', '-c', 'echo ready; read -r line; :'];
+  const child = spawn('/bin/bash', words.slice(1), { cwd: FOLDER, stdio: ['pipe', 'pipe', 'ignore'], env: { PATH: process.env.PATH, LEASE_RUN: 'r1' } });
+  t.after(() => { child.kill('SIGKILL'); });
+  await once(child.stdout, 'data');
+  const all = await (IS_MAC ? heavyOnMac(realClock) : heavyOnLinux()).look();
+  const one = typeof all === 'object' && all.find(({ number }) => number === child.pid) || assert.fail('it is not there');
+  assert.deepEqual([one.words, one.parent, one.job, one.hidden === true], [words, process.pid, !IS_MAC, IS_MAC]);
+});

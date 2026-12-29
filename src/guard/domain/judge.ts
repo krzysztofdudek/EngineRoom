@@ -16,7 +16,7 @@ export const [ENDS_WITHIN, PUTS_BACK_WITHIN] = [5_000, 30_000];
  * the program: a job that ends adds its own time there, and that does not count. `told`: it was ended, or noted.
  */
 export type Tree = Program & { readonly before: number; readonly used: number; readonly jobs: ReadonlyMap<number, number> | null; readonly told: boolean };
-/** `shows`: a program above it or in it has shown that it is of no job. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
+/** `shows`: a program above it or in it has shown that it is of no job, or the agent above it has, and nothing between them is ours. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
 export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean; readonly sessions: readonly string[] };
 
 export const isSame = (a: Program, b: Program): boolean => a.number === b.number && a.start === b.start;
@@ -29,17 +29,19 @@ function among(all: readonly Seen[]): Among {
   return { children: Map.groupBy(all, ({ parent }) => parent), kind: (one) => kinds.get(one) ?? 'other' };
 }
 /** What stands below a program, without the jobs, the agents, what stays behind for later, and all that is theirs. */
-function below(top: Seen, { children, kind }: Among): { readonly all: readonly Seen[]; readonly hasJob: boolean } {
+function below(top: Seen, { children, kind }: Among): { readonly all: readonly Seen[]; readonly hasJob: boolean; readonly isInJob: boolean } {
   const [all, met]: [Seen[], Set<number>] = [[], new Set([top.number])];
-  let hasJob = false;
+  let [hasJob, isInJob] = [false, false];
   for (const next = [top]; next.length;) for (const one of children.get((next.pop() as Seen).number) ?? []) {
     if (met.has(one.number)) continue;
     met.add(one.number);
+    // What `lease` starts stands below `lease`. This one has the mark of a job from a program that hides its own.
+    if (one.job && !one.hidden) isInJob = true;
     if (one.apart || NOT_ITS_OWN.includes(kind(one))) { hasJob = true; continue; }
     all.push(one);
     next.push(one);
   }
-  return { all, hasJob };
+  return { all, hasJob, isInJob };
 }
 
 /** Everything below the agents that may have to end, the outer ones first. What has lost its parents is of nobody, and is left alone. */
@@ -47,29 +49,37 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
   const them = among(seen);
   const [out, met]: [Stands[], Set<number>] = [[], new Set()];
   const byNumber = new Map(seen.map((one) => [one.number, one]));
-  /** Below another agent, what this one and everything above it name is the session of that other one. With none above it, what it names is its own. */
-  function ofOthers(agent: Seen): ReadonlySet<string> {
-    const [all, above]: [Set<string>, Set<Seen>] = [new Set(), new Set()];
-    for (let next: Seen | undefined = agent; next && !above.has(next); next = byNumber.get(next.parent)) { above.add(next); for (const its of next.sessions ?? []) all.add(its); }
-    return [...above].some((one) => one !== agent && them.kind(one) === 'agent') ? all : new Set();
+  /** The agent and everything above it, the nearest first. */
+  function upFrom(agent: Seen): readonly Seen[] {
+    const all = new Set<Seen>();
+    for (let next: Seen | undefined = agent; next && !all.has(next); next = byNumber.get(next.parent)) all.add(next);
+    return [...all];
   }
-  function stands(top: Seen, kind: Kind, shows: boolean, sessions: readonly string[], others: ReadonlySet<string>): Stands {
-    const { all, hasJob } = below(top, them);
+  /** Below another agent, what this one and everything above it name is the session of that other one. With none above it, what it names is its own. */
+  const ofOthers = (up: readonly Seen[]): ReadonlySet<string> => new Set(up.slice(1).some((one) => them.kind(one) === 'agent') ? up.flatMap(({ sessions }) => sessions ?? []) : []);
+  /** The mark of a job goes on to whatever a program of it starts, so the nearest one that shows its environment speaks for those below it. A worker carries no mark itself. */
+  const isOfNoJob = (up: readonly Seen[]): boolean => { const first = up.find((one) => !one.hidden || them.kind(one) === 'ours'); return first !== undefined && them.kind(first) !== 'ours'; };
+  function stands(top: Seen, kind: Kind, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): Stands {
+    const { all, hasJob, isInJob } = below(top, them);
     const [mine, was] = [[top, ...all], trees.find((one) => isSame(one, top))];
     const jobs = was?.jobs ?? (hasJob ? new Map(mine.map(({ number, gone }) => [number, gone])) : null);
     const now = mine.reduce((sum, { number, own, gone }) => sum + own + (jobs ? jobs.get(number) ?? 0 : gone), 0);
     const before = was?.before ?? (isFirst ? now : 0);
     const tree = { number: top.number, start: top.start, before, used: Math.max(was?.used ?? 0, now - before), jobs, told: was?.told ?? false };
-    return { tree, top, below: all, kind, watches: all.some((one) => them.kind(one) === 'watches'), shows: shows || mine.some((one) => !one.hidden), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
+    return { tree, top, below: all, kind, watches: all.some((one) => them.kind(one) === 'watches'), shows: shows || mine.some((one) => !one.hidden) || (isFree && !isInJob), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
   }
-  function looks(one: Seen, shows: boolean, sessions: readonly string[], others: ReadonlySet<string>): void {
+  function looks(one: Seen, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): void {
     const kind = them.kind(one);
     if (met.has(one.number) || NO_WAY_IN.includes(kind)) return;
     met.add(one.number);
-    out.push(stands(one, kind, shows, sessions, others));
-    if (kind === 'passes') for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden, [...sessions, ...one.sessions ?? []], others);
+    out.push(stands(one, kind, shows, isFree, sessions, others));
+    if (kind === 'passes') for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden, isFree, [...sessions, ...one.sessions ?? []], others);
   }
-  for (const one of seen) if (them.kind(one) === 'agent') for (const next of them.children.get(one.number) ?? []) looks(next, false, [], ofOthers(one));
+  for (const one of seen) {
+    if (them.kind(one) !== 'agent') continue;
+    const up = upFrom(one);
+    for (const next of them.children.get(one.number) ?? []) looks(next, false, isOfNoJob(up), [], ofOthers(up));
+  }
   return out;
 }
 

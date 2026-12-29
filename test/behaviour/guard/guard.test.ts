@@ -12,9 +12,9 @@ const FOLDER = '/home/alice/tidebook';
 const CLAUDE = 10;
 const one = (number: number, parent: number, words: string, more: Partial<Seen> = {}): Seen => ({ number, start: number * 100, parent, words: words.split(' '), folder: FOLDER, own: 0, gone: 0, job: false, ...more });
 /** An agent with a shell in which something runs. The guard has looked before that began. */
-async function beside(programs: readonly Seen[], { how = 'on', named = [], stays, full = false, first = false, agent = 'claude', breaks = 0, hears = true }: { hears?: boolean; how?: How; named?: readonly string[]; stays?: (one: Seen) => boolean; full?: boolean; first?: boolean; agent?: string; breaks?: number } = {}) {
+async function beside(programs: readonly Seen[], { how = 'on', named = [], stays, full = false, first = false, agent = 'claude', breaks = 0, hears = true, above = [], its = {} }: { above?: readonly Seen[]; its?: Partial<Seen>; hears?: boolean; how?: How; named?: readonly string[]; stays?: (one: Seen) => boolean; full?: boolean; first?: boolean; agent?: string; breaks?: number } = {}) {
   const clock = inventedClock();
-  const all = [one(CLAUDE, 1, agent), one(11, CLAUDE, '/bin/zsh -c text', { apart: true })];
+  const all = [...above, one(CLAUDE, above.at(-1)?.number ?? 1, agent, its), one(11, CLAUDE, '/bin/zsh -c text', { apart: true })];
   const { heavy, said, asked, forced } = inventedHeavy(all, stays, hears);
   if (first) all.push(...programs);
   const [asks, rows, faults]: [string[], Kept[], unknown[]] = [[], [], []];
@@ -122,6 +122,8 @@ test('it ends nothing that it cannot write down', async () => {
 });
 
 const HIDDEN = { hidden: true };
+/** As on a Mac, where the shells of the system show their environment to nobody. */
+const HIDES = [one(12, 11, 'bash test.sh', { ...HEAVY, ...HIDDEN }), one(13, 12, 'cc a.c', HIDDEN)];
 const under = (words: string, more: Partial<Seen> = {}) => [one(12, 11, words, { ...HEAVY, ...more })];
 const inRun = (words: string, more: Partial<Seen> = {}) => [one(12, 11, 'npm test', HEAVY), one(13, 12, words, more)];
 test('in doubt it ends nothing', async () => {
@@ -147,15 +149,22 @@ test('in doubt it ends nothing', async () => {
     ['a daemon below, however heavy', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'java org.gradle.launcher.daemon.bootstrap.GradleDaemon', HEAVY)]],
     ['a session of its own below', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { ...HEAVY, apart: true })]],
     ['a session of its own behind a shell', 'leaves', [one(12, 11, 'bash all.sh'), one(13, 12, 'npm test', { ...HEAVY, apart: true })]],
-    ['nothing shows its environment', 'leaves', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'cc a.c', HIDDEN)], { named: [] }],
+    ['only the agent shows its environment', 'ends', HIDES],
+    ['only the agent shows it, and a shell is between', 'ends', [one(12, 11, 'bash all.sh', HIDDEN), one(13, 12, 'bash test.sh', { ...HEAVY, ...HIDDEN })]],
+    ['nothing shows it', 'leaves', HIDES, { its: HIDDEN }],
+    ['only one above the agent shows it', 'ends', HIDES, { its: HIDDEN, above: [one(8, 1, 'node server.js'), one(9, 8, 'zsh -l', HIDDEN)] }],
+    ['the agent is in a job and shows it', 'leaves', HIDES, { its: { job: true } }],
+    ['the agent hides that it is in a job', 'leaves', HIDES, { its: HIDDEN, above: [one(8, 1, 'node a.ts', { job: true }), one(9, 8, 'zsh -l', HIDDEN)] }],
+    ['a worker stands above the agent, and shows no job of its own', 'leaves', HIDES, { its: HIDDEN, above: [one(8, 1, '/engine/node /engine/src/programs/worker.ts'), one(9, 8, 'zsh -l', HIDDEN)] }],
     ['one above shows it', 'ends', under('make test', HIDDEN)],
     ['one below shows it', 'ends', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'node a.ts')]],
     ['only a job below shows it', 'leaves', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'node a.ts', { job: true })]],
+    ['a job of the queue below, and only the agent shows its environment', 'ends', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, '/engine/node /engine/src/programs/command.ts cpu'), one(14, 13, 'node a.ts', { job: true })]],
   ];
   for (const [what, then, programs, options] of rows) {
     const its = await beside(programs, options);
     // The shell of the agent is hidden too where the run is, or it would be the one that shows.
-    if (programs.some(({ hidden }) => hidden) && what !== 'one above shows it') its.all[1] = { ...its.all[1] as Seen, ...HIDDEN };
+    if (programs.some(({ hidden }) => hidden) && what !== 'one above shows it') its.all[its.all.findIndex(({ number }) => number === 11)] = one(11, CLAUDE, '/bin/zsh -c text', { apart: true, ...HIDDEN });
     await passes(its.clock, 30_000);
     assert.equal(its.asked.length ? 'ends' : 'leaves', then, what);
     assert.ok(!its.asked.includes(13) || then === 'ends', what);

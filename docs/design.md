@@ -713,13 +713,20 @@ lease: red results in the output above may come from this end, not from the code
 [143]
 ```
 
-On a Mac the command ends with 143 and without these lines, because nobody can write into its output there. The plugin tells the agent instead: Claude Code and Copilot let it run something after each command that failed, and it asks this computer whether the guard has just ended something of that session. The agent then hears the same two lines beside the failure, once, and within a minute of the end. It hears nothing when the guard is off, when the lines stand in the output already, and when `lease` does not answer within two seconds. What another session ran is never named. When one agent has started another, what the inner one ran is told to the inner one alone, and to nobody when that one does not name its session.
+On a Mac the command ends with 143 and without these lines, because nobody can write into its output there. The plugin tells the agent instead: Claude Code and Copilot let it run something after each command that failed, and it asks this computer whether the guard has just ended something of that session. The agent then hears the same two lines beside the failure, once, and within a minute of the end. It hears nothing when the guard is off, when the lines stand in the output already, when `lease` does not answer within two seconds, and when only programs of macOS itself ran, because they do not show whose session it was. `lease guard` has the lines then. What another session ran is never named. When one agent has started another, what the inner one ran is told to the inner one alone, and to nobody when that one does not name its session.
 
 Codex has no such event: its only one after a command comes after every command, and that would slow each of them down. There, without the plugin, and for a command in the background of Claude Code, `lease guard` prints the same lines.
 
 Other heavy work of an agent is not ended, and the guard says nothing about it.
 
 The guard never touches a job, what a person typed in a terminal, what Git runs at a commit, a command that watches files or serves something, or a daemon that a build tool keeps. It ends a test run, a build or a check only when the agent has typed it, itself or by a shell, `npm run`, `make` and the like. When another program has started it, that one goes on. A command that `lease.json` of the project names counts as such a run. In doubt it ends nothing.
+
+**On a Mac the guard cannot see everything.** macOS shows nobody the variables of its own programs, such as `/bin/bash`, and the mark of a job is one of them. For a script that only such programs run, the guard asks the agent above it, or the nearest program above that one which shows its variables. When that one is of no job, and no `lease` and no job stands between, the script is of none either, and it ends like any other. Doubt stays in two cases, and then the script goes on:
+
+- Nothing above it shows its variables.
+- A program in it has the mark of a job, and no `lease` has started that program.
+
+Whoever sets `LEASE_RUN` by hand for a script of `/bin/bash` is not protected by it on a Mac. Hand the work in with `lease` instead.
 
 ---
 
