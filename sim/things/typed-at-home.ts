@@ -12,7 +12,7 @@ import { keysFrom } from '../ports/shared/chance.ts';
 import { inventedDoorway } from '../ports/talk/here.ts';
 import { inventedSettings } from '../ports/talk/settings.ts';
 import { inventedResults } from '../ports/words/result.ts';
-import { inventedRuns, type Does } from '../ports/words/runs.ts';
+import { inventedRuns, type Does, type Tells } from '../ports/words/runs.ts';
 import { inventedTerminal, type Screen } from '../ports/words/terminal.ts';
 import { given } from '../worlds/one-job.ts';
 import { chanceOf } from './chance.ts';
@@ -31,17 +31,19 @@ export type AtHome = {
   /** What the receiver says of each job. Without it nobody comes to the door. */
   readonly play?: Play;
   readonly does?: Does;
+  /** What a program says that is asked who types. */
+  readonly tells?: Tells;
   /** Keeps a queue on this computer, and gives the door of it. */
   readonly keeps?: (world: World) => Promise<Here>;
   /** What a person types where nobody sees it. */
   readonly keys?: readonly string[];
 };
-export type AtHomeCame = { readonly exit: number; readonly screen: Screen; readonly jobs: readonly HandIn[]; readonly ran: readonly (readonly string[])[]; readonly results: ReadonlyMap<string, string>; readonly computer: string };
+export type AtHomeCame = { readonly exit: number; readonly screen: Screen; readonly jobs: readonly HandIn[]; readonly ran: readonly (readonly string[])[]; readonly results: ReadonlyMap<string, string>; readonly computer: string; readonly asked: readonly (readonly string[])[] };
 
-export async function typesAtHome(line: readonly string[], { person, folder, computer = 'absent', variables = {}, play, does, keeps, keys = [] }: AtHome): Promise<AtHomeCame> {
+export async function typesAtHome(line: readonly string[], { person, folder, computer = 'absent', variables = {}, play, does, tells, keeps, keys = [] }: AtHome): Promise<AtHomeCame> {
   const world = inventedClock();
   const clock: Clock = { now: () => onDay('10:12') + world.now(), awake: world.now, ring: (after, what) => world.ring(world.now() + after, what) };
-  const [screen, disk, runs, result] = [inventedTerminal(), receivingDisk(), inventedRuns(() => does), inventedResults()];
+  const [screen, disk, runs, result] = [inventedTerminal(), receivingDisk(), inventedRuns(() => does, () => tells ?? 'could not ask'), inventedResults()];
   const doorway = inventedDoorway({ clock: world, starts: (holder) => { if (play) void openHere(doorway.receiver(holder), clock, playing(world, play, disk, nameOf('412'))); } });
   for (const key of keys) screen.types(key);
   let lies = computer;
@@ -55,7 +57,7 @@ export async function typesAtHome(line: readonly string[], { person, folder, com
   for (;;) {
     await settled();
     if ('fault' in came) throw came.fault;
-    if (came.exit !== undefined) return { exit: came.exit, screen, jobs: disk.jobs, ran: runs.started, results: result.lies, computer: lies };
+    if (came.exit !== undefined) return { exit: came.exit, screen, jobs: disk.jobs, ran: runs.started, results: result.lies, computer: lies, asked: runs.asked };
     if (!world.next()) throw new Error(`nothing goes on any more\n${screen.shown}`);
   }
 }

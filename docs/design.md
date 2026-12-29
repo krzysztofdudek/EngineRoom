@@ -801,6 +801,7 @@ When the queue does not answer, such an order holds at once on the computer wher
 | `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it, also while its memory is kept for a program of the person. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
 | `"of_others": 2` | At most so many jobs that were typed elsewhere run here at once. 0 means none. |
 | `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). An entry that is wrong, also one with more memory than this computer has, does not count, and `lease status` says so; the others do. |
+| `"who": ["/home/alice/bin/who-types"]` | This program of yours prints who types a job, for a job that does not say it (part 17). It is a list of the program and its words, and no shell reads it. The first word is a whole path, and `~/` counts as one. |
 
 `lease share --cores 2 --last` writes the first one for Kettle.
 
@@ -1538,6 +1539,8 @@ For the file that your agents read first: lease help agents
 This is Engine Room 1.0.0, and 1.1.0 is out. The first command of the installation, typed again, brings it
 [0]
 ```
+
+**Whose job it is,** when neither `--as` nor `LEASE_WHO` says it, `lease` asks the program under `who` in `computer.json` (part 9), and the first line that it prints is the name. It runs in your folder with your variables, and is ended after a second or when it has printed too much. When it fails, the job goes without a name, and nothing is said.
 
 The last line comes only when a newer version is out, and `lease help` does not wait for the answer.
 

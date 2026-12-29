@@ -161,6 +161,32 @@ export function startInPlace(program: string, args: readonly string[], folder: s
   return { ended, signal(by) { child.kill(by); } };
 }
 
+/** More than anybody says who is asked for a line. */
+const SAYS_MOST = 64_000;
+/**
+ * Asks a program of the person: with the variables of this one and in this folder, but with an empty input, without its errors, and in a group of
+ * its own, which goes when it ends or when `end` is called. `out` is what it printed, and nothing when it ended with another code than 0.
+ */
+export function startAsked(program: string, args: readonly string[], folder: string): { readonly out: Promise<string | null>; end(): void } {
+  const child = asks(program, args, {}, () => spawn(program, args, { cwd: folder, env: process.env, stdio: ['ignore', 'pipe', 'ignore'], detached: true }));
+  if ('refused' in child) return { out: Promise.resolve(null), end() {} };
+  const { promise, resolve } = Promise.withResolvers<string | null>();
+  const number = child.pid;
+  let [out, isGone] = ['', false];
+  function endsAll() {
+    if (isGone || number === undefined) return;
+    isGone = true;
+    try { process.kill(-number, 'SIGKILL'); } catch { /* Nobody is left in its group. */ }
+  }
+  const end = () => { endsAll(); child.stdout.destroy(); resolve(null); };
+  child.stdout.setEncoding('utf8').on('data', (part: string) => { out += part; if (out.length > SAYS_MOST) end(); });
+  child.once('error', end);
+  // What it has left behind would hold its output open.
+  child.once('exit', endsAll);
+  child.once('close', (code) => resolve(code === 0 ? out : null));
+  return { out: promise, end };
+}
+
 /** A program that stays, and answers each line with one line. Nothing comes when it has gone before it answered. */
 export type Answers = { ask(line: string): Promise<string | undefined>; end(): void };
 /** It ends by itself when whoever has started it is gone, because its input ends then. It has no limit here: whoever asks has a clock, and calls `end`. */

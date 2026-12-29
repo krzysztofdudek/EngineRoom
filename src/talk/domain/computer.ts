@@ -1,5 +1,5 @@
 // `computer.json`: what a person says of this computer. Each field is judged by itself.
-import { isName, isWholePath, type Name, type WholePath } from '../../shared/domain/texts.ts';
+import { isCommandWord, isName, isWholePath, type CommandWord, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import { count, fieldsOf, listOf, record, text, yesOrNo, type Read } from './fields.ts';
 import { isAddressOfNumbers, isPrivate } from './private.ts';
 
@@ -9,6 +9,7 @@ const FORM = 1;
 export type Server = { readonly host: Name; readonly port: number; readonly key_file: WholePath | null };
 /** A program of the person, by the name of its file or its whole path, and the memory that it will take. */
 export type OwnProgram = { readonly program: Name | WholePath; readonly memory_gb: number };
+export type Asks = readonly [WholePath, ...CommandWord[]];
 export type Settings = {
   /** `null`: nobody has said it, so the name that the system gives this computer holds. */
   readonly name: Name | null;
@@ -20,6 +21,8 @@ export type Settings = {
   readonly last: boolean; readonly of_others: number | null;
   readonly secret_files: readonly WholePath[];
   readonly own_programs: readonly OwnProgram[];
+  /** The words of a program that prints who types a job. `null`: nobody is asked. */
+  readonly who: Asks | null;
 };
 /** A field that is wrong or that nobody knows. Of a wrong one the last good value holds, or the default. `not-private`: see `Server`. */
 export type Wrong = { readonly field: Name; readonly why: 'wrong-value' | 'no-such-field' | 'not-private' };
@@ -32,7 +35,7 @@ export type Computer = { readonly settings: Settings; readonly wrong: readonly W
 export type Fault = Wrong | { readonly field: null; readonly why: Extract<Computer, string> | 'unread-file' };
 /** `unsure`: why nobody can say which queue this computer asks, not even that there is none. */
 export type Known = { readonly settings: Settings; readonly faults: readonly Fault[]; readonly unsure: Fault | null };
-export const DEFAULTS: Settings = { name: null, server: null, cores: null, group: null, last: false, of_others: null, secret_files: [], own_programs: [] };
+export const DEFAULTS: Settings = { name: null, server: null, cores: null, group: null, last: false, of_others: null, secret_files: [], own_programs: [], who: null };
 const name = text(isName);
 /** `kettle.example.com:4600`, with `https://` before it or not. An address of the sixth version stands in brackets. */
 function whereIn(some: unknown): Pick<Server, 'host' | 'port'> | undefined {
@@ -83,6 +86,11 @@ export function readComputer(written: string | 'absent', home: WholePath, before
     group: field('group', record<NonNullable<Settings['group']>>({ name, cores: count, alone: name })),
     last: field('last', yesOrNo), of_others: field('of_others', count),
     secret_files: field('secret_files', listOf(path)), own_programs: field('own_programs', entriesOf),
+    who: field('who', (some) => {
+      const [first, ...rest] = Array.isArray(some) ? some as readonly unknown[] : [];
+      const [program, others] = [path(first), listOf(text(isCommandWord))(rest)];
+      return program && others && [program, ...others];
+    }),
   };
   for (const called of Object.keys(said)) if (!known.has(called)) wrong.push({ field: name(called) ?? '?' as Name, why: 'no-such-field' });
   // A name is looked up when somebody connects, and judged then. What is written as a number is judged here.

@@ -192,6 +192,14 @@ export const ownOf = ({ LEASE_WHO: who = '', LEASE_TIED: tied, LEASE_RUN: run = 
   return { title: isName(who) ? who : null, tied: tied === 'yes', inside: run !== '', result: result !== '' && isWholePath(file) ? file : null, session: SESSIONS.map((one) => rest[one]).find(Boolean) ?? null };
 };
 
+const NAME_MOST = 200;
+/** The name in what a program printed that was asked who types: its first line. */
+export function whoIn(printed: string): Name | null {
+  const [line = ''] = printed.split('\n', 1);
+  const name = line.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, NAME_MOST).toWellFormed();
+  return isName(name) ? name : null;
+}
+
 const SHOWN_MOST = 120;
 /** The whole command, for a program on this computer that looks for a name in it. Nothing when something in it looks like a password. */
 export function wholeOf(command: readonly string[]): CommandWord | null {

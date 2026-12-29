@@ -34,7 +34,7 @@ export async function command(words: readonly string[], place: Place, { terminal
   const key_file = its.server?.key_file ?? null;
   const own = ownOf(place.variables, place.folder);
   return lease(words, {
-    terminal, runs, result, clock, chance, speaks: { say, showing, heldLines }, folder: place.folder, own, agent: own.session === null ? null : folder.sum(`agent ${own.session}`),
+    terminal, runs, result, clock, chance, speaks: { say, showing, heldLines }, folder: place.folder, own, agent: own.session === null ? null : folder.sum(`agent ${own.session}`), who: its.who,
     mine: { name: several ? name : null, lone: !several, system, key: key_file && typedPath(key_file, home) }, faults,
     code: codeOf({ folder, cards: mine, clock, chance, here: { name, system, several, gives_cores, home, temporary } }),
     receiver: toReceiver(receiver, clock), seesEnded: seesEnded(receiver, clock), queue: toOwnQueue(queue, clock),

@@ -1,12 +1,12 @@
 import type { Code, Found, Picture, Refused } from '../../src/code/offers.ts';
-import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type Mark } from '../../src/shared/domain/texts.ts';
+import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type CommandWord, type Mark, type WholePath } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
 import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
 import { heldLines, lease, say, showing, type Checked, type Mine, type Own } from '../../src/words/offers.ts';
 import { settled } from '../pace.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
 import { inventedResults } from '../ports/words/result.ts';
-import { inventedRuns, type Does } from '../ports/words/runs.ts';
+import { inventedRuns, type Does, type Tells } from '../ports/words/runs.ts';
 import { inventedTerminal, type Screen } from '../ports/words/terminal.ts';
 import { given } from '../worlds/one-job.ts';
 import { chanceOf } from './chance.ts';
@@ -68,6 +68,8 @@ export type Evening = {
   readonly stamps?: readonly string[];
   /** What a command does that runs without a queue. */
   readonly does?: Does;
+  /** The program that says who types, and what it says. */
+  readonly who?: { readonly words: readonly [WholePath, ...CommandWord[]]; readonly tells: Tells };
   /** Another receiver than the invented one, such as the talk itself. */
   readonly receiver?: (world: World, clock: Clock) => ToReceiver;
   /** Somebody does something at a moment, in milliseconds after the command was typed. */
@@ -85,6 +87,8 @@ export type Typed = {
   readonly took: number; readonly words: readonly (readonly string[])[];
   /** What ran in the folder, without a queue. */
   readonly ran: readonly (readonly string[])[];
+  /** The programs that were asked who types, and how many of them were ended before they answered. */
+  readonly askedWho: readonly (readonly string[])[]; readonly cutShort: number;
   /** The marks that these were told as their place, or nothing. */
   readonly places: readonly (Mark | null)[];
   /** The pictures that are not kept any more. */
@@ -140,8 +144,8 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   };
   const queue: ToOwnQueue = { async rent(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.rent(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },
     async order(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.order(what); return came === 'no answer' ? { refused: 'connection-ended' } : typeof came === 'object' && !('refused' in came || 'unsure' in came) ? 'done' : came === 'later' ? 'done' : came; } };
-  const [runs, result] = [inventedRuns(() => evening.does), inventedResults((folder) => folder !== '/nowhere')];
-  const all = lease(line, { terminal: screen, runs, result, speaks: { say, showing, heldLines }, clock, chance: keysFrom(chanceOf(7)), seesEnded: async (session) => { sessions.push(session); return evening.ended === 'never' ? new Promise<never>(() => {}) : evening.ended === undefined ? null : new TextEncoder().encode(evening.ended); }, code: evening.real?.code ?? code, receiver, queue, check: evening.checked ?? (async () => ({ form: { version: nameOf('1.0.0'), receiver_version: null, whole: true, wrong: [], computers: null }, faults: [], number: null })), forgetsQueue: async () => { forgot.push(orders.length); return evening.keepsSettings ? 'could not ask' : 'kept'; }, mine, faults, folder: given(isWholePath, evening.real?.folder ?? '/Users/alice/tidebook'), own, agent });
+  const [runs, result] = [inventedRuns(() => evening.does, () => evening.who?.tells ?? 'could not ask'), inventedResults((folder) => folder !== '/nowhere')];
+  const all = lease(line, { terminal: screen, runs, result, speaks: { say, showing, heldLines }, clock, chance: keysFrom(chanceOf(7)), seesEnded: async (session) => { sessions.push(session); return evening.ended === 'never' ? new Promise<never>(() => {}) : evening.ended === undefined ? null : new TextEncoder().encode(evening.ended); }, code: evening.real?.code ?? code, receiver, queue, check: evening.checked ?? (async () => ({ form: { version: nameOf('1.0.0'), receiver_version: null, whole: true, wrong: [], computers: null }, faults: [], number: null })), forgetsQueue: async () => { forgot.push(orders.length); return evening.keepsSettings ? 'could not ask' : 'kept'; }, mine, faults, folder: given(isWholePath, evening.real?.folder ?? '/Users/alice/tidebook'), own, agent, who: evening.who?.words ?? null });
   let exit: number | undefined;
   let took = 0;
   const thrown: unknown[] = [];
@@ -149,7 +153,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   for (;;) {
     await settled();
     if (thrown.length) throw thrown[0];
-    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, results: result.lies, dropped };
+    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, askedWho: runs.asked, cutShort: runs.cutShort(), results: result.lies, dropped };
     if (!world.next()) throw new Error(`nothing goes on any more\n${screen.shown}`);
   }
 }

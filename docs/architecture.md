@@ -418,7 +418,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 |---|---|---|---|
 | **The project,** `lease.json` | what its commands are and need, and which may go to a rented computer | the project | the command says its system; the rest is measured |
 | **The cards,** `~/.oma/areas/` and `~/.config/areas/`: both are read as long as they are there. A name in both counts once when the two files are the same, and else as a card that cannot be read | whose work, which computers run it, what may leave | the person, `lease join` | the strictest reading: nothing leaves |
-| **This computer,** `~/.oma/engine-room/config/computer.json` | its name, `server`: which queue it asks, the most cores that jobs may have, its group (part 5), `last` and `of_others` (design 9), `own_programs`: programs of the person for which memory is kept (design 3), `secret_files`: files whose values may not leave | the person, `lease join` | one job at a time |
+| **This computer,** `~/.oma/engine-room/config/computer.json` | its name, `server`: which queue it asks, the most cores that jobs may have, its group (part 5), `last` and `of_others` (design 9), `own_programs`: programs of the person for which memory is kept (design 3), `who`: the program that says who types a job, `secret_files`: files whose values may not leave | the person, `lease join` | one job at a time |
 | **The tuning,** `~/.oma/engine-room/config/tuning.json` where the queue is kept | how the queue decides: minutes, order, how readily it rents | whoever tunes the queue, many times a day | the default, which stands in the code |
 | **Measured** | cores, usual time, memory, programs, load | nobody | a cautious guess until the third run |
 | **The queue's own state** | the limits of money, what each key may see and do, who is out | a command | no renting; the keys in `keys/` still let their computers in, and none of them may steer |
@@ -503,10 +503,10 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `guard/heavy` | the programs of this account, which file each runs and what memory it holds, and ending one |
 | `telling/record` | the lines about ended jobs |
 | `words/terminal` | what is typed and printed |
-| `words/runs` | a command that runs without a worker |
+| `words/runs` | a command that runs without a worker; what the program under `who` prints |
 | `words/result` | the file of `LEASE_RESULT` |
 
-**One way for each** (`one-way-out`). Starting a program, changing a file, opening a connection and keeping a state each stand in one file of `src/careful/`: `programs.ts`, `files.ts`, `wires.ts`, `kept.ts`. Only the last opens the file of a line or its lock. A program gets a list of arguments, an empty input and a limit. No shell reads a text, but for the worker, which runs `prepare` of a project.
+**One way for each** (`one-way-out`). Starting a program, changing a file, opening a connection and keeping a state each stand in one file of `src/careful/`: `programs.ts`, `files.ts`, `wires.ts`, `kept.ts`. Only the last opens the file of a line or its lock. A program gets a list of arguments, an empty input and a limit. The one under `who` in `computer.json` belongs to the person, so it alone is asked with their variables; it stands in a group of its own, and the command ends that group after a second. No shell reads a text, but for the worker, which runs `prepare` of a project.
 
 **Which system this is** is asked once, in `src/programs/`.
 

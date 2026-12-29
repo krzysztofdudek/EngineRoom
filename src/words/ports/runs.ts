@@ -7,8 +7,18 @@ export type Running = {
   /** Hands on what cut this program. */
   cut(by: Cut): void;
 };
-/**
- * Starts a command as if it had been typed without this program, with the same variables and the same input. With a `run` it is told that it
- * has its place, as `LEASE_RUN`: whoever ends heavy work without a place leaves it alone, and a `lease` inside it asks for no second one.
- */
-export type Runs = { start(words: readonly string[], folder: WholePath, run: Mark | null, prints: (from: 'out' | 'err', bytes: Uint8Array) => Promise<void>): Running };
+export type Asking = {
+  /** All that it printed, once it has ended with 0. Whatever else came of it is that it could not be asked. */
+  readonly said: Promise<{ readonly text: string } | 'could not ask'>;
+  /** Ends it with all that it has started, when it has not ended yet. */
+  end(): void;
+};
+export type Runs = {
+  /**
+   * Starts a command as if it had been typed without this program, with the same variables and the same input. With a `run` it is told that it
+   * has its place, as `LEASE_RUN`: whoever ends heavy work without a place leaves it alone, and a `lease` inside it asks for no second one.
+   */
+  start(words: readonly string[], folder: WholePath, run: Mark | null, prints: (from: 'out' | 'err', bytes: Uint8Array) => Promise<void>): Running;
+  /** Asks a program of the person, with the same variables and an empty input. It has no limit here: whoever asks has a clock, and calls `end`. */
+  asks(words: readonly string[], folder: WholePath): Asking;
+};

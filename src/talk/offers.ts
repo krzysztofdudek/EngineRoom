@@ -31,5 +31,5 @@ export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, KeptFo
 export type { Key, Keys, NoKey, Trouble } from './domain/key.ts';
 export type { KeyFiles } from './ports/keys.ts';
 export type { SettingsFile } from './ports/settings.ts';
-export { DEFAULTS as COMPUTER_DEFAULTS, knownFrom, readComputer, withoutQueue, type Computer, type Fault, type OwnProgram, type Server, type Settings as ComputerSettings, type Wrong } from './domain/computer.ts';
+export { DEFAULTS as COMPUTER_DEFAULTS, knownFrom, readComputer, withoutQueue, type Asks, type Computer, type Fault, type OwnProgram, type Server, type Settings as ComputerSettings, type Wrong } from './domain/computer.ts';
 export { SIZE_MOST } from './domain/asked.ts';

@@ -5,7 +5,7 @@ import { readKept } from '../../guard/offers.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { isDone, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
+import { isDone, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { ASKS_FOR, ends, hears, NOTHING, SAYS_WHY_AFTER, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
@@ -17,7 +17,7 @@ import { ranHere, REFUSED_RESULT, resultOf, type Result } from '../domain/result
 import { cannotBeJob, isKeptHere } from '../domain/here.ts';
 import { withOwn } from '../domain/own.ts';
 import { standsOf } from '../domain/stands.ts';
-import { wholeOf, typed as read, type Options, type Own, type Typed } from '../domain/typed.ts';
+import { wholeOf, whoIn, typed as read, type Options, type Own, type Typed } from '../domain/typed.ts';
 import type { ResultFile } from '../ports/result.ts';
 import type { Runs } from '../ports/runs.ts';
 import type { Cut, Terminal } from '../ports/terminal.ts';
@@ -32,6 +32,7 @@ export type Parts = {
   /** Looks at the installation, and starts nothing. */ check(): Promise<Checked>;
   /** Has `computer.json` name no queue any more. */ forgetsQueue(): Promise<'kept' | 'could not ask'>;
   readonly mine: Mine; /** What is wrong in `computer.json`. */ readonly faults: readonly Fault[]; readonly folder: WholePath; readonly own: Own; /** The same for all that the agent types who typed this. */ readonly agent: Mark | null;
+  /** The program that is asked who types a job. */ readonly who: Who | null;
 };
 
 const [DONE, NOT_DONE, REFUSED, NOT_FOUND] = [0, 1, 2, 127];
@@ -269,11 +270,22 @@ function before(found: Found, picture: Picture | null, mine: Mine): readonly Say
   return [...lines, ...(picture?.notes ?? []).map((note) => ({ say: 'note', note }) as const)];
 }
 
+/** All that a job waits for whoever says its name. */
+const WHO_WITHIN = 1_000;
+/** Whose job it is, by the program of the person. A job goes without a name when that one cannot say it in time. */
+function asksWho(who: Who, { runs, folder, clock }: Parts): { readonly name: Promise<Name | null>; end(): void } {
+  const { said, end } = runs.asks(who, folder);
+  const calm = clock.ring(WHO_WITHIN, end);
+  return { name: said.then((came) => { calm(); return came === 'could not ask' ? null : whoIn(came.text); }), end };
+}
+
 async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>, shown: Show, parts: Parts): Promise<number> {
   const { terminal, code, chance, receiver, mine, folder, own } = parts;
   // Its place is held by the job around it, and it would wait for that one for ever.
   if (own.inside) return inPlace(command, null, shown, parts);
   const early = Promise.withResolvers<Cut>();
+  // It is asked while the code is looked at, so it seldom holds anybody up.
+  const asked = parts.who === null || options.as !== null || own.title !== null ? null : asksWho(parts.who, parts);
   const calm = terminal.cut(early.resolve);
   const refuses = async (line: Says) => { await shown.lines([line]); await writes(REFUSED_RESULT, shown, parts); return REFUSED; };
   /** Only whoever tries it as a job knows. The system is known already, so nobody asks for it here. */
@@ -286,24 +298,27 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
     await code.drop(picture);
     return isKeptHere(picture);
   }
-  async function made(): Promise<{ found: Found; picture: Picture | null; no_job: boolean } | Says> {
+  async function made(): Promise<{ found: Found; picture: Picture | null; no_job: boolean; title: Name | null } | Says> {
     const found = await code.find(folder, command, askedOf(options, resource));
     if ('refused' in found) return { say: 'refused', why: found, mine, project: null };
     if (isOwnScript(found) && options.what === null) return { say: 'says-not-what' };
     const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }])) : null;
-    return picture && 'refused' in picture ? { say: 'refused', why: picture, mine, project: found.project } : { found, picture, no_job: found.runs === 'asked' && (isKeptHere(found) || await isNoJob(found)) };
+    if (picture && 'refused' in picture) return { say: 'refused', why: picture, mine, project: found.project };
+    const no_job = found.runs === 'asked' && (isKeptHere(found) || await isNoJob(found));
+    return { found, picture, no_job, title: options.as ?? own.title ?? await asked?.name ?? null };
   }
   const come = await Promise.race([made(), early.promise]);
+  asked?.end();
   calm();
   if (typeof come === 'string') { await lastWord(shown.lines([{ say: 'cut-early' }]), parts.clock); return CUT[come]; }
   if ('say' in come) return refuses(come);
-  const { found, picture, no_job } = come;
+  const { found, picture, no_job, title } = come;
   const mark = newMark(chance);
-  const { landing, short, alone, again, now, pair, what, as } = options;
+  const { landing, short, alone, again, now, pair, what } = options;
   const { stays: _here, settings: _where, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
   const stamped = found.runs === 'copy' ? null : await code.stamp(folder);
-  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title: as ?? own.title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image };
+  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image };
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },

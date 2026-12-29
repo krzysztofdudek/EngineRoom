@@ -14,6 +14,7 @@
 
 - On a Mac, an agent in Claude Code or GitHub Copilot CLI now hears that `lease guard` has ended its command, why, and what to type in its place. Before, it saw only the exit code 143. This needs the new plugin. Codex cannot run a hook only after a failed command, so there `lease guard` still has these lines.
 - `own_programs` in `computer.json` names programs of yours that take much memory, such as `[{ "program": "image-model", "memory_gb": 27 }]`. While one runs outside of a job, the queue keeps that memory for it, on every computer that shares it. A job that waits for this reason says that memory is kept for the person's own work there. The name of the program is shown only in `lease status` on the computer where it runs. That computer and the one that keeps the queue both need 0.7.0 for this.
+- `who` in `computer.json` names a program of yours that prints who types a job, such as `["/home/alice/bin/who-types"]`. `lease` asks it when neither `--as` nor `LEASE_WHO` says a name, and waits a second at most.
 
 ### Changed
 

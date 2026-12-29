@@ -52,11 +52,13 @@ test('each field of the file says what it should', () => {
   const all = {
     form: 1, name: 'Heron', server: { address: 'https://kettle.example.com:4600', key_file: '~/.oma/engine-room/config/key' }, cores: 0, group: { name: 'the desk', cores: 10, alone: 'Heron' },
     last: true, of_others: 2, secret_files: ['~/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', memory_gb: 27 }, { program: '~/bin/cutter', memory_gb: 4 }],
+    who: ['~/bin/who-types', '~/as it stands', ''],
   };
   assert.deepEqual(read(all), {
     settings: {
       name: 'Heron', server: { host: 'kettle.example.com', port: 4_600, key_file: '/home/alice/.oma/engine-room/config/key' }, cores: 0, group: all.group, last: true, of_others: 2,
       secret_files: ['/home/alice/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', memory_gb: 27 }, { program: '/home/alice/bin/cutter', memory_gb: 4 }],
+      who: ['/home/alice/bin/who-types', '~/as it stands', ''],
     }, wrong: [],
   });
 });
@@ -66,6 +68,12 @@ test('a wrong field keeps what held before it, a field that is gone has its defa
   const said = read({ name: 7, cores: 'six', last: 'yes', of_others: 1, colour: 'red' }, before);
   assert.deepEqual(said.settings, { ...DEFAULTS, name: HERON, cores: 6, of_others: 1 });
   assert.deepEqual(said.wrong.map(({ field, why }) => `${field} ${why}`), ['name wrong-value', 'cores wrong-value', 'last wrong-value', 'colour no-such-field']);
+});
+
+test('the program that says who types is a list of words, and its first is a whole path', () => {
+  for (const who of ['/home/alice/bin/who-types', [], ['who-types'], ['bin/who-types'], ['/home/alice/../bob/who'], ['/bin/who', 7], ['/bin/who', 'a\0b'], null, { program: '/bin/who' }]) {
+    assert.deepEqual(read({ cores: 6, who }), { settings: { ...DEFAULTS, cores: 6 }, wrong: [{ field: 'who', why: 'wrong-value' }] }, JSON.stringify(who));
+  }
 });
 
 test('a wrong entry among the programs of the person is reported and keeps the others', () => {

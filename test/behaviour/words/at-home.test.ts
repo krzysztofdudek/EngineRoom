@@ -30,6 +30,13 @@ test('on a computer alone a job is handed in and its output comes back', async (
   const { found, typed } = first(jobs);
   assert.deepEqual([found.project, typed.title], ['brook/tidebook', 'Till']);
 });
+test('the program that computer.json names says whose job it is, and LEASE_WHO goes before it', async () => {
+  const computer = JSON.stringify({ who: ['~/bin/who-types'] });
+  const { jobs, asked } = await typesAtHome(WORDS, await home({}, { computer, tells: 'Tides page\n' }));
+  assert.deepEqual([first(jobs).typed.title, asked], ['Tides page', [[`${HOME}/bin/who-types`]]]);
+  const said = await typesAtHome(WORDS, await home({}, { computer, tells: 'Tides page\n', variables: { LEASE_WHO: 'Till' } }));
+  assert.deepEqual([first(said.jobs).typed.title, said.asked], ['Till', []]);
+});
 test('a key that others can read is mended with the line as it stands there', async () => {
   const NOT_IN = { what: 'queue', number: nameOf('412'), answers: false, why: 'cannot-here', system: 'linux', runs_on: null, trouble: 'key-open-to-others' } as const;
   const typed = async (key_file: string) => {
