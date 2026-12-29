@@ -130,7 +130,7 @@ test('one that lacks the memory is no missing one, however long that lasts: the 
   for (const [its, settings, why] of [[{ last: true }, DEFAULTS, 'others-can'], [{}, setting({ computers: new Map([[called('Kettle'), { takes: 'bound' }]]) }), 'only-landings']] as const) {
     const queue = queueOf({ Kettle: its, Anvil: full }, settings);
     queue.hands('a', big); queue.passes(180);
-    assert.deepEqual(queue.reasons('a'), [{ on: 'Kettle', why }, { on: 'Anvil', why: 'short-memory', free_mb: 16_000 - 12_000 - 1024, needs_mb: 8_000 }]);
+    assert.deepEqual(queue.reasons('a'), [{ on: 'Kettle', why }, { on: 'Anvil', why: 'short-memory', free_mb: 16_000 - 12_000 - 1024, needs_mb: 8_000, kept_mb: null }]);
     assert.deepEqual(waitsFor(queue), { why: 'no-free-memory', on: 'Anvil' }, 'the one that steps back waits for that memory too');
     queue.said.Anvil = {};
     queue.passes(20);

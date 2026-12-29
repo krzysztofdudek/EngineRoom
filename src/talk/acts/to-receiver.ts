@@ -5,7 +5,7 @@ import type { GuardOrder, Order, RentOrder } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
 import { follows } from '../domain/output.ts';
-import type { DoneHere, From, Over, OwnJob, Piece, Refusal, State, Which } from '../domain/told.ts';
+import type { DoneHere, From, KeptFor, Over, OwnJob, Piece, Refusal, State, Which } from '../domain/told.ts';
 import { ANSWERS, FORM, LARGEST, QUESTIONS } from '../forms/here.ts';
 import type { Here, Holder } from '../ports/here.ts';
 import { clean, gathered, hear, patient, pause, say, within, type Heard } from './message.ts';
@@ -30,7 +30,7 @@ export type ToReceiver = {
   /** Says how the guard of this computer stands, after the order when there is one. */
   guard(how: GuardOrder): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
   /** The forms of `telling`, as it wrote them. `since` is a moment of the wall clock. */
-  status(): Promise<{ readonly form: Uint8Array; readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean } | Refusal | 'no answer'>;
+  status(): Promise<{ readonly form: Uint8Array; readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean; readonly kept_for?: readonly KeptFor[] } | Refusal | 'no answer'>;
   report(since: number): Promise<{ readonly form: Uint8Array } | Refusal | 'no answer'>;
 };
 

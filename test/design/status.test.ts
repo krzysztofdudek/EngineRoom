@@ -46,13 +46,20 @@ test('design: part 1, a laptop alone', async () => {
   assert.equal(await typed({ ...form, groups: [], waiting: [] }, []), 'nothing runs, and nothing waits\n');
 });
 
-type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly jobs: number | null; readonly cores: number | null } };
+type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly jobs: number | null; readonly cores: number | null }; readonly kept_mb?: number };
 const row = (on: string, why: string, program: string | null = null): Row => ({ on, why, program });
 const showsOf = async (reasons: readonly Row[], more: object = {}) => {
   const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], reasons }] }), time: '14:10', ...more });
   return screen.out;
 };
 const waitsIn = async (...reasons: Row[]) => /waits for a computer with Linux(.*)/.exec(await showsOf(reasons))?.[1];
+test('design: part 3, memory that is kept for a program of the person', async () => {
+  const shows = (on: string | null, ...kept: string[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], why: 'no-free-memory', on, reasons: kept.map((its) => ({ ...row(its, 'short-memory'), kept_mb: 27_648 })) }] }), time: '14:10', keptFor: [{ program: nameOf('image-model'), memory_mb: 27_648 }] }).then(({ screen }) => screen.out);
+  const one = await shows('Heron', 'Heron');
+  assert.match(one, /^kept for your own work: 27 GB for image-model\nwaiting: /);
+  assert.match(one, /, waits for memory on Heron, which is kept for the person's own work there\n/);
+  assert.match(await shows(null, 'Heron', 'Anvil'), /, waits for free memory \(Heron has too little free memory, because some is kept for the person's own work there, and Anvil has too little/);
+});
 test('the status says it for each job that waits', async () => {
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'system')), '', 'an older queue tells no numbers');
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'short-disk'), row('Kettle', 'no-jobs')), ' (Heron has too little free disk)');

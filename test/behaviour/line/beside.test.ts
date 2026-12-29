@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { days, type Beside } from '../../../sim/worlds/queue-days.ts';
-import { memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
+import { measuredFrom, memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
 import type { Fresh } from '../../../src/shared/domain/texts.ts';
 import type { Facts, Reason } from '../../../src/line/offers.ts';
 
@@ -196,7 +196,7 @@ test('without free memory no job begins, however long it waits, and what others 
   const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 11_000 } });
   queue.hands('big', takes(2, 6_000));
   queue.goes(60);
-  assert.deepEqual(queue.why('big'), { on: 'Anvil', why: 'short-memory', free_mb: 5_000, needs_mb: 6_000 }, 'not even alone there');
+  assert.deepEqual(queue.why('big'), { on: 'Anvil', why: 'short-memory', free_mb: 5_000, needs_mb: 6_000, kept_mb: null }, 'not even alone there');
   queue.hands('small', takes(8, 2_000));
   assert.equal(queue.on('small'), 'Anvil', 'nothing is kept for one that work outside of the jobs keeps waiting');
   queue.ends('small');
@@ -238,6 +238,48 @@ test('a job that has just begun has the memory of its earlier runs set aside, an
   grows.says('Anvil', { cores: 8, memory_mb: 16_000 }, [grows.there('a', { memory_mb: 12_000 })]);
   grows.hands('b', takes(1, 5_000));
   assert.equal(grows.why('b')?.why, 'short-memory');
+});
+
+const ON_HERON = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
+const [GB, FREE] = [1024, 28 * 1024];
+/** Heron has 32 GB, of which 4 are in use, and Anvil is a virtual machine on it. The program of the person has taken `held` of its 27. */
+const beside = (held: number | null, spoken = true) => ({
+  Anvil: { ...ON_HERON, cores: 8, memory_mb: 16 * GB, memory_free_mb: 15 * GB, outside_memory_mb: 0 },
+  Heron: { ...ON_HERON, system: 'macos' as const, cores: 8, memory_mb: 32 * GB, outside_memory_mb: (4 + (held ?? 0)) * GB, memory_free_mb: FREE - (held ?? 0) * GB, ...held !== null && spoken && { kept_memory: { will_mb: (27 - held) * GB, held_mb: held * GB } } },
+});
+test('what a program of the person will still take is set aside at once, for all that share its memory, and what runs goes on', () => {
+  const queue = place(beside(null));
+  queue.hands('runs', takes(1, 2 * GB)); queue.starts('runs');
+  queue.goes(1, beside(0));
+  queue.hands('large', takes(1, 6 * GB)); queue.hands('unknown', takes(1));
+  assert.deepEqual([queue.on('runs'), queue.on('large'), queue.on('unknown')], ['Anvil', null, null], 'of 28 GB 27 are for the program and 2 for the job that runs');
+  assert.deepEqual(queue.why('large'), { on: 'Anvil', why: 'short-memory', free_mb: 0, needs_mb: 6 * GB, kept_mb: 27 * GB });
+  queue.ends('runs');
+  queue.hands('small', takes(1, 900));
+  assert.deepEqual([queue.on('unknown'), queue.on('small')], ['Anvil', 'Anvil'], 'a job that fits beside it begins');
+  for (const held of [10, 27]) { queue.goes(1, beside(held)); assert.equal(queue.why('large')?.why === 'short-memory' && (queue.why('large') as { kept_mb: unknown }).kept_mb, 27 * GB, `it holds ${held} GB, and nothing counts twice`); }
+  queue.goes(20, beside(null));
+  assert.equal(queue.on('large'), 'Anvil');
+});
+test('a receiver that says nothing of such a program has nothing set aside, and one that lacks the memory anyway does not blame it', () => {
+  const older = place(beside(0, false));
+  older.hands('large', takes(1, 6 * GB));
+  assert.equal(older.on('large'), 'Anvil');
+  const queue = place(beside(2));
+  queue.hands('huge', takes(1, 15.5 * GB));
+  assert.deepEqual(queue.why('huge'), { on: 'Anvil', why: 'short-memory', free_mb: 1 * GB, needs_mb: 15.5 * GB, kept_mb: null });
+});
+test('a job that stays at home says all that it needs, also while a program of the person takes the memory', () => {
+  for (const held of [0, 12, 27]) {
+    const queue = place(beside(held));
+    const view = viewOf(queue.state, { now: 0, awake: queue.state.awake, key: '' as Fresh }, EXACT);
+    const heron = view.line.computers.find(({ name }) => name === 'Heron');
+    assert.ok(heron);
+    assert.equal(memoryLeft(view, heron, true), GB, `${held}`);
+    const known = { ...queue.state, known: [{ project: called('brook/tidebook'), command: 'npm test' as never, arm: false, at: 0, seconds: [60], red_seconds: [], cores: [1], given: [1], memory_mb: [10 * GB] }] };
+    const asks = { project: 'brook/tidebook', command: 'npm test', needs: { arm: false }, short: false, limits: {} } as never;
+    assert.equal(measuredFrom({ ...view, line: known }, asks, heron)?.memory_mb, 10 * GB, `${held}`);
+  }
 });
 
 const HOURS = 2;

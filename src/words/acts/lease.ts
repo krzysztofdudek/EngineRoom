@@ -93,7 +93,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       if (came === 'no answer' || 'refused' in came) return notDone(shown, came, null, clock, null);
       const form = JSON.parse(new TextDecoder().decode(came.form)) as Status;
       if (what.json) await shown.form(new TextEncoder().encode(withOwn(form, came.own)));
-      else await shown.answer({ say: 'status', form, own: came.own, lone: mine.lone, now: clock.now(), trouble: came.trouble, faults, waits: came.waits_to_change, here: mine.name, key: mine.key });
+      else await shown.answer({ say: 'status', form, own: came.own, lone: mine.lone, now: clock.now(), trouble: came.trouble, faults, waits: came.waits_to_change, keptFor: came.kept_for ?? [], here: mine.name, key: mine.key });
       return DONE;
     }
     case 'check': {

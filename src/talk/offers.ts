@@ -26,10 +26,10 @@ export type { AllPrinted, CodeDown, CodeUp, FileDown, FileUp, GuardOrder, Kept, 
 export { askedOfQueue, asksOf, forQueue, staysHome, type Code, type Found, type HandIn, type HandUp, type JobPart, type MayGo, type Picture, type Typed, type Was, type Word, type Work } from './domain/handed.ts';
 export type { Ended, HowFar, Look, Start, ToComputer } from './domain/said.ts';
 export { isDone } from './domain/told.ts';
-export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, Over, OwnJob, Piece, Reason, Refusal, Source, State, Which } from './domain/told.ts';
+export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, KeptFor, Over, OwnJob, Piece, Reason, Refusal, Source, State, Which } from './domain/told.ts';
 // What this computer is.
 export type { Key, Keys, NoKey, Trouble } from './domain/key.ts';
 export type { KeyFiles } from './ports/keys.ts';
 export type { SettingsFile } from './ports/settings.ts';
-export { DEFAULTS as COMPUTER_DEFAULTS, knownFrom, readComputer, withoutQueue, type Computer, type Fault, type Server, type Settings as ComputerSettings, type Wrong } from './domain/computer.ts';
+export { DEFAULTS as COMPUTER_DEFAULTS, knownFrom, readComputer, withoutQueue, type Computer, type Fault, type OwnProgram, type Server, type Settings as ComputerSettings, type Wrong } from './domain/computer.ts';
 export { SIZE_MOST } from './domain/asked.ts';

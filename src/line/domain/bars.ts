@@ -5,7 +5,7 @@ import { BARS, type Bar, type HeldTo, type Job, type Program, type Reason, type 
 import type { Line } from './line.ts';
 import { isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, expectedSeconds, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, mayRunOn, memoryFor, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, expectedSeconds, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -156,14 +156,17 @@ function wouldTake(view: View, job: Job, computer: Computer): boolean {
  * short, none starts beside another one. A computer that is always a little short still runs them one after the other.
  */
 function lacksMemory(view: View, job: Job, computer: Computer): Reason | null {
-  const needs = memoryFor(view.line, job.asks) ?? 0;
+  const kept = memoryKept(view, computer);
+  // Beside a program of the person that leaves nothing there is no room for a job of which nobody knows the memory either.
+  const needs = memoryFor(view.line, job.asks) || (kept > 0 ? 1 : 0);
   const isEmptyThere = isEmpty(view, computer);
   const isShort = lately(view, computer).some(({ memory_short, memory_spent }) => memory_spent || (memory_short && !isEmptyThere));
   if (needs === 0 && !isShort) return null;
   const left = memoryLeft(view, computer);
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : memoryKnown(view.line, job.asks) };
+  const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : memoryKnown(view.line, job.asks), kept_mb: isForPerson ? Math.round(kept) : null };
 }
 /** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
 export const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>

@@ -166,24 +166,45 @@ export const memoryFor = (line: Line, asks: Handed): number | null => memoryKnow
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
 /** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
 const memoryOf = (view: View, held: Held) => Math.max(memoryFor(view.line, held.job.asks) ?? 0, usesMemory(view, held));
+/** What programs of the person on these will still take, or hold. */
+const keptOn = (view: View, all: readonly Computer[], what: 'will_mb' | 'held_mb') => heardOf(view, all).reduce((sum, { facts }) => sum + (facts.kept_memory?.[what] ?? 0), 0);
+/** Both together, there and in its group. 0: none runs. */
+export const memoryKept = (view: View, computer: Computer): number => { const all = besides(view.line, computer); return keptOn(view, all, 'will_mb') + keptOn(view, all, 'held_mb'); };
 /** What was free a moment ago, without what those that run there will still fill. `whole`: when they are over. */
 function memoryFree(view: View, computer: Computer, whole: boolean): number | null {
   const all = besides(view.line, computer);
   // The largest of a group has the memory of all of them.
   const largest = all.reduce((most, one) => (one.facts.memory_mb ?? 0) > (most.facts.memory_mb ?? 0) ? one : most, computer);
   const free = [[computer, [computer]] as const, [largest, all] as const].flatMap(([one, those]) => one.facts.memory_free_mb === null || isSilent(view, one) ? []
-    : [one.facts.memory_free_mb - those.flatMap(({ name }) => heldOn(view, name)).reduce((sum, held) => sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held), 0)]);
+    : [one.facts.memory_free_mb - those.flatMap(({ name }) => heldOn(view, name)).reduce((sum, held) => sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held), 0) - keptOn(view, those, 'will_mb')]);
   return free.length > 0 ? Math.min(...free) : null;
 }
 function memoryBeside(view: View, all: readonly Computer[], whole: boolean): number | null {
   const total = mostOf(all.flatMap(({ facts }) => facts.memory_mb ?? []));
   const held = whole ? 0 : all.flatMap(({ name }) => heldOn(view, name)).reduce((sum, one) => sum + memoryOf(view, one), 0);
-  return total === null ? null : total - held - taken(view, all, 'memory_mb', 1, ({ name }) => on(view.settings, name).leaveMemoryGb * 1024);
+  return total === null ? null : total - held - taken(view, all, 'memory_mb', 1, ({ name }) => on(view.settings, name).leaveMemoryGb * 1024) - keptOn(view, all, 'will_mb');
 }
 /** Memory that is left for one more job there and in its group, or nothing when nobody has said how much there is. `whole`: as if no job ran. */
 export function memoryLeft(view: View, computer: Computer, whole = false): number | null {
   const both = [memoryBeside(view, [computer], whole), memoryBeside(view, besides(view.line, computer), whole), memoryFree(view, computer, whole)].filter((one) => one !== null);
   return both.length > 0 ? Math.min(...both) : null;
+}
+/** The same line and computer as if no program ran there and in its group for which the person has memory kept. */
+export function withoutPrograms(view: View, computer: Computer): readonly [View, Computer] {
+  const all = besides(view.line, computer);
+  const held = (one: Computer) => one.facts.kept_memory?.held_mb ?? 0;
+  const most = mostOf(all.flatMap(({ facts }) => facts.memory_mb ?? []));
+  const without = (one: Computer): Computer => {
+    if (!all.includes(one)) return one;
+    const { memory_mb, memory_free_mb: free } = one.facts;
+    // The largest of a group has the memory of all of them.
+    const comes = memory_mb === most ? all.reduce((sum, its) => sum + held(its), 0) : held(one);
+    return {
+      ...one, facts: { ...one.facts, kept_memory: null, memory_free_mb: free === null ? null : free + comes },
+      outside: { ...one.outside, memory_mb: one.outside.memory_mb === null ? null : Math.max(0, one.outside.memory_mb - held(one)) },
+    };
+  };
+  return [{ ...view, line: { ...view.line, computers: view.line.computers.map(without) } }, without(computer)];
 }
 /** The same as `coresSpared`, of the memory. */
 export function memorySpared(view: View, asks: Handed, computer: Computer): number {
@@ -268,7 +289,9 @@ const [STEP_MB, STEP_SECONDS] = [256, 30];
  * out on the computer where it was typed, with what is free there now. More memory than it ever has for jobs would keep the job waiting
  * for good, and nobody would measure it again. This line knows no run that the queue gave out, so what is free now would say too little.
  */
-export function measuredFrom(view: View, asks: Handed, computer: Computer): Measured | null {
+export function measuredFrom(now: View, asks: Handed, its: Computer): Measured | null {
+  // A program of the person goes again, so what it takes is no reason to say less.
+  const [view, computer] = withoutPrograms(now, its);
   const { line } = view;
   const known = knownOf(line, asks);
   if (!known) return null;

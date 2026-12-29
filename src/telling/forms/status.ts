@@ -25,8 +25,8 @@ export type RunForm = Common & {
 type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; readonly starts_about: Instant | null;
-  /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. Older queues do not say it. */
-  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo }[];
+  /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. Older queues do not say it. */
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; readonly kept_mb?: number }[];
 };
 type GroupForm = {
   readonly name: Name | null; readonly cores: number; readonly given: number;
@@ -85,7 +85,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores, tuned }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } } })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...keptMb !== null && { kept_mb: keptMb } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,

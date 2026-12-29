@@ -294,15 +294,15 @@ test('a command that uses up what it got gets more the next time, and what it do
 test('nothing starts without the memory that it needs, also where nothing runs, and then one after the other for a while', () => {
   const queue = queueOf({ Anvil: { memory_free_mb: 1000 } });
   queue.hands('a', measured(1, 4000)); 
-  assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: 4000 }]);
+  assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: 4000, kept_mb: null }]);
   queue.hands('b', measured(1, 900));
   assert.equal(queue.on('b'), 'Anvil');
   const guessed = queueOf({ Anvil: { memory_free_mb: 1000 } });
   guessed.hands('a', needs({ memory: true }));
-  assert.deepEqual(reasons(guessed), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: null }], 'nobody has measured it');
+  assert.deepEqual(reasons(guessed), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: null, kept_mb: null }], 'nobody has measured it');
   const spent = queueOf({ Anvil: { memory_short: true, memory_spent: true } }, setting({}, { calmMinutes: 10 }));
   spent.hands('a'); spent.hands('b');
-  assert.deepEqual([reasons(spent), whys(spent, 'b')], [[{ on: 'Anvil', why: 'short-memory', free_mb: 24_576, needs_mb: null }], { Anvil: 'short-memory' }], 'the computer itself says it, and not what the job needs');
+  assert.deepEqual([reasons(spent), whys(spent, 'b')], [[{ on: 'Anvil', why: 'short-memory', free_mb: 24_576, needs_mb: null, kept_mb: null }], { Anvil: 'short-memory' }], 'the computer itself says it, and not what the job needs');
   spent.says('Anvil'); assert.deepEqual([spent.on('a'), whys(spent, 'b')], ['Anvil', { Anvil: 'one-at-a-time' }], 'it stays calm for a while');
   spent.pass(601); spent.says('Anvil'); assert.equal(spent.on('b'), 'Anvil');
 });

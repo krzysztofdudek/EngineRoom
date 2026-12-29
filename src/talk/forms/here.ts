@@ -3,7 +3,7 @@ import { isName, type Name } from '../../shared/domain/texts.ts';
 import { readGuardOrder, readOrder, readRentOrder, type GuardOrder, type Order, type RentOrder } from '../domain/asked.ts';
 import { readHandIn, type HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
-import { readFrom, readOver, readOwn, readPiece, readRefusal, readState, readTrouble, readWhich, readWhom, type From, type OwnJob, type Which } from '../domain/told.ts';
+import { readFrom, readKeptFor, readOver, readOwn, readPiece, readRefusal, readState, readTrouble, readWhich, readWhom, type From, type KeptFor, type OwnJob, type Which } from '../domain/told.ts';
 
 /** The number of the talk between a command and its receiver. */
 export const FORM = 1;
@@ -33,7 +33,7 @@ export const ANSWERS = {
   over: readOver,
   /** An order alone says `whom` and `later`. */
   done: record<{ readonly whom: readonly (Name | null)[] | null; readonly later: boolean | null }>({ whom: readWhom, later: orUnsaid(yesOrNo) }),
-  status: record<{ readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean }>({ own: readOwn, trouble: orNull(readTrouble), waits_to_change: (some) => some === undefined ? false : yesOrNo(some) }),
+  status: record<{ readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean; readonly kept_for?: readonly KeptFor[] }>({ own: readOwn, kept_for: readKeptFor, trouble: orNull(readTrouble), waits_to_change: (some) => some === undefined ? false : yesOrNo(some) }),
   form: record<{ readonly form: number }>({ form: count }),
   refused: readRefusal,
 } as const;

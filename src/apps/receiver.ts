@@ -2,7 +2,7 @@
 // that this computer has taken, and brings home what became of them.
 import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code/offers.ts';
 import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
-import { guard, namableAs, readKept, type Heavy } from '../guard/offers.ts';
+import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
 import { handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
 import { newBell } from '../shared/domain/bell.ts';
@@ -37,8 +37,10 @@ export type Around = {
   readonly machine: Machine;
   /** The Docker of this account, as far as this program has to know it. */
   readonly docker: Pick<Docker, 'answers' | 'starts'>;
-  /** The programs of this account, for the guard. */
+  /** The programs of this account, for the guard and for the memory that is kept. */
   readonly heavy: Heavy;
+  /** The programs of the person for which memory is kept. */
+  owns?(): readonly OwnProgram[];
   /** Whether the settings of the project in this folder name a command. */
   isNamed(folder: WholePath, words: readonly string[]): Promise<boolean>;
   /** What a person or the system says of this computer now. */
@@ -185,6 +187,7 @@ export async function receiverAt({ name: called, system, arm, home, temporary }:
       return false;
     },
     own() { const { cores, group, last, of_others } = now.settings; return { system, arm, cores, group, last, of_others, areas: areas && areas.all }; },
+    owns: () => now.settings.own_programs.map(({ program, memory_gb }) => ({ program, memory: memory_gb * 1_073_741_824 })),
     only_here: () => areas?.only_here ?? [], mayTell: async () => (await code.areas()).tells,
   });
 }
@@ -823,10 +826,25 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (!ready.is || at - ready.at >= LOOKS_AGAIN) { const how = await starts.ready(); if (how !== 'could not ask') ready = { is: how === 'yes', at }; }
     return ready.is;
   }
+  let listed: { readonly at: number; readonly seen: readonly Seen[] } | null = null;
+  /** The guard always looks anew, because it ends what it sees. */
+  const heavy: Heavy = { ...around.heavy, async look() { const [at, seen] = [clock.awake(), await around.heavy.look()]; if (seen !== 'could not ask') listed = { at, seen }; return seen; } };
+  const takenBy = ownPrograms(heavy);
+  let kept: readonly Takes[] = [];
+  /** Without a program that is named nobody asks for the list. When the system does not answer, what it said last still holds. */
+  async function keptNow(): Promise<Facts['kept_memory']> {
+    const owns = around.owns?.() ?? [];
+    const seen = !owns.length ? [] : listed && clock.awake() - listed.at < SECOND ? listed.seen : await heavy.look();
+    const now = seen === 'could not ask' ? seen : await takenBy(seen, owns);
+    if (now !== 'could not ask') kept = now;
+    return kept.length ? { will_mb: mb(kept.reduce((sum, { will }) => sum + will, 0)), held_mb: mb(kept.reduce((sum, { held }) => sum + held, 0)) } : null;
+  }
   /** When the system does not answer, what it said last still holds. */
   async function factsNow(): Promise<Facts> {
+    // Asked first: what a program takes between the two looks then counts twice, and not never.
+    const kept_memory = await keptNow();
     const [now, tools] = [await around.machine.now(), await toolsNow()];
-    const own = { ...around.own(), tools, ...!tools && { cores: 0 } };
+    const own = { ...around.own(), tools, kept_memory, ...!tools && { cores: 0 } };
     if (now === 'could not ask') return { ...facts, ...own, programs: programsNow(), docker: docker.works };
     const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
     facts = {
@@ -1004,7 +1022,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const moment = (): Moment => ({ now: clock.now(), awake: line.state.awake, key: '' });
   /** Whoever sits here sees and steers all that this line knows. */
   const SEES: Sees = { self: name, areas: 'all', steers: true };
-  const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false };
+  const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false, kept_for: kept.map(({ program, will, held }) => ({ program: program.slice(program.lastIndexOf('/') + 1) as Name, memory_mb: mb(will + held) })) };
   const formOf = (some: object) => ({ form: new TextEncoder().encode(JSON.stringify(some)) });
   /** Without a queue the record is kept here. */
   const written = new Set<Mark>();
@@ -1106,7 +1124,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   // Whoever comes in first is told already whether it is there, and a Docker that hangs keeps nobody waiting.
   await Promise.race([looksForDocker(), rest(SECOND)]);
   const guarding = guard({
-    heavy: around.heavy, clock, kept: readKept(JSON.parse(line.beside.get('guard') ?? 'null')), keeps: (its) => keeps({ guard: its }), isNamed: around.isNamed,
+    heavy, clock, kept: readKept(JSON.parse(line.beside.get('guard') ?? 'null')), keeps: (its) => keeps({ guard: its }), isNamed: around.isNamed,
     system: queue && around.own().system, says: (noted) => say({ say: 'guard-ended', noted }), fault: (error) => around.faults?.(error),
   });
   const door = await openHere(around.here, clock, {

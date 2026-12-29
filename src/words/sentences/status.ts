@@ -34,7 +34,7 @@ function lacksCores({ reasons, why: whole }: Waits): string | null {
 function waitsFor(one: Waits): string {
   const { why, on, system, gpu } = one;
   // It has a computer with that system already, and only memory is missing there.
-  if (why === 'no-free-memory') return `, waits for free memory${on === null ? '' : ` on ${on}`}`;
+  if (why === 'no-free-memory') return on !== null && one.reasons.some((its) => its.on === on && its.kept_mb) ? `, waits for memory on ${on}, which is kept for the person's own work there` : `, waits for free memory${on === null ? '' : ` on ${on}`}`;
   const cores = lacksCores(one);
   if (cores !== null) return cores;
   if (system !== 'any') return `, waits for a computer with ${called(system)}`;
@@ -49,8 +49,8 @@ function waitsFor(one: Waits): string {
   }
 }
 /** Computer by computer, so that a person sees what they could do about it. */
-function inTheWay({ reasons, why }: Waits): string {
-  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory');
+function inTheWay({ reasons, why, on }: Waits): string {
+  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && one.kept_mb));
   return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one)}`))})` : '';
 }
 const LIMITED: Readonly<Record<NonNullable<Group['limits']>[number], string>> = {
@@ -135,8 +135,8 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
   return rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`);
 }
 /** How the computers stand, as a person reads it. */
-export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, here, key }: Of<'status'>): string {
-  const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : []];
+export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {
+  const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : [], ...keptFor.length ? [`kept for your own work: ${joined(keptFor.map(({ program, memory_mb }) => `${Math.max(1, Math.round(memory_mb / 1024))} GB for ${program}`))}`] : []];
   const own: OwnJobs = new Map(typedHere.flatMap((one) => one.number === null ? [] : [[one.number, one]]));
   if (alone) return [...wrong, lone(form, own, now).join('\n') || 'nothing runs, and nothing waits'].join('\n');
   const { waiting, waiting_hidden, groups } = form;

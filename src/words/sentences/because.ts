@@ -5,6 +5,7 @@ import type { Reason } from '../../talk/offers.ts';
 import { called, gigabytes, joined, many, sinceTime } from './pieces.ts';
 
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
+const FOR_PERSON = "kept for the person's own work there";
 export const ONLY_OWN = 'takes only its own jobs';
 const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
   chip: 'has another processor', memory: 'has too little memory', docker: 'has no Docker that works', gpu: 'has no graphics card for jobs',
@@ -23,7 +24,7 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
 const GB = 1024;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null };
 const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Bare): boolean => why === 'cores' && !tuned;
@@ -36,8 +37,9 @@ function because(reason: Reason, now: number): string {
       return `has ${needs === 1 ? 'no free core' : `${free || 'none'} of the ${needs} free cores that this job needs`}, because work outside the queue uses ${uses} of its ${of}${more}`;
     }
     case 'short-memory': {
-      const { free_mb: free, needs_mb: needs } = reason;
-      return free === null || needs === null || free >= needs ? SHORT_MEMORY : `has ${free < GB ? 'less than 1' : Math.floor(free / GB)} GB of free memory and this job needs ${Math.ceil(needs / GB)}`;
+      const { free_mb: free, needs_mb: needs, kept_mb: kept } = reason;
+      const why = kept === null ? '' : `, because ${kept < GB ? 'some of it is' : gigabytes(kept)} ${FOR_PERSON}`;
+      return free === null || needs === null || free >= needs ? `${SHORT_MEMORY}${why}` : `has ${free < GB ? 'less than 1' : Math.floor(free / GB)} GB of free memory and this job needs ${Math.ceil(needs / GB)}${why}`;
     }
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
     case 'system': return `has ${called(reason.has)}`;
@@ -51,11 +53,11 @@ function because(reason: Reason, now: number): string {
   }
 }
 /** The same without the numbers. */
-export function barely({ why, program, tuned }: Bare & { readonly program: string | null }): string {
+export function barely({ why, program, tuned, kept_mb }: Bare & { readonly program: string | null }): string {
   switch (why) {
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
-    case 'short-memory': return SHORT_MEMORY;
+    case 'short-memory': return kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
     case 'system': return 'has another system';
     case 'out': return 'is out of the queue';
     case 'silent': return 'is silent';

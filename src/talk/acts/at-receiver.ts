@@ -4,7 +4,7 @@ import type { Clock } from '../../shared/ports/clock.ts';
 import type { GuardOrder, Order, RentOrder } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
-import { isDone, type DoneHere, type From, type Over, type OwnJob, type Refusal, type State, type Which } from '../domain/told.ts';
+import { isDone, type DoneHere, type From, type KeptFor, type Over, type OwnJob, type Refusal, type State, type Which } from '../domain/told.ts';
 import { spoken } from '../domain/spoken.ts';
 import { ANSWERS, FORM, LARGEST, QUESTIONS, readHead } from '../forms/here.ts';
 import type { Here } from '../ports/here.ts';
@@ -30,8 +30,8 @@ export type AtReceiver = {
   guard(how: GuardOrder): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** What the guard has just ended of this session and could not say there, in the form of `guard`. Only the first who asks hears it. */
   guardEnded(session: Name): Promise<{ readonly form: Uint8Array } | Refusal>;
-  /** `own` are the jobs typed here that have a number and no end yet. `trouble`: why the queue does not let this computer in, when that is known. `waits_to_change`: a person has changed what makes it another computer, and that counts once nothing waits or runs here. */
-  status(): Promise<{ readonly form: Uint8Array; readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean } | Refusal>;
+  /** `own` are the jobs typed here that have a number and no end yet. `trouble`: why the queue does not let this computer in, when that is known. `waits_to_change`: a person has changed what makes it another computer, and that counts once nothing waits or runs here. `kept_for`: programs of the person that run here, and the memory that is kept for them. */
+  status(): Promise<{ readonly form: Uint8Array; readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean; readonly kept_for?: readonly KeptFor[] } | Refusal>;
   report(since: number): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** The receiver of the service waits for the line. `done`: this one goes as soon as nothing waits or runs, unless `left` comes before that. */
   makeWay(left: Promise<void>): Promise<'done' | Refusal>;

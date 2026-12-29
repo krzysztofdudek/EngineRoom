@@ -29,6 +29,8 @@ export type Facts = {
   readonly memory_short: boolean;
   /** And that it ends programs to get some back. */
   readonly memory_spent: boolean;
+  /** What programs of the person that run there will still take, and what they hold already. `null`: there are none, or an earlier version does not say. */
+  readonly kept_memory: { readonly will_mb: number; readonly held_mb: number } | null;
   readonly disk_free_mb: number | null;
   readonly battery: boolean; readonly hot: boolean;
   /** For people. What the line takes off is below. */
@@ -49,7 +51,7 @@ export type Facts = {
 };
 export const NOTHING_KNOWN: Facts = {
   system: 'linux', arm: false, gpu: false, gpu_unsure: null, cores: null, processors: 1, group: null, last: false, of_others: null, areas: null,
-  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, disk_free_mb: null, battery: false, hot: false, load_percent: null,
+  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null,
   outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null,
   understands: true, asleep: false,
 };

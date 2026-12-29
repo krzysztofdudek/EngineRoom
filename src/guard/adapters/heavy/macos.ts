@@ -17,6 +17,11 @@ export function heavyOnMac({ ring }: Pick<Clock, 'ring'>): Heavy {
       const said = JSON.parse(await ask(JSON.stringify({ what: 'look', sessions: SESSIONS })) ?? 'null') as readonly Seen[] | null;
       return said?.map((one) => ({ ...one, words: one.words.map(texts), folder: texts(one.folder) })) ?? 'could not ask';
     },
+    async files(those) {
+      const said = JSON.parse(await ask(JSON.stringify({ what: 'files', numbers: those.map(({ number }) => number) })) ?? 'null') as readonly (string | null)[] | null;
+      return said?.map((one) => one && texts(one)) ?? 'could not ask';
+    },
+    async holds(those) { return JSON.parse(await ask(JSON.stringify({ what: 'holds', numbers: those.map(({ number }) => number) })) ?? 'null') as readonly (number | null)[] | null ?? 'could not ask'; },
     async end({ number, start, words }, how) { await ask(JSON.stringify({ what: 'end', number, start, how, words: words.map((one) => Buffer.from(one).toString('latin1')) })); },
     // A Mac lets nobody write into the output of another program.
     says: async () => false,

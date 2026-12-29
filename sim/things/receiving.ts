@@ -95,7 +95,7 @@ const RESTART = 2_000;
 /** What the runs of all computers of one queue have done, because a command hears of a run that may be on another one. */
 const ofAll = new WeakMap<Place['net'], Map<Mark, Really>>();
 /** What only looks at something, in whichever port it stands. */
-const LOOKS = new Set(['all', 'answers', 'free', 'get', 'isEmpty', 'length', 'list', 'now', 'piece', 'uses']);
+const LOOKS = new Set(['all', 'answers', 'files', 'free', 'get', 'holds', 'isEmpty', 'length', 'list', 'now', 'piece', 'uses']);
 /** A program does each of these as one step of its life, and hears nothing of it when it is gone. */
 function livedBy<T extends object>(life: Life, port: T): T {
   return Object.fromEntries(Object.entries(port).map(([name, does]) => [name, typeof does === 'function' ? (...given: unknown[]) => life.step(() => does(...given), LOOKS.has(name)) : does])) as T;

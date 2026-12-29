@@ -9,6 +9,7 @@ export const SETTINGS = '~/.oma/engine-room/config/computer.json';
 const HAS_TO_BE: Readonly<Record<string, string>> = {
   name: 'a name', server: 'like { "address": "kettle.example.com:4600", "key_file": "~/.oma/engine-room/config/key" }', cores: 'a whole number', group: 'like { "name": "Desk", "cores": 8, "alone": "Heron" }',
   last: 'true or false', of_others: 'a whole number', secret_files: 'a list of files, each with its whole path',
+  own_programs: 'a list of programs, each like { "program": "image-model", "memory_gb": 27 }',
 };
 const STATE = {
   'newer-state': 'a newer Engine Room has written its file, and this one cannot read it', 'unread-state': 'its file cannot be read',
@@ -31,7 +32,7 @@ function wrong({ field, why }: { readonly field: string | null; readonly why: Fa
   }
 }
 /** What stands there and does not count, while the rest does. */
-export const faultIn = (fault: Fault): string => `${wrong(fault)}${fault.why === 'no-such-field' ? '' : '. What it says now does not count'}`;
+export const faultIn = (fault: Fault): string => `${wrong(fault)}${fault.why === 'no-such-field' ? '' : fault.field === 'own_programs' ? '. An entry that is not like that does not count' : '. What it says now does not count'}`;
 /** Only the start of another receiver brings it, and none starts while a job is here. */
 export const WAITS_TO_CHANGE = `${SETTINGS} has changed. Its new "name", "server" or "secret_files" counts as soon as no job waits or runs here`;
 export const wrongSetting = ({ fault }: Of<'wrong-setting'>): string => `lease: ${faultIn(fault)}`;

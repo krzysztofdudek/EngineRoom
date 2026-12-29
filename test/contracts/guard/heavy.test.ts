@@ -33,6 +33,15 @@ function contract(side: string, starts: (job: boolean) => Promise<There>, skip: 
     t.after(it.close);
     assert.equal((await find(it)).job, true);
   });
+  test(`${side} guard/heavy: says which file a program runs, and what it holds, and nothing of one that is gone`, { skip }, async (t) => {
+    const it = await starts(false);
+    t.after(it.close);
+    const one = await find(it);
+    const gone = { number: 2 ** 22 + 1, start: 1 };
+    assert.deepEqual(await it.heavy.files([one, gone]), [realpathSync(process.execPath), null]);
+    const holds = await it.heavy.holds([gone, one]);
+    assert.ok(typeof holds === 'object' && holds[0] === null && (holds[1] ?? 0) > 4e6 && (holds[1] ?? 0) < 1e9, JSON.stringify(holds));
+  });
   test(`${side} guard/heavy: ends the one that was meant, and not another one with its number`, { skip }, async (t) => {
     const it = await starts(false);
     t.after(it.close);
@@ -49,8 +58,8 @@ function contract(side: string, starts: (job: boolean) => Promise<There>, skip: 
 }
 
 contract('simulated', async (job) => {
-  const words = ['node', 'works.js'];
-  const { heavy, said } = inventedHeavy([{ number: 7, start: 1, parent: process.pid, words, folder: FOLDER, own: 150, gone: 150, job, sessions: ['s1'] }]);
+  const words = [realpathSync(process.execPath), 'works.js'];
+  const { heavy, said } = inventedHeavy([{ number: 7, start: 1, parent: process.pid, words, folder: FOLDER, own: 150, gone: 150, job, sessions: ['s1'] }], undefined, true, new Map([[7, 40e6]]));
   return { heavy, number: 7, words, over: Promise.resolve(), heard: () => said.join(''), close() {} };
 });
 contract('real', async (job) => {

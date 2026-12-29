@@ -8,6 +8,8 @@ import type { Heavy } from '../../ports/heavy.ts';
 const TICK = 10;
 /** A program that has ended, and whose parent has not asked how. */
 const HAS_ENDED = /^[ZX]$/;
+/** The kernel writes it behind the path of a file that an update has replaced meanwhile. */
+const REPLACED = / \(deleted\)$/;
 
 /** It can end at any moment, and some a program shows to nobody. */
 function told<T>(ask: () => T): T | 'gone' | 'could not ask' {
@@ -49,6 +51,16 @@ export function heavyOnLinux(): Heavy {
       const now = all.map(Number).filter((number) => Number.isInteger(number) && told(() => statSync(`/proc/${number}`).uid) === account).map((number) => seen(number, before.get(number))).filter((one) => one !== null);
       before = new Map(now.map((one) => [one.number, one]));
       return now;
+    },
+    async files(those) {
+      return those.map(({ number }) => { const file = told(() => readlinkSync(`/proc/${number}/exe`)); return file === 'gone' || file === 'could not ask' ? null : file.replace(REPLACED, ''); });
+    },
+    async holds(those) {
+      return those.map(({ number }) => {
+        const status = read(number, 'status');
+        const kilobytes = (name: string) => Number(new RegExp(`^${name}:\\s+(\\d+)`, 'm').exec(status)?.[1] ?? 0);
+        return status === 'gone' || status === 'could not ask' ? null : (kilobytes('RssAnon') + kilobytes('RssShmem')) * 1024;
+      });
     },
     async end(one, how) {
       const now = seen(one.number);

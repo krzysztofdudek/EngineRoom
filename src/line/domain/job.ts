@@ -194,8 +194,8 @@ export type Reason = { readonly on: Name } & (
   | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. Nobody says what it is. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
-  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. */
-  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null }
+  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
+  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null }
   /** `head`: the silent one of its group, for which the others wait. `null`: the queue itself is silent, or nobody has said it. */
   | { readonly why: 'group-waits'; readonly head: Name | null }
   /** Its disk is getting full, and with so little free it takes no job from others. */

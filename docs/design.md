@@ -365,6 +365,20 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
 ```
 
+**A program of your own that takes much memory in a minute** can be named, with what it will take, in `~/.oma/engine-room/config/computer.json` of the computer on which you start it:
+
+```
+"own_programs": [{ "program": "image-model", "memory_gb": 27 }]
+```
+
+`program` is the name of the file that runs, or its whole path (`~/` counts as one). The system says which file that is, so a link does not count under a whole path, and neither does anything among the words of the command. A script is run by another program, such as `python3`, so its own name never counts. While one runs under your account outside of a job, the queue keeps for it what it does not hold yet: the memory named here less what it and its children hold. Computers that share a processor share the memory too, so it is kept on all of them. From the next look, a few seconds later, no job starts there that does not fit beside it. When it leaves nothing, no job starts at all, also none whose memory nobody knows. Jobs that run go on. The job that waits says why:
+
+```
+lease: job 616 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, because 27 GB are kept for the person's own work there, and Anvil has Linux
+```
+
+`lease status` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`.
+
 A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. After a shortage of a minute or more they wait two minutes longer. A job on an empty computer begins all the same, unless the system has no memory left at all.
 
 **Who cannot wait** types `--now`, as an agent of Alice's brother Till does. His work runs only on his own laptop, which is busy:
@@ -786,6 +800,7 @@ When the queue does not answer, such an order holds at once on the computer wher
 |---|---|
 | `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
 | `"of_others": 2` | At most so many jobs that were typed elsewhere run here at once. 0 means none. |
+| `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). An entry that is wrong does not count, and `lease status` says so; the others do. |
 
 `lease share --cores 2 --last` writes the first one for Kettle.
 
@@ -1330,7 +1345,7 @@ These are all codes of this form:
 | `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
-**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. The codes of `why` there come in three groups.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. The codes of `why` there come in three groups.
 
 For this job it stays so:
 

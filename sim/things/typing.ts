@@ -1,7 +1,7 @@
 import type { Code, Found, Picture, Refused } from '../../src/code/offers.ts';
 import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type Mark } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
-import type { DoneHere, Fault, HandIn, Hears, Order, Over, OwnJob, Refusal, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
+import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
 import { heldLines, lease, say, showing, type Checked, type Mine, type Own } from '../../src/words/offers.ts';
 import { settled } from '../pace.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
@@ -45,7 +45,7 @@ export type Evening = {
   /** `never`: somebody hears the order, and says nothing. */
   readonly order?: DoneHere | Refusal | Unsure | 'no answer' | 'never'; readonly form?: string | Refusal | 'no answer' | 'never'; readonly codeTakes?: number;
   /** Why the queue does not let this computer in, for whoever asks how it stands. */
-  readonly trouble?: Trouble | null; readonly waits?: boolean;
+  readonly trouble?: Trouble | null; readonly waits?: boolean; /** The programs of the person that run here. */ readonly keptFor?: readonly KeptFor[];
   /** Another project is looked through first, and it takes a while. */
   readonly looksLater?: boolean;
   /** What `lease check` finds. */
@@ -130,7 +130,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
     async picture(_found, waits) { if (evening.looksLater) waits?.(); return picture; }, areas: async () => ({ all: [], only_here: [], tells: false }),
     bundle: async () => ({ refused: 'gone' }), packages: async () => ({ refused: 'gone' }), drop: async ({ mark }) => { dropped.push(mark); }, tidy: async () => {},
   };
-  const formed = async () => form === 'never' ? new Promise<never>(() => {}) : typeof form === 'string' && form !== 'no answer' ? { form: new TextEncoder().encode(form), own: typedHere, trouble, waits_to_change: evening.waits ?? false } : form as Refusal | 'no answer';
+  const formed = async () => form === 'never' ? new Promise<never>(() => {}) : typeof form === 'string' && form !== 'no answer' ? { form: new TextEncoder().encode(form), own: typedHere, trouble, waits_to_change: evening.waits ?? false, kept_for: evening.keptFor ?? [] } : form as Refusal | 'no answer';
   const receiver: ToReceiver = evening.receiver?.(world, clock) ?? {
     handIn(job, hears) { handed.push(job); return plays(hears); },
     async follow(which, _from, hears) { asked.push(which); const came = await plays(hears); return typeof came === 'object' && 'unsure' in came ? 'no answer' : came; },

@@ -173,6 +173,10 @@ If the second always came from the first, a test runner that obeys it would get 
 
 **Without the free memory that it needs no job starts,** however long it waits and also when it would be alone there. The reason is `short-memory`, with what is free and what the job needs. The line keeps a computer for a job that waits for memory only while other jobs hold it. What work outside the queue holds may not come free all day, so then others that need less go first.
 
+**For a program that the person has named** (`own_programs`, design 3) the receiver says in `kept_memory` what it will still take, `will_mb`, and what it holds, `held_mb`. The line takes `will_mb` off what is free, for the whole group. What the program holds is work outside the queue like any other, so nothing counts twice. Where nothing is left beside it, no job begins, also none without a number. The reason `short-memory` carries both together in `kept_mb` when the job would have room without them. The name of the program stays on its computer: only the answer to a `lease status` that is typed there has it. An older queue passes over `kept_memory`, and a receiver that does not send it keeps nothing.
+
+**Which programs run** the receiver takes from the list of the guard (part 13), and only when `own_programs` names any. It uses the guard's last look when that is less than a second old. The file that a program runs is asked once for each program, and the memory only of those that are named and of their children. When the system does not answer, what it said last still holds.
+
 **The computer that is last** (`last`, design 9) leaves a job from elsewhere to another one also while that one is closed only by what passes by itself. The line asks the same question about that computer once more, as if its disk, battery, heat, first minutes back and pause with an end were no hindrance. What else closes it still counts, so nothing waits for a computer that is silent or could never run the job. Only the last one asks this, and never about another last one or a rented one, so no two wait for each other.
 
 **When the system itself says that memory is short,** nothing begins beside other jobs for as long as it says so. On an empty group a job may begin, so a computer that is always a little short still works. When the system says that memory is spent (`memory_spent`), nothing begins at all. The quiet of `calmMinutes` follows only a shortage that lasted for 60 seconds without a break or reached `memory_spent`. A Mac with much of its memory in use is short for some seconds again and again, and a quiet after each of them would close it for good.
@@ -414,7 +418,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 |---|---|---|---|
 | **The project,** `lease.json` | what its commands are and need, and which may go to a rented computer | the project | the command says its system; the rest is measured |
 | **The cards,** `~/.oma/areas/` and `~/.config/areas/`: both are read as long as they are there. A name in both counts once when the two files are the same, and else as a card that cannot be read | whose work, which computers run it, what may leave | the person, `lease join` | the strictest reading: nothing leaves |
-| **This computer,** `~/.oma/engine-room/config/computer.json` | its name, `server`: which queue it asks, the most cores that jobs may have, its group (part 5), `last` and `of_others` (design 9), `secret_files`: files whose values may not leave | the person, `lease join` | one job at a time |
+| **This computer,** `~/.oma/engine-room/config/computer.json` | its name, `server`: which queue it asks, the most cores that jobs may have, its group (part 5), `last` and `of_others` (design 9), `own_programs`: programs of the person for which memory is kept (design 3), `secret_files`: files whose values may not leave | the person, `lease join` | one job at a time |
 | **The tuning,** `~/.oma/engine-room/config/tuning.json` where the queue is kept | how the queue decides: minutes, order, how readily it rents | whoever tunes the queue, many times a day | the default, which stands in the code |
 | **Measured** | cores, usual time, memory, programs, load | nobody | a cautious guess until the third run |
 | **The queue's own state** | the limits of money, what each key may see and do, who is out | a command | no renting; the keys in `keys/` still let their computers in, and none of them may steer |
@@ -496,7 +500,7 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `talk/settings` | `computer.json` and `tuning.json` |
 | `talk/newest` | the number of the newest release |
 | `rent/renting` | the renting service, and the way from each rented computer to the queue |
-| `guard/heavy` | the programs of this account, and ending one |
+| `guard/heavy` | the programs of this account, which file each runs and what memory it holds, and ending one |
 | `telling/record` | the lines about ended jobs |
 | `words/terminal` | what is typed and printed |
 | `words/runs` | a command that runs without a worker |

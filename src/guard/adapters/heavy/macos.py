@@ -1,5 +1,6 @@
 # Says what macOS knows of the programs of this account, and ends one of them, for the guard beside it. One line of JSON for each it hears:
 #   {"what": "look", sessions}                              everybody, with the time that each has used, in milliseconds, and the values of the variables with these names
+#   {"what": "files", numbers}, {"what": "holds", numbers}  the file that each runs, and the bytes of memory that it holds, or null
 #   {"what": "end", number, start, words, "how": "force"}   looks once more whose the number is, in the same breath in which it ends it
 # The numbers of what it asks are those of sys/proc_info.h, sys/resource.h and sys/sysctl.h. Texts are bytes, so they go out as Latin-1.
 import ctypes, json, os, struct, sys
@@ -39,10 +40,19 @@ def look(sessions):
             hidden=not any(b'=' in one for one in variables),
             sessions=[one[len(name) + 1:].decode('latin-1') for name in sessions for one in variables if one.startswith(name.encode() + b'=')]))
     return out
+def file(p):
+    b = ctypes.create_string_buffer(4096)
+    return b.value.decode('latin-1') if lib.proc_pidpath(p, b, 4096) > 0 else None
+def holds(p):
+    used = (ctypes.c_uint64 * 32)()
+    return used[9] if lib.proc_pid_rusage(p, 1, ctypes.byref(used)) == 0 else None
+def answer(said):
+    if said['what'] == 'look': return look(said['sessions'])
+    if said['what'] == 'end': return end(said['number'], said['start'], said['words'], said['how'])
+    return [(file if said['what'] == 'files' else holds)(p) for p in said['numbers']]
 def end(number, start_, words_, how):
     if number > 1 and start(number) == start_ and (words(number)[0] or []) == words_:
         try: os.kill(number, 9 if how == 'force' else 15)
         except OSError: pass
 for order in sys.stdin:
-    said = json.loads(order)
-    print(json.dumps(look(said['sessions']) if said['what'] == 'look' else end(said['number'], said['start'], said['words'], said['how'])), flush=True)
+    print(json.dumps(answer(json.loads(order))), flush=True)

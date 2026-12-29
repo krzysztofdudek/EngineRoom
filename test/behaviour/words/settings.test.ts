@@ -53,6 +53,8 @@ test('a wrong field that says nothing of the queue is named with each job once i
   const [cores, secret, colour] = [
     `"cores" in ${FILE} has to be a whole number. What it says now does not count`, `"secret_files" in ${FILE} has to be a list of files, each with its whole path. What it says now does not count`, `"colour" in ${FILE} is no field that Engine Room knows`,
   ];
+  const own = await types(WORDS, { faults: [fault('wrong-value', 'own_programs')], says: [KEPT, over('412')] });
+  assert.ok(own.screen.shown.startsWith(`lease: "own_programs" in ${FILE} has to be a list of programs, each like { "program": "image-model", "memory_gb": 27 }. An entry that is not like that does not count\n`), own.screen.shown);
   const { exit, screen } = await types(WORDS, { faults, says: [KEPT, over('412')] });
   assert.equal(exit, 0);
   assert.ok(screen.shown.startsWith(`lease: ${cores}\nlease: ${secret}\n`) && !screen.shown.includes('colour'), screen.shown);

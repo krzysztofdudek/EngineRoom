@@ -27,8 +27,8 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
   return Object.entries(json).flatMap(([name, value]) => [...name === key && typeof value === 'string' ? [value] : [], ...codesIn(value, key)]);
 }
 
-/** What was kept before 0.6.1, and before 0.7.0 of a job that waits, says nothing of these fields, and is read as if it had said that nothing is known. */
-const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' || value?.what === 'waits' || value?.tell === 'waits' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value);
+/** What was kept before says nothing of these fields, and is read as if it had said that nothing is known. */
+const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' || value?.what === 'waits' || value?.tell === 'waits' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value?.why === 'short-memory' ? { ...value, kept_mb: null } : value?.memory_spent !== undefined ? { ...value, kept_memory: null } : Array.isArray(value?.own) && 'trouble' in value ? { ...value, kept_for: [] } : value);
 
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
   // The question after a failed command came with 0.7.0, and its example beside the others.

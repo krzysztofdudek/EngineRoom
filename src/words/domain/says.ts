@@ -2,7 +2,7 @@
 import type { Found, MayGo, Note, Picture, Refused, Stays, System } from '../../code/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
-import type { CannotBegin, Fault, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
+import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
 import type { RentForm, Status } from '../../telling/offers.ts';
 import type { Report } from './report.ts';
 import type { ComputerKey, Wrong } from './check.ts';
@@ -111,7 +111,7 @@ export type Says =
   | { readonly say: 'no-receiver'; readonly number: Name | null; readonly asked: 'job' | 'order'; readonly kept: boolean | 'perhaps' }
   /** An order was said, and no answer came. `look`: the command that shows how it stands. */
   | { readonly say: 'order-unsure'; readonly silent: 'receiver' | 'queue'; readonly look: 'status' | 'rent' | 'guard' }
-  | { readonly say: 'status'; readonly form: Status; /** What was typed on this computer. */ readonly own: readonly OwnJob[]; readonly lone: boolean; readonly now: number; readonly trouble: Trouble | null; readonly faults: readonly Fault[]; readonly waits: boolean; readonly here: Name | null; readonly key: string | null }
+  | { readonly say: 'status'; readonly form: Status; /** What was typed on this computer. */ readonly own: readonly OwnJob[]; readonly lone: boolean; readonly now: number; readonly trouble: Trouble | null; readonly faults: readonly Fault[]; readonly waits: boolean; readonly keptFor: readonly KeptFor[]; readonly here: Name | null; readonly key: string | null }
   | { readonly say: 'guard'; readonly kept: Kept; readonly now: number }
   /** Goes into the output of the command that is ended. */
   | { readonly say: 'guard-ended'; readonly noted: Noted }

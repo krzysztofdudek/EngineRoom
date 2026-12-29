@@ -7,6 +7,8 @@ import { TROUBLES, type Trouble } from './key.ts';
 
 /** Which job is meant: by its mark, or by the number that a person types, `412` or `Heron-1`. */
 export type Which = { readonly mark: Mark } | { readonly number: Name };
+/** What is kept for programs of the person that run on this computer. Only whoever asks here hears their names. */
+export type KeptFor = { readonly program: Name; readonly memory_mb: number };
 /** How far somebody has read. `at` counts the bytes of this run. */
 export type From = { readonly run: Mark; readonly at: number };
 
@@ -26,8 +28,8 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
-  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. */
-  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null }
+  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
+  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null }
   /** `head`: the silent one of its group, for which the others wait. `null`: the queue itself is silent, or nobody has said it. */
   | { readonly why: 'group-waits'; readonly head: Name | null }
   /** Its disk is getting full, and with so little free it takes no job from others. */
@@ -167,6 +169,7 @@ const same = <T>(codes: readonly string[], read: Read<T>): Readonly<Record<strin
 
 const on = orNull(name);
 export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name) }));
+export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor>({ program: name, memory_mb: amount })), []);
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
 const tuned = later(orNull(record<HeldTo>({ jobs: orNull(count), cores: orNull(count) })), null);
 export const readRenting: Read<Renting | null> = later(orNull(oneOf(...RENTING)), null);
@@ -176,7 +179,7 @@ const bar = record<With<Reason, 'why', 'other'>>({ on, why: oneOf(...BARS, 'othe
 export const readReason: Read<Reason> = known<Reason>('why', {
   cores: record<With<Reason, 'why', 'cores'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds, tuned }),
   'busy-beside': record<With<Reason, 'why', 'busy-beside'>>({ on, why: oneOf('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
-  'short-memory': record<With<Reason, 'why', 'short-memory'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount) }),
+  'short-memory': record<With<Reason, 'why', 'short-memory'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: later(orNull(amount), null) }),
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),
   'group-waits': record<With<Reason, 'why', 'group-waits'>>({ on, why: oneOf('group-waits'), head: orUnsaid(name) }),
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),

@@ -19,7 +19,7 @@ const reasonOf = (why: CouldNot, on = HERON): Reason => {
     case 'out': case 'silent': return { on, why, since: onDay('09:12') };
     case 'lacks': return { on, why, program: nameOf('pandoc'), least: nameOf('3.1'), has: nameOf('2.9') };
     case 'busy-beside': return { on, why, free: 1, needs: 3, uses: 8, of: 10, spare: 1 };
-    case 'short-memory': return { on, why, free_mb: 3072, needs_mb: 6144 };
+    case 'short-memory': return { on, why, free_mb: 3072, needs_mb: 6144, kept_mb: null };
     case 'with-its-pair': return { on, why, pair: ANVIL };
     case 'group-waits': return { on, why, head: ANVIL };
     case 'only-own-jobs': return { on, why, free_mb: 22_000 };
@@ -62,7 +62,9 @@ test('how much there is, how much the job needs, and only what is known', async 
   assert.equal(await cores(0, 2, 10, 0), 'has none of the 2 free cores that this job needs, because work outside the queue uses 10 of its 10');
   assert.equal(await cores(0, 1, 9, 1), 'has no free core, because work outside the queue uses 9 of its 10 and one more stays free for it');
   assert.equal(await cores(1, 2, 7, 2), 'has 1 of the 2 free cores that this job needs, because work outside the queue uses 7 of its 10 and 2 more stay free for it');
-  const memory = (free_mb: number | null, needs_mb: number | null) => says({ on: HERON, why: 'short-memory', free_mb, needs_mb });
+  const memory = (free_mb: number | null, needs_mb: number | null, kept_mb: number | null = null) => says({ on: HERON, why: 'short-memory', free_mb, needs_mb, kept_mb });
+  assert.equal(await memory(0, null, 27_648), "has too little free memory, because 27 GB are kept for the person's own work there", 'nobody has measured the job');
+  assert.equal(await memory(3_100, 6_100, 600), "has 3 GB of free memory and this job needs 6, because some of it is kept for the person's own work there");
   assert.equal(await memory(6_100, 6_200), 'has 5 GB of free memory and this job needs 7', 'two numbers that are never the same');
   assert.equal(await says({ on: HERON, why: 'lacks', program: nameOf('/Applications/Tide Table.app'), least: null, has: null }), 'lacks /Applications/Tide Table.app');
   assert.equal(await says({ on: HERON, why: 'lacks', program: KNOWS_VOLUMES, least: null, has: null }), 'has an older Engine Room, which knows no "volumes"');
