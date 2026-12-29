@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.7.0
+## 0.7.0 (2026-12-29)
 
-### Before you upgrade
+### For the agent that updates
 
-- The plugin for your agents has a new version, 1.1.0. Codex keeps the one before until you type `codex plugin add engine-room@engine-room-marketplace` and trust its hooks once more. The installer says so when that is needed.
+- **Why:** the plugin has a new version, 1.1.0. Without it an agent on a Mac does not hear what the guard has ended.
+- **Do:** in Codex type `codex plugin add engine-room@engine-room-marketplace`, and let the person trust its hooks once more with `/hooks`. In Claude Code and Copilot CLI update the plugin the way each of them does it.
+- **Only when:** the plugin is installed there. The computer that keeps the queue is updated first.
+- **Restarts:** the two services of Engine Room for a moment; jobs go on. A session that runs has the new plugin only after it begins anew.
+- **Check:** `lease check` says that the installation is whole, version 0.7.0.
 
 ### Added
 
