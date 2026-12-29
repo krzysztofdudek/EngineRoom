@@ -23,11 +23,13 @@ const TAKEN: readonly TakenRun[] = [FRESH, {
 const LEFT: Left = { at: NOW + 60_000, over: { number: name('412'), how: 'ran', exit: 0, on: OVER.on } };
 const RAN: readonly Ran[] = [{ at: NOW + 70_000, end: { how: 'ran', exit: 3 } }, { at: NOW + 70_000, end: { how: 'lost' } }];
 
+/** A version before 0.6.1 did not write why the queue refused the code. */
+const BEFORE = '"stays":null,';
 const parsed = (all: readonly string[]) => all.map((one) => JSON.parse(one));
 test('what an earlier receiver kept of its jobs and runs is read, and written the same way', () => {
   assert.deepEqual([parsed(rowsOf('typed', 1)).map(readTyped), parsed(rowsOf('taken', 1)).map(readTaken), parsed(rowsOf('left', 1)).map(readLeft), parsed(rowsOf('ran', 1)).map(readRan)], [UNSAID.map(writtenTyped), TAKEN.map(writtenTaken), [writtenLeft(LEFT)], RAN.map(writtenRan)]);
   assert.deepEqual(parsed(rowsOf('typed', '1.in a repository')).map(readTyped), TYPED.map(writtenTyped));
-  assert.deepEqual([rowsOf('typed', '1.in a repository'), rowsOf('taken', 1), rowsOf('left', 1), rowsOf('ran', 1)], [TYPED.map((one) => JSON.stringify(writtenTyped(one))), TAKEN.map((one) => JSON.stringify(writtenTaken(one))), [JSON.stringify(writtenLeft(LEFT))], RAN.map((one) => JSON.stringify(writtenRan(one)))]);
+  assert.deepEqual([rowsOf('typed', '1.in a repository'), rowsOf('taken', 1), rowsOf('left', 1), rowsOf('ran', 1)], [TYPED.map((one) => JSON.stringify(writtenTyped(one)).replace(BEFORE, '')), TAKEN.map((one) => JSON.stringify(writtenTaken(one))), [JSON.stringify(writtenLeft(LEFT))], RAN.map((one) => JSON.stringify(writtenRan(one)))]);
 });
 
 test('the marks of what stays here are read, and whoever reads an answer finds the names, whatever stands in them', () => {

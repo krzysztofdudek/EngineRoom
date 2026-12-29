@@ -8,10 +8,11 @@ import { inventedClock } from '../../../sim/things/clock.ts';
 import { passes, passing } from '../../../sim/things/passing.ts';
 import { allOf, encoded, inPieces, rememberingQueue } from '../../../sim/things/talking.ts';
 import type { Way } from '../../../sim/things/way.ts';
-import { ANVIL, AT_HOME, HANDED, HERON, JOB, LOOK, NOTHING, RUN, SECOND_RUN, START } from '../../../sim/worlds/two-computers.ts';
+import { ANVIL, AT_HOME, HANDED, HERON, JOB, LOOK, NOTHING, OVER, RUN, SECOND_RUN, START } from '../../../sim/worlds/two-computers.ts';
 import { isFileName, type Name } from '../../../src/shared/domain/texts.ts';
-import type { Tell } from '../../../src/line/offers.ts';
+import { REFUSED, type Tell } from '../../../src/line/offers.ts';
 import { readBeside, readLook } from '../../../src/talk/domain/said.ts';
+import { readOver } from '../../../src/talk/domain/told.ts';
 import { asksOf, forQueue, openWire, SILENT_AFTER, toQueue, type AtQueue } from '../../../src/talk/offers.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { talkOf } from '../../driver/saved.ts';
@@ -65,11 +66,17 @@ test('a computer hears of every way in which a job of its own can end', async ()
   const { clock, kept, anvil } = await network();
   const overs: readonly Ending[] = [
     ...(['ran', 'too-long', 'hung', 'full-disk', 'full-queue'] as const).map((how) => ({ how, exit: 1, on: HERON, run: RUN, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null })), ...(['withdrawn', 'not-now', 'not-for-here'] as const).map((how) => ({ how })),
-    { how: 'replaced', by: HERON }, { how: 'did-not-run', because: 'nobody-can', reasons: [] },
+    { how: 'replaced', by: HERON }, { how: 'did-not-run', because: 'nobody-can', reasons: [], stays: null },
+    ...REFUSED.map((stays) => ({ how: 'did-not-run', because: stays === 'looks-like-password' ? stays : 'stays-home', reasons: [], stays } as const)),
   ];
   const tells = overs.map((over) => ({ tell: 'over', to: ANVIL, mark: JOB, number: HERON, over, minutes: 20, quiet_minutes: 5 } as const));
   kept.standing.set(ANVIL, tells);
   assert.deepEqual(await passing(clock, anvil.look(LOOK)), { ...NOTHING, tells });
+});
+
+test('why the queue refused the code can be missing in what another version says, or be a code from tomorrow, and the job ends all the same', () => {
+  const over = { ...OVER, how: 'did-not-run', why: 'stays-home' } as const;
+  for (const [stays, read_as] of [[undefined, null], ['from-tomorrow', null], ['card-keeps-it', 'card-keeps-it']] as const) assert.deepEqual(readOver({ ...over, stays }), { ...over, stays: read_as });
 });
 
 test('whoever has no key of its own is closed, and nothing it says is kept', async () => {

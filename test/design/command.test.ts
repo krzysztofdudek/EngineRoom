@@ -155,6 +155,15 @@ example('part 17, a container of the person', WORDS, { found: { refused: 'comman
   'lease: this command cannot go to another computer: the container it works in stands only on this computer. Hand it in with --here: it then waits for this computer alone, so what repeats belongs into a command of the project, which runs anywhere. Nothing ran\n', 2);
 example('part 17, nowhere to run', WORDS, { says: [over('450', { how: 'did-not-run', on: null, exit: null, why: 'nowhere', reasons: [{ on: HERON, why: 'lacks', program: nameOf('swift'), least: nameOf('7'), has: nameOf('6.2') }] })] },
   'lease: no computer can run this job: Heron lacks swift 7 or newer (it has 6.2). The command did not run\n', 76);
+for (const [stays, says] of [
+  ['card-keeps-it', ", because a card on the queue's computer keeps it"],
+  ['nothing-to-compare', ", because a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two"],
+  ['nobody-can-judge', `, because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`],
+  ['stays-home', ''], [null, ''],
+] as const) example(`part 12, the queue refuses the code, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'stays-home', stays, reasons: [{ on: HERON, why: 'system', has: 'macos' }] })] },
+  `lease: the queue gives the code of job 451 to no other computer${says}. So only the computer where it was typed may run it, and Heron has macOS. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>\n`, 76);
+for (const stays of ['looks-like-password', null] as const) example(`part 12, the queue finds a password, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'looks-like-password', stays })] },
+  `lease: the queue gives the code of job 451 to no other computer, because a file in it looks like a password. So only the computer where it was typed may run it. The command did not run. If it is none, the project's lead names the file under "notSecret" in its settings\n`, 76);
 example('part 17, not believed', WORDS, { says: [over('451', { how: 'did-not-run', exit: null, why: 'not-believed' })] },
   'lease: what came back from the run on Anvil cannot be believed, so job 451 ends without a result\n', 76);
 example('part 17, it worked in the folder of the person', WORDS, { says: [over('452', { how: 'did-not-run', exit: null, why: 'own-folder' })] },

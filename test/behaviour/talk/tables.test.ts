@@ -119,7 +119,7 @@ test('a code that only a newer version knows becomes other, and a known one with
 
 test('how much is free on a disk that is getting full comes all the way to the command, and is kept', () => {
   const its = { on: ANVIL, why: 'only-own-jobs', free_mb: 22_000 };
-  const over = { how: 'did-not-run', because: 'nobody-can', reasons: [its] };
+  const over = { how: 'did-not-run', because: 'nobody-can', reasons: [its], stays: null };
   assert.deepEqual([readReason(its), readKept(over)], [its, over]);
   const [told] = readTells([{ tell: 'over', to: HERON, mark: 'm', number: '412', minutes: 20, quiet_minutes: 5, over }]) ?? [];
   assert.deepEqual(told?.tell === 'over' && told.over, over);

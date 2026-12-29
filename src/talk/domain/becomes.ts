@@ -56,11 +56,11 @@ const WHY: Readonly<Record<Because, Over['why']>> = { 'nobody-can': 'nowhere', '
 /** `here` is where it was typed. */
 export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>, here: Name, files: Over['files'], lacks: Over['lacks'] = null): Over | 'not-for-here' {
   if (over.how === 'not-for-here') return over.how;
-  const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
+  const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
   switch (over.how) {
     case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks };
     case 'withdrawn': case 'not-now': return none;
     case 'replaced': return { ...none, by: over.by };
-    case 'did-not-run': return { ...none, why: WHY[over.because], reasons: over.reasons };
+    case 'did-not-run': return { ...none, why: WHY[over.because], stays: over.stays, reasons: over.reasons };
   }
 }

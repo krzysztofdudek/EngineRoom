@@ -41,10 +41,10 @@ function handedOn(line: Line, from: Job, all: readonly Job[]): Line {
   for (const other of all) if (other !== heir) next = withJob(next, { ...other, with: heir.asks.mark });
   return next;
 }
-export const failed = (line: Line, job: Job, because: Because, reasons: readonly Reason[], now: Moment) => ended(line, job, { how: 'did-not-run', because, reasons }, now);
+export const failed = (line: Line, job: Job, because: Because, reasons: readonly Reason[], now: Moment) => ended(line, job, { how: 'did-not-run', because, reasons, stays: null }, now);
 /** Its code goes nowhere, and the computer where it was typed can never run it. */
 export const stayed = (line: Line, job: Job, refused: Refused, reasons: readonly Reason[], now: Moment) =>
-  ended(line, job, { how: 'did-not-run', because: refused, reasons }, now);
+  ended(line, job, { how: 'did-not-run', because: refused === 'looks-like-password' ? refused : 'stays-home', reasons, stays: refused }, now);
 /**
  * Whoever keeps the code gives it to nobody. The job keeps its place, for the computer where it was typed alone. Those of other computers
  * that wait with it stand for themselves again, because they could not see such a run.

@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, RENTING, type Bar, type Fewer, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Bar, type Fewer, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -98,6 +98,8 @@ export type Over = {
   /** `folder` is where they lie on this computer. */
   readonly files: { readonly count: number; readonly folder: WholePath } | { readonly left: 'too-large' | 'no-room' } | null;
   readonly why: 'nowhere' | 'lost-twice' | 'not-believed' | 'not-prepared' | 'own-folder' | 'stays-home' | 'looks-like-password' | 'let-go' | 'other' | null;
+  /** Why the queue gave the code to nobody else, when `why` says that it did not. */
+  readonly stays: Refused | null;
   /** Why no computer could run it. */
   readonly reasons: readonly Reason[];
   /** The command itself was not found where it ran, and this is its program. */
@@ -232,7 +234,7 @@ const why: Read<Over['why']> = (some) => some === null ? null : typeof some === 
 export const readOver = record<Over>({
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
   by: orNull(name), result_of: orNull(name), files: orNull(either(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), left)), why,
-  reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
+  stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
 });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });

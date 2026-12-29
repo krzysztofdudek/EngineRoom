@@ -77,7 +77,7 @@ test('real queue: a job whose code holds a password ends at once where its own c
   await brings('j1', await commits('one'));
   assert.deepEqual((await brings('j2', await commits(KEY))).up, { refused: 'stays-home' });
   const [over] = (await queue.tells(HERON)).flatMap((tell) => tell.tell === 'over' ? [tell.over] : []);
-  assert.deepEqual(over, { how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: HERON, why: 'no-jobs' }] });
+  assert.deepEqual(over, { how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: HERON, why: 'no-jobs' }], stays: 'looks-like-password' });
   assert.deepEqual((await queue.begins(ANVIL)).map(({ mark: of }) => of), [mark('j1')]);
 });
 

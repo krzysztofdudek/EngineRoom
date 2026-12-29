@@ -144,7 +144,7 @@ test('a computer computes for each area whose card names it, and for no other', 
   const queue = queueOf({ Anvil: { areas: both }, Heron: { cores: 6 } });
   for (const [at, area] of both.entries()) { queue.hands(`a${at}`, { area, project: `brook/${at}`, may_go: ['anvil'] }); assert.equal(queue.on(`a${at}`), 'Anvil', 'however the card writes the name'); }
   queue.hands('b', { may_go: ['Gable'], project: 'brook/letters' });
-  assert.deepEqual([queue.job('b').over?.how, queue.job('b').over], ['did-not-run', { how: 'did-not-run', because: 'nobody-can', reasons: [{ on: 'Anvil', why: 'may-not-go' }, { on: 'Heron', why: 'may-not-go' }] }], 'nor where it was typed');
+  assert.deepEqual([queue.job('b').over?.how, queue.job('b').over], ['did-not-run', { how: 'did-not-run', because: 'nobody-can', reasons: [{ on: 'Anvil', why: 'may-not-go' }, { on: 'Heron', why: 'may-not-go' }], stays: null }], 'nor where it was typed');
   queue.hands('c', { may_go: [], project: 'brook/letters', command: 'other' });
   assert.equal(queue.on('c'), 'Heron', 'a card that names no computer leaves it there');
 });

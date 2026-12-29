@@ -24,7 +24,7 @@ test('the line of an older program is read whole, and written again the same, wi
   const found = of(rows);
   assert.ok(found && found !== 'newer');
   assert.equal(found.wrong, 0);
-  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, name.startsWith('job ') ? { ...row as object, refused: null } : row])));
+  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), JSON.parse(JSON.stringify(rows), (_, value) => value?.asks ? { ...value, refused: null } : value?.how === 'did-not-run' ? { ...value, stays: null } : value));
   assert.deepEqual(changed(found.line, found.line), { puts: [], drops: [] });
 });
 
@@ -40,6 +40,15 @@ test('a line in which nobody has said whether a job had company is read whole', 
   const found = of(JSON.parse(JSON.stringify(stateOf(1), (key, value) => key === 'had_company' ? undefined : value)));
   assert.ok(found && found !== 'newer' && found.wrong === 0);
   assert.deepEqual([...new Set(found.line.jobs.flatMap(({ over }) => over && 'had_company' in over ? [over.had_company] : []))], [null]);
+});
+
+test('of a refused code that only a newer version can name it is still known that it goes nowhere', () => {
+  const refused = (code: unknown) => of(JSON.parse(JSON.stringify(stateOf(1)), (_, value) => value?.asks ? { ...value, refused: code } : value));
+  for (const [code, read_as] of [['from-tomorrow', 'stays-home'], ['nothing-to-compare', 'nothing-to-compare'], [null, null], [undefined, null]] as const) {
+    const found = refused(code);
+    assert.ok(found && found !== 'newer' && found.wrong === 0);
+    assert.deepEqual([...new Set(found.line.jobs.map((job) => job.refused))], [read_as]);
+  }
 });
 
 test('a pause that 0.3.1 has kept ends as it did there, and one of today is kept with whom it was begun for', async () => {

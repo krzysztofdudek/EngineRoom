@@ -214,7 +214,7 @@ test('a run in the own folder that is lost before it began counts once, however 
   }
   const second = lost();
   assert.equal(own.runOf('a').run, second, 'its computer knows which run counts now');
-  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'lost-twice', reasons: [{ on: 'Heron', why: 'lost-twice' }, { on: 'Anvil', why: 'may-not-go' }] });
+  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'lost-twice', reasons: [{ on: 'Heron', why: 'lost-twice' }, { on: 'Anvil', why: 'may-not-go' }], stays: null });
 });
 
 test('a late answer of the queue ends nothing that began in the own folder by itself, and begins nothing beside it', () => {

@@ -81,7 +81,7 @@ test('code that somebody keeps never reaches another computer, and is not asked 
   const saw: unknown[] = [];
   queue.place.judges(judge(async ({ held, ...what }) => { saw.push({ ...what, now: held.files.map(({ name: file }) => file), behind: held.commits }); return 'stays'; }));
   assert.deepEqual((await brings(queue, HERON, its('j1', THIRD))).up, { refused: 'stays-home' });
-  assert.deepEqual(await overs(queue, HERON), [{ how: 'did-not-run', because: 'stays-home', reasons: [{ on: HERON, why: 'no-jobs' }] }], 'it ends at once, because its own computer runs nothing');
+  assert.deepEqual(await overs(queue, HERON), [{ how: 'did-not-run', because: 'stays-home', reasons: [{ on: HERON, why: 'no-jobs' }], stays: 'card-keeps-it' }], 'it ends at once, because its own computer runs nothing');
   assert.deepEqual((await brings(queue, HERON, its('j1', THIRD))).wants, []);
   for (let at = 0; at < 3; at += 1) { await queue.later(MINUTE); assert.deepEqual(await queue.begins(ANVIL), []); }
   assert.deepEqual(saw, [{ project: 'brook/tidebook', area: 'Own work', loose: false, settings: '{"form":1}', now: ['third', 'second', 'first'], behind: [THIRD, SECOND, FIRST] }]);
@@ -108,7 +108,7 @@ test('a job that runs where it was typed goes on when its code is refused, and a
   assert.deepEqual((await queue.begins(ANVIL)).map(({ mark: of }) => of), [some.mark]);
 });
 
-for (const verdict of ['stays', 'looks-like-password'] as const) test(`${verdict}: a job whose code is refused waits for the computer where it was typed, and nobody else gets its code, also after a restart and when it is typed again`, async () => {
+for (const verdict of ['stays', 'nothing-to-compare', 'nobody-can-judge', 'looks-like-password'] as const) test(`${verdict}: a job whose code is refused waits for the computer where it was typed, and nobody else gets its code, also after a restart and when it is typed again`, async () => {
   const queue = await desk({ computers: [[HERON, { ...FACTS, cores: 2 }], [ANVIL, FACTS]] });
   queue.place.judges(judge(async () => verdict));
   const own = (called: string) => its(called, THIRD, { may_go: { computers: [HERON], rented: false } });
@@ -155,7 +155,7 @@ test('a job whose code is refused ends when its own computer can never run it, a
   await queue.tick();
   await queue.asks.order(ANVIL, { do: 'in', of: null, as: null });
   assert.deepEqual(await queue.begins(ANVIL), []);
-  assert.deepEqual(await overs(queue, KETTLE), [{ how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: KETTLE, why: 'no-jobs' }] }]);
+  assert.deepEqual(await overs(queue, KETTLE), [{ how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: KETTLE, why: 'no-jobs' }], stays: 'looks-like-password' }]);
 });
 
 test('what a command took along, and code without a repository, are looked at as what lies anywhere', async () => {

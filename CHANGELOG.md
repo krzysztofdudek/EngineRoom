@@ -5,6 +5,7 @@
 ### Fixed
 
 - A job ended with "The command did not run" when the queue refused its code, also when the computer where you typed it could have run it. It now waits for that computer and runs there. It ends only when that computer can never run it, such as a job for Linux typed on a Mac. The refused code still goes to no other computer.
+- When such a job ends, the line gives the true reason, as far as the queue knows it. It always blamed a card before, or a password. It also says how to run the command in your own folder.
 
 ## 0.6.0 (2026-12-29)
 

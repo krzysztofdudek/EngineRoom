@@ -1,10 +1,10 @@
 // What a receiver and the queue say in a `look`. The computer says all that it is and has, whole, and hears all that it has to know.
 import { isMark, isName, type Mark } from '../../shared/domain/texts.ts';
 import {
-  RESULTS, readFacts as readAllFacts, readMeanwhile, readNoResult, readNote, readResult, readThere, readUsed, readWhy,
+  REFUSED, RESULTS, readFacts as readAllFacts, readMeanwhile, readNoResult, readNote, readResult, readThere, readUsed, readWhy,
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
-import { amount, count, either, fieldsOf, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
+import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
 import { readFewer, readFiles, readReason, readRenting, readSmaller, type Files } from './told.ts';
 
 /** A run that is over, with how much of it the queue has to have before the result is whole. It goes up in each look until one was answered. */
@@ -36,12 +36,13 @@ export const readLook = record<Look>({
 type TellOf<W extends Tell['tell']> = With<Tell, 'tell', W>;
 /** A code that only a newer queue knows must not make its whole answer wrong, so these are not read as `line` reads them. */
 const reasons = listOf(readReason) as Read<readonly Reason[]>;
+const readStays = later(orNull(oneOf(...REFUSED)), null);
 type OverOf<H extends Over['how']> = With<Over, 'how', H>;
 const over: Read<Over> = either(
   record<OverOf<'ran'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }),
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-now', 'not-for-here') }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
-  record<OverOf<'did-not-run'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons }),
+  record<OverOf<'did-not-run'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }),
 );
 /** What the others with the processor of a computer run, and for how long at the most. */
 export type Beside = Extract<Happened, { what: 'told' }>['beside'];

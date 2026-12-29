@@ -57,7 +57,7 @@ const because = one<Because>('nobody-can', 'lost-twice', 'not-prepared', 'in-own
 export const readOver: Read<Over> = either<Over>(
   shape<Extract<Over, { on: unknown }>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) }),
   shape<Extract<Over, { how: 'withdrawn' | 'not-now' | 'not-for-here' }>>({ how: one('withdrawn', 'not-now', 'not-for-here') }), shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
-  shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason) }),
+  shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }),
 );
 export const readWhy = one<Why>('no-free-cores', 'no-free-mac', 'no-free-memory', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-can', 'listens', 'code-on-its-way');
 const readWaited = shape<Waited>({ why: readWhy, on: orNull(name), since: whole });

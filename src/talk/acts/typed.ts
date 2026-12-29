@@ -368,7 +368,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
         const { number, job: { found: { limits: { quiet_minutes } } } } = one.row.now;
         void over(one, {
           what: 'over', number: number ?? given(one.mark), how: 'did-not-run', why: 'let-go', on: null, exit: null, elsewhere: false, minutes: null, quiet_minutes,
-          by: null, result_of: null, files: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null,
+          by: null, result_of: null, files: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null,
         }, null);
       }
     },

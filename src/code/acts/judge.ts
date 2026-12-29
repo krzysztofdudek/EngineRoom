@@ -11,7 +11,8 @@ import { keptHere, wordsFor, wordsKnown } from './kept.ts';
 import { lookInTurn } from './look.ts';
 import { RULES } from './take.ts';
 
-export type Judged = 'may leave' | 'stays' | 'looks-like-password' | 'could-not-look';
+/** `stays`: a card here keeps it. `nothing-to-compare`: one keeps a repository that does not lie here. `nobody-can-judge`: it lies in no repository, and a card has no words. */
+export type Judged = 'may leave' | 'stays' | 'nothing-to-compare' | 'nobody-can-judge' | 'looks-like-password' | 'could-not-look';
 /** Code that has come up from another computer, looked at by the cards of this one before anybody else can have it. */
 export type Judge = {
   /** Areas whose card lets work go to a rented computer. */
@@ -43,7 +44,9 @@ export async function judge(around: Pick<Around, 'folder' | 'cards'> & { readonl
       // No address says that it is a clone of what somebody keeps, and the computer where it was typed has not looked for either of the two.
       const isNameless = !loose && !project?.includes('/');
       const words = loose ? wordsFor(cards, area) : isNameless ? wordsKnown(cards, area) : undefined;
-      if (words === null || ((loose || isNameless) && !kept.isWhole) || (project !== null && keepsProject(cards, project))) return 'stays';
+      if (project !== null && keepsProject(cards, project)) return 'stays';
+      if (words === null) return 'nobody-can-judge';
+      if ((loose || isNameless) && !kept.isWhole) return 'nothing-to-compare';
       const shared = sharedWith(kept.numbers, held);
       if (!shared) return 'could-not-look';
       if (loose ? shared.files.length || shared.hasCommit : isCopy(shared)) return 'stays';

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hand } from '../../../sim/things/queued.ts';
+import { REFUSED } from '../../../src/line/offers.ts';
 
 const codes = (tells: readonly { readonly tell: string; readonly to: string | null }[]) => tells.map(({ tell, to }) => `${tell} ${to}`);
 
@@ -295,7 +296,9 @@ test('a queue that has lost its state finds what still runs, and goes on above t
   assert.deepEqual(codes(queue.stands('Anvil')), ['begun Anvil']);
 });
 
-const REFUSALS = ['stays-home', 'looks-like-password'] as const;
+const REFUSALS = REFUSED;
+/** What a version reads that knows only these two. */
+const before = (because: typeof REFUSALS[number]) => because === 'looks-like-password' ? because : 'stays-home';
 /** Heron, where the job was typed, and Anvil, which would take it. */
 const refusing = (heron: Parameters<ReturnType<typeof hand>['says']>[1] = {}) => {
   const queue = hand();
@@ -330,7 +333,7 @@ test('a job whose code is refused ends when the computer where it was typed can 
     queue.hands('a', { system: 'linux', exactly: 'x' as never }, false);
     queue.hands('b', { system: 'linux', exactly: 'x' as never }, false);
     refuse('a', because);
-    const over = { how: 'did-not-run', because, reasons: [{ on: 'Heron', why: 'system', has: 'macos' }] };
+    const over = { how: 'did-not-run', because: before(because), reasons: [{ on: 'Heron', why: 'system', has: 'macos' }], stays: because };
     assert.deepEqual([queue.job('a').over, queue.job('b').over], [over, over]);
     assert.ok(queue.stands('Heron').some((tell) => tell.tell === 'over' && tell.mark === 'a'), 'who typed it hears of it');
     assert.equal(refuse('a', because).refused, null, 'and twice is as once');
@@ -341,7 +344,7 @@ test('a job whose code is refused ends too when its card keeps it from the compu
   const { queue, refuse } = refusing();
   queue.hands('a', { may_go: ['Anvil'] }, false);
   refuse('a');
-  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }] });
+  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }], stays: 'stays-home' });
 });
 
 test('those of another computer that wait with a job stand for themselves when its code is refused', () => {

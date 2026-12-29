@@ -1,7 +1,7 @@
 // The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
 // calls nobody. Every move is kept first and told after that.
 import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
-import { judge as judgeBy, type Judge } from '../code/offers.ts';
+import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
 import { isMark, isName, isWholePath, type Bytes, type FileName, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
@@ -76,6 +76,10 @@ const travels = ({ may_go, runs }: Job['asks']) => may_go !== 'home' && runs ===
 
 /** Whether this computer may have the code of a job at all. */
 const mayHave = (asks: Job['asks'], name: Name) => isRentedName(name) ? asks.may_go !== 'home' && asks.may_go.rented : mayRunOn(asks, name);
+
+const BECAUSE: Readonly<Record<Exclude<Judged, 'could-not-look'>, Refused>> = {
+  'may leave': 'stays-home', stays: 'card-keeps-it', 'nothing-to-compare': 'nothing-to-compare', 'nobody-can-judge': 'nobody-can-judge', 'looks-like-password': 'looks-like-password',
+};
 
 /** Does one thing after the other for each name, in the order in which they came. */
 function turns() {
@@ -281,7 +285,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     if (how === 'no room') return noRoom();
     if (how === 'lacks') return no('not-there');
     if (seen.verdict === 'could-not-look') { closed.set(mark, { until: clock.awake() + LOOKS_AGAIN_MS }); return no('not-kept'); }
-    const because = seen.verdict === 'looks-like-password' ? seen.verdict : 'stays-home';
+    const because = BECAUSE[seen.verdict];
     closed.set(mark, { until: Infinity, because });
     return await move({ what: 'code-refused', mark, because }) ?? no('stays-home');
   }

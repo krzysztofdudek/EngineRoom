@@ -109,8 +109,12 @@ export type Run = {
   readonly gone: boolean;
 };
 
-/** Whoever keeps the code has looked at it and gives it to nobody: a card keeps it at home, or a file in it looks like a password. */
-export const REFUSED = ['stays-home', 'looks-like-password'] as const;
+/**
+ * Whoever keeps the code has looked at it and gives it to nobody: a card there keeps it; a card there keeps a repository that does not
+ * lie there, so nothing is there to compare with; it holds files of no repository and nobody there can tell whose they are; a file in it
+ * looks like a password. `stays-home`: nobody has said which.
+ */
+export const REFUSED = ['stays-home', 'card-keeps-it', 'nothing-to-compare', 'nobody-can-judge', 'looks-like-password'] as const;
 export type Refused = (typeof REFUSED)[number];
 /** Why a job ended without a result. */
 export type Because = 'nobody-can' | 'lost-twice' | 'not-prepared' | 'in-own-folder' | 'not-believed' | 'stays-home' | 'looks-like-password';
@@ -124,7 +128,8 @@ export type Over =
   | { readonly how: 'withdrawn' | 'not-now' | 'not-for-here' }
   /** `by` is the number of the job that took its place. */
   | { readonly how: 'replaced'; readonly by: Name }
-  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[] };
+  /** `stays`: why its code goes nowhere. It says more than `because`, which an older version reads. `null`: nobody refused the code, or an older version has not said why. */
+  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null };
 
 /** What a job waited for, from a moment on. */
 export type Waited = { readonly why: Why; readonly on: Name | null; readonly since: number };

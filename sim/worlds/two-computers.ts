@@ -51,5 +51,5 @@ export const GIVEN: State = { what: 'given', number: NUMBER, on: ANVIL };
 export const BEGUN: State = { what: 'begun', number: NUMBER, on: ANVIL, run: RUN, again: false, folder: 'copy', code: null, fewer: null, smaller: null };
 export const OVER: Over = {
   what: 'over', number: NUMBER, how: 'ran', on: ANVIL, exit: 0, elsewhere: true, minutes: 20, quiet_minutes: 5, by: null, result_of: null,
-  files: { count: 1, folder: given(isWholePath, '/home/alice/.cache/lease/results/412') }, why: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null,
+  files: { count: 1, folder: given(isWholePath, '/home/alice/.cache/lease/results/412') }, why: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null,
 };

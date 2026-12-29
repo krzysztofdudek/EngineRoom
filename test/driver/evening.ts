@@ -8,6 +8,6 @@ export const begun = (number: string, more: Partial<Of<'begun'>> = {}): Of<'begu
   ({ what: 'begun', number: nameOf(number), on: nameOf('Anvil'), run: RUN, again: false, folder: 'copy', code: wasOf(PICTURE), fewer: null, smaller: null, ...more });
 export const over = (number: string, more: Partial<Over> = {}): { readonly ends: Over } => ({ ends: {
   what: 'over', number: nameOf(number), how: 'ran', on: nameOf('Anvil'), exit: 0, elsewhere: true, minutes: null, quiet_minutes: null, by: null, result_of: null, files: null, why: null,
-  reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null, ...more,
+  stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null, ...more,
 } });
 export const WORDS = ['cpu', '--', 'npm', 'test'];

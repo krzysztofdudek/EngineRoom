@@ -1,4 +1,5 @@
 import type { Says } from '../domain/says.ts';
+import type { Refused } from '../../line/offers.ts';
 import { long, many } from './pieces.ts';
 import { reasons } from './because.ts';
 
@@ -36,7 +37,23 @@ export const withdrawn = (): string => 'lease: ended by lease cancel';
 export const replaced = ({ by }: Of<'replaced'>): string => `lease: the same command was handed in again from this folder and takes this one's place${by === null ? '' : ` as job ${by}`}`;
 export const notNow = ({ number }: Of<'not-now'>): string => `lease: no computer takes this job now, and --now does not wait: job ${number} is withdrawn`;
 
-export function didNotRun({ over: { number, on, why, reasons: all }, now }: Of<'did-not-run'>): string {
+/** Why the queue gave the code to nobody. An older queue does not say which of the reasons it was, and then nobody guesses. */
+const STAYS: Readonly<Record<Refused, string | null>> = {
+  'stays-home': null,
+  'card-keeps-it': "a card on the queue's computer keeps it",
+  'nothing-to-compare': "a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two",
+  'nobody-can-judge': `it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`,
+  'looks-like-password': 'a file in it looks like a password',
+};
+function codeStays({ number, why, stays, reasons: all }: Of<'did-not-run'>['over'], now: number): string {
+  const isSecret = why === 'looks-like-password';
+  const because = STAYS[stays ?? (isSecret ? why : 'stays-home')];
+  const here = all.length ? `, and ${reasons(all, now)}` : '';
+  const does = isSecret ? `If it is none, the project's lead names the file under "notSecret" in its settings` : 'To run it in your own folder all the same: lease --here cpu -- <command>';
+  return `lease: the queue gives the code of job ${number} to no other computer${because === null ? '' : `, because ${because}`}. So only the computer where it was typed may run it${here}. The command did not run. ${does}`;
+}
+export function didNotRun({ over, now }: Of<'did-not-run'>): string {
+  const { number, on, why, reasons: all } = over;
   const where = on === null ? '' : ` on ${on}`;
   switch (why) {
     case 'nowhere': return `lease: no computer can run this job${all.length ? `: ${reasons(all, now)}` : ''}. The command did not run`;
@@ -44,8 +61,7 @@ export function didNotRun({ over: { number, on, why, reasons: all }, now }: Of<'
     case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
     case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
     case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';
-    case 'stays-home': return `lease: the queue does not take the code of job ${number}, because a card on its computer says that this code stays. The command did not run`;
-    case 'looks-like-password': return `lease: the queue found a file that looks like a password in the code of job ${number}, so no computer gets it. The command did not run. If it is none, the project's lead names the file under "notSecret" in its settings`;
+    case 'stays-home': case 'looks-like-password': return codeStays(over, now);
     case 'let-go': return `lease: the queue does not let this computer in any more, so no result of job ${number} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
     default: return `lease: job ${number} ended${where} without a result`;
   }

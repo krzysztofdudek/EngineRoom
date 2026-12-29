@@ -27,6 +27,9 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
   return Object.entries(json).flatMap(([name, value]) => [...name === key && typeof value === 'string' ? [value] : [], ...codesIn(value, key)]);
 }
 
+/** What was kept before 0.6.1 says nothing of these fields, and is read as if it had said that nothing is known. */
+const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' ? { ...value, stays: null } : value);
+
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
   const kept = talkOf(way, form)[side];
   const { reads, largest } = sides[side];
@@ -43,7 +46,7 @@ for (const { way, form, sides } of ALL) for (const side of ['questions', 'answer
     if (message.word === 'hand-in' && way === 'wire') assert.ok(read);
     // These were kept before a job said whether it lies in a repository.
     else if (message.word === 'hand-in' && side === 'questions') { const { found, ...job } = said.job as { readonly found: object }; assert.deepEqual(read, { ...said, job: { ...job, found: { ...found, in_repository: null } } }); }
-    else assert.deepEqual(read, Object.keys(said).length ? said : { form });
+    else assert.deepEqual(read, Object.keys(said).length ? today(said) : { form });
   }
 });
 
@@ -57,7 +60,7 @@ for (const [what, field] of [['for how long a run stood still', 'still_seconds']
     const { form: _, computer: __, ...said } = without(json, field) as Record<string, unknown>;
     const read = sides[side].reads.get(word)?.(without(json, field));
     assert.ok(read, `${way} ${word}`);
-    assert.deepEqual([allOf(read, field), without(read, field)], [was.map(() => null), said], `${way} ${word}`);
+    assert.deepEqual([allOf(read, field), without(read, field)], [was.map(() => null), today(said)], `${way} ${word}`);
   }
 });
 

@@ -43,7 +43,7 @@ function suite(side: string, open: (t: TestContext) => Promise<Opened>, skip: st
       ['a commit of a kept one', { 'a.ts': 'a' }, { held: { files: [], commits: [letters] } }, 'stays'], ['another way to count', { 'a.ts': 'a' }, { held: { files: [], commits: ['ab'.repeat(32)] } }, 'could-not-look'],
       ['a password', { 'a.ts': KEY }, {}, 'looks-like-password'], ['one that the settings know', { 'keys/a': KEY }, { settings }, 'may leave'], ['settings that nobody can read', { 'keys/a': KEY }, { settings: '{' }, 'looks-like-password'],
       ['a repository that says a word', { 'a.ts': 'Osprey' }, {}, 'may leave'], ['something loose that says it', { 'a.ts': 'Osprey' }, { loose: true }, 'stays'], ['something loose', { 'a.ts': 'a' }, { loose: true }, 'may leave'],
-      ['something loose of an area without words', { 'a.ts': 'a' }, { loose: true, area: given(isName, 'Osprey') }, 'stays'],
+      ['something loose of an area without words', { 'a.ts': 'a' }, { loose: true, area: given(isName, 'Osprey') }, 'nobody-can-judge'],
     ] as const) assert.equal(await looks(files, more), expected, name);
   });
   about('a repository without an address is judged like one with an address, and stays where nobody can tell that it is no clone of what is kept', async ({ computer, prints, held }) => {
@@ -51,12 +51,12 @@ function suite(side: string, open: (t: TestContext) => Promise<Opened>, skip: st
     const looks = async (files: Readonly<Record<string, string>>, more: Partial<typeof nameless> = {}) => { await computer.deletes('up').catch(() => {}); await sent(computer, files); return (await judges(computer)).looks({ ...nameless, held: await held('up'), ...more }, prints('up')); };
     const pages = Object.fromEntries([1, 2, 3, 4].map((one) => [`own/${one}.ts`, long(`own ${one}`)]));
     await lays(computer, { own: { ...OWN, stays: [LETTERS] }, client: CLIENT });
-    assert.equal(await looks({ 'a.ts': 'a' }), 'stays', 'what is kept does not lie here');
+    assert.equal(await looks({ 'a.ts': 'a' }), 'nothing-to-compare', 'what is kept does not lie here');
     await computer.repository('post', { origin: `https://${LETTERS}` });
     await computer.puts({ 'post/a.ts': long('a letter') });
     await computer.commits('post');
     assert.equal(await looks({ 'a.ts': 'a' }), 'may leave', 'a card without words says nothing against it');
-    assert.equal(await looks({ 'a.ts': 'a' }, { loose: true }), 'stays', 'and still does against a folder');
+    assert.equal(await looks({ 'a.ts': 'a' }, { loose: true }), 'nobody-can-judge', 'and still does against a folder');
     assert.equal(await looks({ ...pages, 'b.ts': long('a letter') }), 'may leave');
     assert.equal(await looks({ 'b.ts': long('a letter') }), 'stays', 'a clone under another name');
     assert.equal(await looks({ 'a.ts': 'a' }, { project: given(isName, 'letters') }), 'stays', 'the name of what is kept');
@@ -74,7 +74,7 @@ function suite(side: string, open: (t: TestContext) => Promise<Opened>, skip: st
     assert.equal(await none.looks(what, broken()), 'could-not-look');
     await lays(computer, { own: { ...OWN, stays: [LETTERS] } });
     const one = await judges(computer);
-    assert.deepEqual([await one.looks(what, prints('up')), await one.looks({ ...what, loose: true }, prints('up'))], ['may leave', 'stays'], 'what is kept does not lie here');
+    assert.deepEqual([await one.looks(what, prints('up')), await one.looks({ ...what, loose: true }, prints('up'))], ['may leave', 'nothing-to-compare'], 'what is kept does not lie here');
     await lays(computer, { broken: '{' });
     const two = await judges(computer);
     assert.equal(await two.looks(what, prints('up')), 'could-not-look');

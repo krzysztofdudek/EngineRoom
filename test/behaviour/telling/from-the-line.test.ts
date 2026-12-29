@@ -136,7 +136,7 @@ test('the record: no path, also not inside a command', () => {
 test('the record: why nobody took a job, and no computer that could never have had it', () => {
   const nobody = job('9', {}, {
     waited: [{ why: 'nobody-can', on: null, since: ago(60).line }],
-    over: { how: 'did-not-run', because: 'nobody-can', reasons: [{ on: name('Gable'), why: 'may-not-go' }, { on: name('Anvil'), why: 'silent', since: 1 }, { on: name('Heron'), why: 'lacks', program: name('swift'), least: null, has: null }] },
+    over: { how: 'did-not-run', because: 'nobody-can', reasons: [{ on: name('Gable'), why: 'may-not-go' }, { on: name('Anvil'), why: 'silent', since: 1 }, { on: name('Heron'), why: 'lacks', program: name('swift'), least: null, has: null }], stays: null },
   });
   const { known, startedAt } = endedOf(nobody, NOW, null);
   assert.deepEqual([startedAt, known?.how, known?.because, known?.waited], [null, 'did-not-run', 'no-program', [{ why: 'nobody-can', on: null, seconds: 60, nobody: [{ on: 'Anvil', why: 'silent' }, { on: 'Heron', why: 'lacks' }] }]]);
