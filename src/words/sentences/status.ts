@@ -5,7 +5,7 @@ import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, ONLY_OWN } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { called, clock, dayAfter, gigabytes, joined, listed, long, many, sinceTime } from './pieces.ts';
+import { called, clock, dayAfter, gigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, runLines, spentLine } from './rented.ts';
 import { whyNotIn } from './waiting.ts';
 
@@ -136,7 +136,7 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
 }
 /** How the computers stand, as a person reads it. */
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {
-  const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : [], ...keptFor.length ? [`kept for your own work: ${joined(keptFor.map(({ program, memory_mb }) => `${Math.max(1, Math.round(memory_mb / 1024))} GB for ${program}`))}`] : []];
+  const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : [], ...keptFor.length ? [`kept for your own work: ${joined(keptFor.map(({ program, with: words, memory_mb }) => `${Math.max(1, Math.round(memory_mb / 1024))} GB for ${program}${words.length ? ` with ${words.map(quoted).join(' ')}` : ''}`))}`] : []];
   const own: OwnJobs = new Map(typedHere.flatMap((one) => one.number === null ? [] : [[one.number, one]]));
   if (alone) return [...wrong, lone(form, own, now).join('\n') || 'nothing runs, and nothing waits'].join('\n');
   const { waiting, waiting_hidden, groups } = form;

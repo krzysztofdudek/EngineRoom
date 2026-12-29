@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+### Added
+
+- An entry of `own_programs` in `computer.json` can have `with`: words that must all stand among the arguments of the program, such as `{ "program": "python3.12", "with": ["main.py", "3941"], "memory_gb": 30 }`. So memory is kept for one script and not for everything that the same Python runs. Update the computer before you write it there: 0.7.0 passes over `with` and keeps the memory for every program with that file.
+
 ## 0.7.0 (2026-12-29)
 
 ### For the agent that updates

@@ -7,8 +7,8 @@ import { TROUBLES, type Trouble } from './key.ts';
 
 /** Which job is meant: by its mark, or by the number that a person types, `412` or `Heron-1`. */
 export type Which = { readonly mark: Mark } | { readonly number: Name };
-/** What is kept for programs of the person that run on this computer. Only whoever asks here hears their names. */
-export type KeptFor = { readonly program: Name; readonly memory_mb: number };
+/** What is kept for programs of the person that run on this computer. Only whoever asks here hears their names, and the words `with` which the setting knows them. */
+export type KeptFor = { readonly program: Name; readonly with: readonly Name[]; readonly memory_mb: number };
 /** How far somebody has read. `at` counts the bytes of this run. */
 export type From = { readonly run: Mark; readonly at: number };
 
@@ -169,7 +169,7 @@ const same = <T>(codes: readonly string[], read: Read<T>): Readonly<Record<strin
 
 const on = orNull(name);
 export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name) }));
-export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor>({ program: name, memory_mb: amount })), []);
+export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor>({ program: name, with: later(listOf(name), []), memory_mb: amount })), []);
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
 const tuned = later(orNull(record<HeldTo>({ jobs: orNull(count), cores: orNull(count) })), null);
 export const readRenting: Read<Renting | null> = later(orNull(oneOf(...RENTING)), null);

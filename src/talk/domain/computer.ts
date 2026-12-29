@@ -7,8 +7,8 @@ import { isAddressOfNumbers, isPrivate } from './private.ts';
 const FORM = 1;
 /** Where the queue is. Only an address that is private, or this computer's own, may stand here. */
 export type Server = { readonly host: Name; readonly port: number; readonly key_file: WholePath | null };
-/** A program of the person, by the name of its file or its whole path, and the memory that it will take. */
-export type OwnProgram = { readonly program: Name | WholePath; readonly memory_gb: number };
+/** A program of the person, by the name of its file or its whole path, and the memory that it will take. `with`: words that all have to stand among its arguments. */
+export type OwnProgram = { readonly program: Name | WholePath; readonly with: readonly Name[]; readonly memory_gb: number };
 export type Asks = readonly [WholePath, ...CommandWord[]];
 export type Settings = {
   /** `null`: nobody has said it, so the name that the system gives this computer holds. */
@@ -64,8 +64,12 @@ export function readComputer(written: string | 'absent', home: WholePath, before
   }
   // The system keeps some of the memory for itself, so of 32 GB it names less.
   const most = memory === null ? Infinity : Math.ceil(memory / 2 ** 30);
+  const words = listOf(name);
   const ownProgram = record<OwnProgram>({
-    program: (some) => typeof some === 'string' && some.includes('/') ? path(some) : name(some), memory_gb(some) { const gb = count(some); return gb && gb <= most ? gb : undefined; },
+    program: (some) => typeof some === 'string' && some.includes('/') ? path(some) : name(some),
+    // An empty list would mean every program with this file, which is what an entry without the field says.
+    with: (some) => some === undefined ? [] : words(some)?.length ? words(some) : undefined,
+    memory_gb(some) { const gb = count(some); return gb && gb <= most ? gb : undefined; },
   });
   /** Each entry is judged by itself, and a wrong one takes none of the others with it. */
   const entriesOf: Read<readonly OwnProgram[]> = (some) => {

@@ -54,11 +54,15 @@ const showsOf = async (reasons: readonly Row[], more: object = {}) => {
 };
 const waitsIn = async (...reasons: Row[]) => /waits for a computer with Linux(.*)/.exec(await showsOf(reasons))?.[1];
 test('design: part 3, memory that is kept for a program of the person', async () => {
-  const shows = (on: string | null, ...kept: string[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], why: 'no-free-memory', on, reasons: kept.map((its) => ({ ...row(its, 'short-memory'), kept_mb: 27_648 })) }] }), time: '14:10', keptFor: [{ program: nameOf('image-model'), memory_mb: 27_648 }] }).then(({ screen }) => screen.out);
+  const shows = (on: string | null, ...kept: string[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], why: 'no-free-memory', on, reasons: kept.map((its) => ({ ...row(its, 'short-memory'), kept_mb: 27_648 })) }] }), time: '14:10', keptFor: [{ program: nameOf('image-model'), with: [], memory_mb: 27_648 }] }).then(({ screen }) => screen.out);
   const one = await shows('Heron', 'Heron');
   assert.match(one, /^kept for your own work: 27 GB for image-model\nwaiting: /);
   assert.match(one, /, waits for memory on Heron, which is kept for the person's own work there\n/);
   assert.match(await shows(null, 'Heron', 'Anvil'), /, waits for free memory \(Heron has too little free memory, because some is kept for the person's own work there, and Anvil has too little/);
+});
+test('design: part 3, the words by which a program of the person is known stand behind its name', async () => {
+  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, groups: [], waiting: [] }), keptFor: [{ program: nameOf('python3.12'), with: ['main.py', '3941', 'two words'].map(nameOf), memory_mb: 30_720 }] });
+  assert.match(screen.out, /^kept for your own work: 30 GB for python3\.12 with main\.py 3941 'two words'\n/);
 });
 test('the status says it for each job that waits', async () => {
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'system')), '', 'an older queue tells no numbers');

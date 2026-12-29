@@ -2,14 +2,16 @@
 import type { Name, WholePath } from '../../shared/domain/texts.ts';
 import type { Seen } from './judge.ts';
 
-/** By the name of its file or its whole path. */
-export type OwnProgram = { readonly program: Name | WholePath; readonly memory: number };
+/** By the name of its file or its whole path. `with`: each of them is one whole argument of it, in any order. */
+export type OwnProgram = { readonly program: Name | WholePath; readonly with: readonly Name[]; readonly memory: number };
 /** Everything in bytes. `will`: the memory that was named less what it and its children `held`. */
-export type Takes = { readonly program: OwnProgram['program']; readonly will: number; readonly held: number };
+export type Takes = Pick<OwnProgram, 'program' | 'with'> & { readonly will: number; readonly held: number };
 /** One of them, with all below it that is no job and has no entry of its own. */
 export type Runs = { readonly own: OwnProgram; readonly all: readonly Seen[] };
 
 const nameOf = (file: string) => file.slice(file.lastIndexOf('/') + 1);
+/** An argument that is a path also fits by the name of its file. An option with a path in it is none. */
+const hasAll = ([, ...given]: readonly string[], wanted: readonly string[]) => wanted.every((word) => given.some((one) => one === word || (!one.startsWith('-') && nameOf(one) === word)));
 
 export function runsOf(seen: readonly Seen[], owns: readonly OwnProgram[], fileOf: (one: Seen) => string | null): readonly Runs[] {
   const [byNumber, children] = [new Map(seen.map((one) => [one.number, one])), Map.groupBy(seen, ({ parent }) => parent)];
@@ -25,7 +27,7 @@ export function runsOf(seen: readonly Seen[], owns: readonly OwnProgram[], fileO
   for (const one of seen) {
     const file = fileOf(one);
     // Two entries can mean the same program, and then the larger one counts.
-    const [own] = file === null ? [] : owns.filter(({ program }) => program === file || program === nameOf(file)).sort((a, b) => b.memory - a.memory);
+    const [own] = file === null ? [] : owns.filter((own) => (own.program === file || own.program === nameOf(file)) && hasAll(one.words, own.with)).sort((a, b) => b.memory - a.memory);
     if (own && !isOfJob(one)) entries.set(one, own);
   }
   return [...entries].flatMap(([top, own]) => {

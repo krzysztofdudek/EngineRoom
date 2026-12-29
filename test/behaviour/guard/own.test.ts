@@ -8,7 +8,7 @@ import { ownPrograms, type OwnProgram, type Seen } from '../../../src/guard/offe
 import { isWholePath } from '../../../src/shared/domain/texts.ts';
 
 const GB = 2 ** 30;
-const MODEL: OwnProgram = { program: nameOf('image-model'), memory: 27 * GB };
+const MODEL: OwnProgram = { program: nameOf('image-model'), with: [], memory: 27 * GB };
 const one = (number: number, parent: number, words: string, more: Partial<Seen> = {}): Seen => ({ number, start: number, parent, words: words.split(' '), folder: '/home/alice', own: 0, gone: 0, job: false, ...more });
 async function takes(programs: Seen[], holds: Readonly<Record<number, number>>, owns: readonly OwnProgram[] = [MODEL]) {
   const { heavy } = inventedHeavy(programs, undefined, true, new Map(Object.entries(holds).map(([number, gb]) => [Number(number), gb * GB])));
@@ -33,11 +33,36 @@ test('a program counts by the file that it runs, with its children, and a job ne
   for (const [what, programs, holds, out] of TABLE) assert.deepEqual(await takes(programs, holds), out, what);
 });
 test('a whole path means that file alone, and of two entries for one program the larger counts', async () => {
-  const [path, small] = [{ program: given(isWholePath, '/opt/bin/image-model'), memory: 20 * GB }, { ...MODEL, memory: 9 * GB }];
+  const [path, small] = [{ program: given(isWholePath, '/opt/bin/image-model'), with: [], memory: 20 * GB }, { ...MODEL, memory: 9 * GB }];
   assert.deepEqual(await takes([one(10, 1, '/opt/bin/image-model'), one(11, 1, '/home/alice/image-model')], {}, [path]), [['/opt/bin/image-model', 20, 0]]);
   assert.deepEqual(await takes([one(10, 1, '/opt/bin/image-model')], {}, [small, path]), [['/opt/bin/image-model', 20, 0]]);
-  const other = { program: nameOf('cutter'), memory: 4 * GB };
+  const other = { program: nameOf('cutter'), with: [], memory: 4 * GB };
   assert.deepEqual(await takes([one(10, 1, '/opt/bin/image-model'), one(11, 10, '/opt/bin/cutter')], { 10: 1, 11: 1 }, [MODEL, other]), [['image-model', 26, 1], ['cutter', 3, 1]], 'each has its own');
+});
+test('an entry with words means only a program that has each of them as one whole argument', async () => {
+  const [PYTHON, named] = ['/opt/bin/python3.12', { program: nameOf('python3.12'), with: ['main.py', '3941'].map(nameOf), memory: 30 * GB }];
+  const [SERVES, WORKS] = [one(10, 1, `${PYTHON} lib/cli.py serve`), one(11, 10, `${PYTHON} -B main.py --listen 127.0.0.1 --port 3941`)];
+  const TABLE: readonly (readonly [string, Seen[], Readonly<Record<number, number>>, readonly unknown[]])[] = [
+    ['the one that only serves', [SERVES], { 10: 1 }, []],
+    ['the one that works, below the one that serves', [SERVES, WORKS], { 10: 1, 11: 12 }, [['python3.12', 18, 12]]],
+    ['its child counts with it, whatever its words are', [WORKS, one(12, 11, `${PYTHON} loads`)], { 11: 12, 12: 3 }, [['python3.12', 15, 15]]],
+    ['in another order, and one as a path', [one(10, 1, `${PYTHON} --port 3941 /srv/studio/main.py`)], {}, [['python3.12', 30, 0]]],
+    ['one of them is missing', [one(10, 1, `${PYTHON} main.py --port 3942`)], {}, []],
+    ['only a part of an argument', [one(10, 1, `${PYTHON} main.pyc --port=3941`), one(11, 1, `${PYTHON} main.py 39410`)], {}, []],
+    ['the end of an option is no path', [one(10, 1, `${PYTHON} --log=/srv/main.py 3941`)], {}, []],
+    ['another program with these arguments', [one(10, 1, '/usr/bin/vim main.py 3941')], {}, []],
+  ];
+  for (const [what, programs, holds, out] of TABLE) assert.deepEqual(await takes(programs, holds, [named]), out, what);
+  assert.deepEqual(await takes([one(10, 1, PYTHON)], {}, [{ ...named, with: [nameOf('python3.12')] }]), [], 'the program itself is no argument');
+  const path = { ...named, with: [nameOf('/srv/studio/main.py')] };
+  assert.deepEqual(await takes([one(10, 1, `${PYTHON} /srv/studio/main.py`), one(11, 1, `${PYTHON} /srv/other/main.py`)], {}, [path]), [['python3.12', 30, 0]], 'a whole path means that file alone');
+});
+test('a program whose arguments the system does not show fits no entry with words', async () => {
+  const hides: Seen = { ...one(10, 1, ''), words: [] };
+  const { heavy } = inventedHeavy([hides]);
+  const looks = ownPrograms({ ...heavy, files: async () => ['/opt/bin/image-model'] });
+  const said = async (own: OwnProgram) => { const all = await looks([hides], [own]); return typeof all === 'string' ? all : all.length; };
+  assert.deepEqual([await said(MODEL), await said({ ...MODEL, with: [nameOf('main.py')] })], [1, 0]);
 });
 test('the file of a program is asked once, and again when it runs something else', async () => {
   const programs = [one(10, 1, '/bin/sh starts')];

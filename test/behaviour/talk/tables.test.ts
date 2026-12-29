@@ -51,13 +51,13 @@ test('a computer without a file has all defaults, and a file that is none is nev
 test('each field of the file says what it should', () => {
   const all = {
     form: 1, name: 'Heron', server: { address: 'https://kettle.example.com:4600', key_file: '~/.oma/engine-room/config/key' }, cores: 0, group: { name: 'the desk', cores: 10, alone: 'Heron' },
-    last: true, of_others: 2, secret_files: ['~/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', memory_gb: 27 }, { program: '~/bin/cutter', memory_gb: 4 }],
+    last: true, of_others: 2, secret_files: ['~/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', memory_gb: 27 }, { program: '~/bin/cutter', with: ['main.py', '3941'], memory_gb: 4 }],
     who: ['~/bin/who-types', '~/as it stands', ''],
   };
   assert.deepEqual(read(all), {
     settings: {
       name: 'Heron', server: { host: 'kettle.example.com', port: 4_600, key_file: '/home/alice/.oma/engine-room/config/key' }, cores: 0, group: all.group, last: true, of_others: 2,
-      secret_files: ['/home/alice/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', memory_gb: 27 }, { program: '/home/alice/bin/cutter', memory_gb: 4 }],
+      secret_files: ['/home/alice/.netrc', '/srv/passwords'], own_programs: [{ program: 'image-model', with: [], memory_gb: 27 }, { program: '/home/alice/bin/cutter', with: ['main.py', '3941'], memory_gb: 4 }],
       who: ['/home/alice/bin/who-types', '~/as it stands', ''],
     }, wrong: [],
   });
@@ -77,9 +77,9 @@ test('the program that says who types is a list of words, and its first is a who
 });
 
 test('a wrong entry among the programs of the person is reported and keeps the others', () => {
-  const right = { program: 'image-model', memory_gb: 27 };
+  const right = { program: 'image-model', with: ['main.py'], memory_gb: 27 };
   const before = read({ own_programs: [right] }).settings;
-  for (const no of ['image-model', {}, { program: 'bin/image-model', memory_gb: 27 }, { program: '', memory_gb: 27 }, ...['27', 0, -1, 2.5].map((memory_gb) => ({ program: 'cutter', memory_gb }))]) {
+  for (const no of ['image-model', {}, { program: 'bin/image-model', memory_gb: 27 }, { program: '', memory_gb: 27 }, ...['27', 0, -1, 2.5].map((memory_gb) => ({ program: 'cutter', memory_gb })), ...['main.py', [], [''], [3941], ['main.py', 'a\0b'], null].map((words) => ({ program: 'cutter', with: words, memory_gb: 4 }))]) {
     const { settings, wrong } = read({ cores: 6, own_programs: [no, right] });
     assert.deepEqual([settings, wrong], [{ ...DEFAULTS, cores: 6, own_programs: [right] }, [{ field: 'own_programs', why: 'wrong-value' }]], JSON.stringify(no));
   }
@@ -87,8 +87,8 @@ test('a wrong entry among the programs of the person is reported and keeps the o
 });
 
 test('a program of the person that would take more memory than the computer has is reported and does not count', () => {
-  const [fits, all, more] = [{ program: 'cutter', memory_gb: 4 }, { program: 'image-model', memory_gb: 32 }, { program: 'image-model', memory_gb: 33 }];
-  const text = JSON.stringify({ own_programs: [fits, all, more] });
+  const [fits, all, more] = [{ program: 'cutter', with: [], memory_gb: 4 }, { program: 'image-model', with: [], memory_gb: 32 }, { program: 'image-model', with: [], memory_gb: 33 }];
+  const text = JSON.stringify({ own_programs: [fits, all, more].map(({ program, memory_gb }) => ({ program, memory_gb })) });
   // The system keeps some of 32 GB for itself and names less.
   const said = knownFrom({ text }, HOME, 31.3 * 2 ** 30);
   assert.deepEqual([said.settings.own_programs, said.faults], [[fits, all], [{ field: 'own_programs', why: 'wrong-value' }]]);

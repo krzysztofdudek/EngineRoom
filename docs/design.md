@@ -371,13 +371,21 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
 "own_programs": [{ "program": "image-model", "memory_gb": 27 }]
 ```
 
-`program` is the name of the file that runs, or its whole path (`~/` counts as one). The system says which file that is, so a link does not count under a whole path, and neither does anything among the words of the command. A script is run by another program, such as `python3`, so its own name never counts. While one runs under your account outside of a job, the queue keeps for it what it does not hold yet: the memory named here less what it and its children hold. Computers that share a processor share the memory too, so it is kept on all of them. From the next look, a few seconds later, no job starts there that does not fit beside it. When it leaves nothing, no job starts at all, also none whose memory nobody knows. Jobs that run go on. The job that waits says why:
+`program` is the name of the file that runs, or its whole path (`~/` counts as one). The system says which file that is, so a link does not count under a whole path, and neither does anything among the words of the command. A script is run by another program, such as `python3`, so its own name never counts as `program`. The words behind the program tell such ones apart:
+
+```
+"own_programs": [{ "program": "python3.12", "with": ["main.py", "3941"], "memory_gb": 30 }]
+```
+
+Each word in `with` has to be one whole argument of the program, in any order. An argument that is a path also fits by the name of its file, so `main.py` fits `/srv/studio/main.py`, but neither `main.pyc` nor `--log=/srv/main.py`. So `python3.12 -B main.py --port 3941` counts, and `python3.12 lib/cli.py serve` beside it does not. A program whose arguments the system does not show never fits an entry with `with`. When a program fits two entries, the one with more memory counts. Engine Room 0.7.0 passes over `with` without a word and counts every program with that file, so update a computer before you write it there.
+
+While one runs under your account outside of a job, the queue keeps for it what it does not hold yet: the memory named here less what it and its children hold. Computers that share a processor share the memory too, so it is kept on all of them. From the next look, a few seconds later, no job starts there that does not fit beside it. When it leaves nothing, no job starts at all, also none whose memory nobody knows. Jobs that run go on. The job that waits says why:
 
 ```
 lease: job 616 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, because 27 GB are kept for the person's own work there, and Anvil has Linux
 ```
 
-`lease status` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`.
+`lease status` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`. Words from `with` stand behind it: `30 GB for python3.12 with main.py 3941`.
 
 A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. After a shortage of a minute or more they wait two minutes longer. A job on an empty computer begins all the same, unless the system has no memory left at all.
 
@@ -800,7 +808,7 @@ When the queue does not answer, such an order holds at once on the computer wher
 |---|---|
 | `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it, also while its memory is kept for a program of the person. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
 | `"of_others": 2` | At most so many jobs that were typed elsewhere run here at once. 0 means none. |
-| `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). An entry that is wrong, also one with more memory than this computer has, does not count, and `lease status` says so; the others do. |
+| `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). `"with": ["main.py", "3941"]` in an entry counts the program only while all these words stand among its arguments. An entry that is wrong, also one with more memory than this computer has, does not count, and `lease status` says so; the others do. |
 | `"who": ["/home/alice/bin/who-types"]` | This program of yours prints who types a job, for a job that does not say it (part 17). It is a list of the program and its words, and no shell reads it. The first word is a whole path, and `~/` counts as one. |
 
 `lease share --cores 2 --last` writes the first one for Kettle.

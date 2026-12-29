@@ -189,7 +189,7 @@ export async function receiverAt({ name: called, system, arm, home, temporary, m
       return false;
     },
     own() { const { cores, group, last, of_others } = now.settings; return { system, arm, cores, group, last, of_others, areas: areas && areas.all }; },
-    owns: () => now.settings.own_programs.map(({ program, memory_gb }) => ({ program, memory: memory_gb * 1_073_741_824 })),
+    owns: () => now.settings.own_programs.map(({ program, with: words, memory_gb }) => ({ program, with: words, memory: memory_gb * 1_073_741_824 })),
     only_here: () => areas?.only_here ?? [], mayTell: async () => (await code.areas()).tells,
   });
 }
@@ -1024,7 +1024,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const moment = (): Moment => ({ now: clock.now(), awake: line.state.awake, key: '' });
   /** Whoever sits here sees and steers all that this line knows. */
   const SEES: Sees = { self: name, areas: 'all', steers: true };
-  const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false, kept_for: kept.map(({ program, will, held }) => ({ program: program.slice(program.lastIndexOf('/') + 1) as Name, memory_mb: mb(will + held) })) };
+  const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false, kept_for: kept.map(({ program, with: words, will, held }) => ({ program: program.slice(program.lastIndexOf('/') + 1) as Name, with: words, memory_mb: mb(will + held) })) };
   const formOf = (some: object) => ({ form: new TextEncoder().encode(JSON.stringify(some)) });
   /** Without a queue the record is kept here. */
   const written = new Set<Mark>();

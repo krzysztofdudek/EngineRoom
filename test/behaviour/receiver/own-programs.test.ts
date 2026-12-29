@@ -28,7 +28,7 @@ test('while it runs no job begins that does not fit beside it, the job says why,
   assert.equal(anvil.really.size, 0);
   const said = await passing(clock, anvil.command.status());
   assert.ok(typeof said === 'object' && 'form' in said);
-  assert.deepEqual(said.kept_for, [{ program: 'image-model', memory_mb: 27 * 1024 }]);
+  assert.deepEqual(said.kept_for, [{ program: 'image-model', with: [], memory_mb: 27 * 1024 }]);
   const form = new TextDecoder().decode(said.form);
   assert.deepEqual([JSON.parse(form).waiting[0].reasons[0].kept_mb, form.includes('image-model')], [27 * 1024, false]);
   programs.length = 0;
@@ -64,4 +64,16 @@ test('the queue hears how much is kept, and never for which program', async () =
   assert.deepEqual([its(place).map(({ run }) => run), anvil.really.size, facts.some((text) => text.includes('image-model'))], [[null], 0, false]);
   const state = job.states().length;
   assert.ok(state > 0);
+});
+test('the words of an entry stand in the status here and nowhere else', async () => {
+  const works: Seen = { ...RUNS, words: ['/opt/bin/image-model', '-B', '/srv/studio/main.py', '--port', '3941'] };
+  const named = { own_programs: [{ program: 'image-model', with: ['main.py', '3941'], memory_gb: 27 }], server: { address: 'kettle.example.com:4600' } };
+  const { clock, place, anvil } = await two({ anvil: { lies: () => file(named), machine, heavy: counted([works]).heavy } });
+  anvil.types(typed('a1'));
+  await passes(clock, 30_000);
+  const said = await passing(clock, anvil.command.status());
+  assert.ok(typeof said === 'object' && 'form' in said);
+  assert.deepEqual(said.kept_for, [{ program: 'image-model', with: ['main.py', '3941'], memory_mb: 27 * 1024 }]);
+  const told = [new TextDecoder().decode(said.form), ...[...place.state.rows].map(([, text]) => text)];
+  assert.deepEqual([anvil.really.size, told.filter((text) => /image-model|main\.py|3941/.test(text))], [0, []]);
 });

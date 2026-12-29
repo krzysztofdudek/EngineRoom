@@ -54,7 +54,7 @@ test('a wrong field that says nothing of the queue is named with each job once i
     `"cores" in ${FILE} has to be a whole number. What it says now does not count`, `"secret_files" in ${FILE} has to be a list of files, each with its whole path. What it says now does not count`, `"colour" in ${FILE} is no field that Engine Room knows`,
   ];
   const own = await types(WORDS, { faults: [fault('wrong-value', 'own_programs')], says: [KEPT, over('412')] });
-  assert.ok(own.screen.shown.startsWith(`lease: "own_programs" in ${FILE} has to be a list of programs, each like { "program": "image-model", "memory_gb": 27 }, and none with more memory than this computer has. An entry that is not like that does not count\n`), own.screen.shown);
+  assert.ok(own.screen.shown.startsWith(`lease: "own_programs" in ${FILE} has to be a list of programs, each like { "program": "image-model", "memory_gb": 27 } or { "program": "python3", "with": ["main.py"], "memory_gb": 27 }, and none with more memory than this computer has. An entry that is not like that does not count\n`), own.screen.shown);
   const who = await types(WORDS, { faults: [fault('wrong-value', 'who')], says: [KEPT, over('412')] });
   assert.ok(who.screen.shown.startsWith(`lease: "who" in ${FILE} has to be a program that prints who types a job, as a list of its words, and the first is its whole path, like ["/home/alice/bin/who-types"]. What it says now does not count\n`), who.screen.shown);
   const { exit, screen } = await types(WORDS, { faults, says: [KEPT, over('412')] });
