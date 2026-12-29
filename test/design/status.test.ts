@@ -39,7 +39,7 @@ test('design: part 1, a laptop alone', async () => {
   const at = (time: string) => new Date(onDay(time)).toISOString();
   const nameless = { title: null, project: null };
   const form = { ...saved, groups: [{ ...saved.groups[0], runs: [{ ...run, ...nameless, number: 1, since: at('16:20:12') }] }], waiting: [{ ...saved.waiting[0], ...nameless, number: 2, since: at('16:20:14') }] };
-  const own = (number: string, state: 'runs' | 'waits', whole: string | null) => ({ number: nameOf(number), state, whole: whole === null ? null : given(isCommandWord, whole), folder: given(isWholePath, '/Users/bob/kiln-log'), run: null, session: null });
+  const own = (number: string, state: 'runs' | 'waits', whole: string | null) => ({ number: nameOf(number), state, whole: whole === null ? null : given(isCommandWord, whole), folder: given(isWholePath, '/Users/bob/kiln-log'), run: null, session: null, title: null });
   const typed = (some: object, typedHere = [own('1', 'runs', 'npm test'), own('2', 'waits', 'npm run firing')]) => types(['status'], { form: JSON.stringify(some), time: '16:21', mine: LONE, typedHere }).then(({ screen }) => screen.out);
   assert.equal(await typed(form), 'job 1  npm test        runs for 48 s\njob 2  npm run firing  waits for 46 s, until job 1 ends\n');
   assert.match(await typed(form, [own('1', 'runs', null)]), /^job 1 {2}\/Users\/bob\/kiln-log {2}runs for 48 s\n/, 'a command with a password in it is not shown');
@@ -106,6 +106,13 @@ test('design: part 14, a job that was typed here stands there with its folder an
   assert.match(out, /job 478 of Heron "Tides page" \/Users\/alice\/tidebook "npm run e2e" since/);
   assert.match(out, /job 470 of Heron "Tides page" \/Users\/alice\/tidebook since/);
   assert.match(out, /job 469 of Anvil "Harbour waves" brook\/harbour since/);
+});
+test('design: part 14, the title of a job of which the queue heard only numbers is shown where it was typed', async () => {
+  const counted = { ...saved, waiting: [], groups: saved.groups.map((one: { runs: object[] }) => ({ ...one, runs: one.runs.map((run) => ({ ...run, project: null, title: null })) })) };
+  const shows = async (title: string | null) => (await types(['status'], { form: local(JSON.stringify(counted)), time: '14:10', typedHere: [{ number: nameOf('478'), state: 'runs', whole: given(isCommandWord, 'npm run e2e'), folder: given(isWholePath, '/Users/alice/tidebook'), run: null, session: null, title: title === null ? null : nameOf(title) }] })).screen.out;
+  assert.match(await shows('Tides page'), /job 478 of Heron "Tides page" \/Users\/alice\/tidebook "npm run e2e" since/);
+  assert.match(await shows('Tides page'), /job 470 of Heron since/, 'nothing is said of one that was typed elsewhere');
+  assert.match(await shows(null), /job 478 of Heron \/Users\/alice\/tidebook "npm run e2e" since/, 'an older receiver does not send it');
 });
 test('the graphics card has lines of its own beside those of the cores', async () => {
   const heron = saved.groups[1];

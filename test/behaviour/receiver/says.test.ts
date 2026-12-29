@@ -19,7 +19,7 @@ const ownOf = (status: object | string) => typeof status === 'object' && 'own' i
 
 test('a computer tells the person there which of the jobs are their own, until they are over', async () => {
   const { clock, heron, anvil } = await two({ anvil: { facts: { ...COMPUTES, cores: 1 } } });
-  const at = { whole: HANDED.typed.whole, folder: HANDED.typed.folder };
+  const at = { whole: HANDED.typed.whole, folder: HANDED.typed.folder, title: HANDED.typed.title };
   const typed = heron.types(typedJob('a1'));
   await until(clock, () => typed.states().includes('begun'));
   const next = heron.types(typedJob('a2'));
@@ -36,7 +36,7 @@ test('a job stands with its folder before the queue has given it a number', asyn
   const typed = heron.types(typedJob('a1'));
   await until(clock, () => typed.said.length > 0);
   isSlow = false;
-  assert.deepEqual(ownOf(await passing(clock, heron.command.status())), [{ number: null, state: null, whole: HANDED.typed.whole, folder: HANDED.typed.folder }]);
+  assert.deepEqual(ownOf(await passing(clock, heron.command.status())), [{ number: null, state: null, whole: HANDED.typed.whole, folder: HANDED.typed.folder, title: HANDED.typed.title }]);
 });
 test('a job that may not run in the folder of the person is refused, and whoever asks later hears the same', async () => {
   const { clock, anvil } = await two();

@@ -22,7 +22,10 @@ const placeOf = ({ number, project }: Runs | Waits, own: OwnJobs) => {
   if (mine) return ` ${mine.folder}${shown === null ? '' : ` "${shown}"`}`;
   return project === null ? '' : ` ${project}`;
 };
-const job = (one: Runs | Waits, own: OwnJobs, now: number) => `job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`}${placeOf(one, own)} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`;
+const job = (one: Runs | Waits, own: OwnJobs, now: number) => {
+  const title = one.title ?? own.get(String(one.number))?.title ?? null;
+  return `job ${one.number} of ${one.typed_on}${title === null ? '' : ` "${title}"`}${placeOf(one, own)} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`;
+};
 const others = (jobs: number) => jobs === 1 ? 'one job of another computer' : `${jobs} jobs of other computers`;
 
 /** The computer where the fewest are missing. An older queue tells no numbers. */

@@ -18,7 +18,7 @@ export const OWN_STATES = ['waits', 'starts', 'runs'] as const;
  * A job that was typed on this computer, for the person who sits at it. It never leaves it. It has neither a number nor a state before the
  * line has told of it, and its folder is needed then already.
  */
-export type OwnJob = { readonly number: Name | null; readonly state: (typeof OWN_STATES)[number] | null; readonly whole: CommandWord | null; readonly folder: WholePath; readonly run: Mark | null; readonly session: Name | null };
+export type OwnJob = { readonly number: Name | null; readonly state: (typeof OWN_STATES)[number] | null; readonly whole: CommandWord | null; readonly folder: WholePath; readonly run: Mark | null; readonly session: Name | null; readonly title: Name | null };
 
 /** A job that holds cores. One that the reader may not see has neither number nor project. */
 export type Holds = { readonly number: Name | null; readonly project: Name | null; readonly cores: number; readonly runs_seconds: number; readonly usual_seconds: number | null };
@@ -168,7 +168,7 @@ const known = <T>(field: 'why' | 'refused', codes: Readonly<Record<string, Read<
 const same = <T>(codes: readonly string[], read: Read<T>): Readonly<Record<string, Read<T>>> => Object.fromEntries(codes.map((code) => [code, read]));
 
 const on = orNull(name);
-export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name) }));
+export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name), title: orUnsaid(name) }));
 export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor>({ program: name, with: later(listOf(name), []), memory_mb: amount })), []);
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
 const tuned = later(orNull(record<HeldTo>({ jobs: orNull(count), cores: orNull(count) })), null);

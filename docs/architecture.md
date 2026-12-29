@@ -460,7 +460,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **The codes that another program reads** stand in `src/telling/domain/codes.ts` and are closed for each number of the form (`codes-are-closed`). What fits none of them is `null`.
 
-**For programs** `lease status --json` prints the status as a form, and `lease report --json --since <moment>` the record. When the queue does not answer, the command ends with 1, and for a watch that silence is an alarm. Beside the status the command puts `own`, the jobs that were typed on this computer, with their folders and commands. The receiver has them, and the queue never gets them.
+**For programs** `lease status --json` prints the status as a form, and `lease report --json --since <moment>` the record. When the queue does not answer, the command ends with 1, and for a watch that silence is an alarm. Beside the status the command puts `own`, the jobs that were typed on this computer, with their titles, folders and commands. The receiver has them, and the queue never gets them.
 
 ---
 

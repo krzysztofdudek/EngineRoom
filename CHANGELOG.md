@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+### Changed
+
+- `lease status` now shows the title of every job on the computer where it was typed. Before, a job of which the queue hears only numbers stood there with its folder and its command, and without the name that `--as`, `LEASE_WHO` or `who` gave it. The queue and other computers still do not hear that name. In `lease status --json` each entry of `own` has the new field `title`.
+
 ## 0.7.1 (2026-12-29)
 
 ### Added

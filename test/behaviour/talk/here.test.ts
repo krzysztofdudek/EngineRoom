@@ -174,6 +174,6 @@ test('an order, the status and the report come back as they were said', async ()
   const [status, report] = [await passing(clock, command.status()), await passing(clock, command.report(17))];
   assert.ok(typeof status === 'object' && 'form' in status && typeof report === 'object' && 'form' in report);
   assert.equal(new TextDecoder().decode(status.form), '{"form":1}');
-  assert.deepEqual(status.own, [{ number: '412', state: 'runs', whole: HANDED.typed.whole, folder: HANDED.typed.folder, run: null, session: HANDED.typed.session }]);
+  assert.deepEqual(status.own, [{ number: '412', state: 'runs', whole: HANDED.typed.whole, folder: HANDED.typed.folder, run: null, session: HANDED.typed.session, title: HANDED.typed.title }]);
   assert.equal(new TextDecoder().decode(report.form), '{"form":1,"since":17}');
 });

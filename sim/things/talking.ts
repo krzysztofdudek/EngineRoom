@@ -83,7 +83,7 @@ export function playing(clock: Clock, play: Play, disk: Remembered, number: Name
     },
     async order(order) { disk.orders.push(order); return 'done'; },
     async rent(order) { disk.rents.push(order); return { form: encoded('{"form":1}') }; },
-    status: async () => ({ form: encoded('{"form":1}'), own: number ? disk.jobs.map(({ typed: { whole, folder, session } }) => ({ number, state: 'runs' as const, whole, folder, run: null, session })) : [], trouble: null, waits_to_change: false }),
+    status: async () => ({ form: encoded('{"form":1}'), own: number ? disk.jobs.map(({ typed: { whole, folder, session, title } }) => ({ number, state: 'runs' as const, whole, folder, run: null, session, title })) : [], trouble: null, waits_to_change: false }),
     report: async (since) => ({ form: encoded(`{"form":1,"since":${since}}`) }),
     guard: async () => ({ form: encoded('{"form":1}') }),
     guardEnded: async () => ({ refused: 'other' }), makeWay: async () => ({ refused: 'other' }),

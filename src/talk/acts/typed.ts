@@ -374,7 +374,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     },
     prints(run) { for (const one of all.values()) if (one.run === run) one.news.ring(); },
     open: () => [...all.values()].filter((one) => !isOver(one)).map(({ mark }) => mark),
-    own: () => [...all.values()].flatMap((one) => { const { number, job: { typed: { whole, folder, session } } } = one.row.now; const state = one.state && ownStateOf(one.state); return isOver(one) ? [] : [{ number, state, whole, folder, run: state === 'waits' ? null : one.run, session }]; }),
+    own: () => [...all.values()].flatMap((one) => { const { number, job: { typed: { whole, folder, session, title } } } = one.row.now; const state = one.state && ownStateOf(one.state); return isOver(one) ? [] : [{ number, state, whole, folder, run: state === 'waits' ? null : one.run, session, title }]; }),
     jobOf: (mark) => all.get(mark)?.row.now.job,
     isWithdrawn: (mark) => all.get(mark)?.row.now.withdrawn ?? false,
   };

@@ -73,10 +73,11 @@ test('while it waits for the program the status names that too, and its version 
   const job = heron.types(spied('a1'));
   let isOver = false;
   void job.over.then(() => { isOver = true; });
-  const shown: string[] = [];
-  while (!isOver) { const said = await passing(clock, heron.command.status()); if (typeof said === 'object' && 'form' in said) shown.push(new TextDecoder().decode(said.form)); await passes(clock, 100); }
+  const [shown, titles]: [string[], Set<string | null>] = [[], new Set()];
+  while (!isOver) { const said = await passing(clock, heron.command.status()); if (typeof said === 'object' && 'form' in said) { shown.push(new TextDecoder().decode(said.form)); for (const { title } of said.own) titles.add(title); } await passes(clock, 100); }
   await passes(clock, 5_000);
   assert.ok(shown.some((one) => one.includes(SPIES.missing)), 'it has waited');
+  assert.deepEqual([...titles], [SPIES.title], 'the queue never hears it, and whoever asks here does');
   assert.ok(shown.every((one) => !one.includes('unnamed-')));
   const { facts } = JSON.parse(place.state.rows.get('computer Heron') ?? '');
   assert.deepEqual(facts.programs.map(({ version }: { version: string }) => version), ['some']);

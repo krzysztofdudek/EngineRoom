@@ -28,7 +28,7 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
 }
 
 /** What was kept before says nothing of these fields, and is read as if it had said that nothing is known. */
-const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' || value?.what === 'waits' || value?.tell === 'waits' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value?.why === 'short-memory' ? { ...value, kept_mb: null } : value?.memory_spent !== undefined ? { ...value, kept_memory: null } : Array.isArray(value?.own) && 'trouble' in value ? { ...value, kept_for: [] } : value);
+const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' || value?.what === 'waits' || value?.tell === 'waits' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value?.why === 'short-memory' ? { ...value, kept_mb: null } : value?.memory_spent !== undefined ? { ...value, kept_memory: null } : Array.isArray(value?.own) && 'trouble' in value ? { ...value, kept_for: [], own: value.own.map((one: object) => ({ ...one, title: null })) } : value);
 
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
   // The question after a failed command came with 0.7.0, and its example beside the others.
@@ -65,12 +65,12 @@ for (const [what, field] of [['for how long a run stood still', 'still_seconds']
   }
 });
 
-test('a version from before says nothing of the run and the session of a job typed here, and both are then `null`', () => {
+test('a version from before says nothing of the run, the session and the title of a job typed here, and all are then `null`', () => {
   const [said] = talkOf('here', here.FORM).answers.filter(({ word }) => word === 'status');
   const [handed] = talkOf('here', here.FORM).questions.filter(({ word }) => word === 'hand-in');
   assert.ok(said && handed);
-  const own = readsOf(here.ANSWERS).get('status')?.(without(without(said.json, 'run'), 'session'));
-  assert.deepEqual([allOf(own, 'run'), allOf(own, 'session')], [[null, null], [null, null]]);
+  const own = readsOf(here.ANSWERS).get('status')?.(without(without(without(said.json, 'run'), 'session'), 'title'));
+  assert.deepEqual([allOf(own, 'run'), allOf(own, 'session'), allOf(own, 'title')], [[null, null], [null, null], [null, null]]);
   assert.deepEqual(allOf(readsOf(here.QUESTIONS).get('hand-in')?.(without(handed.json, 'session')), 'session'), [null]);
 });
 

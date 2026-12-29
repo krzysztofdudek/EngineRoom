@@ -1017,7 +1017,7 @@ lease: job 449 ran on Gable
 [0]
 ```
 
-Its output, command, project and title stay on Gable too, and `lease wait` reads them there. Kettle gets a number, cores and times.
+Its output, command, project and title stay on Gable too: `lease wait` reads the output there, and `lease status` shows the command and the title there. Kettle gets a number, cores and times.
 
 **It is refused when it cannot run there:**
 
@@ -1233,7 +1233,7 @@ unusual: the money for rented computers ends for today at about 14:58
 [0]
 ```
 
-A job that was typed on this computer stands there with its folder and its command. Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one and may be seen here: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
+A job that was typed on this computer stands there with its title, its folder and its command, also when the queue hears only numbers of it (part 12). Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one and may be seen here: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
 
 A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
@@ -1412,8 +1412,8 @@ The answer of the queue never holds a command, the folder of a job or an output.
 
 ```json
 { "own": [
-    { "number": "470", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run build:mac", "run": "11111111a7b44e1b35d0", "session": "22222222-7a02-4d8e-9f61-c2a4e0b7d915" },
-    { "number": "478", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run e2e", "run": "33333333c4d2418f9c6a", "session": null }
+    { "number": "470", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run build:mac", "run": "11111111a7b44e1b35d0", "session": "22222222-7a02-4d8e-9f61-c2a4e0b7d915", "title": "Tides page" },
+    { "number": "478", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run e2e", "run": "33333333c4d2418f9c6a", "session": null, "title": "Tides page" }
 ] }
 ```
 
@@ -1421,6 +1421,7 @@ Each job has these fields too:
 
 - `run`: the id that its programs have in `LEASE_RUN`, and `null` while it waits. Each line of `runs` in a group has it as well, unless the queue is older than this field. A job that is only counted shows nothing of it.
 - `session`: the agent's session that typed it, and `null` when no agent did. It never leaves this computer, so it stands under `own` alone.
+- `title`: whose job it is, as `--as`, `LEASE_WHO` or `who` said it, and `null` when nobody did. It stands here also when the queue shows none, because it hears only numbers of the job.
 
 `state` is `waits`, `starts` or `runs`. `number` is a text here, because a job of Heron's own line is called `Heron-1`. Both are `null` for the moment before the queue has told of the job. `command` is `null` when something in it looks like a password, or when it does not fit on a line. Two kinds of commands are missing: one whose code is still being copied, and one that runs in place because the receiver could not be started. So an empty list means only that no job typed here is under way. When the queue does not answer, nothing is printed, so a program that finds no `own` knows nothing of these jobs.
 

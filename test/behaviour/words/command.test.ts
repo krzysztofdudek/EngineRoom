@@ -273,8 +273,8 @@ test('words that are no command ask nobody anything', async () => {
 });
 test('a program gets the form of the queue, and beside it the jobs that were typed here', async () => {
   const long = `docker run ${'--env A=1 '.repeat(20)}--volume tidebook-data:/data postgres`;
-  const typedHere = [{ number: nameOf('412'), state: 'runs', whole: given(isCommandWord, long), folder: given(isWholePath, '/Users/alice/tidebook'), run: RUN, session: nameOf('3b9e5c14') }, { number: null, state: null, whole: null, folder: given(isWholePath, '/Users/alice/harbour'), run: null, session: null }] as const;
-  const own = [{ number: '412', state: 'runs', folder: '/Users/alice/tidebook', command: long, run: RUN, session: '3b9e5c14' }, { number: null, state: null, folder: '/Users/alice/harbour', command: null, run: null, session: null }];
+  const typedHere = [{ number: nameOf('412'), state: 'runs', whole: given(isCommandWord, long), folder: given(isWholePath, '/Users/alice/tidebook'), run: RUN, session: nameOf('3b9e5c14'), title: nameOf('Tides page') }, { number: null, state: null, whole: null, folder: given(isWholePath, '/Users/alice/harbour'), run: null, session: null, title: null }] as const;
+  const own = [{ number: '412', state: 'runs', folder: '/Users/alice/tidebook', command: long, run: RUN, session: '3b9e5c14', title: 'Tides page' }, { number: null, state: null, folder: '/Users/alice/harbour', command: null, run: null, session: null, title: null }];
   const { exit, screen } = await types(['status', '--json'], { form: '{ "form": 1, "of_a_newer_queue": [2] }', typedHere });
   assert.deepEqual([exit, screen.err, JSON.parse(screen.out)], [0, '', { form: 1, of_a_newer_queue: [2], own }]);
   assert.deepEqual(JSON.parse((await types(['status', '--json'], { form: '{"form":1}' })).screen.out), { form: 1, own: [] }, 'nothing was typed here, and that is known');
