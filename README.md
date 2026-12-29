@@ -50,10 +50,10 @@ curl -fsSL https://github.com/krzysztofdudek/EngineRoom/releases/latest/download
 
 It asks for no password and puts everything into your home folder: the command into `~/.local/bin`, the rest into `~/.oma/engine-room`. The same line, typed again, brings a newer version. Jobs go on meanwhile. `lease check` says whether the installation is whole, and changes nothing.
 
-For a chosen version, also an older one, add `--from` with the address of that release:
+For a chosen version, add `--from` with the address of that release. For an older one, such as 0.6.0, `v<version>` is `v0.6.0`:
 
 ```
-curl -fsSL https://github.com/krzysztofdudek/EngineRoom/releases/latest/download/install | sh -s -- --from https://github.com/krzysztofdudek/EngineRoom/releases/download/v0.6.0
+curl -fsSL https://github.com/krzysztofdudek/EngineRoom/releases/latest/download/install | sh -s -- --from 'https://github.com/krzysztofdudek/EngineRoom/releases/download/v<version>'
 ```
 
 **Then tell your agents.** `lease help agents` prints a text for the file that your agents read first. Or take the plugin, which says it at the start of each session. It lies on your computer already. Claude Code:

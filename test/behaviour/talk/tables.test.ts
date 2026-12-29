@@ -119,8 +119,8 @@ test('a code that only a newer version knows becomes other, and a known one with
 
 test('what the tuning holds a computer to comes to the command, and without it only cores are missing', () => {
   const full = { on: ANVIL, why: 'cores', free: 0, needs: 2, holds: [] };
-  const held = { ...full, tuned: { what: 'jobs', most: 1 } };
-  assert.deepEqual([readReason(held), readReason(full), readReason({ ...full, tuned: { what: 'phases', most: 1 } })], [held, { ...full, tuned: null }, { ...full, tuned: null }]);
+  const held = { ...full, tuned: { jobs: 1, cores: null } };
+  assert.deepEqual([readReason(held), readReason(full), readReason({ ...full, tuned: { phases: 1 } })], [held, { ...full, tuned: null }, { ...full, tuned: null }]);
   const over = (reasons: readonly object[]) => ({ how: 'did-not-run', because: 'nobody-can', reasons, stays: null });
   assert.deepEqual([readKept(over([held])), readKept(over([full]))], [over([held]), over([{ ...full, tuned: null }])]);
 });

@@ -71,8 +71,10 @@ test('a job that waits because of the tuning alone hears what its computer is he
     const [reason] = said?.tell === 'waits' ? said.reasons : [];
     return reason?.why === 'cores' ? reason.tuned : reason?.why ?? 'has a place';
   };
-  assert.deepEqual(holds({ jobs: 1 }, 1), { what: 'jobs', most: 1 });
-  assert.deepEqual(holds({ cores: 4 }, 2), { what: 'cores', most: 4 });
+  assert.deepEqual(holds({ jobs: 1 }, 1), { jobs: 1, cores: null });
+  assert.deepEqual(holds({ cores: 4 }, 2), { jobs: null, cores: 4 });
+  assert.deepEqual(holds({ jobs: 1, cores: 4 }, 1, 3), { jobs: 1, cores: 4 }, 'raising one of them alone would not help');
+  assert.deepEqual(holds({ jobs: 1, cores: 6 }, 1), { jobs: 1, cores: null }, 'the cores are enough');
   assert.equal(holds({ jobs: 4, cores: 8 }, 4), null, 'its own eight cores are taken');
   assert.equal(holds({ cores: 6 }, 4, 3), null, 'without the tuning it would have no room either');
   assert.equal(holds({ jobs: 2, cores: 6 }, 1), 'has a place');

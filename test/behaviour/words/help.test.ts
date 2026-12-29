@@ -63,6 +63,8 @@ test('design: part 2, how a fault of Engine Room itself is reported', async () =
   const { text } = await said('help fault');
   assert.match(text, /^\*\*A fault of Engine Room itself\.\*\* When it does something else than its texts say, /);
   for (const part of ['Ten lines at most', '`lease check`', 'by an invented one', '--search "<words>"', 'only after their yes']) assert.ok(text.includes(part), part);
+  assert.match(text, /the conversation that leads Engine Room, if the person has one/);
+  assert.doesNotMatch(text, /• Lead/);
   assert.match((await said('help')).text, /^When Engine Room itself does something wrong: lease help fault$/m);
 });
 test('nobody is told that a job is held back', async () => {

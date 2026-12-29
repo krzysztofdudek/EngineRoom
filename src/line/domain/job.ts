@@ -114,7 +114,7 @@ export type Run = {
  * lie there, so nothing is there to compare with; it holds files of no repository and nobody there can tell whose they are; a file in it
  * looks like a password. `stays-home`: nobody has said which.
  */
-export const REFUSED = ['stays-home', 'card-keeps-it', 'nothing-to-compare', 'nobody-can-judge', 'looks-like-password'] as const;
+export const REFUSED = ['stays-home', 'card-keeps-it', 'nothing-to-compare', 'card-unread', 'nobody-can-judge', 'looks-like-password'] as const;
 export type Refused = (typeof REFUSED)[number];
 /** Why a job ended without a result. */
 export type Because = 'nobody-can' | 'lost-twice' | 'not-prepared' | 'in-own-folder' | 'not-believed' | 'stays-home' | 'looks-like-password';
@@ -187,7 +187,7 @@ export type Job = {
 };
 
 /** The tuning gives a computer so many jobs at once, or so many cores for all of them, and without that this job would have room there. */
-export type HeldTo = { readonly what: 'jobs' | 'cores'; readonly most: number };
+export type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** Why one computer does not take a job now. */
 export type Reason = { readonly on: Name } & (
   /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: what keeps it out is no lack of cores, but the tuning. */

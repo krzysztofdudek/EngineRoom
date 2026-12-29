@@ -3,8 +3,8 @@ import type { HeldTo } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNotMore, type WhyWaiting } from '../domain/codes.ts';
-import type { Currency, Job, JobNumber, Runs, System, WrongValue } from '../domain/stands.ts';
-import type { SeenStands } from '../domain/status.ts';
+import type { Currency, Job, JobNumber, System, WrongValue } from '../domain/stands.ts';
+import type { SeenRuns, SeenStands } from '../domain/status.ts';
 
 export const FORM = 1;
 
@@ -16,7 +16,8 @@ type Common = {
   readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
 };
 export type RunForm = Common & {
-  readonly number: JobNumber; readonly on: Name; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly usual_seconds: number | null; readonly state: JobState;
+  /** `null` when the reader may not see that computer. */
+  readonly number: JobNumber; readonly on: Name | null; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly usual_seconds: number | null; readonly state: JobState;
   readonly cores: number; readonly given_at: Instant; readonly began_at: Instant | null;
   /** What its programs have in `LEASE_RUN`. Older queues do not say it. */
   readonly run?: Mark;
@@ -69,7 +70,7 @@ export function instant(at: number): Instant {
 export const orNull = (at: number | null): Instant | null => at === null ? null : instant(at);
 
 const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
-export const runs = (all: readonly Runs[]): readonly RunForm[] => all.map((one) => ({
+export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((one) => ({
   number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
   cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, ...common(one),
 }));
@@ -84,7 +85,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores, tuned }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { what: tuned.what, most: tuned.most } } })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,

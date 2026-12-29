@@ -52,6 +52,9 @@ function suite(side: string, open: (t: TestContext) => Promise<Opened>, skip: st
     const pages = Object.fromEntries([1, 2, 3, 4].map((one) => [`own/${one}.ts`, long(`own ${one}`)]));
     await lays(computer, { own: { ...OWN, stays: [LETTERS] }, client: CLIENT });
     assert.equal(await looks({ 'a.ts': 'a' }), 'nothing-to-compare', 'what is kept does not lie here');
+    await lays(computer, { own: { ...OWN, stays: ['tide'] }, client: CLIENT });
+    assert.equal(await looks({ 'a.ts': 'a' }), 'card-unread', 'nobody can read what is kept');
+    await lays(computer, { own: { ...OWN, stays: [LETTERS] }, client: CLIENT });
     await computer.repository('post', { origin: `https://${LETTERS}` });
     await computer.puts({ 'post/a.ts': long('a letter') });
     await computer.commits('post');

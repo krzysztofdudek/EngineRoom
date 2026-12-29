@@ -42,6 +42,7 @@ const STAYS: Readonly<Record<Refused, string | null>> = {
   'stays-home': null,
   'card-keeps-it': "a card on the queue's computer keeps it",
   'nothing-to-compare': "a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two",
+  'card-unread': `what a card on the queue's computer has under "stays" cannot be read, so nobody can tell whether it keeps this code`,
   'nobody-can-judge': `it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`,
   'looks-like-password': 'a file in it looks like a password',
 };

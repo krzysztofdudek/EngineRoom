@@ -78,7 +78,7 @@ const travels = ({ may_go, runs }: Job['asks']) => may_go !== 'home' && runs ===
 const mayHave = (asks: Job['asks'], name: Name) => isRentedName(name) ? asks.may_go !== 'home' && asks.may_go.rented : mayRunOn(asks, name);
 
 const BECAUSE: Readonly<Record<Exclude<Judged, 'could-not-look'>, Refused>> = {
-  'may leave': 'stays-home', stays: 'card-keeps-it', 'nothing-to-compare': 'nothing-to-compare', 'nobody-can-judge': 'nobody-can-judge', 'looks-like-password': 'looks-like-password',
+  'may leave': 'stays-home', stays: 'card-keeps-it', 'nothing-to-compare': 'nothing-to-compare', 'card-unread': 'card-unread', 'nobody-can-judge': 'nobody-can-judge', 'looks-like-password': 'looks-like-password',
 };
 
 /** Does one thing after the other for each name, in the order in which they came. */

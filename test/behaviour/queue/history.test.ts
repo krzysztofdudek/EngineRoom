@@ -108,7 +108,7 @@ test('a job that runs where it was typed goes on when its code is refused, and a
   assert.deepEqual((await queue.begins(ANVIL)).map(({ mark: of }) => of), [some.mark]);
 });
 
-for (const verdict of ['stays', 'nothing-to-compare', 'nobody-can-judge', 'looks-like-password'] as const) test(`${verdict}: a job whose code is refused waits for the computer where it was typed, and nobody else gets its code, also after a restart and when it is typed again`, async () => {
+for (const verdict of ['stays', 'nothing-to-compare', 'card-unread', 'nobody-can-judge', 'looks-like-password'] as const) test(`${verdict}: a job whose code is refused waits for the computer where it was typed, and nobody else gets its code, also after a restart and when it is typed again`, async () => {
   const queue = await desk({ computers: [[HERON, { ...FACTS, cores: 2 }], [ANVIL, FACTS]] });
   queue.place.judges(judge(async () => verdict));
   const own = (called: string) => its(called, THIRD, { may_go: { computers: [HERON], rented: false } });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Name } from '../../../src/shared/domain/texts.ts';
 import type { Sees } from '../../../src/telling/domain/sees.ts';
 import type { Held, Job, Stands, Unusual } from '../../../src/telling/domain/stands.ts';
 import { statusFor } from '../../../src/telling/domain/status.ts';
@@ -65,6 +66,14 @@ test('what was typed on a computer is shown there whatever its card says, and sh
     assert.deepEqual(groups[2], { ...groups[2], name: null, given: 3, computers: [], held: null, limits: null, only_own_jobs: null, hidden: outside === 'counts' ? { jobs: 1, cores: 2, computers: 1, gpu_jobs: 0 } : { jobs: 0, cores: 0, computers: 1, gpu_jobs: 0 } });
     assert.deepEqual([waiting.map(({ number, on, reasons }) => [number, on, reasons]), waiting_hidden], [[[512, null, []]], outside === 'counts' ? 1 : 0]);
   }
+});
+test('a job that the reader may see, on a computer that they may not, says no name of that computer', () => {
+  const [mine, group] = [runs(job(510, 'Anvil', name('brook/tidebook'), null, '12:07:00'), 'Gable', '12:07:05', 1), STANDS.groups.find((one) => one.name === 'Gable')];
+  assert.ok(group);
+  const on = (sees: Sees, called: string) => told(sees, { groups: [{ ...group, name: name(called) }], runs: [mine] }).groups[0]?.runs.map((one) => one.on);
+  assert.deepEqual([on(LOOKS, 'Gable'), on(DESK, 'Desk'), on(DESK, 'Gable'), on(GABLE, 'Desk')], [[null], [null], ['Gable'], []]);
+  assert.deepEqual(on({ ...GABLE, areas: [...GABLE.areas, OWN] as Name[] }, 'Desk'), ['Gable']);
+  assert.deepEqual(told(DESK).rented?.runs.map((one) => one.on).slice(0, 1), ['Rented 1'], 'a rented computer is nobody\'s secret');
 });
 test('a wait for one hidden computer says no name of it', () => {
   const one = { ...waits(job(481, 'Anvil', name('brook/tidebook'), null, '12:08:00'), 0), why: 'one-computer-only' as const, on: name('Skiff') };

@@ -158,6 +158,7 @@ example('part 17, nowhere to run', WORDS, { says: [over('450', { how: 'did-not-r
 for (const [stays, says] of [
   ['card-keeps-it', ", because a card on the queue's computer keeps it"],
   ['nothing-to-compare', ", because a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two"],
+  ['card-unread', `, because what a card on the queue's computer has under "stays" cannot be read, so nobody can tell whether it keeps this code`],
   ['nobody-can-judge', `, because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`],
   ['stays-home', ''], [null, ''],
 ] as const) example(`part 12, the queue refuses the code, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'stays-home', stays, reasons: [{ on: HERON, why: 'system', has: 'macos' }] })] },

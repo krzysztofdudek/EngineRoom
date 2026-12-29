@@ -81,7 +81,8 @@ export function putBack(line: Line, job: Job, end: NonNullable<Run['end']>, now:
   if (end.how !== 'lacks' && !isLast) back = noted(back, { note: 'back', on: run.on, run: run.run, end, there_is: null });
   if (end.how === 'no-code') back = { ...back, code_here: false, code_since: now.awake };
   if (end.how === 'lacks' && !programsOf(job).some(({ name }) => name === end.program)) back = { ...back, also_needs: [...back.also_needs, { name: end.program, least: null }] };
-  const next = withJob(line, back);
+  // What it waits for now is no turn of theirs any more.
+  const next = job.refused === null || run.on === job.asks.typed_on ? withJob(line, back) : parted(withJob(line, back), job.asks.mark, job.asks.typed_on);
   if (end.how === 'not-believed') return failed(next, back, 'not-believed', [], now);
   if (isLast) return end.how === 'lacks' ? resulted(next, back, run, { how: 'ran', exit: end.exit }, now) : failed(next, back, 'in-own-folder', [], now);
   if (end.how === 'no-docker') return { ...next, computers: next.computers.map((one) => one.name === run.on ? { ...one, facts: { ...one.facts, docker: false } } : one) };

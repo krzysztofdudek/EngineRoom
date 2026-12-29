@@ -21,10 +21,10 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
 const GB = 1024;
-type HeldTo = { readonly what: 'jobs' | 'cores'; readonly most: number };
+type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
 export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null };
-const heldTo = ({ what, most }: HeldTo) => `is held to ${what === 'jobs' ? `${many(most, 'job')} at once` : `${many(most, 'core')} for jobs`} by the tuning`;
+const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Bare): boolean => why === 'cores' && !tuned;
 function because(reason: Reason, now: number): string {

@@ -6,9 +6,11 @@ import type { Limit } from './codes.ts';
 
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
 export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly cores: number; readonly computers: number };
+/** `on` is nothing when the reader may see the job and not the computer. */
+export type SeenRuns = Omit<Runs, 'on'> & { readonly on: Name | null };
 export type SeenGroup = {
   readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null;
-  readonly computers: readonly Computer[]; readonly runs: readonly Runs[]; readonly hidden: Hidden;
+  readonly computers: readonly Computer[]; readonly runs: readonly SeenRuns[]; readonly hidden: Hidden;
 };
 export type SeenStands = {
   readonly at: number; readonly maySteer: boolean; readonly groups: readonly SeenGroup[]; readonly waits: readonly Waits[]; readonly waitsHidden: number;
@@ -18,7 +20,7 @@ export type SeenStands = {
 
 const coresOf = (runs: readonly Runs[]) => runs.reduce((sum, { cores }) => sum + cores, 0);
 
-function groupSeen(sees: Sees, group: Group, all: readonly Runs[]): SeenGroup {
+function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[]): SeenGroup {
   const runs = all.filter(({ on }) => group.computers.some(({ name }) => name === on));
   const [counted, named] = [runs.filter((one) => seenJob(sees, one) === 'counted'), seesGroup(sees, group)];
   const computers = group.computers.filter((one) => seesComputer(sees, one));
@@ -30,7 +32,7 @@ function groupSeen(sees: Sees, group: Group, all: readonly Runs[]): SeenGroup {
       const shown = out.filter((name) => seen.includes(name));
       return { ...one, why: shown.length ? why : null, on: on && shown };
     }) : null,
-    computers, runs: runs.filter((one) => seenJob(sees, one) === 'whole'),
+    computers, runs: runs.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: calls(sees, stands, one.on) ? one.on : null })),
     hidden: { jobs: counted.length, gpuJobs: counted.filter(({ gpu }) => gpu).length, cores: coresOf(counted), computers: group.computers.length - computers.length },
   };
 }
@@ -41,7 +43,7 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const money = rented && seesMoney(sees, rented) ? rented : null;
   return {
     at, maySteer: sees.steers,
-    groups: groups.filter(({ cores }) => cores > 0).map((group) => groupSeen(sees, group, runs)),
+    groups: groups.filter(({ cores }) => cores > 0).map((group) => groupSeen(sees, stands, group, runs)),
     waits: waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)) })),
     waitsHidden: waits.filter((one) => seenJob(sees, one) === 'counted').length,
     rented: money && { ...money, areas: money.areas.filter((area) => seesArea(sees, area)), runs: onRented.filter((one) => seenJob(sees, one) === 'whole'), hidden: onRented.filter((one) => seenJob(sees, one) === 'counted').length },

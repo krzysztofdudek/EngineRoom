@@ -347,6 +347,20 @@ test('a job whose code is refused ends too when its card keeps it from the compu
   assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }], stays: 'stays-home' });
 });
 
+test('a job whose code is refused takes over the run of another one, and when that is lost those of other computers stand for themselves', () => {
+  const { queue, refuse } = refusing({ system: 'macos' });
+  const same = { system: 'linux', exactly: 'x' as never } as const;
+  queue.hands('first', { ...same, typed_on: 'Kettle' });
+  queue.starts('first');
+  queue.hands('a', same, false);
+  queue.hands('b', { ...same, typed_on: 'Anvil' });
+  refuse('a');
+  queue.move({ what: 'cancel', mark: queue.job('first').asks.mark, by: null });
+  assert.deepEqual([queue.on('a'), queue.job('b').with], ['Anvil', 'a']);
+  queue.ends('a', { how: 'lost' });
+  assert.deepEqual([queue.job('a').over?.how, queue.job('b').over, queue.on('b')], ['did-not-run', null, 'Anvil']);
+});
+
 test('those of another computer that wait with a job stand for themselves when its code is refused', () => {
   const { queue, refuse } = refusing({ cores: 2 });
   queue.says('Anvil', { cores: 2 });

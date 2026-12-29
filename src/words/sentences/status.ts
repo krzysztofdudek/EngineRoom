@@ -74,7 +74,7 @@ function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limi
   const isShort = !!limits?.some((one) => CLOSED.includes(one));
   const isOut = (name: Name) => !!held?.some(({ on }) => !on || on.includes(name));
   return [
-    ...those.map((one) => `${one.on} gpu: ${one.state === 'starts' ? 'starts' : 'runs'}: ${job(one, own, now)}`),
+    ...those.map((one) => `${computers.some((its) => its.name === one.on) ? one.on : name ?? 'a computer of another area'} gpu: ${one.state === 'starts' ? 'starts' : 'runs'}: ${job(one, own, now)}`),
     ...untold.map((one) => `${one.name} gpu: runs: ${others(1)}`),
     ...elsewhere > 0 ? [`${name ?? 'a computer of another area'} gpu: runs: ${others(elsewhere)}`] : [],
     ...computers.filter(({ name: its, gpu, state }) => gpu === 'free' && !isShort && !isOut(its) && state !== 'silent' && state !== 'asleep').map((one) => `${one.name} gpu: free`),
@@ -88,9 +88,10 @@ function groupLines(group: Group, own: OwnJobs, now: number): string[] {
   const away = computers.filter(({ state }) => state === 'silent' || state === 'asleep').map((one) => `${alone ? '' : `${one.name} `}${one.state}${sinceTime(one.since === null ? null : Date.parse(one.since), now)}`);
   const kept = (held ?? []).map(({ why, until, on }) => `${on ? `${on.length ? listed(on) : 'a computer of another area'} ` : ''}out of the queue${until === null ? '' : ` until ${clock(Date.parse(until))}`}${why === null ? '' : ` ("${why}")`}`);
   const notes = [...away, ...kept, ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
+  const isNamed = (on: Name | null) => on !== group.name && computers.some((one) => one.name === on);
   const front = `${name} cpu${given ? ` (${given} of ${many(cores, 'core')} given)` : ''}: `;
   const lines = [
-    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${one.on === group.name ? '' : ` on ${one.on}`}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
+    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
   const cards = cardLines(group, own, now);

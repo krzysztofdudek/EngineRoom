@@ -367,7 +367,7 @@ function sorted(line: Line, now: Moment, settings: Settings): Line {
     const those = job.refused === null ? line.computers : line.computers.filter(({ name }) => name === job.asks.typed_on);
     const isClosed = those.length > 0 ? those.every((one) => isClosedForGood(view, job, one)) : job.refused !== null && !mayRunOn(job.asks, job.asks.typed_on);
     if (job.before.filter(({ end }) => end?.how === 'not-prepared').length >= 2) next = failed(next, job, 'not-prepared', reasonsOf(view, job), now);
-    else if (isClosed && !looksOn(view, job) && !mayBeRented(view, job)) {
+    else if (isClosed && !looksOn(view, job) && (job.refused !== null || !mayBeRented(view, job))) {
       const reasons = reasonsOf(view, job);
       const lacked = [...job.before].reverse().flatMap(({ end, on, run, used }) => end?.how === 'lacks' ? [{ on, run, exit: end.exit, program: end.program, still_seconds: used?.still_seconds ?? null }] : [])[0];
       // Nobody who may take the job has the program, so what the command said without it is its result.

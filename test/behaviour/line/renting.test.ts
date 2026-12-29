@@ -283,3 +283,14 @@ test('a rented computer is asked only for the programs of jobs that may go to it
   queue.hands('stays', { typed_on: 'Anvil', project: 'brook/tidebook', may_go: 'home', ...needs('harbour') });
   assert.deepEqual(['Rented 1', 'Rented 2'].map((name) => queue.stands(name).flatMap((tell) => tell.tell === 'look-for' ? tell.programs : [])), [['tides'], []]);
 });
+
+test('a job whose code is refused, and whose card does not name the computer where it was typed, waits for no rented one', () => {
+  const queue = hand(setting({ rents: { ...RENTS, pays: PAYS } }));
+  queue.begins();
+  queue.says('Heron');
+  queue.says('Anvil', { system: 'macos' });
+  queue.hands('a', { may_go: ['Anvil'], system: 'linux' }, false);
+  assert.equal(queue.job('a').over, null, 'a rented one could take it');
+  queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because: 'stays-home' });
+  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }], stays: 'stays-home' });
+});
