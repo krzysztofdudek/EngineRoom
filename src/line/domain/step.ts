@@ -4,12 +4,12 @@ import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
 import { give, whyOf, withJob, type Given } from './give.ts';
 import type { Because, Handed, Job, Measured, NoResult, Reason, Result, Run, Waited } from './job.ts';
-import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, whoHas } from './life.ts';
+import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, refused, stayed, whoHas } from './life.ts';
 import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, Whom } from './line.ts';
 import { mayBeRented, noneRented } from './rents.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
-import { freeOn, isOwn, isSilent, isWeighed, isWaiting, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { freeOn, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
 
 const LISTENS_MS = 60_000;
 /** A computer that speaks so long after it got a run, and has not kept it, never will. */
@@ -199,7 +199,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
     case 'time': return line;
     case 'handed-in': return handedIn(line, happened.asks, happened.code_here, now);
     case 'code-here': { const job = jobOf(line, happened.mark); return !job ? 'unknown-job' : job.code_here ? line : withJob(line, { ...job, code_here: true }); }
-    case 'code-refused': { const job = jobOf(line, happened.mark); return !job ? 'unknown-job' : isWaiting(job) ? failed(line, job, happened.because, [], now) : line; }
+    case 'code-refused': { const job = jobOf(line, happened.mark); return !job ? 'unknown-job' : job.over ? line : refused(line, job, happened.because); }
     case 'let-go': { const job = line.jobs.find(({ over }) => over !== null && 'run' in over && over.of === null && over.run === happened.run); return !job || job.let_go ? line : withJob(line, { ...job, let_go: true }); }
     case 'said': return said(line, happened, now, settings);
     case 'heard': return isThere(line, happened.computer, happened.run, false, now);
@@ -357,13 +357,17 @@ function forGood(job: Job, reasons: readonly Reason[]): Because {
 /** Ends those that no computer will ever take, and those that do not wait. */
 function sorted(line: Line, now: Moment, settings: Settings): Line {
   // A job that nobody can run here keeps its place in the queue, also while that is silent.
-  if (line.listens !== null || line.expects.length > 0 || line.queue !== null) return line;
+  if (line.queue !== null) return line;
+  const isHeard = line.listens === null && line.expects.length === 0;
   let next = line;
   const view: View = viewOf(line, now, settings);
   for (const job of line.jobs) {
-    if (!isWaiting(job)) continue;
+    // What the others may say changes nothing for a job that only its own computer can run.
+    if (!isWaiting(job) || (!isHeard && job.refused === null)) continue;
+    const those = job.refused === null ? line.computers : line.computers.filter(({ name }) => name === job.asks.typed_on);
+    const isClosed = those.length > 0 ? those.every((one) => isClosedForGood(view, job, one)) : job.refused !== null && !mayRunOn(job.asks, job.asks.typed_on);
     if (job.before.filter(({ end }) => end?.how === 'not-prepared').length >= 2) next = failed(next, job, 'not-prepared', reasonsOf(view, job), now);
-    else if (line.computers.length > 0 && line.computers.every((one) => isClosedForGood(view, job, one)) && !looksOn(view, job) && !mayBeRented(view, job)) {
+    else if (isClosed && !looksOn(view, job) && !mayBeRented(view, job)) {
       const reasons = reasonsOf(view, job);
       const lacked = [...job.before].reverse().flatMap(({ end, on, run, used }) => end?.how === 'lacks' ? [{ on, run, exit: end.exit, program: end.program, still_seconds: used?.still_seconds ?? null }] : [])[0];
       // Nobody who may take the job has the program, so what the command said without it is its result.
@@ -371,7 +375,8 @@ function sorted(line: Line, now: Moment, settings: Settings): Line {
         how: 'ran', exit: lacked.exit, on: lacked.on, run: lacked.run, of: null, from_memory: false, missing: line.computers.some((one) => has(one, lacked.program)) ? null : lacked.program,
         had_company: null, still_seconds: lacked.still_seconds,
       }, now)
-        : failed(next, job, forGood(job, reasons), [...reasons, ...noneRented(view, job)], now);
+        : job.refused !== null && forGood(job, reasons) === 'nobody-can' ? stayed(next, job, job.refused, reasons.filter(({ on }) => on === job.asks.typed_on), now)
+          : failed(next, job, forGood(job, reasons), [...reasons, ...noneRented(view, job)], now);
     }
   }
   return next;
@@ -417,9 +422,10 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
   const given = give(viewOf(lackingSaid(sorted(passed(next, isNew ? happened.computer : null, now, settings), now, settings), now, settings), now, settings));
   let line = given.view.line.jobs.reduce((so, { asks, run, over }) => run && !over ? parted(so, asks.mark, run.on) : so, given.view.line);
-  if (happened.what === 'handed-in' && happened.asks.now && !isLed(line)) {
-    const job = jobOf(line, happened.asks.mark);
-    if (job && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, { how: 'not-now' }, now);
+  const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
+  if (typed !== null && !isLed(line)) {
+    const job = jobOf(line, typed);
+    if (job?.asks.now && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, { how: 'not-now' }, now);
   }
   const all = waited({ ...given, view: { ...given.view, line } }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };

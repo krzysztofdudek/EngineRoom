@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, RESULTS, type Bar, type Because, type Handed, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Bar, type Because, type Handed, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
 
@@ -51,6 +51,8 @@ export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),
   shape<Extract<Reason, { why: Bar }>>({ on: name, why: one(...bars) }),
 );
+/** Of a code that only a newer version knows it is still true that nobody else may have it. */
+const readRefused: Read<Refused | null> = (some) => typeof some === 'string' ? REFUSED.find((code) => code === some) ?? 'stays-home' : orUnsaid<Refused>(() => undefined)(some);
 const because = one<Because>('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password');
 export const readOver: Read<Over> = either<Over>(
   shape<Extract<Over, { on: unknown }>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) }),
@@ -66,7 +68,7 @@ export const readNote: Read<Note> = either<Note>(
   shape<Extract<Note, { note: 'older-runs' }>>({ note: one('older-runs'), number: name }), shape<Extract<Note, { note: 'without-its-pair' }>>({ note: one('without-its-pair'), number: name, on: name }),
 );
 export const readJob = shape<Job>({
-  number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
+  number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 });
 

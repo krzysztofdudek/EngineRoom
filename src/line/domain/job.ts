@@ -109,10 +109,11 @@ export type Run = {
   readonly gone: boolean;
 };
 
-/** Whoever keeps the code has looked at it and may not take it: a card keeps it at home, or a file in it looks like a password. */
-export type Refused = 'stays-home' | 'looks-like-password';
+/** Whoever keeps the code has looked at it and gives it to nobody: a card keeps it at home, or a file in it looks like a password. */
+export const REFUSED = ['stays-home', 'looks-like-password'] as const;
+export type Refused = (typeof REFUSED)[number];
 /** Why a job ended without a result. */
-export type Because = 'nobody-can' | 'lost-twice' | 'not-prepared' | 'in-own-folder' | 'not-believed' | Refused;
+export type Because = 'nobody-can' | 'lost-twice' | 'not-prepared' | 'in-own-folder' | 'not-believed' | 'stays-home' | 'looks-like-password';
 export type Over =
   /**
    * `of` is the job whose run it was, when it took the result of another one, and `from_memory` says that the run had ended before.
@@ -158,6 +159,8 @@ export type Job = {
   readonly code_here: boolean;
   /** Since when the line waits for that. */
   readonly code_since: number;
+  /** Nobody else may have its code, so only the computer where it was typed can run it. `asks.may_go` says so too, for an older version. */
+  readonly refused: Refused | null;
   /** When somebody put it in front. */
   readonly first: number | null;
   /** The job whose run this one waits for. */

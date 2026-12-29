@@ -102,7 +102,7 @@ export type Happened =
   /** `code_here`: its code lies where this line is kept. Otherwise `code-here` comes when it does, and until then only `typed_on` can run it. */
   | { readonly what: 'handed-in'; readonly asks: Handed; readonly code_here: boolean }
   | { readonly what: 'code-here'; readonly mark: Mark }
-  /** A job that has a run, or shares one, goes on without that code. When it waits again this is said once more. */
+  /** From now on only the computer where it was typed can run it. A job that has a run, or shares one, goes on. */
   | { readonly what: 'code-refused'; readonly mark: Mark; readonly because: Refused }
   /** The output of this run is not kept any more. */
   | { readonly what: 'let-go'; readonly run: Mark }

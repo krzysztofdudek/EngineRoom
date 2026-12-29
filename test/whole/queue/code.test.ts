@@ -70,14 +70,14 @@ test('real queue: each job runs on its own code, also when the first one was typ
   assert.deepEqual(await laid('j2', second), { 'a.ts': 'two' });
 });
 
-test('real queue: a job whose code holds a password ends at once, and says why', { skip: NOT_REAL }, async (t) => {
+test('real queue: a job whose code holds a password ends at once where its own computer runs nothing, and says why', { skip: NOT_REAL }, async (t) => {
   const { queue, commits, brings } = await opened(t);
   queue.quiet.delete(HERON);
   await queue.says(HERON);
   await brings('j1', await commits('one'));
   assert.deepEqual((await brings('j2', await commits(KEY))).up, { refused: 'stays-home' });
   const [over] = (await queue.tells(HERON)).flatMap((tell) => tell.tell === 'over' ? [tell.over] : []);
-  assert.deepEqual(over, { how: 'did-not-run', because: 'looks-like-password', reasons: [] });
+  assert.deepEqual(over, { how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: HERON, why: 'no-jobs' }] });
   assert.deepEqual((await queue.begins(ANVIL)).map(({ mark: of }) => of), [mark('j1')]);
 });
 

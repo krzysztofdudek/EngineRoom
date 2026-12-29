@@ -1,6 +1,6 @@
 // The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
 // calls nobody. Every move is kept first and told after that.
-import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, meant, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
+import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
 import { judge as judgeBy, type Judge } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
@@ -73,6 +73,9 @@ const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gon
 const jobOf = (line: Line, mark: Mark) => line.jobs.find(({ asks }) => asks.mark === mark);
 /** A job whose code comes here, so that another computer can have it. */
 const travels = ({ may_go, runs }: Job['asks']) => may_go !== 'home' && runs === 'copy';
+
+/** Whether this computer may have the code of a job at all. */
+const mayHave = (asks: Job['asks'], name: Name) => isRentedName(name) ? asks.may_go !== 'home' && asks.may_go.rented : mayRunOn(asks, name);
 
 /** Does one thing after the other for each name, in the order in which they came. */
 function turns() {
@@ -338,7 +341,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       const its = lying && place ? { ...lying, place } : undefined;
       if (its && !lying?.place) { const how = await holding.keep(written(beside.work(mark), its satisfies Kept)); if (how !== 'kept') return NOT_DONE[how]; }
       if (!its) return { number: job.number, wants: [], has: [] };
-      // It had a run where it was typed when its code was refused, and may wait again now.
+      // The disk was full when its code was refused, or it shares the run of another job.
       const because = closed.get(mark)?.because;
       if (because) return await move({ what: 'code-refused', mark, because }) ?? { number: job.number, wants: [], has: [] };
       const { isHere, wants } = await lacks(mark, its);
@@ -349,7 +352,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     async codeUp(from, { mark, what }, bytes) {
       const job = typedOn(from, mark);
       if (!job) return no('unknown-job');
-      if (job.asks.may_go === 'home') return no('stays-home');
+      if (job.asks.may_go === 'home' || (job.refused !== null && job.code_here)) return no('stays-home');
       if (job.over) return no('too-late');
       const its = workOf(mark);
       const place = its && packagesAt(its);
@@ -372,7 +375,10 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     async codeDown(from, { mark, what, has }) {
       const now = runsFor(from, mark);
       const its = now && workOf(now);
-      if (!its) return no('unknown-job');
+      const job = now && jobOf(holding.state, now);
+      if (!its || !job) return no('unknown-job');
+      // Its code can have been refused after it had got its place.
+      if (!mayHave(job.asks, from)) return no('not-there');
       const place = packagesAt(its);
       const bytes = what === 'code' ? await store.give(its.place, cameOf(its), has) : place ? await shelf.get(place) : 'nothing';
       return bytes === 'nothing' ? no('not-there') : bytes === 'no room' ? noRoom() : { bytes };
@@ -503,11 +509,11 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     return { what: 'out', of, by, out: { until: order.until, because: order.because, as: order.as } };
   }
 
-  /** A job whose code was refused could still share the run of another one. When it waits for itself, nobody can run it. */
+  /** What the line could not keep when the code was refused is said to it again. */
   async function refuses(): Promise<void> {
     for (const [mark, { because }] of closed) {
       const job = because && jobOf(holding.state, mark);
-      if (job && !job.over && !job.run && job.with === null) await move({ what: 'code-refused', mark, because });
+      if (job && !job.over && job.refused === null) await move({ what: 'code-refused', mark, because });
     }
   }
   /** Runs of which nothing is left here. */

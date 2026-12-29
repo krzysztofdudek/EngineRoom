@@ -295,36 +295,92 @@ test('a queue that has lost its state finds what still runs, and goes on above t
   assert.deepEqual(codes(queue.stands('Anvil')), ['begun Anvil']);
 });
 
-test('a job whose code is refused ends at once with the reason, and so do those that wait with it', () => {
-  for (const because of ['stays-home', 'looks-like-password'] as const) {
-    const queue = hand();
-    queue.begins();
-    queue.says('Anvil', { cores: 2 });
-    queue.hands('first', { typed_on: 'Anvil' });
-    queue.hands('a', { exactly: 'x' as never, command: 'npm run docs' }, false);
-    queue.hands('b', { exactly: 'x' as never, command: 'npm run docs' }, false);
+const REFUSALS = ['stays-home', 'looks-like-password'] as const;
+/** Heron, where the job was typed, and Anvil, which would take it. */
+const refusing = (heron: Parameters<ReturnType<typeof hand>['says']>[1] = {}) => {
+  const queue = hand();
+  queue.begins();
+  queue.says('Heron', heron);
+  queue.says('Anvil');
+  return { queue, refuse: (called: string, because: typeof REFUSALS[number] = 'stays-home') => queue.move({ what: 'code-refused', mark: queue.job(called).asks.mark, because }) };
+};
+
+test('a job whose code is refused keeps its place for the computer where it was typed, and no other one gets it', () => {
+  for (const because of REFUSALS) {
+    const { queue, refuse } = refusing({ cores: 2 });
+    queue.hands('first', { may_go: ['Heron'] });
+    queue.starts('first');
+    queue.hands('a', { exactly: 'x' as never }, false);
+    queue.hands('b', { exactly: 'x' as never }, false);
     assert.equal(queue.job('b').with, 'a');
-    queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because });
-    const over = { how: 'did-not-run', because, reasons: [] };
-    assert.deepEqual([queue.job('a').over, queue.job('b').over], [over, over]);
-    assert.ok(queue.stands('Heron').some((tell) => tell.tell === 'over' && tell.mark === 'a'), 'who typed it hears of it');
-    assert.equal(queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because }).refused, null, 'and twice is as once');
+    const { since } = queue.job('a');
+    queue.pass(5);
+    refuse('a', because);
+    refuse('a', because);
+    assert.deepEqual([queue.on('a'), queue.job('a').over, queue.job('a').since, queue.job('b').with], [null, null, since, 'a']);
+    assert.deepEqual(codes(queue.stands('Anvil')), [], 'although all its cores are free');
+    queue.ends('first');
+    assert.equal(queue.on('a'), 'Heron');
   }
 });
 
-test('a job that runs where it was typed needs no code from elsewhere, until it waits again', () => {
+test('a job whose code is refused ends when the computer where it was typed can never run it, and says what stands in its way there', () => {
+  for (const because of REFUSALS) {
+    const { queue, refuse } = refusing({ system: 'macos' });
+    queue.hands('a', { system: 'linux', exactly: 'x' as never }, false);
+    queue.hands('b', { system: 'linux', exactly: 'x' as never }, false);
+    refuse('a', because);
+    const over = { how: 'did-not-run', because, reasons: [{ on: 'Heron', why: 'system', has: 'macos' }] };
+    assert.deepEqual([queue.job('a').over, queue.job('b').over], [over, over]);
+    assert.ok(queue.stands('Heron').some((tell) => tell.tell === 'over' && tell.mark === 'a'), 'who typed it hears of it');
+    assert.equal(refuse('a', because).refused, null, 'and twice is as once');
+  }
+});
+
+test('a job whose code is refused ends too when its card keeps it from the computer where it was typed', () => {
+  const { queue, refuse } = refusing();
+  queue.hands('a', { may_go: ['Anvil'] }, false);
+  refuse('a');
+  assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }] });
+});
+
+test('those of another computer that wait with a job stand for themselves when its code is refused', () => {
+  const { queue, refuse } = refusing({ cores: 2 });
+  queue.says('Anvil', { cores: 2 });
+  for (const [called, on] of [['first', 'Heron'], ['second', 'Anvil']] as const) queue.hands(called, { typed_on: on, may_go: [on] });
+  for (const called of ['first', 'second']) queue.starts(called);
+  queue.hands('a', { exactly: 'x' as never }, false);
+  queue.hands('b', { exactly: 'x' as never, typed_on: 'Anvil' });
+  assert.equal(queue.job('b').with, 'a');
+  refuse('a');
+  assert.deepEqual([queue.job('a').with, queue.job('b').with], [null, null]);
+  queue.ends('second');
+  assert.deepEqual([queue.on('a'), queue.on('b')], [null, 'Anvil']);
+});
+
+test('a job that runs where it was typed runs on when its code is refused, and after a lost run waits for that computer alone', () => {
   const queue = hand();
   queue.begins();
   queue.says('Anvil');
-  queue.hands('a', { typed_on: 'Anvil' }, false);
+  queue.hands('a', { typed_on: 'Anvil', may_go: ['Anvil', 'Heron'] }, false);
   queue.starts('a');
-  const refuse = () => queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because: 'stays-home' });
-  refuse();
+  queue.says('Heron');
+  queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because: 'stays-home' });
   assert.deepEqual([queue.on('a'), queue.job('a').over], ['Anvil', null]);
   queue.move({ what: 'out', of: queue.runOf('a').on, out: { until: null, as: null, because: null }, by: null });
   queue.ends('a', { how: 'lost' });
-  assert.equal(queue.on('a'), null);
-  refuse();
-  assert.equal(queue.job('a').over?.how, 'did-not-run');
+  assert.deepEqual([queue.on('a'), queue.job('a').over], [null, null], 'Heron is free and does not get it');
+  queue.move({ what: 'in', of: 'Anvil' as never, as: null, by: null });
+  assert.equal(queue.on('a'), 'Anvil');
   assert.equal(queue.move({ what: 'code-refused', mark: 'nobody' as never, because: 'stays-home' }).refused, 'unknown-job');
+});
+
+test('a command that does not want to wait ends when its code is refused and its own computer has no place', () => {
+  const { queue, refuse } = refusing({ cores: 2 });
+  queue.hands('first', { may_go: ['Heron'] });
+  queue.starts('first');
+  queue.hands('a', { now: true }, false);
+  assert.equal(queue.job('a').over, null, 'its code is on its way');
+  refuse('a');
+  assert.deepEqual(queue.job('a').over, { how: 'not-now' });
 });

@@ -19,12 +19,12 @@ const of = (rows: Readonly<Record<string, unknown>>) => {
 };
 const nameOf = ({ kind, key }: Row) => key === null ? kind : `${kind} ${typeof key === 'string' ? key : JSON.stringify(key)}`;
 
-test('the line of an older program is read whole, and written again the same', () => {
+test('the line of an older program is read whole, and written again the same, with what a job has got since', () => {
   const rows = stateOf(1);
   const found = of(rows);
   assert.ok(found && found !== 'newer');
   assert.equal(found.wrong, 0);
-  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), rows);
+  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, name.startsWith('job ') ? { ...row as object, refused: null } : row])));
   assert.deepEqual(changed(found.line, found.line), { puts: [], drops: [] });
 });
 

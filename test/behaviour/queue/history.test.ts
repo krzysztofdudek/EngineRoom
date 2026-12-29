@@ -81,7 +81,7 @@ test('code that somebody keeps never reaches another computer, and is not asked 
   const saw: unknown[] = [];
   queue.place.judges(judge(async ({ held, ...what }) => { saw.push({ ...what, now: held.files.map(({ name: file }) => file), behind: held.commits }); return 'stays'; }));
   assert.deepEqual((await brings(queue, HERON, its('j1', THIRD))).up, { refused: 'stays-home' });
-  assert.deepEqual(await overs(queue, HERON), [{ how: 'did-not-run', because: 'stays-home', reasons: [] }], 'it ends at once');
+  assert.deepEqual(await overs(queue, HERON), [{ how: 'did-not-run', because: 'stays-home', reasons: [{ on: HERON, why: 'no-jobs' }] }], 'it ends at once, because its own computer runs nothing');
   assert.deepEqual((await brings(queue, HERON, its('j1', THIRD))).wants, []);
   for (let at = 0; at < 3; at += 1) { await queue.later(MINUTE); assert.deepEqual(await queue.begins(ANVIL), []); }
   assert.deepEqual(saw, [{ project: 'brook/tidebook', area: 'Own work', loose: false, settings: '{"form":1}', now: ['third', 'second', 'first'], behind: [THIRD, SECOND, FIRST] }]);
@@ -89,7 +89,7 @@ test('code that somebody keeps never reaches another computer, and is not asked 
   assert.deepEqual((await brings(queue, HERON, its('j2', THIRD))).has, [], 'nothing of it was kept');
 });
 
-test('a job that runs where it was typed goes on when its code is refused, and ends as soon as it would have to wait again', async () => {
+test('a job that runs where it was typed goes on when its code is refused, and after a lost run waits for that computer', async () => {
   const queue = await desk({ computers: [[HERON, LAPTOP], [ANVIL, FACTS]] });
   queue.place.judges(judge(async () => 'looks-like-password'));
   const some = its('j1', THIRD);
@@ -103,22 +103,59 @@ test('a job that runs where it was typed goes on when its code is refused, and e
   await queue.asks.order(ANVIL, { do: 'out', of: null, until: null, as: null, because: null });
   await queue.ends(ANVIL, run, 0, { end: { how: 'lost' } });
   assert.deepEqual((await brings(queue, ANVIL, some)).wants, []);
-  assert.deepEqual(await overs(queue, ANVIL), [{ how: 'did-not-run', because: 'looks-like-password', reasons: [] }]);
+  assert.deepEqual(await overs(queue, ANVIL), []);
+  await queue.asks.order(ANVIL, { do: 'in', of: null, as: null });
+  assert.deepEqual((await queue.begins(ANVIL)).map(({ mark: of }) => of), [some.mark]);
 });
 
-test('a job whose code is refused ends when it has nobody left whose run it could share, and is given to no computer', async () => {
+for (const verdict of ['stays', 'looks-like-password'] as const) test(`${verdict}: a job whose code is refused waits for the computer where it was typed, and nobody else gets its code, also after a restart and when it is typed again`, async () => {
+  const queue = await desk({ computers: [[HERON, { ...FACTS, cores: 2 }], [ANVIL, FACTS]] });
+  queue.place.judges(judge(async () => verdict));
+  const own = (called: string) => its(called, THIRD, { may_go: { computers: [HERON], rented: false } });
+  const some = its('j1', THIRD);
+  await queue.types(HERON, own('first'), null);
+  const [first] = await queue.begins(HERON);
+  assert.ok(first, 'Heron is full');
+  assert.deepEqual((await brings(queue, HERON, some)).up, { refused: 'stays-home' });
+  /** What an older receiver does too: it asks what is missing, and sends that. */
+  const nowhere = async () => {
+    assert.deepEqual((await brings(queue, HERON, some)).wants, []);
+    assert.deepEqual(await queue.asks.codeUp(HERON, { mark: some.mark, what: 'code' }, inPieces(bundle([THIRD], []))), { refused: 'stays-home' });
+    await queue.later(MINUTE);
+    assert.deepEqual([await queue.begins(ANVIL), await overs(queue, HERON)], [[], []]);
+    assert.equal(await gets(queue, ANVIL, 'j1', []), 'unknown-job');
+  };
+  await nowhere();
+  await queue.again();
+  await queue.speak();
+  queue.place.judges(judge(async () => 'may leave'));
+  await nowhere();
+  assert.equal(await queue.ends(HERON, first), 'kept');
+  assert.deepEqual((await queue.begins(HERON)).map(({ mark: of }) => of), [some.mark]);
+});
+
+test('code that is refused after another computer got the job does not go down to it', async () => {
+  const queue = await desk();
+  const some = its('j1', THIRD);
+  await brings(queue, HERON, some);
+  assert.equal((await queue.begins(ANVIL)).length, 1);
+  queue.place.judges(judge(async () => 'stays', 'two'));
+  assert.deepEqual(await queue.asks.codeUp(HERON, { mark: some.mark, what: 'code' }, inPieces(bundle([THIRD], []))), { refused: 'stays-home' });
+  assert.equal(await gets(queue, ANVIL, 'j1', []), 'not-there');
+});
+
+test('a job whose code is refused ends when its own computer can never run it, also when it shared the run of another one, and is given to no computer', async () => {
   const queue = await desk({ computers: [[HERON, LAPTOP], [KETTLE, LAPTOP], [ANVIL, FACTS]] });
   await queue.asks.order(ANVIL, { do: 'out', of: null, until: null, as: null, because: null });
   const same = (called: string, work: CommitNumber): HandIn => on(job(called, { remember: true, may_go: { computers: [HERON, KETTLE, ANVIL], rented: false } }), { work, head: work, brought: null, branches: [] });
   assert.equal((await brings(queue, HERON, same('j1', FIRST))).up, 'kept');
   queue.place.judges(judge(async () => 'looks-like-password'));
   assert.deepEqual((await brings(queue, KETTLE, same('j2', THIRD))).up, { refused: 'stays-home' });
-  assert.deepEqual(await overs(queue, KETTLE), [], 'it can still share the run of the other one');
   await queue.asks.order(HERON, { do: 'cancel', which: { mark: mark('j1') } });
   await queue.tick();
   await queue.asks.order(ANVIL, { do: 'in', of: null, as: null });
   assert.deepEqual(await queue.begins(ANVIL), []);
-  assert.deepEqual(await overs(queue, KETTLE), [{ how: 'did-not-run', because: 'looks-like-password', reasons: [] }]);
+  assert.deepEqual(await overs(queue, KETTLE), [{ how: 'did-not-run', because: 'looks-like-password', reasons: [{ on: KETTLE, why: 'no-jobs' }] }]);
 });
 
 test('what a command took along, and code without a repository, are looked at as what lies anywhere', async () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-12-29)
+
+### Fixed
+
+- A job ended with "The command did not run" when the queue refused its code, also when the computer where you typed it could have run it. It now waits for that computer and runs there. It ends only when that computer can never run it, such as a job for Linux typed on a Mac. The refused code still goes to no other computer.
+
 ## 0.6.0 (2026-12-29)
 
 The first public version. Engine Room lets heavy commands take turns, so that agents who work side by side do not slow each other down.

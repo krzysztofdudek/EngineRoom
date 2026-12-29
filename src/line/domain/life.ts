@@ -3,7 +3,7 @@ import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { withJob } from './give.ts';
-import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Result, type Run, type Used } from './job.ts';
+import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
 import { besides, isOwn, mayRunOn } from './view.ts';
 
@@ -37,11 +37,26 @@ function handedOn(line: Line, from: Job, all: readonly Job[]): Line {
   const heir = all.find(({ asks }) => asks.typed_on !== from.run?.on) ?? all[0];
   if (!heir) return from.run && !from.run.end ? withJob(line, { ...jobOf(line, from.asks.mark) ?? from, run: { ...from.run, ends: 'withdrawn' } }) : line;
   let next = withJob(line, { ...jobOf(line, from.asks.mark) ?? from, run: null, before: [] });
-  next = withJob(next, { ...heir, with: null, run: from.run, before: from.before, since: Math.min(heir.since, from.since), code_here: heir.code_here || from.code_here });
+  next = withJob(next, { ...heir, with: null, run: from.run, before: from.before, since: Math.min(heir.since, from.since), code_here: heir.code_here || (from.code_here && from.refused === null) });
   for (const other of all) if (other !== heir) next = withJob(next, { ...other, with: heir.asks.mark });
   return next;
 }
 export const failed = (line: Line, job: Job, because: Because, reasons: readonly Reason[], now: Moment) => ended(line, job, { how: 'did-not-run', because, reasons }, now);
+/** Its code goes nowhere, and the computer where it was typed can never run it. */
+export const stayed = (line: Line, job: Job, refused: Refused, reasons: readonly Reason[], now: Moment) =>
+  ended(line, job, { how: 'did-not-run', because: refused, reasons }, now);
+/**
+ * Whoever keeps the code gives it to nobody. The job keeps its place, for the computer where it was typed alone. Those of other computers
+ * that wait with it stand for themselves again, because they could not see such a run.
+ */
+export function refused(from: Line, { asks: { mark, typed_on } }: Job, why: Refused): Line {
+  const its = jobOf(from, mark);
+  const line = its?.run && its.run.on !== typed_on ? from : parted(from, mark, typed_on);
+  const job = jobOf(line, mark);
+  if (!job || job.over) return line;
+  // A card that does not name that computer keeps the job from it too, and then nobody can run it.
+  return withJob(line, { ...job, refused: why, ...mayRunOn(job.asks, typed_on) && { asks: { ...job.asks, may_go: { computers: [typed_on], rented: false } }, code_here: true } });
+}
 /** Whether anything ran on another computer with the same processor while this run did. */
 function hadCompany(line: Line, { on, begun, given }: Run): boolean {
   const others = line.computers.filter((one) => one.name === on).flatMap((one) => besides(line, one)).filter(({ name }) => name !== on);
@@ -135,7 +150,7 @@ export function handedIn(line: Line, asks: Handed, code_here: boolean, now: Mome
   const led = line.queue !== null && !line.queue.silent;
   const count = led ? line.count : line.count + 1;
   const number = (line.of === null ? `${line.count + 1}` : `${line.of}-${line.count + 1}`) as Name;
-  let job: Job = { number, asks, since: now.awake, code_here, code_since: now.awake, first: null, with: null, run: null, missed: 0, before: [], also_needs: [], waited: [], notes: [], over: null, over_at: null, let_go: false };
+  let job: Job = { number, asks, since: now.awake, code_here, code_since: now.awake, refused: null, first: null, with: null, run: null, missed: 0, before: [], also_needs: [], waited: [], notes: [], over: null, over_at: null, let_go: false };
   let next: Line = { ...line, count };
   const enter = (one: Job): Line => ({ ...next, jobs: [...next.jobs, one] });
 

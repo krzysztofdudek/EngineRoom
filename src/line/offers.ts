@@ -2,12 +2,13 @@ export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } 
 export type { Computer, Facts, Group, Out, There } from './domain/computer.ts';
 export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';
 export { besideOf, meanwhileOf, newQueue, openOf, rememberedOf } from './domain/follow.ts';
-export { BARS, RESULTS, type Bar, type Because, type Fewer, type Handed, type Holds, type Job, type Measured, type NoResult, type Note, type Over, type Program, type Reason, type Refused, type Result, type Run, type Smaller, type RunEnd, type System, type Used, type Waited, type Why } from './domain/job.ts';
+export { BARS, REFUSED, RESULTS, type Bar, type Because, type Fewer, type Handed, type Holds, type Job, type Measured, type NoResult, type Note, type Over, type Program, type Reason, type Refused, type Result, type Run, type Smaller, type RunEnd, type System, type Used, type Waited, type Why } from './domain/job.ts';
 export { readFacts, readHanded, readMeanwhile, readMeasured, readNoResult, readNote, readOut, readOver, readReason, readResult, readRun, readThere, readUsed, readWhy } from './domain/reads.ts';
 export type { AtQueue, Had, Happened, Known, Line, Meanwhile, Moment, NoLeave, Queue, Refusal, RunBeside, Step, Tell, Whom } from './domain/line.ts';
 export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from './domain/renting.ts';
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, RENTING, type Halts, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
 export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, newLine, standing, step } from './domain/step.ts';
+export { mayRunOn } from './domain/view.ts';
 export { DEFAULTS, isAlmostFull, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
 export { count, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
 export { read as readTuning } from './forms/tuning.ts';

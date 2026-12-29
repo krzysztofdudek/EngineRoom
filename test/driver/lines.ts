@@ -28,7 +28,7 @@ export const run = (called: string, on: string, givenAgo: number, more: Partial<
   heard: true, asked: ago(givenAgo).line, fills: false, ends: null, end: null, used: null, gone: false, ...more,
 });
 export const job = (number: string, asks: Partial<Handed> = {}, more: Partial<Job> = {}): Job => ({
-  number: name(number), asks: { ...ASKS, mark: mark(`m${number.toLowerCase().replace(/\W/g, '')}`), ...asks }, since: ago(600).line, code_here: true, code_since: ago(600).line, first: null, with: null, run: null, missed: 0, before: [], also_needs: [],
+  number: name(number), asks: { ...ASKS, mark: mark(`m${number.toLowerCase().replace(/\W/g, '')}`), ...asks }, since: ago(600).line, code_here: true, code_since: ago(600).line, refused: null, first: null, with: null, run: null, missed: 0, before: [], also_needs: [],
   waited: [], notes: [], over: null, over_at: null, let_go: false, ...more,
 });
 export const line = (computers: readonly Computer[], jobs: readonly Job[] = [], more: Partial<Line> = {}): Line =>

@@ -1027,6 +1027,8 @@ The same happens when two cards on one computer claim one repository, or a card 
 lease: tools/seed.js looks like a password, so this code does not leave Heron and the job runs here. If it is none, the project's lead names the file under "notSecret" in its settings
 ```
 
+**The queue refuses the code.** The computer that keeps the queue looks at the code once more, by its own cards, before anybody gets it. When it refuses, the code goes nowhere. The job keeps its place, and now waits only for the computer where it was typed. It ends without a run only when that computer can never run it, such as a job for Linux that was typed on a Mac.
+
 The first look at a project takes in its whole history, and with a large one that takes some seconds. It gives way to all other work on the computer, and one project has its turn at a time. A command that was cut in the middle goes on there the next time. When another project has the turn for longer than five seconds, the command says so:
 
 ```
