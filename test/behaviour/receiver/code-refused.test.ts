@@ -14,6 +14,7 @@ test('a job whose code the queue refuses waits for its own computer, runs there,
   const [first, second] = [typed('j1'), typed('j2')].map((one) => heron.types(one)) as [ReturnType<typeof heron.types>, ReturnType<typeof heron.types>];
   await passes(clock, 10_000);
   assert.deepEqual([first, second].map((one) => one.states().includes('begun')), [true, false], 'Heron is full');
+  assert.equal(second.said.findLast((one) => one.what === 'waits')?.stays, 'card-keeps-it');
   for (const { over: its } of [first, second]) {
     const over = await passing(clock, its);
     assert.ok(typeof over === 'object' && 'how' in over);

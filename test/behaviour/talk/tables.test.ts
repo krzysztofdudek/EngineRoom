@@ -136,11 +136,13 @@ test('how much is free on a disk that is getting full comes all the way to the c
 test('what a job waits for with renting came later: a version from before does not say it, and a later one may say a new code', () => {
   const { renting: _, ...before } = WAITS as Extract<typeof WAITS, { what: 'waits' }>;
   for (const some of [before, { ...before, renting: 'full-moon' }, { ...before, renting: 7 }]) assert.deepEqual(readState(some), { ...before, renting: null });
+  const { stays: __, ...old } = WAITS as Extract<typeof WAITS, { what: 'waits' }>;
+  for (const some of [old, { ...old, stays: 'full-moon' }]) assert.deepEqual(readState(some), { ...old, stays: null });
   const { reasons: _reasons, ...without } = before;
   assert.equal(readState(without), undefined, 'and every other field has to be there');
   const { what: _what, ...rest } = before;
   const tell = { ...rest, tell: 'waits', to: HERON, mark: 'm', why: 'no-free-cores', reasons: [], with: null };
-  assert.deepEqual(readTells([tell])?.map((one) => one.tell === 'waits' && one.renting), [null]);
+  assert.deepEqual(readTells([tell])?.map((one) => one.tell === 'waits' && [one.renting, one.stays]), [[null, null]]);
 });
 
 test('of what the queue tells, a kind that only a newer version knows is passed over', () => {

@@ -3,7 +3,7 @@ import type { Over, State } from '../../src/talk/offers.ts';
 
 type Of<W extends State['what']> = Extract<State, { what: W }>;
 export const waits = (number: string, more: Partial<Of<'waits'>> = {}): Of<'waits'> =>
-  ({ what: 'waits', number: nameOf(number), place: 1, after: null, lone: false, system: 'any', usual_seconds: null, minutes: 30, reasons: [], renting: null, ...more });
+  ({ what: 'waits', number: nameOf(number), place: 1, after: null, lone: false, system: 'any', usual_seconds: null, minutes: 30, reasons: [], renting: null, stays: null, ...more });
 export const begun = (number: string, more: Partial<Of<'begun'>> = {}): Of<'begun'> =>
   ({ what: 'begun', number: nameOf(number), on: nameOf('Anvil'), run: RUN, again: false, folder: 'copy', code: wasOf(PICTURE), fewer: null, smaller: null, ...more });
 export const over = (number: string, more: Partial<Over> = {}): { readonly ends: Over } => ({ ends: {

@@ -70,14 +70,14 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       continue;
     }
     const last = job.waited.at(-1);
-    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''}`, () => {
+    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}`, () => {
       const [place, before] = placeOf(job);
       const lone = line.of !== null || line.computers.length === 1;
       const after = before ?? (lone && computer ? heldOn(view, to)[0]?.job.number ?? null : null);
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons: main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)], with: main?.number ?? null,
-        renting: main ? null : rentingFor(view, job),
+        renting: main ? null : rentingFor(view, job), stays: job.refused,
       };
     });
   }

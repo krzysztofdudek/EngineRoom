@@ -163,6 +163,15 @@ for (const [stays, says] of [
   ['stays-home', ''], [null, ''],
 ] as const) example(`part 12, the queue refuses the code, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'stays-home', stays, reasons: [{ on: HERON, why: 'system', has: 'macos' }] })] },
   `lease: the queue gives the code of job 451 to no other computer${says}. So only the computer where it was typed may run it, and Heron has macOS. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>\n`, 76);
+const REFUSED_451 = `lease: job 451 is number 1 in the queue, takes the first free computer, is ended after 30 min. When this command is cut: lease wait 451
+lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and the job waits for that one
+`;
+example('part 12, a job whose code was refused says so while it waits, and once', WORDS, {
+  says: [waits('451', { stays: 'card-keeps-it' }), { rest: 1_000 }, waits('451', { stays: 'card-keeps-it', place: 2 }), begun('451', { on: HERON }), over('451', { on: HERON, elsewhere: false })],
+}, `${REFUSED_451}${RUNS.replaceAll('412', '451')}lease: job 451 ran on Heron\n`, 0);
+example('part 12, the code is refused while the job waits already', WORDS, {
+  says: [waits('451'), { rest: 1_000 }, waits('451', { stays: 'card-keeps-it' }), over('451', { on: HERON, elsewhere: false })],
+}, `${REFUSED_451}lease: job 451 ran on Heron\n`, 0);
 for (const stays of ['looks-like-password', null] as const) example(`part 12, the queue finds a password, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'looks-like-password', stays })] },
   `lease: the queue gives the code of job 451 to no other computer, because a file in it looks like a password. So only the computer where it was typed may run it. The command did not run. If it is none, the project's lead names the file under "notSecret" in its settings\n`, 76);
 example('part 17, not believed', WORDS, { says: [over('451', { how: 'did-not-run', exit: null, why: 'not-believed' })] },

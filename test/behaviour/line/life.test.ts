@@ -322,6 +322,7 @@ test('a job whose code is refused keeps its place for the computer where it was 
     refuse('a', because);
     assert.deepEqual([queue.on('a'), queue.job('a').over, queue.job('a').since, queue.job('b').with], [null, null, since, 'a']);
     assert.deepEqual(codes(queue.stands('Anvil')), [], 'although all its cores are free');
+    assert.deepEqual(queue.stands('Heron').flatMap((tell) => tell.tell === 'waits' && tell.mark === 'a' ? [tell.stays] : []), [because], 'who typed it hears why');
     queue.ends('first');
     assert.equal(queue.on('a'), 'Heron');
   }

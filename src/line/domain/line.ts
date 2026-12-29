@@ -175,6 +175,8 @@ export type Tell =
       readonly with: Name | null;
       /** Of a job that can go to a rented computer: what it waits for there. */
       readonly renting: Renting | null;
+      /** Why the queue gives its code to no other computer, when it does not. */
+      readonly stays: Refused | null;
     }
   | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark }
   /** `again`: a run of it had begun before. */

@@ -43,10 +43,10 @@ const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type State =
-  /** `after` is the job before it, and `lone` a computer with a line of its own. `renting`: what stands between it and a rented computer, or nothing when it goes to none. */
+  /** `after` is the job before it, and `lone` a computer with a line of its own. `renting`: what stands between it and a rented computer, or nothing when it goes to none. `stays`: why the queue gives its code to no other computer; an older queue does not say so. */
   | {
     readonly what: 'waits'; readonly number: Name; readonly place: number; readonly after: Name | null; readonly lone: boolean;
-    readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null;
+    readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null; readonly stays: Refused | null;
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
@@ -201,7 +201,7 @@ export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ core
 export const readState: Read<State> = either(
   record<Of<'waits'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
-    usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting,
+    usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, stays: later(orNull(oneOf(...OF_CODE)), null),
   }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),

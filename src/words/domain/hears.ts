@@ -36,10 +36,12 @@ export type Told = {
   readonly own: boolean;
   /** Its output cannot come, and that was said. */
   readonly late: boolean;
+  /** The queue has refused its code, and that was said. */
+  readonly stays: boolean;
   /** Why the queue does not let this computer in, so far as that was said. */
   readonly trouble: Trouble | null;
 };
-export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, placed: false, silent: null, own: false, late: false, trouble: null };
+export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, placed: false, silent: null, own: false, late: false, stays: false, trouble: null };
 type Next = { readonly told: Told; readonly shows: readonly Shows[] };
 
 /** What only changes when somebody or something else does: when all that stands in the way is of this kind, waiting alone helps nobody. */
@@ -85,8 +87,9 @@ export function hears(told: Told, state: State, asker: Asker, awake: number, now
   if (state.what === 'waits') {
     const own = told.own ? [{ say: 'own-line', number: state.number } as const] : [];
     const first = !told.placed && asker.by === 'new' ? [{ say: 'waits', state } as const] : [];
-    const then = whyItWaits({ ...next, placed: true, since: told.last?.what === 'waits' ? told.since : awake, why: told.last?.what === 'waits' ? told.why : null }, awake, now);
-    return { told: then.told, shows: [...own, ...first, ...then.shows] };
+    const stays = state.stays !== null && !told.stays ? [{ say: 'code-stays', number: state.number, stays: state.stays } as const] : [];
+    const then = whyItWaits({ ...next, placed: true, stays: told.stays || stays.length > 0, since: told.last?.what === 'waits' ? told.since : awake, why: told.last?.what === 'waits' ? told.why : null }, awake, now);
+    return { told: then.told, shows: [...own, ...first, ...stays, ...then.shows] };
   }
   if (state.what === 'given') {
     // Until it begins its code is fetched and prepared, and that can take minutes. In the own folder it begins at once.

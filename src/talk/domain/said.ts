@@ -61,7 +61,7 @@ const readKnownTell: Read<ToComputer> = either(
   record<TellOf<'end'>>({ tell: oneOf('end'), to: name, run: mark, why: oneOf('withdrawn', 'not-counting') }),
   record<TellOf<'waits'>>({
     tell: oneOf('waits'), to: name, mark, number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'), usual_seconds: orNull(amount), minutes: amount,
-    why: readWhy, reasons, with: orNull(name), renting: readRenting,
+    why: readWhy, reasons, with: orNull(name), renting: readRenting, stays: readStays,
   }),
   record<TellOf<'given'>>({ tell: oneOf('given'), to: name, mark, number: name, on: name, run: mark }),
   record<TellOf<'begun'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }),

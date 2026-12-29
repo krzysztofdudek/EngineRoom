@@ -13,7 +13,7 @@ export type Standing = TellOf<'waits' | 'given' | 'begun'>;
 export function stateOf(tell: Standing, code: Was | null): State {
   const { number } = tell;
   switch (tell.tell) {
-    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting };
+    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, stays: tell.stays };
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
   }

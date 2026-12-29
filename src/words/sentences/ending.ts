@@ -46,12 +46,16 @@ const STAYS: Readonly<Record<Refused, string | null>> = {
   'nobody-can-judge': `it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`,
   'looks-like-password': 'a file in it looks like a password',
 };
-function codeStays({ number, why, stays, reasons: all }: Of<'did-not-run'>['over'], now: number): string {
+const staysAtHome = (number: string, stays: Refused): string => {
+  const because = STAYS[stays];
+  return `lease: the queue gives the code of job ${number} to no other computer${because === null ? '' : `, because ${because}`}. So only the computer where it was typed may run it`;
+};
+export const codeStays = ({ number, stays }: Of<'code-stays'>): string => `${staysAtHome(number, stays)}, and the job waits for that one`;
+function neverRuns({ number, why, stays, reasons: all }: Of<'did-not-run'>['over'], now: number): string {
   const isSecret = why === 'looks-like-password';
-  const because = STAYS[stays ?? (isSecret ? why : 'stays-home')];
   const here = all.length ? `, and ${reasons(all, now)}` : '';
   const does = isSecret ? `If it is none, the project's lead names the file under "notSecret" in its settings` : 'To run it in your own folder all the same: lease --here cpu -- <command>';
-  return `lease: the queue gives the code of job ${number} to no other computer${because === null ? '' : `, because ${because}`}. So only the computer where it was typed may run it${here}. The command did not run. ${does}`;
+  return `${staysAtHome(number, stays ?? (isSecret ? why : 'stays-home'))}${here}. The command did not run. ${does}`;
 }
 export function didNotRun({ over, now }: Of<'did-not-run'>): string {
   const { number, on, why, reasons: all } = over;
@@ -62,7 +66,7 @@ export function didNotRun({ over, now }: Of<'did-not-run'>): string {
     case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
     case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
     case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';
-    case 'stays-home': case 'looks-like-password': return codeStays(over, now);
+    case 'stays-home': case 'looks-like-password': return neverRuns(over, now);
     case 'let-go': return `lease: the queue does not let this computer in any more, so no result of job ${number} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
     default: return `lease: job ${number} ended${where} without a result`;
   }

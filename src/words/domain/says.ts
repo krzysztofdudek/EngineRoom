@@ -42,6 +42,8 @@ export type Says =
   | { readonly say: 'has-place'; readonly number: Name; readonly on: Name | null }
   | { readonly say: 'stands'; readonly state: Of<'waits'> | Of<'given'> | Of<'begun'> | Of<'back'>; readonly now: number }
   | { readonly say: 'waits-for'; readonly number: Name; readonly system: System; readonly reasons: readonly Reason[]; readonly renting: Of<'waits'>['renting']; readonly now: number }
+  /** The queue has refused its code. */
+  | { readonly say: 'code-stays'; readonly number: Name; readonly stays: NonNullable<Of<'waits'>['stays']> }
   | { readonly say: 'own-line'; readonly number: Name }
   | { readonly say: 'queue-silent'; readonly number: Name | null; readonly system: System | null; readonly runs_on: Name | null; readonly here: Name | null }
   /** What somebody has to mend before the queue lets this computer in. */

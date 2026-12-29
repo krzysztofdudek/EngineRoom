@@ -1037,13 +1037,19 @@ The same happens when two cards on one computer claim one repository, or a card 
 lease: tools/seed.js looks like a password, so this code does not leave Heron and the job runs here. If it is none, the project's lead names the file under "notSecret" in its settings
 ```
 
-**The queue refuses the code.** The computer that keeps the queue looks at the code once more, by its own cards, before anybody gets it. When it refuses, the code goes nowhere. The job keeps its place, and now waits only for the computer where it was typed. It ends without a run only when that computer can never run it, such as a job for Linux that was typed on a Mac:
+**The queue refuses the code.** The computer that keeps the queue looks at the code once more, by its own cards, before anybody gets it. When it refuses, the code goes nowhere. The job keeps its place, and now waits only for the computer where it was typed. The command says so once, while it waits:
+
+```
+lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and the job waits for that one
+```
+
+It ends without a run only when that computer can never run it, such as a job for Linux that was typed on a Mac:
 
 ```
 lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and Heron has macOS. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>
 ```
 
-The other reasons are "because a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two", "because what a card on the queue's computer has under "stays" cannot be read, so nobody can tell whether it keeps this code", "because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are", and "because a file in it looks like a password". After the last one the line ends with the advice about `notSecret` above. A queue from before 0.6.1 does not say which reason it was, and then the line names none.
+The other reasons are "because a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two", "because what a card on the queue's computer has under "stays" cannot be read, so nobody can tell whether it keeps this code", "because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are", and "because a file in it looks like a password". After the last one the line ends with the advice about `notSecret` above. A queue from before 0.6.1 does not say which reason it was, and then the line names none. One from before 0.7.0 says nothing of it while the job waits, and then the command does not either.
 
 The first look at a project takes in its whole history, and with a large one that takes some seconds. It gives way to all other work on the computer, and one project has its turn at a time. A command that was cut in the middle goes on there the next time. When another project has the turn for longer than five seconds, the command says so:
 

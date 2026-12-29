@@ -10,6 +10,10 @@
 
 - On a Mac, an agent in Claude Code or GitHub Copilot CLI now hears that `lease guard` has ended its command, why, and what to type in its place. Before, it saw only the exit code 143. This needs the new plugin. Codex cannot run a hook only after a failed command, so there `lease guard` still has these lines.
 
+### Changed
+
+- When the queue refuses the code of a job, the command says so while the job waits, once, and gives the reason. Before, it only named the computer that it waited for, and the refusal came to light when the job could not run. The computer that keeps the queue needs 0.7.0 for this.
+
 ## 0.6.1 (2026-12-29)
 
 ### Added
