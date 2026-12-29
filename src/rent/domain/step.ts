@@ -1,0 +1,303 @@
+// Decides what is rented, for how long and with which money. It reaches nothing.
+import type { AtRented, Rentable, Rents } from '../../line/offers.ts';
+import type { Mark } from '../../shared/domain/texts.ts';
+import { dayOf, monthOf } from './money.ts';
+import { asideFor, MINUTE_MS, noMoneyFor, paysFor, type NoMoney } from './bill.ts';
+import type { Around, Computer, Does, Happened, NotDone, Order, Sees, State, Step } from './state.ts';
+
+/** One that has not spoken after so long is given back. */
+const COMES_UP_MS = 10 * MINUTE_MS;
+/** After so long the list of the service shows a computer whose answer was lost, or there is none. */
+const SHOWS_MS = 2 * MINUTE_MS;
+/** So long nobody says the same to the service once more. */
+export const AGAIN_MS = 30_000;
+/** One that stands empty for so long, though jobs wait that it could take, is not worth its money. */
+const IDLE_MS = 2 * MINUTE_MS;
+/** So long a job can take a little longer than its limit to end. */
+const ENDS_MS = MINUTE_MS;
+/** So many in a row that never came up or ran nothing, and only each half hour one more is tried. */
+const [FAILED_MOST, STOPPED_MS] = [5, 30 * MINUTE_MS];
+/** After so many lists without it there was never one. */
+const UNSEEN_MOST = 2;
+/** For a job for which so many came in vain no other one is rented. */
+const IN_VAIN_MOST = 2;
+/** By so many of the last ones of a project it is known how long one needs. */
+const TOOK_MOST = 3;
+const DAY_MS = 86_400_000;
+const TOO_LARGE_MS = 14 * DAY_MS;
+/** Longer than the longest month, so that no sum loses anything. */
+const WENT_MS = 32 * DAY_MS;
+
+export const isComing = ({ phase }: Computer) => phase === 'asked' || phase === 'rented';
+const only = (state: State, called: string, change: (one: Computer) => Computer): State => ({ ...state, computers: state.computers.map((one) => one.called === called ? change(one) : one) });
+const goes = (one: Computer): Computer => one.phase === 'goes' ? one : { ...one, phase: 'goes', again_at: 0 };
+const gone = (state: State, { called, asked_at, per_minute }: Computer, to: number): State => ({
+  ...state, computers: state.computers.filter((one) => one.called !== called), went: [...state.went, { called, from: asked_at, to: Math.max(asked_at, to), per_minute }],
+});
+const neverCame = (state: State, called: string): State => ({ ...state, computers: state.computers.filter((one) => one.called !== called) });
+
+/** One more did not come up, or ran nothing. The next is tried after a while, and that grows. */
+function failed(state: State, now: number): State {
+  const count = state.failed + 1;
+  const isOver = count >= FAILED_MOST;
+  return {
+    ...state, failed: count, pause: { until: now + (isOver ? STOPPED_MS : 2 ** (count - 1) * MINUTE_MS), starts: false },
+    stopped: isOver ? state.stopped ?? { why: 'does-not-start', since: now } : state.stopped,
+  };
+}
+/** It goes, and has failed when it never ran anything, unless that was because of the job. */
+const lost = (state: State, one: Computer, at: AtRented | undefined, now: number): State => one.ran || one.phase === 'goes' || (at?.spared_at ?? -Infinity) >= one.asked_at ? state : failed(state, now);
+/** The first job began there. */
+function begun(state: State, one: Computer, at: number): State {
+  const { project } = one;
+  const [mine, others] = [state.took.filter((its) => its.project === project), state.took.filter((its) => its.project !== project)];
+  return {
+    ...only(state, one.called, (old) => ({ ...old, ran: true })), failed: 0, stopped: state.stopped?.why === 'does-not-start' ? null : state.stopped,
+    took: [...others, ...mine.slice(1 - TOOK_MOST), { project, minutes: Math.max(1, Math.ceil((at - one.asked_at) / MINUTE_MS)) }],
+  };
+}
+const isInVain = ({ in_vain }: State, mark: Mark) => in_vain.some(({ job, times }) => job === mark && times >= IN_VAIN_MOST);
+const isFor = ({ project, size }: Computer) => (job: Rentable) => job.project === project && job.size === size && job.not === null;
+/** It stands there and can take none of the jobs for which one like it is rented. */
+function inVain(state: State, one: Computer, sees: Sees, now: number): State {
+  const marks = sees.waits.filter((job) => isFor(one)(job) && !job.small).map(({ mark }) => mark);
+  return { ...state, in_vain: [
+    ...state.in_vain.filter(({ job }) => !marks.includes(job)), ...marks.map((job) => ({ job, times: (state.in_vain.find((its) => its.job === job)?.times ?? 0) + 1, on: one.name, at: now })),
+  ] };
+}
+const refused = (state: State, now: number): State => state.stopped?.why === 'refuses-key' ? state : { ...state, stopped: { why: 'refuses-key', since: now } };
+const answered = (state: State): State => state.stopped?.why === 'refuses-key' ? { ...state, stopped: null } : state;
+
+function ordered(state: State, order: Order): State {
+  const again = { stopped: null, failed: 0, in_vain: [], pause: state.pause?.starts ? state.pause : null };
+  switch (order.do) {
+    // The first limit is the word with which a person lets renting begin.
+    case 'limit': return { ...state, ...again, no_large_at: null, limits: order.limits, on: state.on || state.limits === null };
+    case 'on': return { ...state, ...again, on: true, until: order.until };
+    case 'size': return { ...state, wanted: order.most };
+    case 'off': return { ...state, on: false, until: null, computers: state.computers.map((one) => order.now || isComing(one) ? goes(one) : one.phase === 'up' ? { ...one, phase: 'empties' } : one) };
+  }
+}
+
+/** So many at once: what a person has said, and otherwise the tuning. */
+export const mostOf = ({ wanted }: State, { most }: Around['tuning']): number => wanted ?? most;
+/** Those above the number that a person has said take nothing new: first those on their way, then the empty ones, then those that would go first. */
+function shrunk(state: State, most: number, sees: Sees): State {
+  const rank = (one: Computer) => isComing(one) ? 0 : sees.rented.get(one.name)?.runs ? 2 : 1;
+  const stays = state.computers.filter(({ phase }) => phase !== 'goes' && phase !== 'empties');
+  return stays.toSorted((a, b) => rank(a) - rank(b) || a.paid_until - b.paid_until).slice(0, Math.max(0, stays.length - most))
+    .reduce((next, { called }) => only(next, called, (old) => isComing(old) ? goes(old) : { ...old, phase: 'empties' }), state);
+}
+
+const before = (at: number, until: number | null) => Math.min(at, until ?? Infinity);
+
+/** Where one that is there or on its way stands now. */
+function aged(state: State, one: Computer, at: AtRented | undefined, sees: Sees, now: number): State {
+  const put = (its: Partial<Computer>) => only(state, one.called, (old) => ({ ...old, ...its }));
+  const end = () => only(state, one.called, goes);
+  if (now >= one.paid_until) { const next = gone(state, one, one.paid_until); return sees.listens ? next : lost(next, one, at, now); }
+  if (one.phase === 'goes') return state;
+  if (now >= one.goes_at) return sees.listens ? end() : lost(end(), one, at, now);
+  if (sees.listens) return state;
+  if (isComing(one)) {
+    if (at?.speaks) return put({ phase: 'up', idle_since: now, unseen: null });
+    if (now - one.asked_at >= COMES_UP_MS) return failed(end(), now);
+    return sees.waits.some(isFor(one)) ? state : end();
+  }
+  if (!at?.speaks) return lost(end(), one, at, now);
+  if (!one.ran && at.begun_at !== null && at.begun_at >= one.asked_at) state = begun(state, one, at.begun_at);
+  if (at.runs) return one.idle_since === null ? state : put({ idle_since: null });
+  // What was given to it a moment ago would be lost, so it gets nothing new first, and goes with the next look.
+  if (one.phase === 'empties') return end();
+  const mayTake = at.waits.length > 0 || (at.looks_for_docker && !one.ran);
+  if (!mayTake || (one.idle_since !== null && now - one.idle_since >= IDLE_MS)) return lost(inVain(put({ phase: 'empties' }), one, sees, now), one, at, now);
+  return one.idle_since === null ? put({ idle_since: now }) : state;
+}
+
+/** For the first job there the minutes are set aside already. */
+const preparesOn = (state: State, { project, ran }: Computer) => ran ? asideFor(state, project) : 0;
+/** Sets more money aside when something runs there, or could, for which the time would not do. */
+function longer(state: State, one: Computer, at: AtRented | undefined, sees: Sees, { now }: Around): State {
+  if (one.phase !== 'up' && one.phase !== 'empties') return state;
+  const next = one.phase === 'up' ? sees.waits.find(({ mark, cores }) => at?.waits.includes(mark) && cores <= at.free) : undefined;
+  const least = before(Math.max(at?.lasts_ms ? now + at.lasts_ms : 0, next ? now + (next.minutes + preparesOn(state, one)) * MINUTE_MS : 0), state.until);
+  if (least <= one.paid_until) return state;
+  const to = before(least + ENDS_MS, state.until);
+  const others: State = { ...state, computers: state.computers.filter(({ called }) => called !== one.called) };
+  // Beside what it has cost and what is set aside for it already.
+  const mine: State = { ...others, went: [...others.went, { called: one.called, from: one.asked_at, to: now, per_minute: one.per_minute }] };
+  return noMoneyFor(mine, now, to, one.per_minute) ? state : only(state, one.called, (old) => ({ ...old, paid_until: to, again_at: 0 }));
+}
+
+type Next = { readonly job: Rentable & { readonly project: NonNullable<Rentable['project']> }; readonly to: number };
+/** The next job for which a computer is to be rented, whatever stands in the way. `most`: what one may cost, when that is not the limit. */
+export function nextToRent(state: State, sees: Sees, { now, offer, tuning }: Around, most = Math.min(state.limits?.day ?? 0, state.limits?.month ?? 0)): Next | undefined {
+  const places = state.computers.filter(({ phase }) => phase !== 'goes' && phase !== 'empties').map((one) => {
+    const at = sees.rented.get(one.name);
+    // What one that has just come can take shows with the next look.
+    const isNew = isComing(one) || (!one.ran && !at?.runs);
+    return { takes: ({ project, size, mark }: Rentable) => project === one.project && size === one.size && (isNew || (at?.waits.includes(mark) ?? false)), free: isComing(one) ? offer.sizes[one.size].cores : at?.free ?? 0 };
+  });
+  for (const job of sees.waits) {
+    const { mark, project, not, cores, small, others_can, waits_seconds, minutes, expected_seconds, size } = job;
+    if (not !== null || project === null || isInVain(state, mark)) continue;
+    const place = places.find((one) => one.takes(job) && one.free >= cores);
+    if (place) { place.free -= cores; continue; }
+    if (small || (others_can && waits_seconds < tuning.waitSeconds)) continue;
+    const aside = asideFor(state, project);
+    if (state.until !== null && now + aside * MINUTE_MS + expected_seconds * 1000 > state.until) continue;
+    // One that no day could ever pay stands in nobody's way.
+    if ((minutes + aside) * offer.sizes[size].per_minute > most) continue;
+    return { job: { ...job, project }, to: before(now + (minutes + aside) * MINUTE_MS, state.until) };
+  }
+  return undefined;
+}
+/** `over-the-limit`: the next job may cost more than a whole day or month. */
+export type WhyNot = 'over-the-limit' | 'off' | 'unknown-money' | 'stopped' | 'starts-of-the-day' | 'pause' | 'most-at-once' | NoMoney;
+/** What stands in the way of one more. */
+export function whyNot(state: State, to: number, per_minute: number, { now, tuning }: Around): Exclude<WhyNot, 'over-the-limit'> | null {
+  const { on, limits, listed_at, billed, stopped, pause, computers } = state;
+  if (!on || !limits) return 'off';
+  // With none wanted no pause ends in a try. A refused key is still to be told, because nobody can end a computer with it.
+  if (state.wanted === 0 && stopped?.why !== 'refuses-key') return 'most-at-once';
+  if (stopped && (stopped.why === 'refuses-key' || now < (pause?.until ?? 0) || computers.some(({ ran }) => !ran))) return 'stopped';
+  if (listed_at === null || billed === null) return 'unknown-money';
+  if (pause && now < pause.until) return pause.starts ? 'starts-of-the-day' : 'pause';
+  if (computers.length >= mostOf(state, tuning)) return 'most-at-once';
+  return noMoneyFor(state, now, to, per_minute);
+}
+
+function time(before: State, { sees, mark }: Extract<Happened, { what: 'time' }>, around: Around): Step {
+  const { now, offer } = around;
+  let state: State = {
+    ...before, went: before.went.filter(({ to }) => now - to < WENT_MS),
+    too_large: [...before.too_large.filter(({ at }) => now - at < TOO_LARGE_MS), ...sees.too_large.filter((one) => !before.too_large.some(({ project, command }) => project === one.project && command === one.command)).map((one) => ({ ...one, at: now }))],
+    in_vain: before.in_vain.filter(({ at }) => now - at < TOO_LARGE_MS),
+  };
+  if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true });
+  for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, now);
+  if (state.wanted !== null && !sees.listens) state = shrunk(state, state.wanted, sees);
+  for (const one of state.computers) state = longer(state, one, sees.rented.get(one.name), sees, around);
+  const does: Does[] = [];
+  for (const one of state.computers) {
+    if (now < one.again_at) continue;
+    if (one.phase === 'goes') does.push({ do: 'end', called: one.called });
+    else if (!isComing(one) && one.goes_at < one.paid_until) does.push({ do: 'longer', called: one.called, goes_at: one.paid_until });
+    else continue;
+    state = only(state, one.called, (old) => ({ ...old, again_at: now + AGAIN_MS }));
+  }
+  const next = sees.listens ? undefined : nextToRent(state, sees, around);
+  if (next) {
+    const { job: { project, size }, to } = next;
+    const { per_minute } = offer.sizes[size];
+    if (whyNot(state, to, per_minute, around) === null) {
+      const one: Computer = { called: mark, name: sees.taken(state.computers.map(({ name }) => name)), project, size, per_minute, asked_at: now, paid_until: to, goes_at: to, phase: 'asked', idle_since: null, again_at: 0, ran: false, unseen: 0 };
+      state = { ...state, computers: [...state.computers, one] };
+      does.push({ do: 'rent', one });
+    }
+  }
+  return { state, does };
+}
+
+function rented(state: State, called: string, how: Extract<Happened, { what: 'rented' }>['how'], now: number): State {
+  const one = state.computers.find((its) => its.called === called);
+  if (!one) return state;
+  switch (how) {
+    case 'done': return only(state, called, (old) => ({ ...old, unseen: null, ...old.phase === 'asked' ? { phase: 'rented' } : { again_at: 0 } }));
+    // The list says later whether it is there.
+    case 'could not ask': return state;
+    case 'refuses-key': return refused(neverCame(state, called), now);
+    case 'no-large': return { ...neverCame(state, called), no_large_at: now };
+    case 'no-starts': return { ...neverCame(state, called), pause: { until: now + STOPPED_MS, starts: true } };
+    case 'not-there': case 'no-room': return failed(neverCame(state, called), now);
+  }
+}
+const isNotDone = (some: unknown): some is NotDone => typeof some === 'string';
+
+/** It takes renting and what has just happened, and gives back the new state and what the service is to be told after that is kept. */
+export function step(state: State, happened: Happened, around: Around): Step {
+  const { now } = around;
+  const says = (next: State): Step => ({ state: next, does: [] });
+  switch (happened.what) {
+    case 'time': return time(state, happened, around);
+    case 'ordered': return says(ordered(state, happened.order));
+    case 'rented': {
+      const { called, how } = happened;
+      // The answer can come after the queue has given it up, and nobody else would end it.
+      return { state: rented(state, called, how, now), does: how === 'done' && !state.computers.some((one) => one.called === called) ? [{ do: 'end', called }] : [] };
+    }
+    case 'longer': {
+      const one = state.computers.find(({ called }) => called === happened.called);
+      if (!one) return says(state);
+      if (happened.how === 'done') return says(only(state, one.called, (old) => ({ ...old, goes_at: Math.min(old.paid_until, Math.max(old.goes_at, happened.goes_at)) })));
+      return says(happened.how === 'not-there' ? only(state, one.called, goes) : happened.how === 'refuses-key' ? refused(state, now) : state);
+    }
+    case 'ended': {
+      const one = state.computers.find(({ called }) => called === happened.called);
+      if (!one || happened.how === 'could not ask' || happened.how === 'no-starts' || happened.how === 'no-room') return says(state);
+      // The service can forget one that still costs money, so until its time is over it counts as there.
+      return says(happened.how === 'refuses-key' ? refused(state, now) : happened.how === 'not-there' ? state : gone(state, one, now));
+    }
+    case 'listed': {
+      const { all, asked_at } = happened;
+      if (isNotDone(all)) return says(all === 'refuses-key' ? refused(state, now) : state);
+      const strange = all.filter(({ called }) => !state.computers.some((one) => one.called === called));
+      // One that was ended a moment ago can still stand there.
+      const isKnown = strange.every(({ called }) => state.went.some((one) => one.called === called));
+      let next = answered({ ...state, listed_at: isKnown ? now : null, unread: state.unread && stillUnread({ ...state.unread, lists: isKnown ? state.unread.lists + 1 : 0 }, asked_at) });
+      for (const one of state.computers) {
+        const its = all.find(({ called }) => called === one.called);
+        if (its) next = only(next, one.called, (old) => ({ ...old, unseen: null, phase: old.phase === 'asked' ? 'rented' : old.phase }));
+        if (its || one.unseen === null || asked_at - one.asked_at < SHOWS_MS) continue;
+        // A list that names it later has it ended all the same, and then it counts.
+        if (one.unseen + 1 >= UNSEEN_MOST) next = gone(next, one, one.asked_at);
+        else next = only(next, one.called, (old) => ({ ...goes(old), unseen: old.unseen === null ? null : old.unseen + 1 }));
+        if (one.phase === 'asked') next = failed(next, now);
+      }
+      next = { ...next, went: next.went.map((one) => one.from === one.to && strange.some(({ called }) => called === one.called) ? { ...one, to: now } : one) };
+      return { state: next, does: strange.map(({ called }) => ({ do: 'end', called })) };
+    }
+    case 'spent': {
+      const { said } = happened;
+      if (isNotDone(said)) return says(said === 'refuses-key' ? refused(state, now) : state);
+      const { billed } = state;
+      // An end of the month that it has named is not gone a moment later.
+      if (billed?.ends_at != null && said.ends_at === null) return says(state);
+      // The service can tell an old sum, and no month becomes cheaper.
+      const isSame = billed !== null && isSameEnd(billed.ends_at, said.ends_at) && monthOf(billed.at, said.ends_at).from === monthOf(now, said.ends_at).from;
+      const spent = isSame ? Math.max(billed.spent, said.spent) : said.spent;
+      const { from } = dayOf(now);
+      // Its first word about the end can mean another month than that of the calendar, so what it says then has not grown.
+      const isFirst = billed === null || (billed.ends_at === null && said.ends_at !== null);
+      const grown = state.grown?.from === from ? { from, spent: state.grown.spent + (isFirst ? 0 : spent - (isSame ? billed.spent : 0)) } : { from, spent: 0 };
+      return says({ ...answered(state), billed: { spent, ends_at: said.ends_at, at: now }, grown });
+    }
+  }
+}
+
+/** The same holds as for a request that nobody heard: a list can be old, and a computer can still be on its way. */
+const stillUnread = (unread: NonNullable<State['unread']>, asked_at: number) => unread.lists >= UNSEEN_MOST && asked_at - unread.since >= SHOWS_MS ? null : unread;
+/** One that moves by less than a day is no other month. */
+const isSameEnd = (one: number | null, other: number | null) => one === other || (one !== null && other !== null && Math.abs(one - other) < DAY_MS);
+
+function haltsNow(state: State, around: Around): Rents['halts'] {
+  const why = whyNot(state, around.now, 0, around);
+  return why === 'starts-of-the-day' || why === 'most-at-once' ? why : why === 'pause' || why === 'unknown-money' || why === 'stopped' ? 'service-pauses' : null;
+}
+/** What the line hears before each of its moves. */
+export function rentsFor(state: State, around: Around): Rents | null {
+  if (state.limits === null && state.computers.length === 0) return null;
+  const { offer: { sizes } } = around;
+  return {
+    sizes, until: state.until, too_large: state.too_large, no_large: state.no_large_at !== null && around.now < dayOf(state.no_large_at).to, pays: paysFor(state, around), halts: haltsNow(state, around),
+    in_vain: new Map(state.in_vain.flatMap(({ job, on }) => isInVain(state, job) ? [[job, on]] : [])), aside: new Map(state.took.map(({ project }) => [project, asideFor(state, project)])),
+    there: new Map(state.computers.filter(({ phase }) => phase !== 'goes').map((one) => [one.name, { project: one.project, size: one.size, takes: one.phase !== 'empties', goes_at: one.goes_at, prepares: preparesOn(state, one) }])),
+    comes: state.computers.filter(isComing).map(({ project, size }) => ({ project, size })),
+  };
+}
+/** What is to be asked of the service now: soon while it is not known what became of a computer, and else now and then. */
+export function asksFor(state: State, now: number): { readonly list_every: number; readonly spent_every: number } | null {
+  if (state.limits === null && state.computers.length === 0 && !state.unread) return null;
+  const isUnsure = state.listed_at === null || state.unread !== null || state.computers.some(({ unseen, asked_at }) => unseen !== null && now - asked_at >= MINUTE_MS);
+  return { list_every: isUnsure ? AGAIN_MS : 10 * MINUTE_MS, spent_every: state.billed === null || state.stopped ? MINUTE_MS : 10 * MINUTE_MS };
+}

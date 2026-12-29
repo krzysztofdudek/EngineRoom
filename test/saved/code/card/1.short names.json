@@ -1,0 +1,26 @@
+{
+  "area": 1,
+  "name": "Own work",
+  "kind": "own",
+  "lead": "Own work, lead",
+  "recognise": {
+    "computers": ["Kettle", "Anvil", "Skiff", "Gable"],
+    "folders": ["~/Desk/**", "~/Worktrees/**", "~/.cache/worktrees/**"],
+    "repositories": ["example.com/brook/*"]
+  },
+  "agents_on": ["Heron", "Kettle", "Anvil", "Skiff", "Gable"],
+  "heavy_on": ["Heron", "Kettle", "Anvil", "Skiff", "Gable"],
+  "rented": true,
+  "stays": ["brook/Letters", "brook/diary"],
+  "seen_outside": "nothing",
+  "read_by": ["owner", "Heron", "Kettle", "Anvil", "Skiff", "Gable"],
+  "archive_also_read_by": [
+    { "computer": "Osprey", "because": "it was like that before there were cards", "since": "2027-02-01" }
+  ],
+  "owner_reads_on": ["phone", "tablet"],
+  "queue_page_also_on": ["bobs-laptop"],
+  "front_desk": "Kettle",
+  "archive": "Kettle",
+  "workspaces": ["example.com/brook/diary"],
+  "git": { "name": "Alice", "email": "alice@example.com" }
+}

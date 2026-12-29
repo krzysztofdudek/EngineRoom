@@ -1,0 +1,119 @@
+// What `lease report` prints.
+import type { MayGo } from '../../code/offers.ts';
+import type { Name } from '../../shared/domain/texts.ts';
+import { KNOWS_VOLUMES, volumesIn } from '../../shared/domain/volumes.ts';
+import type { AreaReport, WaitedRow, Without } from '../domain/report.ts';
+import type { Says } from '../domain/says.ts';
+import { clock, listed, long, many } from './pieces.ts';
+
+type Of<S extends Says['say']> = Extract<Says, { say: S }>;
+
+const two = (count: number) => String(count).padStart(2, '0');
+/** `37:37`, or `1:04:10`. */
+function exactly(all: number): string {
+  const seconds = Math.round(all);
+  const [hours, minutes] = [Math.floor(seconds / 3_600), Math.floor(seconds / 60) % 60];
+  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+}
+/** `5 h 39 min`. */
+const inAll = (seconds: number) => seconds < 3_600 ? long(seconds) : `${Math.floor(Math.round(seconds / 60) / 60)} h ${Math.round(seconds / 60) % 60} min`;
+function forWhat({ why, on }: WaitedRow['what'][number]): string {
+  const there = on === null ? '' : ` on ${on}`;
+  switch (why) {
+    case 'no-free-cores': return `for free cores${there}`;
+    case 'no-free-mac': return 'for a free Mac';
+    case 'no-free-memory': return `for free memory${there}`;
+    case 'one-computer-only': return `for ${on ?? 'one computer'}, the only one that could run it`;
+    case 'after-other-work': return 'for jobs before it';
+    case 'needs-quiet': return `for quiet${there}`;
+    case 'starts-now': return 'for its start';
+    case 'nobody-takes-work': return 'while no computer took work';
+    case 'nobody-can': return 'for a computer that can run it';
+    case 'queue-listens': return 'for the queue, which had just come back';
+    case 'code-on-its-way': return 'for its code to arrive';
+  }
+}
+const HOW: Readonly<Record<Without, string>> = { 'too-long': 'ran too long', hung: 'hung', 'did-not-run': 'could not run', withdrawn: 'withdrawn', 'short-disk': 'a disk was almost full' };
+const BECAUSE: Readonly<Record<NonNullable<AreaReport['without'][number]['because']>, string>> = {
+  'no-place': 'no computer could take it', 'no-program': 'a program was missing', 'no-memory': 'too little memory', 'lost-twice': 'its computer lost it twice', 'not-prepared': 'its copy could not be prepared',
+  'not-believed': 'its result could not be believed', 'again-in-folder': 'ended from outside, in the folder itself',
+  'stays-home': 'its code may not leave its computer', 'looks-like-password': 'a file in its code looks like a password',
+};
+/** Columns under a heading. The second kind stands on the right. */
+function table(heading: readonly string[], rows: readonly (readonly string[])[], right: number): readonly string[] {
+  const all = [heading, ...rows.map(([first = '', ...rest]) => [`  ${first}`, ...rest])];
+  const wide = heading.map((_, at) => Math.max(...all.map((row) => (row[at] ?? '').length)));
+  return all.map((row) => row.map((cell, at) => at === right ? cell.padStart(wide[at] ?? 0) : cell.padEnd(wide[at] ?? 0)).join('   ').trimEnd());
+}
+const nameOf = (command: string | null) => command ?? 'commands without a name';
+function area({ area: name, jobs, work_seconds, waited_seconds, waited, others, without }: AreaReport, when: string): string {
+  const waits = [
+    ...waited.map(({ command, project, seconds, what }) => [nameOf(command), project, exactly(seconds), what.map((one) => `${exactly(one.seconds)} ${forWhat(one)}`).join('; ')]),
+    ...others.count ? [[many(others.count, 'other'), '', exactly(others.seconds), '']] : [],
+  ];
+  const ends = without.map(({ command, project, times, how, because }) => [nameOf(command), project, String(times), because === null ? HOW[how] : BECAUSE[because]]);
+  return [
+    `${name}, ${when}: ${many(jobs, 'job')}, ${inAll(work_seconds)} of work. ${jobs === 1 ? 'It' : 'They'} waited ${inAll(waited_seconds)}${jobs === 1 ? '' : ' in all'}.`,
+    ...waits.length ? ['', ...table(['Who waited', '', 'in all', 'for what'], waits, 2)] : [],
+    ...ends.length ? ['', ...table(['Ended without a result', '', 'times', 'how'], ends, 2)] : [],
+  ].join('\n');
+}
+export function report({ report: { areas, hidden }, days, project, now }: Of<'report'>): string {
+  const when = `${days === 1 ? 'today' : `the last ${days} days`} until ${clock(now)}`;
+  const only = hidden.jobs ? [`Of ${many(hidden.jobs, areas.length ? 'more job' : 'job')} only the times are known: ${inAll(hidden.work_seconds)} from ${hidden.jobs === 1 ? 'its' : 'their'} start to ${hidden.jobs === 1 ? 'its' : 'their'} end.`] : [];
+  const all = [...areas.map((one) => area(one, when)), ...only];
+  return all.length ? all.join('\n\n') : `No job${project === null ? '' : ` of ${project}`} has ended, ${when}`;
+}
+
+const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'])[] = [
+  ['form', 'the version of this file: 1; the only field that a file must have'],
+  ['notSecret', 'files that only look like a password'],
+  ['history', 'branches that jobs need beside their commit'],
+  ['jobs', 'a list; each entry has the fields below, and needs "command"'],
+  ['  command', 'the command as it is typed in the root, with * at the end for any more words; * alone is every command that no other entry names'],
+  ['  name', 'what it is, in a few words'],
+  ['  system', 'linux, macos, or any for what runs the same everywhere', 'several'],
+  ['  needs', 'arm, memory (over 7 GB)'],
+  ['  programs', 'what has to be there, such as "node>=24"; docker means Linux'],
+  ['  prepare', 'what runs in the copy before the first job there'],
+  ['  prepareAgainFor', 'files after whose change it runs again'],
+  ['  keep', 'folders that stay for the next job'],
+  ['  volumes', 'names of Docker volumes that jobs share and that stay, such as a store of packages'],
+  ['  bring', 'files that come back, such as "report/*" or "$TMPDIR/logs-*"; a folder comes with all that is in it'],
+  ['  env', 'variables and their values, never a secret'],
+  ['  minutes', 'how long it may run, when 30 is too short'],
+  ['  quietMinutes', 'how long it may do nothing, when 5 is too short'],
+  ['  remember', 'false: a green result is not given again, because it depends on more than the code'],
+  ['  gap', 'an exit code that does not count as red: it did its work and found something'],
+  ['  rent', 'true: it may go to a rented computer; "large": to one with 8 cores, at twice the price. Without this field it goes to none', 'several'],
+];
+const WIDE = 18;
+export const format = ({ lone }: Of<'format'>): string => ['lease.json, in the root of the repository:', ...FIELDS.filter(([, , among]) => !(among && lone)).map(([field, says]) => `  ${field.padEnd(WIDE)}${says}`)].join('\n');
+
+/** A card can name a computer that is in no queue, and nothing goes there. Where the card has only rented ones, a command that may not be rented stays. */
+function mayGo({ computers, rented }: Exclude<MayGo, 'home'>, knows: readonly Name[] | null, stays: string): string {
+  if (!computers.length && !rented) return stays;
+  const there = computers.filter((one) => knows === null || knows.includes(one));
+  if (!there.length && !rented) return `may go to none of the computers in the queue: the card names ${listed(computers)}`;
+  return `may go to ${listed([...there, ...rented ? ['a rented computer'] : []], 'or')}${knows === null && computers.length ? ', as the card names them, and the queue does not say which are there' : ''}`;
+}
+/** What would become of a command, one line for each thing that somebody can change. */
+export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
+  const { project, repository, settings, kind, runs, system, needs, limits, job } = found;
+  const file = settings === null ? 'without settings' : `settings in ${settings === 'repository' ? 'lease.json' : `~/.oma/engine-room/config/projects/${repository}.json`}`;
+  const which = settings === null ? '' : kind.command === null ? ', a command that they do not name' : `, job "${kind.command}"`;
+  const programs = [...needs.programs.filter(({ name }) => name !== KNOWS_VOLUMES).map(({ name, least }) => least === null ? name : `${name} ${least} or newer`), ...needs.docker ? ['docker'] : []];
+  const volumes = volumesIn(job.variables);
+  const stays = `stays on ${mine.name ?? 'this computer'}`;
+  const where = may_go === 'home' ? stays : mayGo({ ...may_go, rented: may_go.rented && found.rent !== 'no' }, knows, stays);
+  return [
+    `Project ${project}${which}, ${file}`,
+    runs === 'copy' ? `  runs on a copy of your code${job.prepare ? `, prepared with "${job.prepare.text}"` : ''}` : '  runs in your folder',
+    ...mine.lone ? [] : [`  ${system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`}, and ${where}`],
+    ...programs.length ? [`  needs ${listed(programs)}`] : [],
+    ...volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${found.of_client && may_go !== 'home' ? '; away from this computer it gets its own, which go with it' : ''}`] : [],
+    ...limits.minutes === null ? [] : [`  is ended after ${limits.minutes} min`],
+    ...job.bring.length ? [`  brings back ${listed(job.bring)}`] : [],
+    'Nothing ran',
+  ].join('\n');
+}

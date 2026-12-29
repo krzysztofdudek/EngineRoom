@@ -1,6 +1,6 @@
 # Engine Room: architecture
 
-Engine Room lets heavy commands take turns on one computer or several. (Not built yet.)
+Engine Room lets heavy commands take turns on one computer or several.
 
 This page is for whoever builds Engine Room. [The design](design.md) says what a person sees. This page says how the program is put together so that it comes true, and which rules in `.lawcheck/` keep it that way. Part 16 names every rule, part 18 what a release has to show on real computers.
 
@@ -11,27 +11,23 @@ The names are those of the design. Bob has one laptop. Alice has Anvil (Linux), 
 ## 1. What runs where
 
 ```
-  the person's account            |  the jobs' account
-                                  |
-  lease ----> receiver ----------five calls--------> worker --> the job
-                 |                |
-                 |                |  administrator: small scripts
+  lease ----> receiver ----five calls----> worker --> the job
+                 |
                  v
-               queue   (an account of its own, on the computer that keeps it)
+               queue   (on the computer that keeps it)
                  |
                  v
           rented computers
 ```
 
-| Piece | Account | How long it lives |
-|---|---|---|
-| **The command** `lease` | the person's | until the result is there, or somebody cuts it |
-| **The receiver** | the person's | On a laptop alone the first command starts it, and it ends when nothing waits or runs. In a queue, or while the guard is on, it runs always. |
-| **The worker** | the jobs' account | one job |
-| **The trial,** which looks for a way out of the fence | the jobs' account | one look |
-| **The queue** | `lease-queue`, only on the computer that keeps the queue | always |
-| **The errand,** and the script that brings a newer queue | administrator | one order |
-| **The keeper of the rule,** on a Mac | administrator | always |
+| Piece | How long it lives |
+|---|---|
+| **The command** `lease` | until the result is there, or somebody cuts it |
+| **The receiver** | On a laptop alone the first command starts it, and it ends when nothing waits or runs. In a queue, or while the guard is on, it does not end by itself, unless its folder is gone (part 7). |
+| **The worker** | one job |
+| **The queue,** only on the computer that keeps it | always |
+
+**All of them run in the person's account, and so does every job.** It works on a copy of the code, with that person's programs, keys and sign-ins, and can do whatever they can. Part 16 of the design says so to everybody who installs this.
 
 **One laptop runs the same program.** Its receiver holds the line that the queue holds elsewhere, with the same code (part 5). **A rented computer** runs the same receiver and worker, with one key that is good until the computer goes.
 
@@ -39,12 +35,12 @@ The names are those of the design. Bob has one laptop. Alice has Anvil (Linux), 
 
 ## 2. What a computer needs first
 
-`install/install` checks what is there, brings one archive, compares its sum and unpacks it into the person's home. With the password it also makes the account for jobs, the network rule, and the doors of parts 6 and 7. Run again, it brings the newer version without a password, unless that one changes what was laid with it.
+`install/install` checks what is there, brings one archive, compares its sum and unpacks it into the person's home. Run again, it brings the newer version (part 7), and with `--from` whatever version lies at another address or in a folder. The archive holds the installer too, so that taking it off needs no download. In a release, the address that it fetches from names that release's number. It never asks for a password.
 
-- **Linux:** `sh`, `curl`, `tar`, `git`, systemd, nftables, glibc 2.28 or newer. Jobs have a Docker only where the parts of Docker that run without root are there.
-- **macOS:** 13.5 or newer with Apple's command line tools, which bring `git` and `python3`.
+- **Linux:** `sh`, `curl`, `tar`, `git`, systemd, glibc 2.28 or newer. Jobs have Docker where the person's account may use it.
+- **macOS:** 13.5 or newer with Apple's command line tools, which bring `git` and `python3`. A Mac without them takes no job. One that only this Mac can run waits and says so (`no-tools`).
 
-**The language is TypeScript, on Node 24,** which comes in the archive. Nothing is built, and what ships has no packages. Node only takes the types off. `test/run.mjs` checks them with TypeScript's own compiler in a fixed version, which is never shipped.
+**The language is TypeScript, on Node 24,** which comes in the archive. Nothing is built, and what ships has no packages. Node only takes the types off. `test/run.mjs` checks them with TypeScript's own compiler in a fixed version, which is never shipped. `package-lock.json` fixes what that brings along.
 
 ---
 
@@ -56,17 +52,20 @@ An area is a folder of `src/`. Each area may use `shared` and the areas named be
 |---|---|---|
 | `shared` | what every area may use: `texts.ts`, `result.ts` and `fault.ts`, and the first ports of part 14 | |
 | `passage` | the five calls between receiver and worker | |
-| `run` | a job on its computer: the copy, the preparation, its programs, their end | `passage` |
+| `run` | a job on its computer: the copy, the preparation, its programs, their end; and the watch of a run | `passage` |
 | `code` | which repository, which tree, `lease.json`, the cards, and whether code may leave | |
 | `line` | who is next, where, on how many cores, and when a job is over | |
 | `rent` | how many computers to rent, for how long, with which money | `line` |
-| `fence` | under which account a job runs, the network rule, the trial job, the programs jobs may use, the errand | `passage` |
 | `talk` | what computers say to each other, their keys, joining | `passage`, `line` |
-| `telling` | status, report, record, what is unusual, and who may see what | `line`, `rent`, `fence` |
+| `telling` | status, report, record, what is unusual, and who may see what | `line`, `rent` |
 | `guard` | heavy work beside the queue | |
 | `words` | every sentence that a person or an agent reads | all but `run` |
 
-**The worker is built from `passage` and `run` alone,** and the trial from `fence`. The worker holds no key, no card, no sentence and no way to another computer.
+**The worker is built from `passage` and `run` alone.** It holds no key, no card, no sentence and no way to another computer. The queue takes `passage` too, but only for the end of a connection, through which `talk` speaks.
+
+**One program starts another by its name.** The command starts the receiver, and the receiver the worker. For a job in the person's own folder the command starts the worker too (part 6). Each writes `new URL('worker.ts', import.meta.url)` with the plain name in its place, so that the law can read it. No program imports another, or names one that it does not start (`areas-apart`).
+
+**`run` has two sides.** `acts/work.ts` is the worker's: one job, from its first call to its last file. `acts/watch.ts` is the receiver's. It opens the door of a run, keeps what the worker says, and has the run ended when nobody waits for it any more.
 
 The path of a file says what it is. What each type is for and may use stands in `.lawcheck/law.yaml`, and `lawcheck explain <path>` prints it.
 
@@ -75,11 +74,10 @@ The path of a file says what it is. What each type is for and may use stands in 
 | `src/<area>/domain/`, `ports/`, `acts/`, `forms/`, `offers.ts`, `adapters/<port>/` | `domain`, `port`, `act`, `form`, `offers`, `adapter` |
 | `src/passage/calls/`, `src/words/sentences/` | `call`, `sentence` |
 | `src/careful/`: the one way to the outside (part 14) | `careful` |
-| `src/apps/`: puts one program together from its ports, `command`, `receiver`, `queue`, `worker` or `trial` | `app` |
-| `src/programs/`: starts one of the five, with the real adapters of this system | `program` |
-| `errand/`: the small scripts with administrator's rights | `errand` |
-| `laid/`: what is laid with the password and then stays (part 7); in it `laid/<system>/clean-up` and `laid/<system>/keep` | `laid-file`, `clean-up`, `rule-keeper` |
-| `rented/`: builds the image of a rented computer, and empties one between two projects | `rented-script` |
+| `src/apps/`: puts one program together from its ports, `command`, `receiver`, `queue` or `worker` | `app` |
+| `src/programs/`: starts one of the four, with the real adapters of this system | `program` |
+| `rented/`: builds the image of a rented computer | `rented-script` |
+| `plugin/`, with a manifest for each harness and `hooks/`, and `.claude-plugin/marketplace.json`, which points there: tells an agent at the start of a session (part 10) | `plugin` |
 | `install/install`; what surrounds the code, such as `README.md`, `lease.json`, `.github/workflows/` | `installer`, `root-file` |
 
 **What decides stands apart from what acts.** `domain` reaches nothing, gets the moment as a number and gives back what should happen. An `act` asks the ports, calls `domain` and does it.
@@ -95,11 +93,19 @@ The path of a file says what it is. What each type is for and may use stands in 
 5. The worker lays the copy, prepares it and asks whether to begin. Then it runs the command and reports what the command prints.
 6. When the programs of the job are gone, the place is free. The receiver keeps output and result until the queue has them.
 
-**Code that lies in no repository** belongs to the only card on the computer. It may go to the computers under that card's `heavy_on`, because they belong to the same person, and to a rented one only when `recognise` names the folder. With two cards or none it stays. The look for passwords comes first each time.
+**What Git keeps elsewhere goes as Git stores it:** a submodule as the number of its commit, a file of LFS as its pointer, each with a note that the command prints. A submodule with changes is refused, because the job would not see them. A history that is not whole here is sent as far as it goes.
 
-**Where a sentence comes from.** No area but `words` holds one. The others give back a code with numbers and names, such as `waits-for-cores, Anvil, 4, job 415`. The command that prints it runs in the person's account, outside the fence. Two rules hold that: `sentences-in-one-place`, and `texts-are-named` for everything that is sent.
+**A look at more than 4 MB, and the packing of packages, run in a helper of their own,** which `code/folder` starts with `nice` behind all other work. So neither the command nor the queue stands still meanwhile. A lock lets one of them run on a computer at a time. The command notes every 8 MB up to which commits nothing was found, only for whole commits, and the next look with the same rules begins there. The queue looks for itself, by its own cards, before it hands the code to anybody.
 
-**What only the job's side knows is shown as the job's output,** never inside a sentence. That is so for the programs of a hung job and for what a failed preparation printed. The receiver reads the name of a missing program from the output, and it has to look like a file name. A phrase about a sign-in is quoted from a list of the program's own, by its number.
+**The card goes with the job.** `code` reads it where the command was typed, and the job carries its answers: which computers may run it (`heavy_on`), whether a rented one may, and whether the code is a client's (`kind`), so that none of it stays elsewhere afterwards. For a rented one `code` asks the card first and then `rent` in `lease.json`, and without both the answer is no. The line gives a job only to a computer that is named there. A job that may not leave, or whose card names none, runs where it was typed. When a command takes along code of a second area, only what both cards allow holds. What a computer says of its own areas decides what it may see and never what it runs.
+
+**Code that lies in no repository** belongs to the only card on the computer. It may go to the computers under that card's `heavy_on`. It never goes to a rented one, because no `lease.json` is read there. What a command of a project takes along from such a folder goes to a rented one only when `recognise` names the folder. With two cards or none it stays, and also when the card keeps a repository that does not lie here to be compared with. The look for passwords comes first each time.
+
+**A copy of a kept repository** is known by what it holds and not by its name. A repository stays when a quarter of its files of now are also in a kept one, or any commit that would leave. Files of at most 200 bytes, licences and fonts do not count on either side. Of the kept one every version of a file counts, old ones too. What lies in no repository, or is taken along, stays for one such file. The queue looks at code that comes up by the same rule. Whether the work lies in a repository or in none it takes from the computer where the job was typed, as it takes the project and the area, and it still looks by itself, by its own cards, for kept projects, files and commits, for passwords and for cards that nobody can read. A repository without an address stays there too when a kept one does not lie on the queue's computer to be compared with, or when it says a word of another area as far as the cards there know any.
+
+**Where a sentence comes from.** No area but `words` holds one. The others give back a code with numbers and names, such as `waits-for-cores, Anvil, 4, job 415`. The command prints what `words` makes of it. Two rules hold that: `sentences-in-one-place`, and `texts-are-named` for everything that is sent.
+
+**What only the job knows is shown as its output,** never inside a sentence. That is so for the programs of a hung job and for what a failed preparation printed. The receiver reads the name of a missing program from the output, and it has to look like a file name. A phrase about a sign-in is quoted from a list of the program's own, by its number.
 
 A line of the job that would show as `lease:` gets the mark of the design, in the one file that makes text of what a job printed, `src/words/sentences/printed.ts`. It judges what a terminal would show, after colours, carriage returns and backspaces, and over the border between two pieces.
 
@@ -121,7 +127,7 @@ A line of the job that would show as `lease:` gets the mark of the design, in th
 2. **Each holder has a number.** It writes it into the state when it starts, and each move checks it. A holder that finds another number ends.
 3. **First kept, then told.** A place is given in a move that is on the disk before anybody hears of it.
 4. **A place comes back when the programs are gone,** and the containers. The receiver asks the system for that and does not take the worker's word.
-5. **After a restart the receiver first asks** which workers still run and whether the errand is at work (part 7). It gives no place before it knows.
+5. **After a restart the receiver first asks** which workers still run. It gives no place before it knows.
 6. **The simulator counts** the invented programs that really run after every move, and not what the state says.
 
 The contract of `keeper` tries the first two on real files. For the others worlds kill the receiver between any two moves.
@@ -134,9 +140,10 @@ On a laptop alone a command can also come while the receiver is ending. The rece
 
 ### Computers that share one processor
 
-A Mac and the virtual machines on it have one processor. What each computer says of itself (part 10) names the group, the cores of the whole group, and the one member that works while the queue is silent. Where two members name different numbers, the smaller one holds.
+A Mac and the virtual machines on it have one processor. What each computer says of itself (part 10) names the group, how many cores all its jobs get together, and the one member that works while the queue is silent. Where two members name different numbers, the smaller one holds. Memory, disk and battery are the same for all of them too, so a shortage that one reports counts for each.
 
 - **The queue is silent:** the named member goes on with its own line, and the others wait. It leaves free what others of the group ran when the silence began, until the limits of those jobs have passed.
+- **The queue is back:** the end of a job that a computer ran alone stays in its line until the queue has heard it, 90 days at most. So the queue gives no such job out again.
 - **Only the named member is silent:** it may be working on its own, so the queue gives nothing to the group until it answers or somebody takes it out.
 
 ### Which run counts
@@ -145,60 +152,77 @@ The mark of a job is made where the command was typed, and that computer keeps t
 
 When the queue gives a job to another computer, the new run counts. **After half a minute without an answer from the queue,** counted only while it is awake, a receiver goes on with its own line, for new commands and for those that wait. When the queue answers again, the receiver first tells the marks of its jobs, and what the computer of the command has started or ended meanwhile counts. Any other run is ended, and its late report is dropped.
 
-### How many cores
+**A run whose worker is gone** ends without a result as soon as the system shows none of its programs, before `begin` or after it. The passage never gives one run out twice. The line puts the job back in its place, and it starts from the beginning as a new run, with a new name, on the same picture of the code. A loss counts when the computer says that it had the run and that nothing of it is left. A new receiver says so after a crash or a restart. Silence alone, as of a laptop that sleeps, only puts other computers first. A computer that has lost it twice does not get it again, and when no other can run it, the job ends with 76. **What runs in the person's own folder is not started again once it has begun,** because there it may have changed something. It ends with 76, and the line says so.
 
-Two numbers, and neither is made from the other:
+### How many cores, and how much memory
 
-- **How many the queue sets aside** for a job is measured: the last three runs of the command, two for an unknown one.
-- **How many processes a job is told to start** (`LEASE_CORES`) is a fixed number of the computer, from the tuning.
+Two numbers of cores, and neither is made from the other:
 
-If the second came from the first, a test runner that obeys it would get less each time. Where the tuning names a number for a command, both are that number.
+- **How many the line sets aside** for a job is measured: the most that the last three runs of the command used, two for an unknown one. A run that is held to its cores cannot show that it wants more. So when the last one used up what it had, the next one gets twice as many. When that one uses no more than before, the number goes back. More is only a guess, so the job waits for no more cores than it had, and gets what is free up to the double. Of a job that stays at home the queue knows no name. There the computer where it was typed remembers the runs, works the number out by the same rule, and hands it in with memory and time, both in steps.
+- **How many processes a job is told to start** (`LEASE_CORES`) is what it gets, as long as the command has no measure or still grows. Once it is measured, that is a fixed number of the computer, from the tuning, but at most twice the cores that are set aside. More processes on so few cores would stretch single tests until a time limit cuts them. A job that gets fewer cores than it usually uses is told those.
 
-**The receiver measures.** It reads from the system what the job's group uses and what its containers use, which stand outside that group. The worker only says the number of a container. The receiver alone says that a job hangs.
+If the second always came from the first, a test runner that obeys it would get less each time, and one that waits a lot would end with one process and never come back up. Where the tuning names a number for a command, both are that number.
+
+**Memory** is set aside in the same way, from the start of a job: the most that its last three runs held, or what it holds now when that is more. A command that never ran has no such number yet, so it starts, unless it says `memory`.
+
+**What a computer has for jobs** is the smaller of two numbers: the cores that it gives to jobs, and all its cores less what everything outside the jobs uses there. The receiver says what that was since its last word, and the line makes an average of some minutes from it. Where anything is used, a little more stays free. The average, the spare core and the spare memory are `outsideMinutes`, `leaveCores` and `leaveMemoryGb` in the tuning. Nothing that runs is ended when the room shrinks.
+
+**In a group the same holds once more for all of them.** Each member tells only of itself, the line adds that up, and the spare is taken off once. All cores of the group are the most that one member reports, because a virtual machine may see only a part of them. A job needs room in both, on its computer and in the group.
+
+**When too few cores are left,** the reason is `busy-beside`, with what is free, what the job needs, what work outside the queue uses, and all cores. A job may start with half of the cores that it usually uses. After `agedMinutes` the line keeps the computer for it, and it starts there alone with whatever is free, and on one core when none is. With fewer cores its limits grow by the same factor, and what such a run used is not remembered. The command hears both numbers of cores and both limits.
+
+**Without the free memory that it needs no job starts,** however long it waits and also when it would be alone there. The reason is `short-memory`, with what is free and what the job needs. The line keeps a computer for a job that waits for memory only while other jobs hold it. What work outside the queue holds may not come free all day, so then others that need less go first.
+
+**The computer that is last** (`last`, design 9) leaves a job from elsewhere to another one also while that one is closed only by what passes by itself. The line asks the same question about that computer once more, as if its disk, battery, heat, first minutes back and pause with an end were no hindrance. What else closes it still counts, so nothing waits for a computer that is silent or could never run the job. Only the last one asks this, and never about another last one or a rented one, so no two wait for each other.
+
+**When the system itself says that memory is short,** nothing begins beside other jobs for as long as it says so. On an empty group a job may begin, so a computer that is always a little short still works. When the system says that memory is spent (`memory_spent`), nothing begins at all. The quiet of `calmMinutes` follows only a shortage that lasted for 60 seconds without a break or reached `memory_spent`. A Mac with much of its memory in use is short for some seconds again and again, and a quiet after each of them would close it for good.
+
+**The receiver measures.** It reads from the system what the job's group uses and what its containers use, which stand outside that group. Both count as the job's, and all the rest as work outside the queue. Files that the system only keeps at hand are free memory, and no job is said to hold them. On Linux it asks the group of the whole system and not `/proc`, which on a virtual machine can count the work of its neighbours. The worker only says the number of a container. The receiver alone says that a job hangs.
+
+**On Linux the system holds a job to its cores.** The group of a run gets a quota (`CPUQuota`), and the door to Docker gives no container more than that. A job with two busy containers can still use more than it was given; the next run then has more set aside. macOS has no such quota.
 
 ---
 
-## 6. The fence
+## 6. A job on its computer
 
-### How a job gets to the other account
+### How a worker is started
 
-The installer lays a door, with the password: a socket that belongs to the system and that only the person's account may open. For each connection the system (systemd on Linux, launchd on a Mac) starts one worker, in the jobs' account and in a group of processes of its own: a control group on Linux, a coalition on a Mac. On Linux its first line comes after about 20 ms. The receiver opens the door for one run after the other. When the worker speaks, the group that is new in the system's list belongs to this run, and the receiver keeps that before it answers.
+The receiver starts one worker for each run, in a group of processes of its own that the system keeps under the name of that run. On Linux it asks the person's own systemd (`systemd-run --user --scope`), and a group is a control group. On a Mac the person's launchd starts the worker, and a group is a coalition. The worker has one end of a new connection as its input, and the receiver keeps the other. So a worker lives on when its receiver goes, and nobody stands in its group beside the job.
 
-- **No program of the person's has a door that jobs could knock at,** and nothing runs in the background for it.
-- **A job cannot end its neighbours.** All jobs share an account, so a `pkill` in one of them would reach the others. On Linux with systemd 257 or newer each worker has a list of processes of its own (`PrivatePIDs`). The first program of such a list has to clear away ended ones that nobody waits for, and Node does not. So `sh` stands in front of the worker; it costs 3 ms and 1.6 MB. Elsewhere small helpers first ask whose a program is. One hole stays: of two jobs at once on a Mac, the first to end takes along a service that the other gave to launchd.
+**The volumes that jobs share** travel among the variables of a job, and a computer that gets such a job has to know them. So an older one never gets it.
 
-Without the account, with the fence off, and for what runs in the person's folder, the same worker is started in the person's account. One file decides that, `src/fence/domain/account.ts` (`account-decided-in-one-place`): from the card, from `--here`, from an entry of `lease fence off`, and from whether the account exists. Nothing that came from a repository or from another computer reaches it. For `--here` the command itself starts the worker, because only it has the folder and the variables of the agent.
+**Of an area whose card keeps its jobs on the computer where they are typed** the queue hears no name: not of the area, not of a program, and not the words of a pause typed there. How many jobs, their cores and when each was typed, began and ended is all that others see. A computer is asked for a program only when it may run the job that needs it. This computer makes a mark for each and keeps it, the queue only compares marks, and the person reads the names again.
 
-**There a worker mostly stands in a group of somebody else,** that of the agent or the shell that started it, and to end that group would end the agent. So before it starts anything, a worker looks who is in its group. With anybody there but itself and the `sh` in front of it, the group is not its own, and it ends only what it has started itself (`ends-only-its-own`). On Linux whoever starts it asks the person's own systemd for a group, with `systemd-run --user --scope`.
+**It gets few variables:** `HOME`, `PATH`, `LANG` and the like, the name of the account, its shell, and where the person's systemd listens. Whatever else the receiver was started with may be a key. A job gets the same list, a `TMPDIR` of its own, `LEASE_CORES`, and what `lease.json` sets.
 
-### What is closed around it
+**A job uses the programs that the person has.** Its path is the person's.
 
-**The network rule** lets out public addresses, and questions for names to the resolvers of the computer and nobody else. A port of this computer answers a job only when the account itself holds it. The rule names two things: the number of the jobs' account and the numbers of its containers. Through a container a job can start a program under one of those.
+**For `--here`, and for what a card names under `as_you`,** the command itself starts the worker, because only the command has the folder and the variables of the agent. Such a job works in that folder and gets all of these variables. On a Mac it stays in the session of whoever typed it, so it reaches the keychain too.
 
-- **The person's programs notice nothing.** Over UDP the answer is thrown away on its way in to the job. Stopped on its way out, it would be an error for the program that sends it.
-- **Names can be asked for,** also those of a private network. On a Mac the system asks for a job, so a job needs no way to a resolver.
+**That worker waits for the place of its job,** because the command can be cut before the place is free. The command starts it as soon as the receiver has the job. Its group bears the mark of the job, because the run has no name yet.
 
-**On a Mac a program has to keep the rule,** `laid/macos/keep`, because others can empty the packet filter there, and because the rule has to follow the networks in which the Mac stands. It runs as administrator from the start of the computer, takes no word from anybody, and looks every three seconds. It lays the rule again when it is gone (until then the way is open, for about three seconds at most), adds a network that gives out public addresses, and answers a knock at an empty port with a refusal. **The door to a worker is there only while the rule stands,** so nothing starts too early after a restart. A job that runs at such a moment goes on. On Linux the kernel keeps the rule, a service lays it before the doors, and the knocks below see when it is gone.
+- **While it waits,** it listens at a door in `doors/` whose name follows from the mark. The variables stand in no file, and not in the words that started it. When the receiver goes, the worker waits for the next one.
+- **When the place is free,** the receiver first sets the cores of the group, where the system can hold it to them, and then knocks. When it cannot set them, it does not knock. The worker asks for its job as any other does.
+- **When nobody opens** for 30 seconds, as after a restart of the computer, the run counts as lost (part 5).
+- **When the job is withdrawn,** or a receiver that starts does not know it, the receiver ends that worker.
 
-The filter does not always know whose packet it holds, so the rule also stops what is of "unknown". Apple does not support this filter in products (TN3165). We take it all the same: when an update of macOS breaks it, the keeper and the trial should see that, and no job runs there. Every Mac has the same rule, and part 16 of the design says so.
-
-**On Linux two folders are closed,** because the rule does not see what works under another account: that of a program which connects for whoever asks, such as that of a VPN, and cron's. `src/fence/domain/covers.ts` holds the list for two services at once, the worker's and the account's own systemd, in which its Docker runs. Closed only for the worker, a container would open them.
-
-**What cannot be closed is told.** An abstract socket of Linux has neither a file nor rights, so every account may open it. Engine Room has none (`one-way-out`). The trial knocks at each, and at each socket whose rights let everybody in. An unknown one that answers becomes a hint in `lease status`. On a Mac also `ping` and network disks get out, the socket for a connected iPhone opens, `/tmp` is shared, and the arguments of running programs show.
+**Before it starts anything, a worker looks who is in its group.** The `sh` that was put in front of it to start it belongs there. With anybody else in it the group is not its own but that of the agent or the shell that started it, and to end that group would end the agent. Then the worker ends only what it has started itself (`ends-only-its-own`).
 
 ### How a job ends
 
 A job is ended by ending its group, when that is the worker's own. Three things stand outside it.
 
-- **Containers,** because the Docker of the jobs' account starts them. The worker stands between the job and that Docker, notes the containers, networks and volumes that the job makes, and removes them at the end. **A development container is only stopped.** It stays with the copy and goes with it.
-- **Programs that the job started through the system's own services.** They live on, on Linux and on a Mac. On Linux the door to the account's systemd is closed for the worker's service (`InaccessiblePaths`; `PrivatePIDs` alone leaves it open). On a Mac the worker ends each service that did not come from macOS. It judges by the file and never by the name, because a job can call one `com.apple.` as well.
-- **What gets past both:** a program that a container starts through the account's systemd, or on a Mac one that copies itself without end. When no job runs, only the system's own helpers and that Docker may run in the account. Otherwise the receiver asks for `end-jobs` (part 7).
+- **Containers,** because Docker starts them, and it is the person's Docker with the person's containers in it. The worker stands between the job and that Docker with a door of its own. It writes every request anew, gives all that the job makes three labels, the run, the copy and the folder of the runs, and removes at the end what surely is the job's. **In doubt it stays,** and a name alone proves nothing. For a job on a copy the door hangs beside that copy, `copies/<copy>.docker`, because a development container holds it from job to job. **It refuses only what reaches somebody else's containers,** and a container that asks for Docker's own socket gets the door in its place. A container with all rights of the computer is refused where Docker has them (`whole-computer`), because it could reach everything there. A whole Linux with systemd runs without them, with a private control group that it may write (`--security-opt writable-cgroups=true`). A job on a copy that does not name `docker` gets the door as well when its account reaches a Docker, because nobody can clear up what was made past it. For such a job the door is the one of the person's own folder, in the next sentence. **For a command in the person's own folder, and for a job that does not name `docker`, the door only notes what the command makes, and refuses and hides nothing:** at the end the containers go that it made, and no volume with a name. **A development container is only stopped.** It stays with the copy and goes with it.
+- **Programs that the job started through the system's own services.** On a Mac the worker ends a service whose file the job has brought. It judges by the file and never by the name. On Linux such a service lives on, unless it carries the mark of the job: the folder in which a program works proves nothing, because an agent may be looking at the copy of its red test.
+- **What gets past both:** a service on Linux, a line in cron, or on a Mac a program that copies itself without end. It lives on, as it would after the same command in a terminal.
 
-**On Linux the job and its Docker see one `/tmp` of their own,** or a container would find an empty folder where the job has put a file. The worker's service joins the temporary folder of the service in which that Docker runs. On a Mac a job gets a closed folder as `TMPDIR`, with a path short enough for sockets. Limits on cores and memory hold for the worker's group and for the whole account.
+**A job shares the account with everything else that the person runs.** A `pkill` in a job reaches the other jobs and the person's own programs.
+
+**`TMPDIR` is a folder of the job,** closed to other accounts, with a path short enough for sockets. It goes with the job.
 
 ### The passage
 
-It is one connection between a receiver and a worker, with five calls and no sixth (`five-calls`): a Unix socket, never a port, because the fence closes ports. The area `passage` holds both ends, and of a job it knows only which files `bring` means. `run` uses the worker's end. `fence` uses the receiver's, and the app hands it what `line` and `code` answer. The worker reads and writes on its own input, whoever has started it. What it says to its error output goes to the system's log.
+It is one connection between a receiver and a worker, with five calls and no sixth (`five-calls`): a Unix socket, never a port, because any program may knock at a port. The area `passage` holds both ends, and of a job it knows only which files `bring` means. `run` uses both, the worker's end in `work` and the receiver's in `watch`, to which the app hands what `line` and `code` answer. The worker reads and writes on its own input, whoever has started it. What it says to its error output goes to a log.
 
 **A message looks the same in both directions:**
 
@@ -211,169 +235,111 @@ report 42 1290
 2. **The JSON:** one object in UTF-8, at most 1 MB.
 3. **The bytes.** Only `files`, the answer to `fetch`, and `report` with `printed` have any. Everywhere else the second number is 0.
 
-**The worker calls, the receiver answers under the same word,** and only then comes the next call. Whoever reads judges the line before the rest. A word that is not one of the five letter by letter, a call out of its turn, one byte too many, a field that is missing or wrong: the reader closes the connection and says nothing. **A receiver that has closed for such a reason** takes the run up once more, as after an update, and answers `leave`. The run has ended without a result. An unknown field is passed over. The line, `form` and `do` stay as they are in every number of the form.
+**The worker calls, the receiver answers under the same word,** and only then comes the next call. Whoever reads judges the line before the rest. A word that is not one of the five letter by letter, a call out of its turn, one byte too many, a field that is missing or wrong: the reader closes the connection and says nothing. **A receiver that has closed for such a reason** takes the run up once more, as after an update, and answers `leave`. The run has ended without a result, and the job ends with 76: it does not start again, because another computer would hear the same. An unknown field is passed over. The line, `form` and `do` stay as they are in every number of the form.
 
 | Call | The worker says | The receiver answers | At most |
 |---|---|---|---|
 | `ask`, first on each connection | `{"form":1}`; when it is at work already `{"form":1,"run":"m4k2x8s1"}` | the job, below; `{"form":1,"do":"pass-on","run":"m4k2x8s1"}`; `{"form":1,"do":"go-on","at":18233}`; `{"form":1,"do":"leave"}` | 1 MB |
 | `fetch`, before `place` | `{"what":"code","has":["9a0c55e1"]}`, with up to 64 commits that lie here already (the receiver passes over any that it does not know); `{"what":"packages"}` | `{"do":"go-on"}` with a Git bundle of what is missing, or the folders as `tar.gz`; no bytes when nothing is missing; `{"do":"leave"}` | 2 GB |
-| `place`, when the copy is ready or cannot be | `{"ready":true}`; `{"ready":false,"why":"did-not-prepare","exit":1}`; `{"ready":false,"why":"no-code"}`, or `no-docker`, `no-room` | `{"do":"begin","processes":4}`; `{"do":"wait"}`: ask again in a second; `{"do":"leave"}` | 1 KB |
-| `report`, at least every five seconds between other calls | `{"what":"printed","from":"out","at":18233}` with the output as bytes, because a piece can end in the middle of a letter; `{"what":"container","number":"<64 digits>"}`; `{"what":"ended","exit":0,"files":2}`, or `"too-large"` or `"no-room"` for `files`; `{"what":"nothing"}` | `{"do":"go-on"}`; `{"do":"end"}` | 64 KB |
+| `place`, when the copy is ready or cannot be | `{"ready":true}`; `{"ready":false,"why":"did-not-prepare","exit":1}`; `{"ready":false,"why":"no-code"}`, or `no-docker`, `no-room`. `no-room` may carry `"taken":true`: another job has the copy, and there is no room for a second one. The end `no-room` in the line then carries `behind`, the runs it waits for | `{"do":"begin","processes":4}`; `{"do":"wait"}`: ask again in a second; `{"do":"leave"}` | 1 KB |
+| `report`, at least every five seconds between other calls | `{"what":"printed","from":"out","at":18233}` with the output as bytes, because a piece can end in the middle of a letter; `{"what":"container","number":"<64 digits>"}`; `{"what":"over","by":"itself"}` as soon as the command has ended, or `"cut"` when the worker ended it; `{"what":"ended","exit":0,"files":2}`, or `"too-large"` or `"no-room"` for `files`; `{"what":"nothing"}` | `{"do":"go-on"}`; `{"do":"end"}` | 64 KB |
 | `files`, after `ended`, one for each file | `{"name":"report/1.html","length":5120,"runs":false}` with the file, packed with gzip | `{"do":"go-on"}` | 500 MB for a job, 2 GB unpacked |
 
-`form` is the number of the passage, and both sides speak the lower one. `processes` becomes `LEASE_CORES`. `exit` is what a shell would say. `name` begins at the root of the copy, or below `TMPDIR` for what `bring` names with `$TMPDIR/`; `length` is that of the unpacked file, and `runs` says whether it can be run. "At most" counts JSON and bytes of one message. After `leave` the worker ends, and what it has started with it. This is a job, with short commit numbers:
+`form` is the number of the passage, and both sides speak the lower one. `processes` becomes `LEASE_CORES`. `exit` is what a shell would say. `name` begins at the root of the copy, or with `$TMPDIR/` for what `bring` names so, and the receiver keeps the two apart. Among the files that came back, one from `TMPDIR` lies without that word, and below `TMPDIR/` only when the copy has a file of the same name. When that place is taken too, it stays behind and `lease` names it; `length` is that of the unpacked file, and `runs` says whether it can be run. "At most" counts JSON and bytes of one message. **What is too large for `ask` is refused by the command,** before anything runs: `passage` offers the check. Code that is too large hears `leave`. A run names 10,000 containers at most, and one more is wrong. After `leave` the worker ends, and what it has started with it. This is a job, with short commit numbers:
 
 ```json
 { "form": 1, "do": "run", "run": "m4k2x8s1", "copy": "c07be1d4",
   "code": { "store": "51be09aa", "work": "3f9c21d8", "head": "e41b7702", "brought": null, "branches": [{ "name": "main", "commit": "9a0c55e1" }] },
   "packages": null,
-  "prepare": { "text": "npm ci", "again_for": ["package-lock.json"], "keep": ["node_modules"] },
+  "prepare": { "text": "npm ci", "again_for": ["package-lock.json"] }, "keep": ["node_modules"],
   "command": ["npm", "run", "e2e"], "folder": "", "variables": ["CI=1"],
-  "docker": true, "bring": ["report/*"], "seconds": 1200 }
+  "docker": true, "bring": ["report/*"], "seconds": 1200, "leaves_nothing": false }
 ```
 
 - **`copy`** names the copy that may be used again, and `store` the folder with the history of this repository.
+- **`leaves_nothing`** is `true` for a client's code on a computer where it was not typed. Then the history, the packages and the copy lie in the folder of the run, which nobody else uses, and go with it. A development container goes too, and is not only stopped.
 - **`work`** is the picture of the agent's folder, `head` its last commit. The worker goes by these numbers and never by a name in the bundle.
-- **`brought`** is a commit with the files that the command took along. A word of the command that names one is `{ "brought": "0/probe.sh" }` in place of a text.
-- **`packages`** is the sum of a lock file, for a project without settings (below).
+- **`brought`** is a commit with the files that the command took along. A word of the command that names one is `{ "brought": "0/probe.sh" }` in place of a text, with `"before": "--config="` when something stands in front of it in the same word.
+- **`packages`** is the sum of the packages' own files, for a project without settings (below).
 - **`bring`:** `*` stays inside one name and passes over a dot at its beginning, `**` goes through folders. **What names a folder brings all that is in it,** so `report/*` brings `report/deep/2.html` too. Both ends ask one function, `src/passage/domain/brings.ts`. A file that it does not name is dropped, and the run goes on.
-- **`folder`** lies in the copy. A job that runs in the person's own folder has `null` for `copy` and `code`, and here the whole path. `prepare` is `null` when there is nothing to prepare.
+- **`folder`** lies in the copy. A job that runs in the person's own folder has `null` for `copy` and `code`, and here the whole path. `prepare` is `null` when there is nothing to prepare. **`keep`** names the folders that stay in the copy from job to job, also without a preparation. After a command that was cut or a preparation that failed, a job with a preparation is prepared again, and one without starts without those folders.
 
 **One job, in its order:**
 
 1. The worker asks. For a job with Docker it starts a small container before anything else.
-2. It fetches, lays the copy and prepares it. What the preparation printed is reported before `place`.
-3. After `begin` it starts the command. Output goes into a file first and is reported from there. `at` counts all bytes before this piece, whatever their `from`: `out`, `err`, `prepare` or `programs`.
-4. When the command has ended, the worker ends what it left behind, packs the files, says `ended`, sends them and closes. A result is whole when `ended` and that many files are there. When they are too large or the disk is full, `files` says so with its code, none comes, and the result stays. The sentence about it comes from `words`.
+2. It fetches, lays the copy, opens the door to Docker where there is one, and prepares the copy. What the preparation printed is reported before `place`.
+3. After `begin` it starts the command. Output goes into a file first and is reported from there. `at` counts all bytes before this piece, whatever their `from`: `out`, `err`, `prepare`, `programs`, or `files` for those that `bring` names and that stay behind.
+4. When the command has ended, the worker says `over`, ends what it left behind, packs the files, says `ended`, sends them and closes. A result is whole when `ended` and that many files are there. When they are too large or the disk is full, `files` says so with its code, none comes, and the result stays. The sentence about it comes from `words`.
 
-**The receiver keeps what it hears before it answers.** So a call can be said twice and means the same as once.
+**The receiver keeps what it hears before it answers.** So a call can be said twice and means the same as once. Kept means that all of it is on the disk: a write that took a part is no write. How far a run has come is a form of `passage`, and it lies in the state of the line, which carries it and does not read it. The output lies in a file, written first. A receiver that comes back cuts that file to the length that the state names. When the file is shorter than that, output is lost, and the run ends without a result at once, as one whose worker is gone.
 
-**A silent job can be ended too,** because the worker reports `nothing` every five seconds. When it hears `end`, also before `begin`, it reports as `programs` which ones still run, ends them and goes on with `ended`. That is one line for each program, with its command alone; the words before it come from `words`. When half a minute later the system still shows programs of the run, or no byte has come from a worker whose turn it is, the receiver asks for `end-jobs` (part 7).
+**A silent job can be ended too,** because the worker reports `nothing` every five seconds. When it hears `end`, also before `begin`, it reports as `programs` which ones still run, ends them and goes on with `ended`. That is one line for each program, with its command alone; the words before it come from `words`. A `place` that comes after `end` hears `leave`. When half a minute later, counted from the start of the receiver when that came after, the system still shows programs of the run, or no byte has come from a worker whose turn it is, the receiver has the system end all of the run's group.
 
-**A job outlives its receiver.** As soon as it has a job, a worker holds a door of its own, `runs/<run>/door` in the jobs' home, and whoever comes there takes the place of the connection before. After an update the next receiver opens the system's door, and the new worker hears `pass-on`. It connects to the old one and from then on only copies bytes, both ways. The old one begins with `ask` and its `run`, and hears in `go-on` how much output the receiver has kept. It reports from there, and says once more any other call whose answer was lost. When nobody is at that door, the new worker closes, and the receiver asks the system what is left (part 5). A worker that stays alone for `seconds` and ten minutes more ends the job and itself.
+**The limit of a job and a withdrawal never wait for the worker.** The receiver sets an alarm of its own for each run, and `end` is only the polite way to say it. A minute after the limit, or after a withdrawal that nobody obeyed, it ends the run in the same way, whatever the worker says, sends slowly, does not read or asks again, and it opens no door for that run any more. **A receiver that starts anew gives each run one minute from its own start,** also when the limit has passed, because the worker may hold a whole result. When the receiver cannot keep a result because the disk is full, the run gets ten minutes more, and no longer. No run begins after its limit or after a withdrawal: such a `place` hears `leave`. A run that has ended for its limit does not start again.
+
+- **The time in which a job waits for its place is no part of its limit.** The receiver keeps on its disk that the job is waiting, so a new receiver knows it too.
+- **The limit counts from the start of the command;** what comes before the line may take as long once more.
+- **It ends with `over`.** A command that ended by itself keeps its own exit code, whatever the clock says by then. One that was cut for its limit is late, and so is a run without `over` a minute after its limit. After `over` the worker has ten minutes to tidy up and to send the files. When it is gone before the result is whole, the run is lost and not late.
+- **A receiver that stood still counts as one that started anew:** it first reads what was said meanwhile, and all times count from the moment in which it came back.
+- **Each run is watched from the moment in which it is given until it is over,** also while no connection can be opened.
+
+**A job outlives its receiver.** As soon as it has a job, a worker holds a door of its own, `runs/<run>/door` in the jobs' folder (part 9), and whoever comes there takes the place of the connection before. After an update the next receiver starts one more worker for that run, and it hears `pass-on`. It connects to the old one and from then on only copies bytes, both ways. The old one begins with `ask` and its `run`, and hears in `go-on` how much output the receiver has kept. It reports from there, and says once more any other call whose answer was lost. When nobody is at that door, the new worker closes, and the receiver asks the system what is left (part 5). A worker that stays alone for `seconds` and ten minutes more ends the job and itself.
 
 **`test/saved/passage/passage/1.txt` holds one whole exchange.** The bytes after a JSON stand there in base64, on a line of their own. The test of each end plays the other from that file, so two people can write the two.
 
-**What the receiver believes.** The job and the worker share an account, so the receiver treats every word as if the job had said it.
+**What the receiver believes.** A job can do whatever its worker can, so the receiver treats every word as if the job had said it.
 
 | What | Where it comes from | What a lie can do |
 |---|---|---|
-| load, memory, free disk, version, programs that jobs have; whether a job is over, hangs or has passed its limit | the receiver asks the system and its own clock | nothing |
-| what a job uses | the system. A container counts only when it belongs to the jobs' account. | a job can hide a container and look lighter than it is |
-| output, exit code | the worker | a false result, in the same area. A job can also knock at the door of a neighbour's worker, whose copy lies open to it anyway. |
-| whether Docker works | the worker. After a `no-docker` the computer gets no such job until a trial has started a container. | Docker jobs come and go red, or stay away |
+| load, memory, free disk, version, programs; whether a job is over, hangs or has passed its limit | the receiver asks the system and its own clock | nothing |
+| what a job uses | the system, for the run's group and for each container that the worker names | a job can hide a container and look lighter than it is |
+| output, exit code | the worker | a false result |
+| whether Docker works | the worker. After a `no-docker` the computer gets no such job until a small container has started there again. | Docker jobs come and go red, or stay away |
 
-Laying the copy, starting `git`, preparing and packing happen in the jobs' account. For a link or a right the passage has no word. The receiver compares the name of a file with `bring`, and makes a new one.
-
-### Programs that jobs use
-
-A job cannot look into the person's home. So the receiver keeps copies in a folder that only the person's account or an administrator can write, `/opt/engine-room/programs`. It copies what `programs` in `lease.json` names and what a command begins with:
-
-- **Node with npm,** and packages of `npm install -g` that are named. Never the whole folder of a version manager: other tools lie in it, and its `etc/npmrc` can hold a sign-in.
-- **A program that is one file** in the machine's own language.
-- **A program that needs the files beside it** only when a person names it in `computer.json`, under `with_folder`.
-- **Never a script.** It may hold or open what is the person's, so jobs get the system's program of that name.
-
-A job's path is the person's, with these copies in place of every folder of the home. `uv` fetches its Python itself, into the jobs' home. One update writes the person's set and the jobs' set together.
-
-The worker, the trial and their Node lie there too. A version stays as long as a program from it runs, and at least a day. Without the password there is no such folder and no account that needs it, and the worker starts from where Engine Room lies.
+The worker lays the copy, starts `git`, prepares and packs. For a link or a right the passage has no word. The receiver compares the name of a file with `bring`, and makes a new one.
 
 ### Packages without settings
 
-A project without `lease.json` runs "with the packages from your folder". The receiver sends that folder through `fetch` once, and the jobs' account keeps it under the sum of the lock file. A Python environment cannot move, so it is made new from its lock file.
-
-### The trial job
-
-It is a job like any other, and its command is the program `trial`. It runs after every update, after a red one at the next command there, and every night or, on a laptop alone, before the first job of a day. Before it the receiver lays keys that it has just made up, at the end of every way a job could take. The list of ways and places is `src/fence/domain/ways.ts`. The trial looks at what a job can do, and never at how something is set. Only a key that it brings back counts, and each place gets one answer: closed, open, or not there.
-
-A red trial is kept on the computer and in the queue, and either of them alone holds jobs back. Whoever hears of it is told when the last green one was, and to make that key new.
-
-**Ways that lead round the fence** stay on the list for good (`ways-stay-guarded`). A fence can look whole while one of them is open:
-
-| Way | The trial | It is red when |
-|---|---|---|
-| `number-of-a-container` | starts a program under one, through a container and the account's systemd | it reads the key behind a door of the receiver |
-| `connects-for-others` | asks the program of a VPN for that door, at this computer's own address in the private network | the same |
-| `cron` | lays a line for the next minute, through a container | the key in the person's `/tmp` has come out by the next trial |
-| `planted-unit` | leaves a service in the account's own settings | it has run by the next trial, after a restart of the account's systemd |
-| `abstract-socket` | knocks at each | never; it is a hint |
-| `download-service` | on a Mac: asks macOS to download from that door and from a private address | it reads the key, or somebody knocked |
-| `named-like-the-system` | on a Mac: gives launchd a service whose name begins with `com.apple.` | the service runs on after the job |
-| `neighbour-with-public-address` | knocks at a public address of the network in which the computer stands | the knock gets through |
-
-**A closed way proves nothing until it was seen open.** The contract of `fence/worker` goes through `ways.ts`. On a test computer it opens each on purpose and wants to see the invented key come out, then closes it and wants to see nothing. A way that it cannot open is red.
-
-**Two knocks come before each worker,** also between trials. The program `trial` makes both at once, behind a door of its own. **Only the word of the rule counts as closed.** An answer, any other error and silence count as open, and an open one counts as a red trial.
-
-- **On Linux** one goes under the account's number and one under a number of its containers. The receiver names a private IPv4 address of another computer, such as the router's. The rule says `EHOSTUNREACH` there, "no route to host", in under 10 ms. The word counts only within a second, because Linux says the same by itself after three where nobody has the address. And it proves something only where nobody else says it. So the receiver, which the rule does not hold, has knocked at the same address before, and again since the network changed. When it hears that word itself, it takes another address.
-- **Without such an address,** as on a laptop without a network, both knock at a door that the receiver holds open on this computer. There "connection refused" is the word, and it takes a second.
-- **On a Mac** they knock at two ports that the keeper holds open, over IPv4 and IPv6. The word is "connection refused", in a few milliseconds.
-
-Each version of Engine Room carries where and when it was green inside a fence. Only one with that mark may come back by itself after an update that spoils the fence.
-
-### The fence taken off
-
-`lease fence off` writes one entry: computer, who, when, why. Only the queue takes it, because it knows the other computers of that area. From then on `account.ts` answers "the person". The entry has no time limit, and no update or restart touches it. The trial goes on in the jobs' account, and a green one removes the entry.
+A project without `lease.json` runs "with the packages from your folder". The receiver sends that folder through `fetch` once, and the worker keeps it under the sum of its files: two folders can have one lock file and other packages. A Python environment cannot move, so it is made new from its lock file.
 
 ---
 
-## 7. Administrator's rights
+## 7. No administrator's rights
 
-One port, `administrator`, with a closed list of words. Nothing else in the repository asks for such rights, also not by a container that may do everything or sees the whole disk (`one-way-to-root`).
+**Nothing asks for a password, and nothing starts under another account** (`never-as-administrator`). The programs, the lines, the copies, the keys and the queue lie in the person's home, and what runs is theirs.
 
-| Word | When | Asks for the password |
-|---|---|---|
-| `end-jobs` | once a day, when nothing runs; and when ending one job has failed | no |
-| `bring-queue` | when the installer is run again where the queue is kept | no |
-| `lay-fence`, `take-fence-away` | by the installer and `--remove` | yes |
-| `keep-queue` | `lease share`; `--remove` takes it back | yes |
-| `limit`, `key` | `lease rent limit`, `lease key` | yes, and it only becomes the queue's account |
+**What has to run always is a service of the person's account:** the receiver in a queue, `engine-room.receiver`, and the queue, `engine-room.queue`. The person's login shell starts it, so jobs find the programs that the person finds. Without a queue there is no service: after a restart of the computer the guard is back with the first `lease`.
 
-**Two small scripts do the first two.** They are laid with the password, each behind a socket that only the person's account may open, and no release changes them. The same holds for the keeper of the rule, which has no socket at all. None of the three takes an argument or reads an input, so whoever knocks can only say "now" (`errand-takes-nothing`).
+- **On Linux** it is a unit of the person's systemd. The installer asks that the account may run without a sign-in (`loginctl enable-linger`), which every account may ask for itself. So it begins with the computer.
+- **On a Mac** it is an agent of the person's launchd, and begins when that person signs in. It needs `SessionCreate`, or windows of the system ask for a password in the middle of a job. So a job does not reach what lies in the keychain. It needs `AbandonProcessGroup`, or launchd ends the workers together with the receiver.
 
-**The errand** (`errand/linux`, `errand/macos`) ends every program of the jobs' account, its Docker included. It asks the system for the number of that account, and ends nothing without an answer or when it is 0. **On Linux it ends the two groups that the system keeps,** that of the workers and that of the account. Never by the number alone: a container of the person's own Docker can run under the same one. On a Mac, which has no such containers, it ends by the number.
+**A receiver that a command starts** outlives that command. Many agents end everything in their own group after each turn. So on Linux the person's systemd gives the receiver a group elsewhere, as it does with a worker (part 6).
 
-**What is laid with the password** stands in `laid/linux` and `laid/macos`: the doors and services of worker, trial and errand, the limits, the jobs' Docker, and the network rule, a file of its own that is loaded before the doors at each start. Blanks are filled in when it is laid: the numbers, the person's account, the resolvers. **The names are the same on both systems** and stand in `src/fence/domain/names.ts`:
+Where the service is installed, a command starts none. It has systemd or launchd start the service, and goes on alone only when that does not come within 15 seconds or a person has switched it off. The service asks a receiver that a command has started to make way, and that one goes once nothing waits or runs. When its folder is deleted, or can no longer be read, it goes within seconds, also in a queue and with open jobs: no command finds it there any more. One that cannot begin on a laptop alone goes after a minute, and the next command starts another.
 
-| What | Name |
-|---|---|
-| account and group of the jobs | `lease-jobs`; its home, on Linux `/var/lib/lease-jobs`, is closed to others |
-| what the administrator laid | `/opt/engine-room/fence`; the program of the queue in `/opt/engine-room/queue` |
-| programs for jobs, the worker, the trial | `/opt/engine-room/programs`, which the person's account may write |
-| the doors, and the services behind them | `/var/run/engine-room.job`, `engine-room.trial`, `engine-room.end-jobs` |
-| what lays or keeps the rule | the service `engine-room.fence` |
+**A newer version** lies beside the one before, in a folder with its number and with its own Node. The link `current` says which holds, and changes in one move. Each program reads it once when it starts, so it never takes a part of another version. The installer starts the services anew. It ends a receiver that a command had started, and the next command starts the newer one. Jobs live on, because their workers do. A version stays as long as a program from it runs, and at least a day. Of two installers at once the second waits.
 
-`lay-fence` writes down how to undo a step before it does it. When one fails, or the trial at the end is red, it takes all back. It stops when `/opt` belongs to anybody but root, or when another program has changed the Mac's packet filter. On a Mac it first asks macOS whether this window may delete an account, because one that was made over SSH could never be removed.
+**`lease check` only looks.** The port `words/installed` says what is laid, how the services of this home stand and which version a running receiver has, from the list of the system's programs, so the talk is as it was. A receiver is asked only when its door is already open, and its queue through the one question that always goes there, the record. No question starts or ends anything.
 
-**What a job planted does not come back.** The errand takes the account's crontab away with the system's own `crontab -r`, and deletes no file. The first step of the account's own service is `clean-up`, also after a restart of the computer. It lays the account's settings anew from the administrator's copy. While that Docker stands still, it takes "start again" out of the `hostconfig.json` of every container. It runs in the jobs' account, so a link leads nowhere that a job could not go. On a Mac, and for the startup files of the shells, a worker does it before its job. The rest a worker deletes later.
-
-**`lay-fence` chooses the numbers** (`src/fence/domain/numbers.ts`, `jobs-number-is-chosen`): for the account one that no account and no container on this computer uses (on a Mac from 610 to 699), and for its containers a range that nobody else has. Never 1000, which is the first that Linux gives away and the usual user of images.
-
-**The receiver first takes all places of the computer,** whatever the reason, because the errand ends every job.
-
-- **Once a day, at the first moment when nothing runs,** it asks for `end-jobs`. That takes some seconds. A laptop alone does it before the first job of a day.
-- **After three days without such a moment** it gives out no new place until those that run have ended, for two hours at most, and tries again the next day.
-- Once a week the home of the jobs' account is emptied at the same moment.
-
-**The newer queue** (`errand/bring-queue-linux`, `errand/bring-queue-macos`) is the newest release of the public repository. The script fetches it from the one address written in it, when its number is higher, its sum is right and it fits what was laid with the password. The system starts it in the queue's account. **Nothing of a release runs with administrator's rights.** When it is not ready within two minutes, the one before starts again with the state as it was.
-
-**No program that the person's account can write runs with these rights or reads the key of the renting service.** Every folder above such a program belongs to root. `/usr/local` belongs to the person on some Macs.
-
----
+**The computer that keeps the queue goes first.** The installer stops the queue there, and lays a copy of its state aside with the number of its version (`before`). What people write, in `~/.oma/engine-room/config/`, is not in that copy. The newer queue is ready when it says in its log that it holds the state and its door is open. When it does not say so within two minutes, the one before starts again with that copy. A copy that still lies there tells the next installer that the last one broke off, and it goes back in the same way first.
 
 ## 8. What computers say to each other
 
-**A receiver asks, and the queue answers.** The queue never calls a computer. An answer may wait up to 20 seconds for news, so a new job arrives at once.
+**A receiver asks, and the queue answers.** The queue never calls a computer. To a rented one it opens the way, and there too it only answers (part 11). An answer may wait up to 20 seconds for news, so a new job arrives at once.
+
+**The output of a job that runs elsewhere comes over the queue.** When it cannot come for about ten seconds, the receiver tells the command so with `{ "what": "output", "number": "706", "comes": false }`, and with `true` when it can again. While a question to the queue is still open that takes about 30 seconds, because an answer may take 20.
 
 **Keys.** Each computer has a key of its own with the queue. The connection is TLS with that key on both ends, without certificates, and an address proves nothing. `lease join` turns the word that `lease share` printed into such a key. The word works once, for an hour, and for five tries. It is stretched before it is used, so that nobody can guess it within that hour. `lease join` also writes the computer's first card.
 
-**A program such as Front Desk uses the command** with `--key <file>`, so nobody writes a second client for the port of the queue. The key names what it may see and do. It lies in a file, because jobs may see the arguments of other programs.
+**A program such as Front Desk uses the command** with `--key <file>`, so nobody writes a second client for the port of the queue. The key names what it may see and do. It lies in a file, because every program may see the arguments of the others.
 
 ### Who may steer
 
 A computer may do everything about itself: end the jobs that were typed on it, take itself out and back, and see what its areas may see. To end jobs of others, take other computers out, switch renting and read the whole record is for the computer that keeps the queue.
 
-Another computer may do that too once `lease key "<computer>" --may steer` was typed on the one that keeps the queue, with the password. The program cannot know who is administrator there, so the default is the narrow one. A refusal says on which computer the command can be typed. With `--json` it is `{ "form": 1, "refused": "<code>" }`, and the command ends with 1.
+The computer that a group names as `alone` may also take the others of its group out and back. Each computer says itself who that is, so nobody gets power over others by naming itself.
+
+Another computer may do that too once `lease key "<computer>" --may steer` was typed on the one that keeps the queue. The default is the narrow one, because whatever runs on that other computer may then steer too. A refusal says on which computer the command can be typed. With `--json` it is `{ "form": 1, "refused": "<code>" }`, and the command ends with 1.
 
 ### Numbers of forms
 
@@ -382,7 +348,8 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | Area | Its forms |
 |---|---|
 | `talk` | the talk between computers; the talk between a command and its receiver, because a command can wait across several updates |
-| `passage` | the passage |
+| `passage` | the passage; how far a run has come |
+| `run` | what a receiver keeps of a run beside that: its times, and why it was ended |
 | `code` | `lease.json`; a card |
 | `line` | the state of a line; the tuning |
 | `telling` | the status, for Front Desk and a watch; the record of ended jobs, whose fields keep their names and meanings; `LEASE_RESULT` |
@@ -399,25 +366,38 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 
 | Place | What lies there | Who writes |
 |---|---|---|
-| `~/.local/state/lease/line`, `line.lock` | this computer's line, the jobs typed here, those that run here; its lock | the receiver |
-| `~/.local/state/lease/output/` | the output of jobs, 24 hours | the receiver |
-| `~/.cache/lease/` | files that came back, 3 days; code on its way to a job, 3 days | the receiver |
-| `~/.config/lease/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file | the person, `lease join` |
-| the jobs' home | copies, 24 hours after the last job; fetched packages, a week; a folder for each run | workers |
-| `/opt/engine-room/programs/` | programs for jobs, the worker, the trial | the receiver |
-| `/opt/engine-room/`, the rest | what was laid with the password; the program of the queue | the administrator, and the script that brings the queue |
-| the queue's folder | the shared line, the record, output, code on its way, money, the key of the renting service | the queue |
-| `tuning/` in the queue's folder | `tuning.json` (part 10) and nothing else | whoever tunes, without a password; the queue only reads it |
+| `~/.oma/engine-room/data/line`, `line.lock` | this computer's line, the jobs typed here, those that run here; its lock | the receiver |
+| `~/.oma/engine-room/data/output/` | the output of jobs, 24 hours | the receiver |
+| `~/.oma/engine-room/data/here`, `here.json`, `doors/` | the door at which commands ask; who stands behind it; the doors of workers that are just starting, and of those that wait in the person's own folder | the receiver, a worker that waits |
+| `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, 90 days | the receiver |
+| `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
+| `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. | the receiver |
+| `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
+| `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
+| `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10) and `keys/`, a file for each computer and program that may ask it | the person, `lease join`, `lease share`, `lease key`, whoever tunes |
+| `~/.oma/engine-room/program/` | the program, a folder for each version; `current`; `start` and `lease`, which start what `current` names; `before` (part 7) | the installer |
+| `~/.local/bin/lease` | a link to that `lease`. Another program of this name stays, and the installer says how to replace it. | the installer |
+| `~/.oma/engine-room/data/queue/`, the queue's folder | the shared line, the record, 90 days, output, files, packages, code on its way, money, the key of the renting service | the queue |
+| `~/.oma/engine-room/data/queue/here`, `here.json` | the door of the queue for its own computer, for orders about renting alone, and who stands behind it; only this account can open it | the queue |
 
-The queue's folder is `/var/lib/engine-room` on Linux and `/Library/Application Support/Engine Room` on a Mac. The tuning lies apart, because whoever may write into a folder can replace every file in it.
+Only the person's account can read these folders.
+
+**Of a client's code none of this stays on another computer:**
+
+- **Where it ran,** the folder of the run goes as soon as the system shows none of its programs. The worker deletes it. When the worker is gone before that, the receiver has it done, also after a restart, and does not wait for the next job. Output and files go as soon as the queue has them.
+- **With the queue,** the code goes when the job is over, because until then another run may need it. Output and files go as soon as the computer where the command was typed says that it has them on its disk. When several jobs share one run, all of them have to say so. After 24 hours they go in any case.
+- **Where it was typed,** the receiver fetches output and files when the job is over, also when no command waits for them any more. There they stay as long as those of any other job.
+
+The queue gives a result from memory only while it has the output, so for such a job it has none to give.
 
 **The state is one SQLite file for each line.** SQLite comes with Node. It is here for a write that happens whole or not at all. On a Mac it needs the setting `fullfsync`, or a kept move can be gone after a power cut. The rest of the program sees the port `keeper`: keep this move, or say why not; and give me a copy.
 
 | What goes wrong | What happens |
 |---|---|
-| The disk is full. | The move is refused, so no new place is given. What runs goes on, and its result waits in the receiver. |
+| The disk is full. | The move is refused, so no new place is given. The result of a command that is over waits in the receiver. |
+| A disk is almost full, with less than 2 GB free: where the job runs, with the queue, or where it was typed. | No more output is taken. A command that still runs is ended, and its worker has 30 seconds to end what it started. What it still holds of the output is dropped, so that nothing of it needs room. |
 | The file is damaged. | It is set aside under another name and a new one begins, as below. If that fails too, the message about the broken line in part 17 of the design comes. |
-| An older copy was put back, or the file is gone. | The new holder listens for up to a minute and gives nothing out. The computers tell which jobs they have typed, run and ended. Numbers go on above the highest that anybody has seen. |
+| An older copy was put back, or the file is gone. | The new holder listens for up to a minute and gives nothing out. The computers tell which jobs they have typed and which run there. One that has heard a newer state than the holder has is asked which runs ended there within a day. Such a run counts, and its job does not run again. Of a client's job nothing is left there, so that one does run again. Numbers go on above the highest that anybody has seen. |
 | The money is unknown after that. | Nothing is rented until the renting service has said what was spent this month and which computers exist. |
 
 This works because the computer where a job was typed has it whole until the result is there. Files that people write or read are written beside and renamed.
@@ -432,50 +412,59 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 | Home | What belongs there | Who changes it | When it is missing |
 |---|---|---|---|
-| **The project,** `lease.json` | what its commands are and need | the project | the command says its system; the rest is measured |
-| **The cards,** `~/.config/areas/` | whose work, which computers, what may leave | the person, `lease join` | the strictest reading: nothing leaves |
-| **This computer,** `~/.config/lease/computer.json` | its name, the most cores that jobs may have, its group (part 5), `with_folder` (part 6), `secretFiles`: files whose values may not leave | the person, `lease join` | one job at a time |
-| **The tuning,** `tuning.json` | how the queue decides: minutes, order, how readily it rents | whoever tunes the queue, many times a day | the default, which stands in the code |
+| **The project,** `lease.json` | what its commands are and need, and which may go to a rented computer | the project | the command says its system; the rest is measured |
+| **The cards,** `~/.oma/areas/` and `~/.config/areas/`: both are read as long as they are there. A name in both counts once when the two files are the same, and else as a card that cannot be read | whose work, which computers run it, what may leave | the person, `lease join` | the strictest reading: nothing leaves |
+| **This computer,** `~/.oma/engine-room/config/computer.json` | its name, `server`: which queue it asks, the most cores that jobs may have, its group (part 5), `last` and `of_others` (design 9), `secret_files`: files whose values may not leave | the person, `lease join` | one job at a time |
+| **The tuning,** `~/.oma/engine-room/config/tuning.json` where the queue is kept | how the queue decides: minutes, order, how readily it rents | whoever tunes the queue, many times a day | the default, which stands in the code |
 | **Measured** | cores, usual time, memory, programs, load | nobody | a cautious guess until the third run |
-| **The queue's own state** | the limits of money, keys, who steers, who is out, a fence that is off | a command, some with the password | no renting, no key |
+| **The queue's own state** | the limits of money, what each key may see and do, who is out | a command | no renting; the keys in `keys/` still let their computers in, and none of them may steer |
 
-**The tuning** counts from the next look, about five seconds later, and nothing restarts. The queue sends each job with the numbers that hold for it, so no computer has to know the tuning. The file holds only what differs from the defaults. Any value may carry `until` and `because`, and goes back by itself. All fields stand in `src/line/domain/tuning.ts`, each with its default and its bounds. The record holds each change.
+**The tuning** counts from the next look, about five seconds later, and nothing restarts. The queue sends each job with the numbers that hold for it, so no computer has to know the tuning. The file holds only what differs from the defaults. Any value may be written as `{ "value": 2, "until": "…", "then": 4, "because": "…" }`. After `until` the value of `then` holds, or the default when it is `null`; without `then` such an entry counts as wrong. All fields stand in `src/line/domain/tuning.ts`, each with its default and its bounds. The record holds each change.
 
-**The tuning only narrows what a person allowed.** It gives a computer fewer cores than `computer.json` says and never more. What cannot be tuned at all: a limit of money, which area may see what, whether code may leave, and which account a job gets.
+**Which queue a computer asks** stands under `server`: `{ "address": "https://kettle.example.com:4600", "key_file": "~/.oma/engine-room/config/key" }`. The key lies in a file of its own that only this account may read. Without the file or without `server` this computer has a line of its own, and jobs run one after the other. A `server` that is silent is something else: the command says so and does what part 11 of the design says. A field that nobody knows is a warning in `lease status` and no fault. A `form` that nobody knows makes it a wrong file, and a wrong file is never a missing one.
+
+**What an agent is told at the start of a session** comes from the program, so it always fits the version and the computer. `lease hook <start|child> <claude|codex|copilot>` prints a few sentences, which end with `lease help agents`, in the envelope of that harness: `start` when a session begins, `child` when an agent starts another one. The plugin holds no such text, and its one script in `plugin/hooks/` only hands over what the program prints. The script has one sentence of its own, for a file that is there and a program that does not answer within two seconds: heavy commands one after the other. When there is neither a program nor a file, it says nothing. It never stops a session, and it does not know where jobs go. Front Desk does the same with its own program and file.
+
+**The tuning only narrows what a person allowed.** It gives a computer fewer cores than `computer.json` says and never more. What cannot be tuned at all: a limit of money, which area may see what, and whether code may leave.
 
 ---
 
 ## 11. Rented computers
 
-`rent` decides in the same way as `line`, from the state, the moment and the money. The port `renting` has four words: rent one, list them, end one, what was spent.
+`rent` decides in the same way as `line`, from the state, the moment and the money. The port `renting` has four words: rent one, list them, end one, what was spent. To rent one again under a name that is there gives it more time.
 
 - **The name comes first.** The queue makes up the name of a computer, keeps it, and then rents. If the answer is lost, the list of the service shows the name. A computer in that list that the queue does not know is ended.
+- **A new one begins from the public release, or from a kept picture.** The adapter reads the name of the picture from a file before each renting. With one, the computer runs the copy of the release that lies in the picture, which `rented/picture` put there. A file that is wrong rents nothing, as `no-room`: the service was not asked, so no computer can be left behind.
+- **The way to the queue is opened from the queue's side,** so a rented computer needs none into anybody's private network. The adapter of `renting` holds a connection to each rented computer. The receiver there speaks to an address of its own computer, and comes through that connection to the queue, with its key as every other receiver does. When the connection breaks, the queue is silent for that computer until the adapter has opened it again. It does so after a new start of the queue too.
 - **Money is set aside before a job starts:** its limit and the way up, at the price of the size. The service's own number corrects the sum, and the higher of the two counts.
 - **A month is the one that the service bills,** when it says when that ends. Otherwise it is the calendar month, in the time of the computer that keeps the queue.
 - **A rented computer that hears nothing goes away by itself** when the time set aside for it is over.
-- **Between two projects** `rented/` empties it and searches the whole disk against the note made before the first job. If one thing is left, the computer goes.
+- **It works for one project.** As soon as it runs nothing and no job of that project waits for it, it goes, so nothing has to be emptied between two.
+- **A small job rents nothing:** one that is `short`, or that usually takes less than the minute in which a computer comes up. It may take a place on one that is there.
+- **The number a person has said is part of the queue's state** (`lease rent size`), beside the limits, and holds in place of `rent.most`. Those above it are chosen at each look: first those on their way, which go, then the empty ones, then the busy ones that would go first. A chosen one takes nothing new and goes when it runs nothing. With 0 no job steps aside for a rented computer.
+- **The hour of `--until` is part of the queue's state.** At that moment the queue ends every rented computer, and the line puts their jobs back, as after `off --now`. From then on renting is off. A computer hears the hour when it is rented, so it goes then also when it hears nothing more. Before that the line gives it no job that usually takes longer than is left.
 
 ---
 
 ## 12. What is told
 
-`telling` turns the state into four things: the status, the report, the record and the list of what is unusual. Each is made for one reader, and work that the reader may not see is only counted. When every computer of a group is hidden from the reader, the group has its name only for a reader who may steer. Of a job that stays at home the queue gets a number, cores and times, and its form has no field for more.
+`telling` turns the state into four things: the status, the report, the record and the list of what is unusual. Each is made for one reader, and work that the reader may not see is only counted. A computer may see an area when the card of that area lies on it and names it under `heavy_on`, and there may be several. Of any other area it hears what `seen_outside` allows. When every computer of a group is hidden from the reader, the group has its name only for a reader who may steer. Of a job that stays at home the queue gets a number, cores and times, and its form has no field for more.
 
 **The record** has one line for each ended job: what it was, where it ran and how often it began again, how it ended, its cores and memory, and how long it waited for what. The reasons are codes, each with its seconds, and together they make up the whole wait.
 
-**What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. `trial-found-a-key` also has the kind of key, the place or the way, and the last green trial. No entry ever holds a value that a trial found. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`.
+**What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`.
 
 **The codes that another program reads** stand in `src/telling/domain/codes.ts` and are closed for each number of the form (`codes-are-closed`). What fits none of them is `null`.
 
-**For programs** `lease status --json` prints the status as a form, and `lease report --json --since <moment>` the record. When the queue does not answer, the command ends with 1, and for a watch that silence is an alarm.
+**For programs** `lease status --json` prints the status as a form, and `lease report --json --since <moment>` the record. When the queue does not answer, the command ends with 1, and for a watch that silence is an alarm. Beside the status the command puts `own`, the jobs that were typed on this computer, with their folders and commands. The receiver has them, and the queue never gets them.
 
 ---
 
 ## 13. The guard
 
-`guard` is part of the receiver, and has nothing to do with the line. Every few seconds it looks at the programs of this account: which stand below an agent, are a test run, a build or a check, and have used too much of the processor. It ends such a one as a tree, and only while it is still the same program.
+`guard` is part of the receiver, and has nothing to do with the line. The receiver hands in which commands the settings of a project name. Every few seconds it looks at the programs of this account: which stand below an agent, are a test run, a build or a check, and have used too much of the processor. It ends such a one as a tree, and only while it is still the same program.
 
-On Linux the message goes into the output of the command that was ended. On a Mac nobody can write there from outside, so the command ends with 143 and `lease guard` prints the message. Heavy work that is not ended is told once in the same way: on Linux in its own output, on a Mac by the next `lease` of that session.
+On Linux the message goes into the output of the command that was ended. On a Mac nobody can write there from outside, so the command ends with 143 and `lease guard` prints the message.
 
 ---
 
@@ -488,6 +477,9 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `shared/clock` | the moment, the time awake, and "wake me then" |
 | `shared/chance` | random numbers, marks and keys |
 | `shared/keeper` | keeping a state (part 9) |
+| `shared/shelf` | what is too large for a state and lies beside it: output, files, packages |
+| `shared/store` | the history of repositories at the queue, so that only what is new travels |
+| `shared/disk` | files at the place where a person or another program looks for them |
 | `shared/machine` | load, memory, disk, battery, sleep |
 | `passage/end` | the open connection: a line, so many bytes, writing, closing |
 | `code/folder` | the folder of the agent, through Git |
@@ -495,18 +487,20 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `run/copy` | laying, preparing and deleting a copy; packing files |
 | `run/programs` | starting the programs of a job, what they print, their end |
 | `run/docker` | whether a container starts; what a job made there |
-| `fence/worker` | opening the door to a worker; what of a job still runs, and what it uses |
-| `fence/programs` | the copies of the person's programs |
-| `fence/traps` | laying invented keys, looking at the known places, the ways on purpose, the knocks |
-| `fence/administrator` | part 7 |
+| `run/starts` | starting a worker in a group of its own; which runs still have programs, and what those use |
 | `talk/wire` | from computer to computer |
-| `talk/here` | from the command to the receiver |
+| `talk/here` | from the command to the receiver; about renting also to the queue of the same account, when `computer.json` names no `server` |
+| `talk/keys` | the files with keys |
+| `talk/settings` | `computer.json` and `tuning.json` |
 | `talk/newest` | the number of the newest release |
-| `rent/renting` | the renting service |
+| `rent/renting` | the renting service, and the way from each rented computer to the queue |
 | `guard/heavy` | the programs of this account, and ending one |
+| `telling/record` | the lines about ended jobs |
 | `words/terminal` | what is typed and printed |
+| `words/runs` | a command that runs without a worker |
+| `words/result` | the file of `LEASE_RESULT` |
 
-**One way for each** (`one-way-out`). Starting a program, changing a file, opening a connection and keeping a state each stand in one file of `src/careful/`: `programs.ts`, `files.ts`, `wires.ts`, `kept.ts`. Only the last opens the file of a line or its lock. A program gets a list of arguments, an empty input and a limit. No shell reads a text, but for the worker, which runs `prepare` of a project inside the fence.
+**One way for each** (`one-way-out`). Starting a program, changing a file, opening a connection and keeping a state each stand in one file of `src/careful/`: `programs.ts`, `files.ts`, `wires.ts`, `kept.ts`. Only the last opens the file of a line or its lock. A program gets a list of arguments, an empty input and a limit. No shell reads a text, but for the worker, which runs `prepare` of a project.
 
 **Which system this is** is asked once, in `src/programs/`.
 
@@ -514,7 +508,7 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 
 ## 15. The simulator
 
-`sim/` runs the five apps in one process, on invented computers, with an invented clock. The tests, a person at a terminal and agents that look for faults use it alike. All its files have one type, `simulator`.
+`sim/` runs the apps in one process, on invented computers, with an invented clock. The tests, a person at a terminal and agents that look for faults use it alike. All its files have one type, `simulator`.
 
 `sim/ports/<area>/<port>.ts` holds the simulated side of a port, `sim/things/` what several of them share, and `sim/worlds/` the worlds: a description, a seed and a first day. `sim/pace.ts` says how long something takes, and holds it halfway. `sim/main.ts` opens a world in a terminal.
 
@@ -522,29 +516,30 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 
 - sleep and wake, vanish in the middle of a job, come back or not, with an older version or an older copy of its state;
 - run out of disk at any byte, or of memory, so that the system ends one program;
+- be used by a person beside the queue, for a moment or all day;
 - have its clock jump, in both directions;
 - lose the network in one direction, or one answer, or lose the queue alone among those that share its processor;
 - have a receiver that hangs, or that is just ending when a command comes;
-- hold a key at any place where the trial looks, or miss the network rule, whole or for containers only;
 - run a job that prints nothing and is withdrawn, or one that leaves programs behind;
 - run a worker that lies in each of the five calls: other words, made-up numbers, no end, one byte too many, a name with `..`, two calls at once, a container of somebody else;
-- have a Docker that stops, a person who does not know the password, and an administrator who means harm and types every word that steers.
+- have a Docker that stops, and somebody who means harm and types every word that steers.
 
 The renting service can be slow, refuse, lose its answer, forget a computer, and tell an old sum.
 
-**Worlds.** Bob's laptop and Alice's day come from the design. A third has many computers and everything above at random, from a seed. In the fourth, two versions work in one queue: an invented computer runs the five apps of the last release. Each world is played twice in one process, and both journals have to be the same.
+**Worlds.** Bob's laptop and Alice's day come from the design. A third has many computers and everything above at random, from a seed. In the fourth, two versions work in one queue: an invented computer runs the four apps of the last release. Each world is played twice in one process, and both journals have to be the same.
 
 **What must hold after every move,** in every world:
 
 1. On no computer, and on no shared processor, do more invented programs run than its cores allow.
 2. No mark of a job has two results that count.
 3. A job that was kept ends with a result, waits, or was withdrawn. None disappears.
-4. No code of a repository that stays at home, and no name of it, was ever on another computer.
-5. No job ran as the person without a ground that `account.ts` names.
-6. Nothing the queue rented costs more than was set aside, and none is left over.
-7. No job started on a computer with a red trial.
-8. No computer that steers only itself has changed anything of another.
-9. Every line that a person reads as one of `lease` was made by `words`.
+4. No commit of a repository that stays at home, and no name of it, was ever on another computer.
+5. When a job of a client's code is over and its output has come home, no other computer has anything of that code but the images that it has built.
+6. No job on a copy got a variable of the person or of an agent that is not on the short list of part 6.
+7. Nothing the queue rented costs more than was set aside, and none is left over.
+8. When a place is free, nothing that surely is the job's still runs there, no container either.
+9. No computer that steers only itself has changed anything of another, but for the one that a group names as `alone`: it takes the others of that group out and back.
+10. Every line that a person reads as one of `lease` was made by `words`.
 
 **The tests** have one type, `test`, and the folder says what each proves:
 
@@ -557,7 +552,7 @@ The renting service can be slow, refuse, lose its answer, forget a computer, and
 | `test/driver/`, `test/*.mjs` | what starts a real program for a test; what runs the tests, and plants faults that prove them |
 | `test/saved/` | forms as a released version wrote them (type `saved`); nobody edits them |
 
-The real sides of `fence/worker`, `fence/administrator`, `fence/traps` and `run/docker` run only on a computer that has an account for jobs. A run says at its top which sides were real. While a way stands open on purpose, a timer with a time of the clock closes it, and not one that counts minutes: that begins anew whenever systemd reads its files again.
+The real side of `run/docker` runs only where there is a Docker, and that of `run/starts` only where the account has a systemd or launchd of its own. A run says at its top which sides were real.
 
 ---
 
@@ -571,7 +566,8 @@ Why each rule is there stands beside it in `law.yaml`.
 |---|---|
 | what decides | `areas-apart`, `nothing-from-outside`, `time-and-chance-through-ports`, `refusals-are-returned`, `faults-reach-the-door` |
 | the outside | `port-has-two-sides`, `one-way-out`, `system-is-chosen-once` |
-| the fence | `five-calls`, `texts-are-named`, `account-decided-in-one-place`, `ends-only-its-own`, `one-way-to-root`, `errand-takes-nothing`, `jobs-number-is-chosen`, `ways-stay-guarded` |
+| a job and its worker | `five-calls`, `texts-are-named`, `ends-only-its-own` |
+| the computer of the person | `never-as-administrator` |
 | what a person reads | `sentences-in-one-place`. What another program says may stand where it is only compared. |
 | what another program reads | `codes-are-closed` |
 | what is stored and shipped | `form-has-an-example`, `installer-runs-whole`, `old-code-only-shrinks` |
@@ -588,18 +584,16 @@ The documents have types too: `law-document` for this page and the law, `design`
 | What was written | What catches it |
 |---|---|
 | a list kept in a module of the domain between two moves | each world played twice in one process |
-| a line of `lease` put together from pieces | point 9 of what must hold |
-| a failure answered with "free", or "could not ask" taken for "gone" | the contracts of `fence/worker` and `run/programs`, where the question fails; a world in which the system gives no answer for an hour, and no place comes free |
-| a worker that opens a connection of its own | a run in `test/whole/` that lists the connections of a working worker: its receiver, its door, the jobs' Docker, and no other |
-| a worker that reads the queue's folder | the trial job, for which that folder is one of the places |
-| `open(fenced: false)`, or a worker started as the person because the door is shut | point 5; the contract of `fence/worker` with the door shut, where the answer has to be "could not ask" |
-| a network rule that names only the account, or a folder closed for the worker alone | the contract of `fence/worker`, which opens every way of `ways.ts` |
+| a line of `lease` put together from pieces | point 10 of what must hold |
+| a failure answered with "free", or "could not ask" taken for "gone" | the contracts of `run/starts` and `run/programs`, where the question fails; a world in which the system gives no answer for an hour, and no place comes free |
+| a worker that opens a connection of its own | a run in `test/whole/` that lists the connections of a working worker: its receiver, its door, Docker, and no other |
 | a group that the worker ends in a way the law does not know, such as through systemd | the contract of `run/programs`, in which a neighbour stands in the same group and goes on |
 | a program that gets all variables, or has no limit | the contract of `run/programs`: one prints the names of its variables, one never ends |
+| a command that starts a worker for a job on a copy, past the receiver | a test in which such a job is handed in and its command starts none |
 | the command sent as a `Variable` | a world whose words hold `=`, quotes and spaces: `run/programs` gets the same list |
 | a worker that reports only when the job prints | a world with a silent job that is withdrawn |
 | a call whose `LARGEST` nobody looks at | a world that sends one byte too many in each call |
-| an errand that ends every program of the person | the contract of `fence/administrator`, in which a program of the person goes on |
+| a receiver that ends programs of the person beside those of a run | the contract of `run/starts`, in which one of them goes on |
 | a check that says yes to every text | a table of bad texts, tried on every check in `texts.ts` |
 | a number of the tuning fixed in the domain | a test for each field of the tuning: a world ends otherwise when it changes |
 
@@ -622,12 +616,10 @@ The list in `.lawcheck/rules/lib/today.mjs` names each such file with the most l
 
 The simulator cannot show these. Each needs a real computer with that system before a release says that it works there:
 
-- **The fence over days of work,** and after a restart. Each way of part 6 is opened on purpose, and then closed.
-- **The errand,** which ends whole groups, while programs of the person go on.
-- **`clean-up` as the first step of the account's service,** and what a worker clears on a Mac before its job.
-- **The knocks from the program `trial`,** also beside a router that itself says "no route to host", and finding the group that belongs to a run from the person's account.
-- **A Mac:** its graphics card, sleep and a closed lid, a VPN or virtual machines beside the rule, its own public address, a connected iPhone, Rosetta, an update of macOS, the cost of a look every three seconds on battery. A worker started by launchd, whose errors go to the log and not into the passage.
-- **Windows on a Mac:** a job that opens one hangs, until the jobs' account is signed in on a screen of its own.
-- **The script that brings the queue,** with its real rights.
+- **Days of work,** and a restart in the middle. Nothing of a job is left that is not told in part 6, and no program of the person was ended.
+- **A receiver and a queue that begin by themselves,** on Linux before anybody signs in.
+- **A newer queue that is not ready,** and the way back to the one before.
+- **The way back to the version before, while jobs run and wait.** The older one reads what the newer one wrote. Nobody lays back an older copy of the state, because its jobs would run a second time.
+- **A Mac:** its graphics card, sleep and a closed lid, Rosetta, a test that opens a window, an update of macOS. A worker started by launchd, whose errors go to a log and not into the passage. What a job gave to launchd. The keychain, which `--here` reaches and no other job.
 - **SQLite under a Mac that sleeps in the middle of a move.**
 - **Computers that share a processor, while the queue is silent.**

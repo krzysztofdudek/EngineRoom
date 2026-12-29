@@ -1,0 +1,94 @@
+import type { CommitNumber, FileName, FolderName, Mark, Sum, WholePath } from '../../shared/domain/texts.ts';
+import type { Held } from '../../shared/domain/held.ts';
+import type { Printed } from '../domain/exported.ts';
+import type { Note } from '../domain/found.ts';
+import type { Forbidden, Seen } from '../domain/looked.ts';
+import type { Numbers } from '../domain/strangers.ts';
+import type { Lying } from '../domain/whose.ts';
+
+/** `main` is the folder of the repository itself, the same for each of its working copies. `remotes` are addresses as Git would use them, `origin` first. */
+export type Repository = { readonly kind: 'repository'; readonly top: WholePath; readonly main: WholePath; readonly inside: FolderName; readonly remotes: readonly string[]; readonly around: readonly string[] };
+export type Where = Repository | { readonly kind: 'folder'; readonly top: WholePath } | { readonly kind: 'no-files' };
+
+export type Lies = { readonly path: WholePath; readonly kind: 'file' | 'folder' | 'other'; readonly bytes: number };
+/** One file or one folder from outside the repository. It lies in the picture below the number of its place in the list. */
+export type Along = { readonly path: WholePath; readonly kind: 'file' | 'folder' };
+export type ToTake = {
+  readonly mark: Mark; readonly store: Mark; readonly from: Exclude<Where, { readonly kind: 'no-files' }>;
+  /** Files that Git ignores and the command names. */
+  readonly ignored: readonly FileName[]; readonly along: readonly Along[]; readonly history: readonly FolderName[]; readonly at: number;
+};
+export type Taken = {
+  readonly work: CommitNumber; readonly head: CommitNumber; readonly brought: CommitNumber | null;
+  readonly branches: readonly { readonly name: FolderName; readonly commit: CommitNumber }[];
+  readonly tree: CommitNumber; readonly commit: CommitNumber | null; readonly branch: FolderName | null; readonly changed: number;
+  readonly numbers: readonly { readonly name: FileName; readonly number: CommitNumber }[]; readonly notes: readonly Note[];
+};
+export type NotTaken = { readonly not: 'still-changes' | 'changed-inside'; readonly names: readonly FileName[] } | { readonly not: 'cannot-read'; readonly path: WholePath };
+
+/** What the command took along lies beside the work in a picture, and is of no repository of the job. */
+export type Part = 'work' | 'brought';
+
+/** A picture that a job still needs, and the packages that go with it. */
+export type Stays = { readonly store: Mark; readonly mark: Mark; readonly packages: Sum | null };
+
+/** It is free again when whoever holds it lets go or is gone. */
+export type Turn = { free(): void };
+
+export type Folder = {
+  /** A short sum of a text: the same text has the same one, and no two texts have one together. */
+  sum(text: string): Mark;
+  /** `could not ask` also when a repository is there and Git will not say which. It never becomes "in no repository". */
+  where(path: WholePath): Promise<Where | 'could not ask' | 'not there'>;
+  /** Where a path really leads, through every link, and what stands there. */
+  lies(path: WholePath): Promise<Lies | 'could not ask' | 'not there'>;
+  text(path: WholePath, most: number): Promise<{ readonly text: string } | 'not there' | 'too large' | 'could not ask'>;
+  /** Those of these names that Git ignores. */
+  ignored(from: Repository, names: readonly FileName[]): Promise<readonly FileName[] | 'could not ask'>;
+  /** Whether a folder is small enough to go along, and holds no repository. */
+  light(path: WholePath, most: { readonly files: number; readonly bytes: number }): Promise<'light' | 'too large' | 'holds a repository' | 'could not ask'>;
+  /**
+   * Takes the picture and changes nothing in the folder, its index included. The files are those of one moment: what changes
+   * meanwhile is taken again, and a folder that does not come to rest is refused.
+   */
+  take(what: ToTake): Promise<Taken | NotTaken | 'no-room' | 'could not ask'>;
+  /** Git's number for the files as they lie there now, looked at once and not kept. What `take` holds for the folder and its index holds here too. */
+  stamp(what: Pick<ToTake, 'mark' | 'store' | 'from'>): Promise<CommitNumber | 'could not ask'>;
+  /**
+   * Everything in a picture and its history, but for what was found clean before under the same rules, as Git prints it with the numbers of its
+   * commits, the oldest first. `work` is the picture without what the command took along, and `brought` that alone, clean or not.
+   */
+  leaving(store: Mark, picture: Mark, rules: Mark, part?: Part): Printed;
+  /** The one turn of this computer for work that would hold everything else up, such as `look` and `pack`. */
+  turn(): Promise<Turn | 'held'>;
+  /**
+   * Looks through what Git prints, in a program of its own that comes after all others, until something is found that may not leave. `passed` hears
+   * now and then up to which commits all was looked through and nothing was found.
+   */
+  look(printed: Printed, forbidden: Forbidden, passed?: (through: readonly CommitNumber[]) => Promise<void>): Promise<Seen | null>;
+  /** The repositories below these folders, but not those that lie deep down, in a hidden folder or in another repository. One that Git cannot read has no address. */
+  repositories(below: readonly WholePath[]): Promise<readonly Lying[]>;
+  /** Git's numbers of all files that these ever held, with those that are in no commit yet, and of their commits. Files of a few words are left out: many projects have the same. */
+  numbers(of: readonly Lying[]): Promise<Numbers | 'could not ask'>;
+  /** The files of a picture, and never those that only its history has. */
+  held(store: Mark, picture: Mark, part: Part): Promise<Held | 'could not ask'>;
+  /** Notes that all of it was looked through under these rules. */
+  clean(store: Mark, picture: Mark, rules: Mark): Promise<void>;
+  /** Notes that these commits and all before them were looked through under these rules, so that a look which is cut goes on from there. */
+  passed(store: Mark, rules: Mark, through: readonly CommitNumber[]): Promise<void>;
+  /** What the other side lacks, as a file. No bytes when it lacks nothing. A commit that is not known here is passed over. */
+  bundle(store: Mark, picture: Mark, has: readonly CommitNumber[]): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'no-room' | 'could not ask'>;
+  /** The folders of packages that Git ignores, `node_modules` wherever it lies. `moves`: nothing in them was built for one system, and no link in them leads out. */
+  packages(from: Repository): Promise<{ readonly folders: readonly FileName[]; readonly moves: boolean } | 'could not ask'>;
+  /**
+   * Packs them, in a program of its own that comes after all others. The same files have the same sum, wherever they lie. A file that holds one of
+   * the `values` is named, and then nothing is kept. `rules` says by which rules that was.
+   */
+  pack(store: Mark, from: Repository, folders: readonly FileName[], rules: Mark, values: readonly string[], at: number): Promise<{ readonly sum: Sum } | { readonly found: string } | 'still changes' | 'no-room' | 'could not ask'>;
+  /** The sum of these files, when they were packed before under the same rules and nothing has changed since. */
+  known(store: Mark, from: Repository, folders: readonly FileName[], rules: Mark, at: number): Promise<{ readonly sum: Sum } | null | 'could not ask'>;
+  packed(store: Mark, sum: Sum): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'could not ask'>;
+  drop(store: Mark, picture: Mark): Promise<void>;
+  /** Deletes pictures and packages that are older than this moment, but for those that `stay`. What Git does not give up stays until the next time. */
+  tidy(before: number, stay: readonly Stays[]): Promise<void>;
+};

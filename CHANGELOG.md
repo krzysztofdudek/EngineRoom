@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.6.0 (2026-12-29)
+
+The first public version. Engine Room lets heavy commands take turns, so that agents who work side by side do not slow each other down.
+
+### Added
+
+- `lease cpu -- <command>` waits for its turn, runs the command on a copy of your code, and gives back its output and its exit code. `lease gpu -- <command>` does the same for the graphics card. On one laptop one job runs at a time.
+- A job goes on when the command that started it is cut. `lease wait <number>` gives its result, `lease cancel <number>` ends it, and `lease status` shows what runs and what waits.
+- A command that hangs is ended after 5 minutes without work or output, and any command after 30 minutes. `--minutes` allows more.
+- `lease --here cpu -- <command>` runs in your own folder, to repeat what has just failed or for what cannot run on a copy.
+- `lease.json` in a repository says what its commands need, which files come back and how long a command may run. A command named there that has passed is not run again on the same code for 24 hours, unless you type `--again`.
+- `lease guard on` ends test runs, builds and checks that an agent starts beside the queue. It is off until you type that.
+- `lease report` shows which commands waited, for how long and for what.
+- A plugin for Claude Code, Codex and GitHub Copilot CLI tells agents about `lease` at the start of a session. `lease help agents` prints a text for any other agent.
+- Several computers can share one queue over a private network. You write their keys and settings by hand, as the README shows. `lease share`, `lease join` and `lease key` from the design are not in this version.
+- A card for each area of your work says which code may leave a computer and which computers may run it. Code that no card names stays where it is.
+- The queue can rent Linux computers at boat.dev, within a limit for a day and for a month that you set with `lease rent limit <day> <month>`. Without a limit it rents nothing.
+- `lease help trust` says what a job can do, what leaves a computer and how long everything is kept.
+- `lease check` says whether the installation on this computer is whole, and changes nothing. `--json` gives the same for a program.
+- The install line brings a newer version when you type it again, or a chosen one with `--from`. It takes Engine Room off with `--remove`, and the installed copy of the installer does that without a download.
+
+### Not tried
+
+- Nobody has followed the README's steps for several computers word by word on separate computers yet.
+- It has not run on an Intel Mac.
+
+### Security
+
+- A job runs in your account and can do whatever you can. Engine Room does not hold back a package that means harm.

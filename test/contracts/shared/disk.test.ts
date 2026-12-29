@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { inventedDisk, PACKED, type OnDisk } from '../../../sim/ports/shared/disk.ts';
+import { given } from '../../../sim/worlds/one-job.ts';
+import { realDisk } from '../../../src/shared/adapters/disk/files.ts';
+import { isWholePath, type Bytes } from '../../../src/shared/domain/texts.ts';
+import type { Disk } from '../../../src/shared/ports/disk.ts';
+
+type Open = {
+  readonly disk: Disk; readonly place: string;
+  lays(path: string, text: string): Promise<void>;
+  /** What the person finds there. */
+  finds(path: string): Promise<OnDisk | null>;
+  packed(text: string): Uint8Array;
+  /** The moment now, and one that a thing was laid at. */
+  now(): number;
+  ages(path: string, at: number): Promise<void>;
+};
+const text = (some: string) => new TextEncoder().encode(some);
+/** `comes` bytes of it, and then the connection is gone. */
+const part = (all: Uint8Array, comes = all.length): Bytes => ({ size: all.length, async *pieces() { yield all.subarray(0, comes); if (comes < all.length) yield 'gone'; } });
+
+function contract(side: string, open: (t: TestContext) => Promise<Open>) {
+  test(`${side} shared/disk: reads what lies there, whole, and says when nothing does`, async (t) => {
+    const { disk, place, lays } = await open(t);
+    await lays(`${place}/bundle`, 'the code');
+    const bytes = await disk.read(given(isWholePath, `${place}/bundle`));
+    if (bytes === 'nothing') return assert.fail(bytes);
+    let out = '';
+    for await (const piece of bytes.pieces()) out += new TextDecoder().decode(piece as Uint8Array);
+    assert.deepEqual([bytes.size, out], [8, 'the code']);
+    assert.equal(await disk.read(given(isWholePath, `${place}/other`)), 'nothing');
+  });
+  test(`${side} shared/disk: a file is unpacked to a place where nothing lies, with its right to run`, async (t) => {
+    const { disk, place, finds, packed } = await open(t);
+    const at = given(isWholePath, `${place}/results/412/report/run.sh`);
+    assert.equal(await disk.unpack(at, { length: 4, runs: true, bytes: part(packed('echo')) }), 'there');
+    assert.equal(await disk.unpack(at, { length: 5, runs: false, bytes: part(packed('other')) }), 'taken');
+    assert.deepEqual(await finds(at), { text: 'echo', runs: true });
+    const empty = given(isWholePath, `${place}/results/412/empty`);
+    assert.equal(await disk.unpack(empty, { length: 0, runs: false, bytes: part(packed('')) }), 'there');
+    assert.deepEqual(await finds(empty), { text: '', runs: false });
+  });
+  test(`${side} shared/disk: says whether anything lies in a folder`, async (t) => {
+    const { disk, place, lays, packed } = await open(t);
+    const at = given(isWholePath, `${place}/results/412`);
+    assert.equal(await disk.isEmpty(at), true, 'there is none');
+    await disk.unpack(given(isWholePath, `${place}/results/412/logs/.trace`), { length: 1, runs: false, bytes: part(packed('a')) });
+    assert.deepEqual([await disk.isEmpty(at), await disk.isEmpty(given(isWholePath, `${place}/results/41`))], [false, true]);
+    await lays(`${place}/file`, 'no folder');
+    assert.equal(await disk.isEmpty(given(isWholePath, `${place}/file`)), false);
+  });
+  test(`${side} shared/disk: of a file that broke off, or is not what it said, nothing is left`, async (t) => {
+    const { disk, place, finds, packed } = await open(t);
+    const long = packed('x'.repeat(100_000));
+    for (const [name, length, bytes] of [['broke off', 8, part(packed('the text'), 9)], ['long', 10, part(long)], ['short', 200_000, part(long)], ['no gzip', 7, part(text('no gzip'))]] as const) {
+      const at = given(isWholePath, `${place}/${name}`);
+      assert.equal(await disk.unpack(at, { length, runs: false, bytes }), 'other', name);
+      assert.equal(await finds(at), null, name);
+    }
+  });
+  test(`${side} shared/disk: what is older than a moment goes from a folder, whole, and the rest stays`, async (t) => {
+    const { disk, place, finds, packed, now, ages } = await open(t);
+    const [folder, file] = [given(isWholePath, `${place}/results`), (name: string) => given(isWholePath, `${place}/results/${name}`)];
+    assert.deepEqual([await disk.changed(folder), await disk.tidy(folder, now())], ['nothing', 'done']);
+    const names = ['411/report/a', '411/b', '412/report/a', 'loose'];
+    for (const name of names) assert.equal(await disk.unpack(file(name), { length: 4, runs: false, bytes: part(packed('text')) }), 'there');
+    const begun = now();
+    for (const one of ['411', 'loose']) await ages(file(one), begun - 10_000);
+    await ages(file('412'), begun - 4_000);
+    assert.deepEqual([await disk.changed(file('411')), await disk.changed(file('412')), await disk.changed(file('413'))], [begun - 10_000, begun - 4_000, 'nothing']);
+    assert.equal(await disk.tidy(folder, begun - 5_000), 'done');
+    assert.deepEqual(await Promise.all(names.map(async (name) => await finds(file(name)) !== null)), [false, false, true, false]);
+  });
+}
+
+contract('simulated', async () => {
+  const { disk, files, laid } = inventedDisk(undefined, () => 50_000);
+  const ages = async (path: string, at: number) => { for (const one of files.keys()) if (one === path || one.startsWith(`${path}/`)) laid.set(one, at); };
+  return { disk, place: '/home/alice', now: () => 50_000, ages, lays: async (path, some) => { files.set(path, { text: some, runs: false }); }, finds: async (path) => files.get(path) ?? null, packed: (some) => text(PACKED + some) };
+});
+contract('real', async (t) => {
+  const place = await mkdtemp(join(tmpdir(), 'disk-'));
+  t.after(() => rm(place, { recursive: true, force: true }));
+  return {
+    disk: realDisk, place, now: () => 1_766_800_000_000, ages: (path, at) => utimes(path, new Date(at), new Date(at)), lays: (path, some) => writeFile(path, some), packed: (some) => gzipSync(some),
+    async finds(path) { try { return { text: await readFile(path, 'utf8'), runs: ((await stat(path)).mode & 0o100) !== 0 }; } catch { return null; } },
+  };
+});

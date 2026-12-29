@@ -1,0 +1,66 @@
+// A line of the record, as it lies on the disk and as `lease report --json` prints it. Whoever measures the queue leans on it: a
+// field keeps its name and its meaning, and new ones only come.
+import { isCommandWord, isCommitNumber, isMark, isName, isSum, type CommandWord, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
+import { BECAUSE, COULD_NOT, HOW, RUN_ENDED_BY, STAYS, WAITED_FOR, type Because, type CouldNot, type Fault, type How, type RunEndedBy, type Stays, type WaitedFor } from '../domain/codes.ts';
+import { faultOf, type Ended, type Known, type Nobody, type Try, type Waited } from '../domain/ended.ts';
+import { code, count, every, fieldsOf, list, moment, objectOf, or, text, yesOrNo } from '../domain/fields.ts';
+import { isNumber, OUTSIDE, SYSTEMS, type JobNumber, type SeenOutside, type System } from '../domain/stands.ts';
+import { instant, orNull } from './status.ts';
+
+export const FORM = 1;
+
+type Bare = { readonly form: number; readonly job: JobNumber; readonly cores_set_aside: number | null; readonly typed_at: Instant; readonly started_at: Instant | null; readonly ended_at: Instant };
+type WaitedForm = { readonly why: WaitedFor; readonly seconds: number; readonly on: Name | null; readonly nobody?: readonly { readonly on: Name; readonly why: CouldNot }[] };
+type RunForm = { readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
+type Whole = Bare & {
+  readonly mark: Mark; readonly area: Name; readonly seen_outside: SeenOutside; readonly project: Name; readonly command: CommandWord | null; readonly what: Name | null; readonly title: Name | null;
+  readonly system: System; readonly landing: boolean; readonly folder: Sum | null; readonly thread: Sum | null; readonly loose: boolean | null;
+  readonly typed_on: Name; readonly limit_minutes: number | null; readonly needs: readonly Name[]; readonly expected_seconds: number | null;
+  readonly waited: readonly WaitedForm[]; readonly runs: readonly RunForm[];
+  readonly cores_told: number | null; readonly cores_used: number | null; readonly cpu_seconds: number | null; readonly memory_mb: number | null;
+  readonly how: How; readonly exit: number | null; readonly because: Because | null; readonly fault: Fault | null; readonly stays: Stays | null; readonly here_after_fence: boolean | null;
+  readonly from_memory: JobNumber | null; readonly with: JobNumber | null; readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
+};
+/** Of work that the reader may not see, and of work that never left its computer, only numbers and moments. */
+export type EndedForm = Bare | Whole;
+
+export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, known }: Ended): EndedForm {
+  const bare = { form: FORM, job, cores_set_aside: coresSetAside, typed_at: instant(typedAt), started_at: orNull(startedAt), ended_at: instant(endedAt) };
+  return known === null ? bare : {
+    ...bare, mark: known.mark, area: known.area, seen_outside: known.outside, project: known.project, command: known.command, what: known.what, title: known.title,
+    system: known.system, landing: known.landing, folder: known.folder, thread: known.thread, loose: known.loose,
+    typed_on: known.typedOn, limit_minutes: known.limitMinutes, needs: known.needs, expected_seconds: known.expectedSeconds, waited: known.waited,
+    runs: known.runs.map(({ on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
+    cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
+    how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
+    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum,
+  };
+}
+
+const called = (some: unknown) => isNumber(some) ? some : undefined;
+const readTry = objectOf((one) => every<Try>({ on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }));
+const readNobody = objectOf((one) => every<Nobody>({ on: text(isName)(one.on), why: code(COULD_NOT)(one.why) }));
+const readWaited = objectOf((one) => {
+  const [part, nobody] = [every<Waited>({ why: code(WAITED_FOR)(one.why), seconds: count(one.seconds), on: or(text(isName))(one.on) }), list(readNobody)(one.nobody)];
+  return part && (one.nobody === undefined ? part : nobody && { ...part, nobody });
+});
+
+/** Nothing when it is no line of this number, such as the last one before a power cut. */
+export function readEnded(some: unknown): Ended | undefined {
+  const one = fieldsOf(some);
+  if (one?.form !== FORM) return undefined;
+  const counted = every({ job: called(one.job), coresSetAside: or(count)(one.cores_set_aside), typedAt: moment(one.typed_at), startedAt: or(moment)(one.started_at), endedAt: moment(one.ended_at) });
+  if (!counted) return undefined;
+  if (one.area === undefined) return { ...counted, known: null };
+  const known = every<Known>({
+    mark: text(isMark)(one.mark), area: text(isName)(one.area), outside: code(OUTSIDE)(one.seen_outside), project: text(isName)(one.project),
+    command: or(text(isCommandWord))(one.command), what: or(text(isName))(one.what), title: or(text(isName))(one.title), system: code(SYSTEMS)(one.system), landing: yesOrNo(one.landing),
+    folder: or(text(isSum))(one.folder), thread: or(text(isSum))(one.thread), loose: or(yesOrNo)(one.loose),
+    typedOn: text(isName)(one.typed_on), limitMinutes: or(count)(one.limit_minutes), needs: list(text(isName))(one.needs), expectedSeconds: or(count)(one.expected_seconds),
+    waited: list(readWaited)(one.waited), runs: list(readTry)(one.runs),
+    coresTold: or(count)(one.cores_told), coresUsed: or(count)(one.cores_used), cpuSeconds: or(count)(one.cpu_seconds), memoryMb: or(count)(one.memory_mb),
+    how: code(HOW)(one.how), exit: or(count)(one.exit), because: or(code(BECAUSE))(one.because), stays: or(code(STAYS))(one.stays), hereAfterFence: or(yesOrNo)(one.here_after_fence),
+    fromMemory: or(called)(one.from_memory), runsWith: or(called)(one.with), tree: or(text(isCommitNumber))(one.tree), commandSum: or(text(isSum))(one.command_sum),
+  });
+  return known && { ...counted, known };
+}

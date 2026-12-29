@@ -1,0 +1,8 @@
+{
+  "form": 1,
+  "version": "1.0.0",
+  "whole": false,
+  "receiver_version": "0.9.0",
+  "wrong": [{ "code": "receiver-other-version", "of": null }, { "code": "computer-key-unusable", "of": "Anvil" }],
+  "computers": [{ "name": "Anvil", "usable": false, "why": "open-to-others" }, { "name": "Heron", "usable": true, "why": null }]
+}

@@ -1,0 +1,11 @@
+{
+  "area": 1,
+  "name": "Own work",
+  "kind": "own",
+  "recognise": { "repositories": ["example.com/brook/*"], "folders": ["~/films/**"] },
+  "heavy_on": ["Anvil", "Heron"],
+  "rented": true,
+  "stays": ["example.com/brook/letters"],
+  "as_you": ["example.com/brook/computers"],
+  "seen_outside": "counts"
+}

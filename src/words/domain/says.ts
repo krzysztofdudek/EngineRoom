@@ -1,0 +1,150 @@
+// Every sentence by its code, with the names and numbers that it needs. src/words/sentences/ makes the lines.
+import type { Found, MayGo, Note, Picture, Refused, Stays, System } from '../../code/offers.ts';
+import type { Kept, Noted } from '../../guard/offers.ts';
+import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
+import type { CannotBegin, Fault, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
+import type { RentForm, Status } from '../../telling/offers.ts';
+import type { Report } from './report.ts';
+import type { ComputerKey, Wrong } from './check.ts';
+import type { Later, WrongWords } from './typed.ts';
+
+type Of<W extends State['what']> = Extract<State, { what: W }>;
+/** What this computer is, as far as a sentence speaks of it. `lone`: no other computer is in its queue. */
+export type Mine = { readonly name: Name | null; readonly lone: boolean; readonly system: 'linux' | 'macos'; /** The file with its key, as somebody would type it. */ readonly key: string | null };
+
+/** Why nobody keeps the line of this computer. */
+export type NoLine = 'no-answer' | 'not-kept' | Extract<CannotBegin['why'], 'newer-state' | 'unread-state' | 'no-services'>;
+
+/** What a check found, as far as a sentence speaks of it. */
+export type Looked = {
+  readonly form: { readonly version: Name | null; readonly receiver_version: Name | null; readonly whole: boolean; readonly wrong: readonly Wrong[]; readonly computers: readonly ComputerKey[] | null };
+  readonly faults: readonly Fault[]; readonly number: number | null;
+};
+
+export type LeaveWhy = 'no-queue' | 'keeps-none' | 'file' | 'not-kept' | 'has-jobs' | 'still-there' | 'not-heard-yet' | 'keeps-queue';
+/** `now` is the moment of the sentence, so that it can leave out the day. */
+export type Says =
+  /** What a job is, before it is handed in. */
+  | { readonly say: 'no-settings'; readonly project: Name; readonly prepared: Prepared }
+  | { readonly say: 'no-such-command'; readonly project: Name; readonly prepared: Prepared }
+  | { readonly say: 'stays'; readonly stays: Stays | null; readonly project: Name; readonly repository: string | null; readonly mine: Mine }
+  | { readonly say: 'refused'; readonly why: Refused; readonly mine: Mine; readonly project: Name | null }
+  | { readonly say: 'says-not-what' }
+  /** Something in `computer.json` that does not count. */
+  | { readonly say: 'wrong-setting'; readonly fault: Fault }
+  /** Another project is looked through or packed on this computer, and that one comes first. */
+  | { readonly say: 'looks-later' }
+  /** What the picture is not. */
+  | { readonly say: 'note'; readonly note: Note }
+  /** Waiting. */
+  | { readonly say: 'waits'; readonly state: Of<'waits'> }
+  /** It has its place, and somebody prepares it. `on` is nothing on a laptop alone. */
+  | { readonly say: 'has-place'; readonly number: Name; readonly on: Name | null }
+  | { readonly say: 'stands'; readonly state: Of<'waits'> | Of<'given'> | Of<'begun'> | Of<'back'>; readonly now: number }
+  | { readonly say: 'waits-for'; readonly number: Name; readonly system: System; readonly reasons: readonly Reason[]; readonly renting: Of<'waits'>['renting']; readonly now: number }
+  | { readonly say: 'own-line'; readonly number: Name }
+  | { readonly say: 'queue-silent'; readonly number: Name | null; readonly system: System | null; readonly runs_on: Name | null; readonly here: Name | null }
+  /** What somebody has to mend before the queue lets this computer in. */
+  | { readonly say: 'queue-trouble'; readonly trouble: Trouble; readonly here: Name | null; readonly key: string | null }
+  | { readonly say: 'queue-answers' }
+  /** The job runs elsewhere, and nothing can come from there. */
+  | { readonly say: 'output-late'; readonly number: Name }
+  | { readonly say: 'an-hour'; readonly number: Name | null }
+  | { readonly say: 'cut'; readonly number: Name }
+  | { readonly say: 'cut-early' | 'cut-between' | 'cut-tied' }
+  /** The run. */
+  /** `own`: in the line of this computer, because the queue does not answer. */
+  | { readonly say: 'runs'; readonly number: Name; readonly code: Was | null; readonly now: number; readonly own: boolean }
+  | { readonly say: 'runs-in-folder'; readonly number: Name; readonly card: { readonly area: Name | null; readonly project: Name } | null }
+  | { readonly say: 'fewer-cores'; readonly number: Name; readonly fewer: NonNullable<Of<'begun'>['fewer']> }
+  | { readonly say: 'usual-size'; readonly number: Name; readonly smaller: NonNullable<Of<'begun'>['smaller']> }
+  /** The files are others than when the command was typed. */
+  | { readonly say: 'files-changed' }
+  | { readonly say: 'runs-again'; readonly number: Name }
+  | { readonly say: 'without-its-pair'; readonly number: Name; readonly of: Name; readonly on: Name | null; /** Where the other one ran. */ readonly was_on: Name | null }
+  | { readonly say: 'back'; readonly state: Of<'back'>; readonly prepare: string | null }
+  /** Another job has done the same, or still does. */
+  | { readonly say: 'same'; readonly state: Of<'same'>; readonly now: number }
+  | { readonly say: 'older-runs'; readonly of: Name }
+  /** Its end. */
+  | { readonly say: 'not-found'; readonly program: string; readonly lone: boolean }
+  | { readonly say: 'files'; readonly folder: WholePath }
+  | { readonly say: 'files-left'; readonly why: 'too-large' | 'no-room'; readonly on: Name | null }
+  /** The end of the output, or some of the files, is not here, and nothing else says so. */
+  | { readonly say: 'lacks'; readonly what: 'output' | 'files'; readonly on: Name | null }
+  /** Somebody had the system of `on` hold it still, or that of this computer when it is nothing. */
+  | { readonly say: 'had-company' }
+  | { readonly say: 'stood-still'; readonly seconds: number; readonly on: Name | null }
+  | { readonly say: 'red-elsewhere'; readonly on: Name }
+  | { readonly say: 'too-long'; readonly minutes: number | null }
+  | { readonly say: 'hung'; readonly minutes: number | null }
+  /** The command was ended, and not what it had begun in a container that was there already. */
+  | { readonly say: 'goes-on-inside' }
+  | { readonly say: 'no-door' }
+  /** The disk that keeps its output is almost full: that of `on`, of this computer when it is nothing, or of the queue. */
+  | { readonly say: 'full-disk'; readonly of: 'queue' | { readonly on: Name | null } }
+  | { readonly say: 'over'; readonly over: Over }
+  | { readonly say: 'withdrawn' }
+  | { readonly say: 'replaced'; readonly by: Name | null }
+  | { readonly say: 'not-now'; readonly number: Name }
+  | { readonly say: 'did-not-run'; readonly over: Over; readonly now: number }
+  /** Nobody keeps the line, not even this computer, so the command runs in the folder at once. */
+  | { readonly say: 'no-line'; readonly why: NoLine }
+  | { readonly say: 'not-started'; readonly program: string }
+  /** What somebody asked for. */
+  | { readonly say: 'cancelled'; readonly number: Name }
+  | { readonly say: 'is-first'; readonly number: Name }
+  /** `of` is nothing on a computer without a name. `runs`: so many jobs run there, when that is known. */
+  | { readonly say: 'is-out'; readonly of: readonly (Name | null)[]; readonly until: number | null; readonly because: Name | null; readonly runs: number | null; /** The queue does not answer, and hears it when it is back. */ readonly later: boolean }
+  | { readonly say: 'is-in'; readonly of: readonly (Name | null)[]; readonly still: boolean; readonly later: boolean }
+  | { readonly say: 'out-or-in-unsure' }
+  /** `here`: this computer has left itself. `later`: its queue did not answer. `whom`: the computers whose pause has ended with that. */
+  | { readonly say: 'has-left'; readonly of: Name | null; readonly here: boolean; readonly later: boolean; readonly whom: readonly (Name | null)[] }
+  /** `no-queue`: this computer is in none. `keeps-none`: none is kept here. `file`: the queue has let go of it, and `computer.json` still names the queue. */
+  | { readonly say: 'has-not-left'; readonly of: Name | null; readonly here: boolean; readonly why: LeaveWhy; readonly jobs: number }
+  | { readonly say: 'only-itself'; readonly here: Name | null; readonly of: Name | null }
+  /** `kept`: whether a receiver has the job that this command handed in. `perhaps`: it was said and no answer came. Nothing when it was no job. */
+  | { readonly say: 'not-done'; readonly why: Refusal; readonly number: Name | null; readonly kept: boolean | 'perhaps' | null; readonly now: number }
+  /** `order`: something else than a job was asked, and nobody has heard it. */
+  | { readonly say: 'no-receiver'; readonly number: Name | null; readonly asked: 'job' | 'order'; readonly kept: boolean | 'perhaps' }
+  /** An order was said, and no answer came. `look`: the command that shows how it stands. */
+  | { readonly say: 'order-unsure'; readonly silent: 'receiver' | 'queue'; readonly look: 'status' | 'rent' | 'guard' }
+  | { readonly say: 'status'; readonly form: Status; /** What was typed on this computer. */ readonly own: readonly OwnJob[]; readonly lone: boolean; readonly now: number; readonly trouble: Trouble | null; readonly faults: readonly Fault[]; readonly waits: boolean; readonly here: Name | null; readonly key: string | null }
+  | { readonly say: 'guard'; readonly kept: Kept; readonly now: number }
+  /** Goes into the output of the command that is ended. */
+  | { readonly say: 'guard-ended'; readonly noted: Noted }
+  | { readonly say: 'guard-not-kept' }
+  | { readonly say: 'rented'; readonly form: RentForm; readonly now: number }
+  | { readonly say: 'rent-limit'; readonly rented: NonNullable<RentForm['rented']> }
+  | { readonly say: 'rent-on'; readonly until: number | null }
+  | { readonly say: 'rent-size'; readonly most: number; readonly rented: NonNullable<RentForm['rented']> }
+  /** `now`: what was rented goes at once. */
+  | { readonly say: 'rent-off'; readonly now: boolean; /** Those of which the service has not said that they are gone. */ readonly there: readonly Name[] }
+  /** `off`: what was ordered was `off`, and whether with `--now`. */
+  | { readonly say: 'rent-not-kept'; readonly off: 'now' | 'later' | null }
+  | { readonly say: 'rent-alone' | 'only-queue-rents' | 'asks-key' }
+  | { readonly say: 'no-key'; readonly why: 'nobody' | 'no-key' | 'cut' }
+  | { readonly say: 'wrong-words'; readonly wrong: WrongWords }
+  | { readonly say: 'result-not-put'; readonly file: WholePath }
+  | { readonly say: 'report'; readonly report: Report; readonly days: number; readonly project: Name | null; readonly now: number }
+  | { readonly say: 'format'; readonly lone: boolean }
+  | { readonly say: 'tried'; readonly found: Found; readonly may_go: MayGo; /** The computers in the queue, when that is known. */ readonly knows: readonly Name[] | null; readonly mine: Mine }
+  | { readonly say: 'help'; readonly lone: boolean }
+  /** `silent`: the queue does not answer. */
+  | { readonly say: 'agents'; readonly lone: boolean; readonly silent: boolean }
+  | { readonly say: 'session'; readonly lone: boolean; readonly silent: boolean }
+  | { readonly say: 'trust' }
+  /** What `lease check` found. `number` is that of the program of the receiver. */
+  | { readonly say: 'check'; readonly checked: Looked }
+  | { readonly say: 'later'; readonly word: Later };
+
+/** How the copy gets what the project needs. `lock` is the file that says so. */
+export type Prepared = { readonly how: 'packages' } | { readonly how: 'lock'; readonly lock: FileName; readonly with: string } | { readonly how: 'as-others' } | { readonly how: 'not' };
+
+/** What the copy of a job is made ready with, for the line about a command that no settings name. */
+export function preparedWith({ settings, job }: Found, picture: Picture): Prepared {
+  if (picture.packages !== null) return { how: 'packages' };
+  if (!job.prepare) return { how: 'not' };
+  const [lock] = job.prepare.again_for;
+  return settings === null && lock ? { how: 'lock', lock, with: job.prepare.text } : { how: 'as-others' };
+}

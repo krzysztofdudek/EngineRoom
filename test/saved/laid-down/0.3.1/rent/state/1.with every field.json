@@ -1,0 +1,94 @@
+{
+ "form": 1,
+ "on": true,
+ "until": 1807718400000,
+ "limits": {
+  "day": 6000000,
+  "month": 40000000
+ },
+ "computers": [
+  {
+   "called": "5c1f0a9be27d4486a3f0",
+   "name": "Rented 1",
+   "project": "brook/harbour",
+   "size": "default",
+   "per_minute": 30000,
+   "asked_at": 1807704060000,
+   "paid_until": 1807705320000,
+   "goes_at": 1807705320000,
+   "phase": "up",
+   "idle_since": null,
+   "again_at": 0,
+   "ran": true,
+   "unseen": null
+  },
+  {
+   "called": "90de77b1c4a25f3308e1",
+   "name": "Rented 2",
+   "project": "brook/tidebook",
+   "size": "large",
+   "per_minute": 60000,
+   "asked_at": 1807704120000,
+   "paid_until": 1807705380000,
+   "goes_at": 1807705380000,
+   "phase": "asked",
+   "idle_since": null,
+   "again_at": 0,
+   "ran": false,
+   "unseen": 2
+  }
+ ],
+ "went": [
+  {
+   "called": "17aa03c9d8e6f5b42c70",
+   "from": 1807700000000,
+   "to": 1807700600000,
+   "per_minute": 30000
+  }
+ ],
+ "listed_at": 1807704000000,
+ "billed": {
+  "spent": 21400000,
+  "ends_at": 1808809200000,
+  "at": 1807703800000
+ },
+ "stopped": {
+  "why": "does-not-start",
+  "since": 1807703000000
+ },
+ "failed": 5,
+ "pause": {
+  "until": 1807704800000,
+  "starts": false
+ },
+ "too_large": [
+  {
+   "project": "brook/harbour",
+   "command": "make check charts",
+   "at": 1807690000000
+  }
+ ],
+ "no_large_at": 1807703500000,
+ "in_vain": [
+  {
+   "job": "a1",
+   "times": 2,
+   "on": "Rented 1",
+   "at": 1807703600000
+  }
+ ],
+ "took": [
+  {
+   "project": "brook/tidebook",
+   "minutes": 3
+  }
+ ],
+ "unread": {
+  "since": 1807703700000,
+  "lists": 1
+ },
+ "grown": {
+  "from": 1807700000000,
+  "spent": 8000000
+ }
+}

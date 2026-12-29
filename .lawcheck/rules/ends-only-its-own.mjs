@@ -1,4 +1,5 @@
-// Without the jobs' account a worker stands in the group of whoever started it: a shell, or an agent with all its programs.
+// Where the system gives a worker no group of its own, it stands in that of whoever started it: a shell, or an agent with all its
+// programs.
 import { ENDS, SHELL_HERE } from './lib/project.mjs';
 import { child, takenFrom, textIn, walk } from './lib/tree.mjs';
 

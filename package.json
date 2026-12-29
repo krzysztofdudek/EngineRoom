@@ -1,0 +1,14 @@
+{
+  "name": "engine-room",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.15.0" },
+  "scripts": {
+    "test": "node test/run.mjs",
+    "planted": "node test/planted.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

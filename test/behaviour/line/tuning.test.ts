@@ -1,0 +1,60 @@
+// The file by which the queue is tuned.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { called } from '../../../sim/things/queued.ts';
+import { DEFAULTS, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
+import { FIELDS } from '../../../src/line/domain/tuning.ts';
+import { tuningOf } from '../../driver/saved.ts';
+
+const [ANVIL, GABLE] = [called('Anvil'), called('Gable')];
+const at = Date.parse('2027-04-14T20:00:00Z');
+const tuned = (some: object, before = UNTUNED) => { const all = readTuning({ form: 1, ...some }, before); assert.ok(all); return all; };
+
+test('every field has a line in the example, and does what it says', () => {
+  const all = readTuning(tuningOf(1), UNTUNED);
+  assert.ok(all);
+  assert.deepEqual(all.wrong, []);
+  const said = new Set(all.entries.flatMap(({ path }) => path));
+  for (const field of [...Object.keys(FIELDS.whole), ...Object.keys(FIELDS.computer), ...Object.keys(FIELDS.only), 'ahead', 'setAside']) assert.ok(said.has(called(field)), field);
+  const settings = settingsAt(all, at);
+  assert.deepEqual(settings, {
+    agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
+    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, leaveMemoryGb: 4, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, calmMinutes: 10 },
+    some: new Map([[ANVIL, { quietMinutes: 9 }], [GABLE, { quietMinutes: 7 }]]),
+    computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound' }], [GABLE, { takes: 'own' }]]),
+  });
+  assert.equal(settingsAt(all, at + 15 * 60_000).computers.get(ANVIL)?.takes, 'all', 'from its moment on the value holds that was to stay');
+  assert.deepEqual(settingsAt(tuned({}), at), DEFAULTS);
+});
+
+test('a wrong value keeps what it was, and all others count', () => {
+  const good = tuned({ agedMinutes: 20, copies: 5, computers: { Anvil: { cores: 4 } } });
+  for (const wrong of ['20', -1, 0, 1.5, 1e9, null, [20], true, { value: '20' }, { value: 9, until: 'tomorrow', then: 9 }, { value: 9, until: '2027-04-14T22:15:00Z' }, { value: 9, until: '2027-04-14T22:15:00Z', then: 'more' }, { value: 9, then: 8 }, { value: 9, until: '2027-04-14T22:15:00', then: 9 }, { value: 9, sometimes: 1 }, { value: 9, on: ['Anvil'] }]) {
+    const next = tuned({ agedMinutes: wrong, copies: 6, computers: { Anvil: { cores: 'many' }, Gable: { cores: -4 } } }, good);
+    const settings = settingsAt(next, at);
+    assert.deepEqual([settings.agedMinutes, settings.everywhere.copies, settings.computers.get(ANVIL)?.cores, settings.computers.get(GABLE)], [20, 6, 4, undefined], JSON.stringify(wrong));
+    assert.deepEqual(next.wrong, [
+      { path: ['agedMinutes'], why: 'wrong-value', holds: 20 }, { path: ['computers', 'Anvil', 'cores'], why: 'wrong-value', holds: 4 }, { path: ['computers', 'Gable', 'cores'], why: 'wrong-value', holds: null },
+    ]);
+  }
+  assert.equal(settingsAt(tuned({}, good), at).agedMinutes, 30, 'a value that is taken away is no wrong one');
+});
+
+test('after its time a value goes back to the one that was to stay, and never to an older one', () => {
+  const until = '2027-04-14T22:00:00Z';
+  const late = at + 3 * 3_600_000;
+  const first = tuned({ agedMinutes: 20, computers: { Anvil: { cores: 7 } } });
+  const next = tuned({ agedMinutes: { value: 5, until, then: 25 }, computers: { Anvil: { cores: { value: 2, until, then: 6 }, minutes: { value: 90, until, then: null } } } }, first);
+  assert.deepEqual([settingsAt(next, at).agedMinutes, settingsAt(next, late).agedMinutes], [5, 25]);
+  assert.deepEqual([at, late].map((now) => settingsAt(next, now).computers.get(ANVIL)?.cores), [2, 6]);
+  assert.deepEqual([at, late].map((now) => settingsAt(next, now).some.get(ANVIL)?.minutes), [90, undefined], 'nothing is the default');
+  assert.deepEqual(settingsAt(tuned({ agedMinutes: { value: 5, until, then: 25 } }), late).agedMinutes, 25, 'also when nobody remembers what stood there before');
+});
+
+test('what nobody knows is named, and what is no tuning changes nothing', () => {
+  assert.deepEqual(tuned({ agedMinuts: 4, computers: { Anvil: { speed: 3 } }, ahead: 3, setAside: { 'brook/tidebook': 4 }, rent: 'whatever' }).wrong, [
+    { path: ['agedMinuts'], why: 'unknown-field', holds: null }, { path: ['computers', 'Anvil', 'speed'], why: 'unknown-field', holds: null },
+    { path: ['ahead'], why: 'wrong-value', holds: null }, { path: ['setAside', 'brook/tidebook'], why: 'wrong-value', holds: null },
+  ]);
+  for (const some of [undefined, null, 3, 'text', [], {}, { form: 2 }, { form: '1', agedMinutes: 4 }]) assert.equal(readTuning(some, UNTUNED), undefined);
+});

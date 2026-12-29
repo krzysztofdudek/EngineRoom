@@ -1,0 +1,101 @@
+// What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
+import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
+import { fault } from '../../shared/domain/fault.ts';
+import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNotMore, type WhyWaiting } from '../domain/codes.ts';
+import type { Currency, Job, JobNumber, Runs, System, WrongValue } from '../domain/stands.ts';
+import type { SeenStands } from '../domain/status.ts';
+
+export const FORM = 1;
+
+/** What a job that waits and one that runs have in common. `since` stands before them, and means another moment in each. */
+type Common = {
+  readonly typed_on: Name; readonly typed_at: Instant; readonly system: System; readonly landing: boolean; readonly stays: boolean;
+  /** It needs the graphics card. Older queues do not say it. */
+  readonly gpu?: boolean;
+  readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
+};
+export type RunForm = Common & {
+  readonly number: JobNumber; readonly on: Name; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly usual_seconds: number | null; readonly state: JobState;
+  readonly cores: number; readonly given_at: Instant; readonly began_at: Instant | null;
+  /** What its programs have in `LEASE_RUN`. Older queues do not say it. */
+  readonly run?: Mark;
+};
+type WaitForm = Common & {
+  readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
+  readonly ahead: number; readonly not_rented: NotRented | null; readonly starts_about: Instant | null;
+  /** How many cores it needs and how many are free, where only they are missing. Older queues do not say it. */
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null }[];
+};
+type GroupForm = {
+  readonly name: Name | null; readonly cores: number; readonly given: number;
+  readonly held: readonly {
+    readonly by: HeldBy; readonly why: Name | null; readonly until: Instant | null;
+    /** These of the group are out, without those that the reader may not see. `null` when one and the same pause holds all of it. Older queues do not say it. */
+    readonly on?: readonly Name[] | null;
+  }[] | null;
+  readonly limits: readonly Limit[] | null;
+  /** Its disk is getting full, and until there is room it takes no job from others. Older queues do not say it. */
+  readonly only_own_jobs?: boolean | null;
+  readonly computers: readonly {
+    readonly name: Name; readonly state: ComputerState; readonly since: Instant | null; readonly load_percent: number | null;
+    readonly disk_free_mb: number | null; readonly memory_free_mb: number | null;
+    /** Its graphics card, and `null` when it has none for jobs. Older queues do not say it. */
+    readonly gpu?: CardState | null;
+  }[];
+  readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number; readonly cores: number; readonly computers: number; /** So many of `jobs` are on a graphics card. Older queues do not say it. */ readonly gpu_jobs?: number };
+};
+type RentedForm = {
+  readonly on: boolean; readonly works: number; readonly spent_today: number; readonly limit_day: number | null; readonly spent_month: number; readonly limit_month: number | null;
+  readonly currency: Currency; readonly ends_at: Instant | null; readonly why_not_more: WhyNotMore | null; readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number };
+  /** How many at once are wanted, how many are there, and their hours in the month of the bill. Older queues do not say it. */
+  readonly wanted?: number; readonly computers?: number; readonly hours_month?: number;
+};
+type UnusualForm = {
+  readonly what: What; readonly computer: Name | null; readonly since: Instant; readonly ends: Ends; readonly who: null; readonly why: null;
+};
+export type Status = {
+  readonly form: number; readonly at: Instant; readonly may_steer: boolean; readonly groups: readonly GroupForm[];
+  readonly waiting: readonly WaitForm[]; readonly waiting_hidden: number; readonly rented: RentedForm | null; readonly unusual: readonly UnusualForm[];
+  readonly wrong_tuning: readonly WrongValue[];
+};
+
+/** A moment that lies on the clock of no computer can only come from a defect. */
+export function instant(at: number): Instant {
+  const text = `${new Date(at).toISOString().slice(0, 19)}Z`;
+  if (!isInstant(text)) throw fault('a moment outside of every year');
+  return text;
+}
+export const orNull = (at: number | null): Instant | null => at === null ? null : instant(at);
+
+const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
+export const runs = (all: readonly Runs[]): readonly RunForm[] => all.map((one) => ({
+  number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
+  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, ...common(one),
+}));
+
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning }: SeenStands): Status {
+  return {
+    form: FORM, at: instant(at), may_steer: maySteer,
+    groups: groups.map((one) => ({
+      name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, only_own_jobs: one.onlyOwnJobs,
+      computers: one.computers.map(({ name, state, since, loadPercent, diskFreeMb, memoryFreeMb, gpu }) => ({ name, state, since: orNull(since), load_percent: loadPercent, disk_free_mb: diskFreeMb, memory_free_mb: memoryFreeMb, gpu })),
+      runs: runs(one.runs), hidden: { jobs: one.hidden.jobs, cores: one.hidden.cores, computers: one.hidden.computers, gpu_jobs: one.hidden.gpuJobs },
+    })),
+    waiting: waits.map((one) => ({
+      number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, starts_about: orNull(one.startsAbout),
+      reasons: one.reasons.map(({ on, why, program, cores }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free })),
+      ...common(one),
+    })),
+    waiting_hidden: waitsHidden,
+    rented: rented && {
+      on: rented.on, works: rented.works, spent_today: rented.spentToday, limit_day: rented.limitDay, spent_month: rented.spentMonth, limit_month: rented.limitMonth, currency: rented.currency,
+      ends_at: orNull(rented.endsAt), why_not_more: rented.whyNotMore, runs: runs(rented.runs), hidden: { jobs: rented.hidden },
+      wanted: rented.more.wanted, computers: rented.more.there.length, hours_month: rented.more.hoursMonth,
+    },
+    unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
+    wrong_tuning: wrongTuning.map(({ path, why, holds }) => ({ path, why, holds })),
+  };
+}
+
+/** What a program hears in place of the state when nothing was done. */
+export const refusalForm = (refused: Refusal): { readonly form: number; readonly refused: Refusal } => ({ form: FORM, refused });

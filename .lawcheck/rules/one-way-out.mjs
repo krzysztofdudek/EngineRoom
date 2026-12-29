@@ -1,4 +1,4 @@
-import { FETCHES, FILES, KEEPER, LINE_FILE, ONE_WAY, SHELL_HERE, TRAPS } from './lib/project.mjs';
+import { FETCHES, FILES, KEEPER, LINE_FILE, ONE_WAY, SHELL_HERE } from './lib/project.mjs';
 import { child, isOwn, outsideNamesOf, sourcesOf, textIn, walk } from './lib/tree.mjs';
 
 const FS = /^(node:)?fs(\/promises)?$/;
@@ -41,7 +41,7 @@ export async function check({ files: [file] }) {
       if (file.path !== KEEPER && OPENS.test(text(child(node, 'function'))) && LINE_FILE.test(text(first))) out.push({ line: node.line, message: `opens the file of the line or of its lock; a program that opens the lock a second time loses it without an error. Ask ${KEEPER} for a copy` });
       if (!file.path.startsWith(SHELL_HERE) && SHELL.test(text(child(node, 'arguments'))) && TEXT.test(text(child(node, 'arguments')))) out.push({ line: node.line, message: 'gives a text to a shell; start the program itself with a list of arguments' });
     }
-    if (['string', 'template_string'].includes(node.type) && ABSTRACT.test(text(node)) && !file.path.startsWith(TRAPS)) out.push({ line: node.line, message: 'names an abstract socket, which has neither a file nor rights, so every job may open it; use a path in a folder that is closed to others' });
+    if (['string', 'template_string'].includes(node.type) && ABSTRACT.test(text(node))) out.push({ line: node.line, message: 'names an abstract socket, which has neither a file nor rights, so every account may open it; use a path in a folder that is closed to others' });
     if (node.type === 'pair' && text(child(node, 'key')) === 'shell' && text(child(node, 'value')) !== 'false') out.push({ line: node.line, message: 'starts a shell; start the program itself with a list of arguments' });
     if (/identifier/.test(node.type) && ['getBuiltinModule', 'createRequire', 'binding', 'dlopen'].includes(text(node))) out.push({ line: node.line, message: `takes a module by ${text(node)}, where the law cannot see it; import it by its name` });
     if (/identifier/.test(node.type) && ['exec', 'execSync'].includes(text(node)) && parent?.type === 'import_specifier') out.push({ line: node.line, message: `uses ${text(node)}, which gives a text to a shell; start a program with a list of arguments` });

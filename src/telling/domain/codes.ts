@@ -1,0 +1,66 @@
+import { BARS, type Reason } from '../../line/offers.ts';
+import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
+
+// What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
+export const COMPUTER_STATES = ['works', 'free', 'silent', 'asleep'] as const;
+/** Of the graphics card of a computer. */
+export const CARD_STATES = ['works', 'free'] as const;
+export const JOB_STATES = ['starts', 'runs', 'drags'] as const;
+export const HELD_BY = ['person', 'program'] as const;
+export const LIMITS = ['short-memory', 'short-disk', 'on-battery', 'hot', 'only-landings', 'one-at-a-time'] as const;
+export const WHY_WAITING = ['no-free-cores', 'no-free-memory', 'no-free-mac', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-takes-work'] as const;
+export const NOT_RENTED = ['needs-a-mac', 'project-says-no', 'too-large'] as const;
+export const WHY_NOT_MORE = ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'] as const;
+export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'] as const;
+export const ENDS = ['by-itself', 'needs-a-person'] as const;
+export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group'] as const;
+
+export type ComputerState = typeof COMPUTER_STATES[number];
+export type CardState = typeof CARD_STATES[number];
+export type JobState = typeof JOB_STATES[number];
+export type HeldBy = typeof HELD_BY[number];
+export type Limit = typeof LIMITS[number];
+export type WhyWaiting = typeof WHY_WAITING[number];
+export type NotRented = typeof NOT_RENTED[number];
+export type WhyNotMore = typeof WHY_NOT_MORE[number];
+export type What = typeof UNUSUAL[number];
+export type Ends = typeof ENDS[number];
+export type Refusal = typeof REFUSED[number];
+
+/** Whether something unusual goes by itself, or somebody has to do something about it. A computer that is silent comes back or not, and jobs go elsewhere. */
+export const ENDS_OF: Readonly<Record<What, Ends>> = {
+  'computer-silent': 'by-itself', 'held-without-need': 'by-itself', 'money-ends': 'by-itself',
+  'renting-stopped': 'needs-a-person',
+};
+
+// The codes of `lease rent`. A new one may come.
+export const WHY_NOTHING_RENTED = ['off', 'unknown-money', 'stopped', 'pause', 'over-the-limit', ...WHY_NOT_MORE] as const satisfies readonly WhyNot[];
+export const WHY_STOPPED = ['refuses-key', 'does-not-start'] as const satisfies readonly Stopped['why'][];
+export const MONEY_OF = ['day', 'month'] as const satisfies readonly NonNullable<Rented['money_ends']>['of'][];
+export type WhyNothingRented = typeof WHY_NOTHING_RENTED[number];
+export type WhyStopped = typeof WHY_STOPPED[number];
+export type MoneyOf = typeof MONEY_OF[number];
+
+// The codes of the record of ended jobs. A new one may come at the end of a list, and one that is there keeps its meaning.
+export const HOW = ['ran', 'too-long', 'hung', 'did-not-run', 'withdrawn', 'replaced', 'refused', 'not-now', 'short-disk'] as const;
+export const BECAUSE = ['no-place', 'no-program', 'no-memory', 'lost-twice', 'not-prepared', 'not-believed', 'again-in-folder', 'stays-home', 'looks-like-password'] as const;
+/** How one try came to its end, so also why the job began again. */
+export const RUN_ENDED_BY = [
+  'itself', 'too-long', 'hung', 'withdrawn', 'computer-silent', 'not-taken', 'ended-outside', 'not-prepared', 'lacks-program', 'no-code', 'no-docker', 'no-room', 'no-memory', 'not-believed',
+] as const;
+export const WAITED_FOR = [...WHY_WAITING, 'nobody-can', 'queue-listens', 'code-on-its-way'] as const;
+/** What ties a job to the computer where it was typed. */
+export const STAYS = ['here', 'card', 'no-card', 'system', 'as-you'] as const;
+/** Whose fault it was that a job has no green result. */
+export const FAULT = ['computer', 'code'] as const;
+
+export type How = typeof HOW[number];
+export type Because = typeof BECAUSE[number];
+export type RunEndedBy = typeof RUN_ENDED_BY[number];
+export type WaitedFor = typeof WAITED_FOR[number];
+export type Stays = typeof STAYS[number];
+export type Fault = typeof FAULT[number];
+
+/** Why one computer could not take a job for which nobody was there: the codes of the line. */
+export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
+export type CouldNot = typeof COULD_NOT[number];

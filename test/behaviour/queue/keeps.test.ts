@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ANVIL, commit, HANDED, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
+import { inPieces } from '../../../sim/things/talking.ts';
+import { CODE, desk, type Start } from '../../driver/desk.ts';
+import { FACTS, job, LAPTOP, on, read, text } from '../../driver/way.ts';
+
+const [MINUTE, DAY] = [60_000, 86_400_000];
+type Queue = Awaited<ReturnType<typeof desk>>;
+const only = async (queue: Queue): Promise<Start> => { const [one, ...more] = await queue.begins(ANVIL); assert.ok(one && more.length === 0); return one; };
+const overOf = async (queue: Queue, of: string) => (await queue.tells(HERON)).flatMap((tell) => tell.tell === 'over' && tell.mark === mark(of) ? [tell.over.how] : []);
+/** A job that brings packages too. */
+const packed = (called: string) => ({ ...HANDED, mark: mark(called), found: { ...HANDED.found, remember: false, same: mark(`s${called}`) }, typed: { ...HANDED.typed, again: true } });
+
+test('a run is over only when all of its output and its files are here', async () => {
+  const queue = await desk();
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  await queue.prints(ANVIL, run, 'one\n');
+  assert.deepEqual(await queue.ends(ANVIL, run, 8), { refused: 'not-there' });
+  assert.deepEqual(await overOf(queue, 'j1'), []);
+  await queue.prints(ANVIL, run, 'two\n', 4);
+  assert.deepEqual(await queue.ends(ANVIL, run, 8, { files: { count: 1 } }), { refused: 'not-there' });
+  await queue.asks.fileUp(ANVIL, { mark: run.mark, run: run.run, nth: 0, name: name('report.txt') as never, length: 3, runs: false }, inPieces(text('all')));
+  assert.equal(await queue.ends(ANVIL, run, 8, { files: { count: 1 } }), 'kept');
+  assert.deepEqual(await overOf(queue, 'j1'), ['ran']);
+  assert.equal(await queue.ends(ANVIL, run, 8, { files: { count: 1 } }), 'kept');
+  assert.equal((await queue.report(HERON)).length, 1);
+});
+
+test('output that comes twice or overlaps is there once, and a gap is not filled with anything', async () => {
+  const queue = await desk();
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  assert.deepEqual(await queue.prints(ANVIL, run, 'abcd'), { at: 4 });
+  assert.deepEqual(await queue.prints(ANVIL, run, 'abcd'), { at: 4 });
+  assert.deepEqual(await queue.prints(ANVIL, run, 'cdef', 2), { at: 6 });
+  assert.deepEqual(await queue.prints(ANVIL, run, 'xyz', 9), { at: 6 });
+  let all = '';
+  for (;;) {
+    const piece = await queue.asks.outputDown(HERON, { mark: run.mark, run: run.run, at: all.length });
+    if (!('what' in piece) || piece.what !== 'printed') break;
+    all += read(piece.bytes);
+  }
+  assert.equal(all, 'abcdef');
+});
+
+test('after a restart everything goes on: the run, its output, what was ended, and the numbers', async () => {
+  const queue = await desk();
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  await queue.prints(ANVIL, run, 'one\n');
+  await queue.again();
+  await queue.speak();
+  assert.deepEqual(await queue.prints(ANVIL, run, 'two\n', 4), { at: 8 });
+  assert.equal(await queue.ends(ANVIL, run, 8), 'kept');
+  await queue.again();
+  assert.deepEqual(await overOf(queue, 'j1'), ['ran']);
+  await queue.speak();
+  const next = await queue.types(HERON, job('j2'));
+  assert.equal('number' in next && next.number, '2');
+  assert.deepEqual((await queue.report(HERON)).map((one) => one.job), [1]);
+});
+
+test('an ended job that could not be written down is written later, once, also by the next program', async () => {
+  const queue = await desk();
+  queue.place.record.full(true);
+  for (const called of ['j1', 'j2']) {
+    await queue.types(HERON, job(called, { same: mark(`s${called}`) }, { again: true }));
+    const run = await only(queue);
+    await queue.ends(ANVIL, run);
+  }
+  assert.deepEqual(await queue.report(HERON), []);
+  assert.deepEqual([await overOf(queue, 'j1'), await overOf(queue, 'j2')], [['ran'], ['ran']]);
+  await queue.again();
+  queue.place.record.full(false);
+  await queue.later(5_000);
+  await queue.later(5_000);
+  assert.deepEqual((await queue.report(HERON)).map((one) => one.job), [1, 2]);
+});
+
+test('with a full disk no move is heard of, what runs goes on, and with room again nobody was late', async () => {
+  const queue = await desk();
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  queue.place.state.isFull(true);
+  assert.deepEqual(await queue.types(HERON, job('j2', { same: mark('s2') }, { again: true })), { refused: 'not-kept' });
+  assert.deepEqual(await queue.asks.order(HERON, { do: 'cancel', which: { mark: mark('j1') } }), { refused: 'not-kept' });
+  for (let at = 0; at < 30; at += 1) assert.equal(await queue.later(20_000), 'goes on');
+  assert.deepEqual((await queue.status(HERON)).groups.flatMap(({ runs }) => runs.map(({ number, state }) => [number, state])), [[1, 'runs']]);
+  queue.place.state.isFull(false);
+  await queue.tick();
+  assert.equal(await queue.ends(ANVIL, run), 'kept');
+  assert.deepEqual(await overOf(queue, 'j1'), ['ran']);
+});
+
+test('a queue whose disk is almost full takes no more output, and still says what it has', async () => {
+  const GB = 1_073_741_824;
+  const queue = await desk();
+  const { shelf } = queue.place;
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  shelf.leaves(2 * GB);
+  assert.deepEqual(await queue.prints(ANVIL, run, 'one\n'), { at: 4 });
+  shelf.leaves(2 * GB - 1);
+  assert.deepEqual(await queue.prints(ANVIL, run, 'two\n', 4), { refused: 'no-room' });
+  assert.deepEqual(await queue.prints(ANVIL, run, 'one\n'), { at: 4 }, 'it has that already');
+  assert.equal(await queue.ends(ANVIL, run, 4, { end: { how: 'full-queue', exit: 143 } }), 'kept');
+  assert.deepEqual(await overOf(queue, 'j1'), ['full-queue']);
+  const piece = await queue.asks.outputDown(HERON, { mark: run.mark, run: run.run, at: 0 });
+  assert.equal('what' in piece && piece.what === 'printed' && read(piece.bytes), 'one\n');
+  assert.equal((await queue.report(HERON)).at(-1)?.how, 'short-disk');
+});
+
+test('a shelf without room refuses code and output, and lets go of packages that no job needs', async () => {
+  const queue = await desk();
+  const { shelf, store } = queue.place;
+  await queue.types(HERON, packed('j1'));
+  const run = await only(queue);
+  const packages = () => shelf.names().filter((one) => one.startsWith('packages/'));
+  shelf.full(true);
+  assert.deepEqual(await queue.prints(ANVIL, run, 'one\n'), { refused: 'no-room' });
+  await queue.later(MINUTE);
+  assert.equal(packages().length, 1, 'the job that runs needs them');
+  shelf.full(false);
+  await queue.ends(ANVIL, run);
+  await queue.later(DAY + MINUTE);
+  for (const one of [shelf, store]) one.full(true);
+  const next = on(job('j2'), { work: commit('4') });
+  const kept = await queue.types(HERON, next, null);
+  assert.deepEqual('wants' in kept && kept.wants, ['code']);
+  assert.deepEqual(await queue.asks.codeUp(HERON, { mark: mark('j2'), what: 'code' }, inPieces(CODE)), { refused: 'no-room' });
+  const again = await queue.types(HERON, next, null);
+  assert.deepEqual('wants' in again && again.wants, [], 'nothing is asked for while there is no room for it');
+  await queue.later(MINUTE);
+  assert.deepEqual(packages(), []);
+  for (const one of [shelf, store]) one.full(false);
+  assert.equal(await queue.asks.codeUp(HERON, { mark: mark('j2'), what: 'code' }, inPieces(CODE)), 'kept');
+  assert.equal((await queue.begins(ANVIL)).length, 1);
+});
+
+test('output goes a day after its job, and code and packages after three days without a job', async () => {
+  const queue = await desk();
+  const { shelf, store, state } = queue.place;
+  const lies = () => [...store.names().map(() => 'code'), ...shelf.names().map((one) => one.split('/')[0])];
+  await queue.types(HERON, packed('j1'));
+  const run = await only(queue);
+  await queue.prints(ANVIL, run, 'one\n');
+  await queue.later(11 * MINUTE);
+  assert.deepEqual(lies(), ['code', 'packages', 'runs']);
+  await queue.ends(ANVIL, run, 4);
+  await queue.later(DAY + MINUTE);
+  await queue.later(11 * MINUTE);
+  assert.deepEqual(lies(), ['code', 'packages']);
+  assert.deepEqual([...state.rows.keys()].filter((one) => one.startsWith('beside ')), []);
+  await queue.asks.order(ANVIL, { do: 'out', of: null, until: null, as: null, because: null });
+  const next = await queue.types(HERON, packed('j2'));
+  assert.deepEqual('wants' in next && next.wants, [], 'the code and the packages of the project are still here');
+  await queue.later(3 * DAY);
+  assert.deepEqual(lies(), ['code', 'packages'], 'a job waits for them');
+  await queue.asks.order(HERON, { do: 'cancel', which: { mark: mark('j2') } });
+  await queue.later(11 * MINUTE);
+  assert.deepEqual(lies(), []);
+});
+
+test('an older copy of the state that was put back loses no result: whoever ran it tells of it again', async () => {
+  const queue = await desk();
+  await queue.speak();
+  const older = queue.place.state.rows;
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  await queue.prints(ANVIL, run, 'one\n');
+  await queue.later(5_000);
+  queue.place.state.puts(older);
+  await queue.again();
+  // Nobody has handed the job in again yet, and the run is over.
+  assert.deepEqual(await queue.ends(ANVIL, run, 4), { refused: 'not-there' });
+  assert.deepEqual(await queue.prints(ANVIL, run, 'two\n', 4), { refused: 'not-kept' });
+  await queue.speak();
+  assert.deepEqual(await queue.types(HERON, job('j1')), { number: '1', wants: [], has: [] });
+  assert.deepEqual(await queue.begins(ANVIL), [], 'it does not run a second time');
+  assert.deepEqual(await queue.prints(ANVIL, run, 'two\n', 4), { at: 8 });
+  assert.equal(await queue.ends(ANVIL, run, 8), 'kept');
+  assert.deepEqual(await overOf(queue, 'j1'), ['ran']);
+});
+
+test('of a run that nobody knows any more after a while the queue wants nothing', async () => {
+  const queue = await desk();
+  await queue.later(3 * MINUTE);
+  const run = { run: mark('r7'), mark: mark('j7') };
+  assert.deepEqual(await queue.prints(ANVIL, run, 'one\n'), { refused: 'unknown-job' });
+  assert.equal(await queue.ends(ANVIL, run, 4), 'kept');
+});
+
+test('one computer has at most two hundred jobs that wait, and others still hand theirs in', async () => {
+  const queue = await desk({ computers: [[HERON, LAPTOP], [KETTLE, LAPTOP], [ANVIL, FACTS]] });
+  const waits = (called: string) => job(called, { same: mark(`s${called}`), may_go: { computers: [HERON, KETTLE, ANVIL], rented: false } }, { again: true });
+  await queue.asks.order(ANVIL, { do: 'out', of: null, until: null, as: null, because: null });
+  const answers = [];
+  for (let at = 0; at < 201; at += 1) answers.push(await queue.types(HERON, waits(`w${at}`), null));
+  assert.deepEqual([answers[199], answers[200]].map((one) => one && 'refused' in one), [false, true]);
+  assert.deepEqual(answers[200], { refused: 'too-many' });
+  assert.ok('number' in await queue.types(KETTLE, waits('k1'), null));
+  assert.ok('number' in await queue.types(HERON, waits('w3'), null), 'the same job once more is no new one');
+});
+
+test('a program whose line another one has taken says nothing more and ends', async () => {
+  const queue = await desk();
+  queue.place.state.vanishes();
+  const next = await queue.place.holds();
+  assert.deepEqual(await queue.types(HERON, job('j1')), { refused: 'not-kept' });
+  assert.equal(await queue.tick(), 'another-holder');
+  assert.equal(await next.tick(), 'goes on');
+});

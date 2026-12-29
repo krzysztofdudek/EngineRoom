@@ -1,0 +1,85 @@
+// What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
+import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { groupHead, isMeantFor, programsOf, reasonsOf, type Kept } from './bars.ts';
+import { atQueue, keyOf } from './follow.ts';
+import type { Job } from './job.ts';
+import type { Tell } from './line.ts';
+import { inOrder } from './order.ts';
+import { noneRented, rentingFor, smallerOf } from './rents.ts';
+import { fewerOf, heldOn, limitsOf, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
+
+export type Saying = { readonly key: string; readonly tell: () => Tell };
+
+/** `of`: the jobs of which it is said how they stand. */
+export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonly Job[] = view.line.jobs): readonly Saying[] {
+  const { line, settings } = view;
+  const all: Saying[] = [];
+  const say = (key: string, tell: () => Tell) => { all.push({ key, tell }); };
+  const computer = line.computers.find(({ name }) => name === to);
+
+  if (computer) {
+    if (computer.owes) say('what-ended', () => ({ tell: 'what-ended', to }));
+    const missing = new Set<Name>();
+    for (const job of line.jobs) if (!job.over && !job.run && isMeantFor(view, job, computer)) for (const { name } of programsOf(job)) if (!computer.facts.programs.some((one) => one.name === name)) missing.add(name);
+    if (missing.size > 0) say(`look-for ${[...missing].join(' ')}`, () => ({ tell: 'look-for', to, programs: [...missing] }));
+
+    const head = groupHead(line, computer);
+    for (const { job, run } of heldOn(view, to)) {
+      if (run.ends || job.run !== run) {
+        if (run.end === null || run.end.how === 'silent' || run.end.how === 'not-taken') say(`end ${run.run}`, () => ({ tell: 'end', to, run: run.run, why: run.ends ?? 'not-counting' }));
+      // Before all have spoken nobody knows whether there is still room for it.
+      } else if (!run.heard && !run.end && line.listens === null && (!head || head === computer || head.outs.length > 0 || head.knows.includes(run.run))) {
+        say(`start ${run.run}`, () => ({
+          tell: 'start', to, mark: job.asks.mark, run: run.run, number: job.number, cores: run.cores, told: run.told, given_at: run.given_at, alone: job.asks.alone, gpu: job.asks.gpu,
+          ...limitsOf(settings, job.asks, run),
+        }));
+      }
+    }
+    // Those of a computer in a queue are the queue's.
+    if (line.listens === null && line.queue === null) for (const { run } of strangersOn(view, computer)) say(`end ${run}`, () => ({ tell: 'end', to, run, why: 'not-counting' }));
+  }
+
+  const led = line.queue !== null && !line.queue.silent;
+  if (led && line.of === to) for (const order of line.queue?.orders ?? []) say(keyOf(order), () => order);
+  const places = new Map<Mark, readonly [place: number, after: Name | null]>();
+  const placeOf = (job: Job) => {
+    if (places.size === 0) { let after: Name | null = null; for (const [at, one] of inOrder(view).entries()) { places.set(one.asks.mark, [at + 1, after]); after = one.number; } }
+    return places.get(job.asks.mark) ?? [1, null] as const;
+  };
+  for (const job of of) {
+    const { asks: { mark, typed_on }, number, run } = job;
+    if (typed_on !== to || job.missed >= 2) continue;
+    for (const [nth, note] of job.notes.entries()) say(`note ${mark} ${nth}`, () => ({ tell: 'note', to, mark, number, nth, note }));
+    const at = run?.on ?? to;
+    if (job.over) {
+      const { over } = job;
+      say(`over ${mark}`, () => ({ tell: 'over', to, mark, number, over, ...run ? limitsOf(settings, job.asks, run) : { minutes: minutesFor(settings, job.asks, at), quiet_minutes: quietMinutesFor(settings, job.asks, at) } }));
+      continue;
+    }
+    if (led && !run) {
+      const { kept: has, said } = atQueue(line, mark);
+      if (!has) say(`hand-in ${mark}`, () => ({ tell: 'hand-in', to, mark }));
+      for (const one of said) say(keyOf(one), () => one);
+      continue;
+    }
+    if (!job.code_here && !line.queue) say(`code ${mark}`, () => ({ tell: 'code', to, mark }));
+    const main = job.with === null ? undefined : line.jobs.find((one) => one.asks.mark === job.with);
+    if (run) {
+      if (run.begun === null) say(`given ${mark} ${run.run}`, () => ({ tell: 'given', to, mark, number, on: run.on, run: run.run }));
+      else say(`begun ${mark} ${run.run}`, () => ({ tell: 'begun', to, mark, number, on: run.on, run: run.run, again: job.before.some(({ begun }) => begun !== null), own_folder: job.asks.runs !== 'copy', fewer: fewerOf(settings, job.asks, run), smaller: smallerOf(settings, job.asks, run) }));
+      continue;
+    }
+    const last = job.waited.at(-1);
+    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''}`, () => {
+      const [place, before] = placeOf(job);
+      const lone = line.of !== null || line.computers.length === 1;
+      const after = before ?? (lone && computer ? heldOn(view, to)[0]?.job.number ?? null : null);
+      return {
+        tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
+        usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons: main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)], with: main?.number ?? null,
+        renting: main ? null : rentingFor(view, job),
+      };
+    });
+  }
+  return all;
+}

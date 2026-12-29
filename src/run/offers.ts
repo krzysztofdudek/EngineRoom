@@ -1,0 +1,14 @@
+export { passOn } from './acts/pass-on.ts';
+export { watch, type Holds, type Noted, type Opens } from './acts/watch.ts';
+export { clearing, tidying, work, type Around } from './acts/work.ts';
+export { handsOn } from './domain/elsewhere.ts';
+export type { Ends, Program } from './domain/group.ts';
+export { missingIn, NOT_FOUND } from './domain/missing.ts';
+export { isHanging, isIdle, stirredBy, type Stirred } from './domain/quiet.ts';
+export type { Variables } from './domain/variables.ts';
+export { isForRoom, newRun, overOf, type RunOver, type Watched, type Why, type Wish } from './domain/watch.ts';
+export { readKept as readWatched, written as writtenWatched, type Kept as KeptRun } from './forms/watched.ts';
+export type { Copy, NotLaid, Taken, ToLay } from './ports/copy.ts';
+export type { Docker } from './ports/docker.ts';
+export type { Command, Programs, Running, Started } from './ports/programs.ts';
+export type { Starts, Uses } from './ports/starts.ts';

@@ -1,0 +1,63 @@
+// Who is next.
+import type { Name } from '../../shared/domain/texts.ts';
+import type { Job, Run } from './job.ts';
+import type { Line } from './line.ts';
+import { expectedSeconds, isAged, isWaiting, type View } from './view.ts';
+
+const HOUR = 3_600_000;
+/** All who wait for the run of this job, itself among them. */
+export const withIt = (line: Line, job: Job): readonly Job[] => [job, ...line.jobs.filter((one) => one.over === null && one.with === job.asks.mark)];
+export const isLanding = (line: Line, job: Job) => withIt(line, job).some(({ asks }) => asks.landing);
+
+/** What is not named here belongs to whoever typed it. */
+const partyOf = ({ asks }: Job): Name => asks.project ?? asks.typed_on;
+/** The seconds of cores that each project has used in the last hour, or will have when what it runs now is over. */
+function shares(view: View) {
+  const { line, now, settings } = view;
+  const used = new Map<Name, number>();
+  const add = (job: Job, run: Run | null) => {
+    if (!run) return;
+    const until = run.ended ?? (run.gone ? run.given : Math.max(now.awake, run.given + expectedSeconds(view, job.asks) * 1000));
+    const seconds = Math.max(0, until - Math.max(run.given, now.awake - HOUR)) / 1000;
+    used.set(partyOf(job), (used.get(partyOf(job)) ?? 0) + weigh(job, run.cores, seconds));
+  };
+  const weigh = (job: Job, cores: number, seconds: number) => Math.max(1, cores) * seconds * (settings.ahead.get(partyOf(job)) ?? 1);
+  for (const job of line.jobs) { for (const run of job.before) add(job, run); add(job, job.run); }
+  return { of: (job: Job) => used.get(partyOf(job)) ?? 0, take: (job: Job) => { used.set(partyOf(job), (used.get(partyOf(job)) ?? 0) + weigh(job, 2, expectedSeconds(view, job.asks))); } };
+}
+
+/** All that wait, the next one first. */
+export function inOrder(view: View): readonly Job[] {
+  const { line } = view;
+  // Sorting keeps the order in which they came for those that are equal.
+  const waiting = line.jobs.filter(isWaiting).sort((a, b) => a.since - b.since);
+  if (waiting.length < 2) return waiting;
+  const landings = waiting.filter((job) => isLanding(line, job));
+  const others = waiting.filter((job) => !landings.includes(job));
+  const order = [...landings];
+
+  // Whoever has waited too long has the next turn, but `first` holds inside of a project: such a job takes the turn of an older one.
+  const aged = others.filter((job) => isAged(view, job));
+  const firsts = others.filter((job) => job.first !== null).sort((a, b) => (b.first ?? 0) - (a.first ?? 0));
+  const turns = new Map<Name, Job[]>();
+  for (const { asks: { project, typed_on } } of aged) {
+    const party = project ?? typed_on;
+    if (!turns.has(party)) turns.set(party, [...firsts, ...aged.filter((job) => job.first === null)].filter((job) => partyOf(job) === party));
+  }
+  for (const job of aged) order.push(...turns.get(partyOf(job))?.splice(0, 1) ?? []);
+  order.push(...[...turns.values()].flat());
+
+  const taken = new Set(order);
+  const parties = new Map<Name, Job[]>();
+  for (const job of others) if (!taken.has(job)) parties.set(partyOf(job), [...parties.get(partyOf(job)) ?? [], job]);
+  for (const jobs of parties.values()) jobs.sort((a, b) => (b.first ?? -1) - (a.first ?? -1) || expectedSeconds(view, a.asks) - expectedSeconds(view, b.asks));
+  const share = shares(view);
+  for (;;) {
+    let next: Job[] | undefined;
+    for (const jobs of parties.values()) if (jobs[0] && (!next?.[0] || share.of(jobs[0]) < share.of(next[0]))) next = jobs;
+    const job = next?.shift();
+    if (!job) return order;
+    share.take(job);
+    order.push(job);
+  }
+}

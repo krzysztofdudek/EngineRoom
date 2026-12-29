@@ -1,0 +1,84 @@
+import { isAddress, type Address } from '../../shared/domain/texts.ts';
+
+/** `git@example.com:brook/tidebook.git`, and the same with a scheme, a sign-in or a port. */
+const WITH_SCHEME = /^(?:https?|ssh|git|git\+ssh|ssh\+git):\/\/(?:[^/@]*@)?([^/:@]+)(?::\d*)?\/+(.*)$/i;
+const SHORT = /^(?:[^/@:]*@)?([^/:@]+):(?!\/\/)\/?(.*)$/;
+
+/**
+ * Where a repository lives. Nothing for a path on a disk, and for whatever cannot be read without a guess: a repository
+ * without an address belongs to nobody, so its code stays.
+ */
+export function addressOf(said: string): Address | null {
+  const [, host, path] = WITH_SCHEME.exec(said) ?? SHORT.exec(said) ?? [];
+  // One letter before a colon is a disk of Windows.
+  if (!host || !path || host.length === 1) return null;
+  const text = `${host}/${path.replace(/\/$/, '').replace(/\.git$/i, '')}`.toLowerCase();
+  return isAddress(text) ? text : null;
+}
+
+const NAME = /^[a-z0-9._~+*-]+$/;
+/** What a card names: `example.com/brook/*`, one repository, or `*` for all. Nothing when nobody could tell what it means. */
+export function patternOf(said: string): string | null {
+  if (said === '*') return said;
+  const plain = addressOf(said) ?? said.toLowerCase().replace(/\/$/, '').replace(/\.git$/, '');
+  const names = plain.split('/');
+  return names.length > 1 && names.every((name) => NAME.test(name) && !/^\.+$/.test(name)) ? plain : null;
+}
+
+const nameFits = (pattern: string, name: string) => {
+  const [first = '', ...parts] = pattern.split('*');
+  if (!parts.length) return pattern === name;
+  const last = parts.pop() as string;
+  if (!name.startsWith(first) || name.length < first.length + last.length || !name.endsWith(last)) return false;
+  let at = first.length;
+  for (const part of parts) {
+    const found = name.indexOf(part, at);
+    if (found < 0 || found + part.length > name.length - last.length) return false;
+    at = found + part.length;
+  }
+  return true;
+};
+const isHost = (name: string) => name.includes('.') || name === 'localhost';
+/**
+ * Whether a pattern of a card means exactly this repository. A star stands for one name. This one lets code out, so `brook/*` means
+ * nothing here: nobody has said on which host.
+ */
+export function means(pattern: string, address: string): boolean {
+  if (pattern === '*') return true;
+  const [patterns, names] = [pattern.split('/'), address.split('/')];
+  return patterns.length === names.length && (patterns.length > 2 || isHost(patterns[0] as string)) && patterns.every((one, at) => nameFits(one, names[at] as string));
+}
+
+/** What a pattern can mean without its host. A first name without a dot can be a host or an owner, so both count. */
+const withoutHost = (pattern: string): readonly string[] => {
+  const [first = '', ...rest] = pattern.split('/');
+  return isHost(first) ? [rest.join('/')] : [pattern, ...rest.length > 1 ? [rest.join('/')] : []];
+};
+/**
+ * Whether a pattern can mean this repository in any way. This one keeps code at home, so `brook/letters` is that repository on every
+ * host, and `example.com/brook` is all that lies below. `address` can also be `brook/letters`, or only the name of a folder.
+ */
+export function canMean(pattern: string, address: string): boolean {
+  if (pattern === '*') return true;
+  const names = address.toLowerCase().split('/');
+  const last = pattern.split('/').at(-1) as string;
+  if (names.length === 1) return !/^\*+$/.test(last) && nameFits(last, names[0] as string);
+  const isClear = isHost(pattern.split('/')[0] as string) && isHost(names[0] as string);
+  return (isClear ? [pattern] : withoutHost(pattern)).some((one) => {
+    const patterns = one.split('/');
+    return names.some((_, from) => {
+      const shared = Math.min(patterns.length, names.length - from);
+      return shared > 1 && patterns.slice(0, shared).every((name, at) => nameFits(name, names[from + at] as string));
+    });
+  });
+}
+/** `brook/letters` out of a pattern that names one repository: what a text says that names it, on whichever host. */
+export const namesIn = (pattern: string): readonly string[] => pattern.includes('*') ? [] : withoutHost(pattern);
+
+/** The host of an address that goes over SSH. Only that can be a name out of somebody's settings. */
+export function hostOf(url: string): string | null {
+  const host = /^(?:ssh|git\+ssh|ssh\+git):\/\//i.test(url) ? WITH_SCHEME.exec(url)?.[1] : url.includes('://') ? undefined : SHORT.exec(url)?.[1];
+  return host && host.length > 1 && !host.startsWith('-') ? host : null;
+}
+/** Only the host goes, and not a sign-in of the same name in front of it. */
+export const withHost = (url: string, host: string): string => hostOf(url) === null ? url : url.replace(/^((?:[a-z+]+:\/\/)?(?:[^/@:]*@)?)[^/:@]+/i, (_, before: string) => `${before}${host}`);

@@ -1,0 +1,6 @@
+[
+{"form":1,"given":true,"begun":4,"ending":true,"at":18233,"containers":{"came":2,"last":"4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d"},"notReady":null,"by":"cut","ended":{"exit":143,"files":3},"files":{"came":2,"packed":5210,"unpacked":9344},"last":{"name":"report/deep/1.html","packed":4096},"over":null},
+{"form":1,"given":true,"begun":null,"ending":false,"at":18,"containers":{"came":0,"last":null},"notReady":{"why":"did-not-prepare","exit":1},"by":null,"ended":null,"files":{"came":0,"packed":0,"unpacked":0},"last":null,"over":"not-ready"},
+{"form":1,"given":true,"begun":4,"ending":false,"at":65536,"containers":{"came":0,"last":null},"notReady":null,"by":"itself","ended":{"exit":0,"files":"too-large"},"files":{"came":0,"packed":0,"unpacked":0},"last":null,"over":"whole"},
+{"form":1,"given":true,"begun":null,"ending":false,"at":0,"containers":{"came":0,"last":null},"notReady":null,"by":null,"ended":null,"files":{"came":0,"packed":0,"unpacked":0},"last":null,"over":"worker-gone"}
+]

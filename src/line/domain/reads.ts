@@ -1,0 +1,95 @@
+// How each part of a line is read again, from the disk or from another computer.
+import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
+import type { Ended, Facts, Out, There } from './computer.ts';
+import { BARS, RESULTS, type Bar, type Because, type Handed, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
+import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
+
+const [mark, name, command] = [text(isMark), text(isName), text(isCommandWord)];
+const names = list(name);
+const system = one('any', 'linux', 'macos');
+const programs = list(shape<Program>({ name, least: orNull(name) }));
+export const readMeasured = shape<Measured>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
+
+export const readHanded: Read<Handed> = shape<Handed>({
+  mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), title: orNull(name), what: orNull(name),
+  folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
+  may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
+  seen_outside: one('nothing', 'counts', 'all'), runs: one('copy', 'asked', 'card'), no_job: flag, agent: orNull(mark), system,
+  needs: shape<Handed['needs']>({ programs, arm: flag, memory: flag, docker: flag }),
+  limits: shape<Handed['limits']>({ minutes: orNull(amount), quiet_minutes: orNull(amount) }),
+  rent: one('no', 'default', 'large'), gap: orNull(count), same: orNull(mark), exactly: orNull(mark),
+  landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
+});
+
+export const readResult = shape<Result>({ how: one(...RESULTS), exit: whole });
+export const readNoResult: Read<NoResult> = either<NoResult>(
+  shape<Extract<NoResult, { how: 'withdrawn' }>>({ how: one('withdrawn') }), shape<Extract<NoResult, { how: 'lost' }>>({ how: one('lost') }),
+  shape<Extract<NoResult, { how: 'not-prepared' }>>({ how: one('not-prepared'), exit: whole }),
+  shape<Extract<NoResult, { behind: unknown }>>({ how: one('no-room'), behind: list(mark) }),
+  shape<Exclude<Extract<NoResult, { how: 'no-code' | 'no-docker' | 'no-room' | 'no-memory' }>, { behind: unknown }>>({ how: one('no-code', 'no-docker', 'no-room', 'no-memory') }), shape<Extract<NoResult, { how: 'not-believed' }>>({ how: one('not-believed') }),
+  shape<Extract<NoResult, { how: 'lacks' }>>({ how: one('lacks'), program: name, exit: whole }),
+);
+export const readUsed = shape<Used>({ core_seconds: amount, memory_mb: amount, still_seconds: orUnsaid(amount) });
+const end = either<NonNullable<Run['end']>>(readResult, readNoResult, shape<{ readonly how: 'silent' | 'not-taken' }>({ how: one('silent', 'not-taken') }));
+export const readRun = shape<Run>({
+  run: mark, on: name, cores: amount, told: count, wants: amount, given_at: whole, begun_at: orNull(whole), ended_at: orNull(whole), given: whole, begun: orNull(whole), ended: orNull(whole),
+  heard: flag, asked: whole, fills: flag, ends: orNull(one('withdrawn', 'not-counting')), end: orNull(end), used: orNull(readUsed), gone: flag,
+});
+
+const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: whole, usual_seconds: orNull(amount) });
+const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair'].includes(code)) as readonly Bar[];
+export const readReason: Read<Reason> = either<Reason>(
+  shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds) }),
+  shape<Extract<Reason, { why: 'busy-beside' }>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
+  shape<Extract<Reason, { why: 'short-memory' }>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount) }),
+  shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),
+  shape<Extract<Reason, { why: 'group-waits' }>>({ on: name, why: one('group-waits'), head: orUnsaid(name) }),
+  shape<Extract<Reason, { why: 'with-its-pair' }>>({ on: name, why: one('with-its-pair'), pair: name }),
+  shape<Extract<Reason, { why: 'system' }>>({ on: name, why: one('system'), has: one('linux', 'macos') }),
+  shape<Extract<Reason, { why: 'out' | 'silent' }>>({ on: name, why: one('out', 'silent'), since: orNull(whole) }),
+  shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),
+  shape<Extract<Reason, { why: Bar }>>({ on: name, why: one(...bars) }),
+);
+const because = one<Because>('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password');
+export const readOver: Read<Over> = either<Over>(
+  shape<Extract<Over, { on: unknown }>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) }),
+  shape<Extract<Over, { how: 'withdrawn' | 'not-now' | 'not-for-here' }>>({ how: one('withdrawn', 'not-now', 'not-for-here') }), shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
+  shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason) }),
+);
+export const readWhy = one<Why>('no-free-cores', 'no-free-mac', 'no-free-memory', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-can', 'listens', 'code-on-its-way');
+const readWaited = shape<Waited>({ why: readWhy, on: orNull(name), since: whole });
+export const readNote: Read<Note> = either<Note>(
+  shape<Extract<Note, { note: 'back' }>>({ note: one('back'), on: name, run: mark, end, there_is: orUnsaid(name) }),
+  shape<Extract<Note, { note: 'red-before' }>>({ note: one('red-before'), number: name, title: orNull(name), on: name, exit: whole, at: whole }),
+  shape<Extract<Note, { note: 'joins' }>>({ note: one('joins'), number: name, title: orNull(name), typed_on: name, runs: flag }),
+  shape<Extract<Note, { note: 'older-runs' }>>({ note: one('older-runs'), number: name }), shape<Extract<Note, { note: 'without-its-pair' }>>({ note: one('without-its-pair'), number: name, on: name }),
+);
+export const readJob = shape<Job>({
+  number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
+  also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
+});
+
+const readAside = list(readReason);
+/** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */
+export const readKept: Read<Job> = (some) => {
+  const [job, reasons] = [readJob(some), readAside((some as { readonly reasons?: unknown } | null)?.reasons)];
+  return job?.over?.how === 'did-not-run' && reasons ? { ...job, over: { ...job.over, reasons } } : job;
+};
+
+/** What a computer of an earlier version does not say. */
+const UNSAID = { tools: true, memory_spent: false, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null } satisfies Partial<Facts>;
+const readAll = shape<Facts>({
+  system: one('linux', 'macos'), arm: flag, gpu: flag, gpu_unsure: orUnsaid(flag), cores: orNull(count), processors: count, group: orNull(shape<NonNullable<Facts['group']>>({ name, cores: count, alone: name })),
+  last: flag, of_others: orNull(count), areas: orNull(names), docker: flag, tools: flag, programs: list(shape<Facts['programs'][number]>({ name, version: orNull(name) })),
+  memory_mb: orNull(amount), memory_free_mb: orNull(amount), memory_short: flag, memory_spent: flag, disk_free_mb: orNull(amount), battery: flag, hot: flag, load_percent: orNull(amount), outside_cores: orNull(amount), outside_memory_mb: orNull(amount),
+  inside_cores: orNull(amount), inside_memory_mb: orNull(amount), used_cores: orNull(amount), used_memory_mb: orNull(amount), understands: flag, asleep: flag,
+});
+export const readFacts: Read<Facts> = (some) => typeof some === 'object' && some !== null && !Array.isArray(some) ? readAll({ ...UNSAID, ...some }) : undefined;
+export const readThere = shape<There>({ run: mark, mark, begun: flag, cores: amount, alone: flag, gpu: flag, most_seconds: amount, core_seconds: orNull(amount), memory_mb: orNull(amount) });
+export const readOut = shape<Out>({ since: whole, until: orNull(whole), as: orNull(name), because: orNull(name), of_group: orUnsaid(flag), by: orUnsaid(name) });
+export const readEnded = shape<Ended>({ as: name, at: whole, of_group: orUnsaid(flag) });
+export const readKnown = shape<Known>({ project: name, command, arm: flag, at: whole, seconds: list(amount), red_seconds: list(amount), cores: list(amount), given: list(amount), memory_mb: list(amount) });
+export const readMeanwhile = shape<Meanwhile>({ number: name, asks: readHanded, run: readRun });
+export const readAtQueue = shape<Omit<AtQueue, 'said'>>({ mark, kept: flag, on: orNull(name), agreed: flag });
+export const readBeside = shape<RunBeside>({ run: mark, cores: amount, gpu: orUnsaid(flag), alone: orUnsaid(flag), until: whole });

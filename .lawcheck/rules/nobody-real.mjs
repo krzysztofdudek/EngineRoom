@@ -1,11 +1,13 @@
 // Everybody reads this repository, and a push is seen at once. This rule knows shapes. A name that is a plain word it cannot
 // know, and a list of such names would publish them (docs/architecture.md, part 16).
-import { INVENTED_HOMES, KNOWN_PLACES, KNOWN_REPOSITORIES, KNOWN_WAYS, MARKS, NETWORKS } from './lib/allowed.mjs';
+import { INVENTED_HOMES, KNOWN_PLACES, KNOWN_REPOSITORIES, KNOWN_WAYS } from './lib/allowed.mjs';
 import { TYPES } from './lib/project.mjs';
 
 // Reserved for examples: these names, 192.0.2.*, 198.51.100.*, 203.0.113.*, 2001:db8::* and +1 XXX 555 01XX.
 const NAMES = /(^|\.)(example\.(com|net|org)|example|test|invalid|localhost)$/i;
 const NUMBERS = /^(127\.0\.0\.1|0\.0\.0\.0|\[?::1?\]?|192\.0\.2\.\d+|198\.51\.100\.\d+|203\.0\.113\.\d+|\[?2001:db8:[\da-f:]*\]?)$/i;
+/** A unit of systemd for an account, such as `user@1000.service`, has the shape of a mailbox and is none. */
+const UNIT = /^\d+\.service$/;
 const PATTERNS = [
   /\b[a-z][a-z\d+.-]*:\/\/(?:[^\s'"`/@]*@)?(\[[^\]]+\]|[\w.-]+)/gi,
   /[\w.+-]+@([\w-]+(?:\.[\w-]+)*\.[a-z][\w-]*)/gi,
@@ -34,7 +36,7 @@ export function check({ files: [file] }) {
     const add = (message) => out.push({ line: index + 1, message });
     const say = (what) => add(`"${what}" could be somebody's; use what is reserved for examples, such as example.com, 192.0.2.7, +1 202 555 0143, or a person of docs/design.md`);
     const names = [...PATTERNS.flatMap((pattern) => [...text.matchAll(pattern)]), ...(CODE.test(file.path) ? textsOf(text) : text).matchAll(AT_HOME)];
-    for (const [whole, place] of names) if (!NAMES.test(place) && !NUMBERS.test(place) && !NETWORKS.includes(whole) && !MARKS.includes(whole) && !KNOWN_PLACES[place.toLowerCase()]?.trim()) say(whole);
+    for (const [whole, place] of names) if (!NAMES.test(place) && !NUMBERS.test(place) && !UNIT.test(place) && !KNOWN_PLACES[place.toLowerCase()]?.trim()) say(whole);
     for (const [number] of text.matchAll(PHONE)) if (!/^\+1\d{3}55501\d\d$/.test(number.replace(/[ ()-]/g, ''))) say(number);
     for (const [folder, whose] of ways.reduce((left, way) => left.replaceAll(way, ' '), text).matchAll(DISK)) if (whose !== 'Shared' && !INVENTED_HOMES.includes(whose)) say(folder);
     for (const [whole, name] of text.matchAll(REPOSITORY)) if (!KNOWN_REPOSITORIES[name.toLowerCase()]?.trim()) say(whole);

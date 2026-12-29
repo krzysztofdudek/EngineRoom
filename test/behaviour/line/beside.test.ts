@@ -1,0 +1,328 @@
+// What a computer has left for jobs while somebody works there on something else.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { called, hand, setting } from '../../../sim/things/queued.ts';
+import { days, type Beside } from '../../../sim/worlds/queue-days.ts';
+import { memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
+import type { Fresh } from '../../../src/shared/domain/texts.ts';
+import type { Facts, Reason } from '../../../src/line/offers.ts';
+
+type Its = Partial<Facts>;
+/** No spare on top, so that the numbers here are the ones that were measured. */
+const EXACT = setting({}, { outsideMinutes: 5, leaveCores: 0, leaveMemoryGb: 0 });
+const takes = (cores: number, memory_mb: number | null = null) => ({ typed_on: 'Anvil', may_go: ['Anvil'], measured: { cores, memory_mb, seconds: 60 } });
+
+function place(first: Readonly<Record<string, Its>>, settings = EXACT) {
+  const queue = hand(settings);
+  // Jobs may have all cores of it, unless a test says that there are more.
+  const all = (of: Its): Its => ({ processors: of.group?.cores ?? of.cores ?? 8, ...of });
+  let its = first;
+  queue.begins(...Object.keys(first));
+  const say = () => { for (const [name, one] of Object.entries(its)) queue.says(name, all(one), queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard && !run.gone ? [queue.there(asks.mark)] : [])); };
+  say();
+  return Object.assign(queue, {
+    /** So many minutes in which the computers say this, every ten seconds. */
+    goes(minutes: number, next: Readonly<Record<string, Its>> = its) { its = next; for (let at = 0; at < minutes * 6; at += 1) { queue.pass(10); say(); } },
+    why(mark: string): Reason | undefined {
+      const said = queue.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === mark);
+      return said?.tell === 'waits' ? said.reasons.find(({ on }) => on === 'Anvil') : undefined;
+    },
+  });
+}
+
+test('jobs get the cores that everything else on the computer leaves', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 3 } });
+  queue.hands('a', takes(3)); queue.hands('b', takes(2)); queue.hands('c', takes(1));
+  assert.deepEqual([queue.on('a'), queue.on('b'), queue.on('c')], ['Anvil', 'Anvil', null]);
+  assert.deepEqual(queue.why('c'), { on: 'Anvil', why: 'busy-beside', free: 0, needs: 1, uses: 3, of: 8, spare: 0 }, 'how much is used, and not by what');
+});
+
+test('what somebody uses comes off all cores of the computer, and jobs get at most their number', () => {
+  const [some, most] = [place({ Anvil: { cores: 6, processors: 10, outside_cores: 3 } }), place({ Anvil: { cores: 6, processors: 10, outside_cores: 8 } })];
+  for (const queue of [some, most]) { queue.hands('a', takes(4)); queue.hands('b', takes(2)); queue.hands('c', takes(1)); }
+  assert.deepEqual([some.on('a'), some.on('b'), some.why('c')?.why], ['Anvil', 'Anvil', 'cores']);
+  assert.deepEqual([most.runOf('a').cores, most.why('b')], [2, { on: 'Anvil', why: 'busy-beside', free: 0, needs: 2, uses: 8, of: 10, spare: 0 }]);
+
+  // In a group it comes off all cores of the group once more. A virtual machine may see only some of them.
+  const desk = { group: { name: called('Desk'), cores: 6, alone: called('Heron') } };
+  const both = place({ Anvil: { cores: 6, processors: 4, outside_cores: 0, ...desk }, Heron: { system: 'macos', cores: 6, processors: 12, outside_cores: 7, ...desk } });
+  both.hands('a', takes(4)); both.hands('b', takes(3));
+  assert.deepEqual([both.runOf('a').cores, both.why('b')], [4, { on: 'Anvil', why: 'cores', free: 0, needs: 3, holds: [{ number: '1', project: 'brook/tidebook', cores: 4, usual_seconds: 60, runs_seconds: 0 }] }]);
+  both.hands('m', { may_go: ['Heron'], system: 'macos', typed_on: 'Anvil', measured: { cores: 2, memory_mb: null, seconds: 60 } });
+  const said = both.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === 'm');
+  assert.deepEqual(said?.tell === 'waits' && said.reasons.find(({ on }) => on === 'Heron'), { on: 'Heron', why: 'busy-beside', free: 1, needs: 2, uses: 7, of: 12, spare: 0 }, 'the numbers of the group');
+});
+
+test('what no job could have anyway is not said to be the fault of other work', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 1 } });
+  queue.hands('a', takes(7)); queue.hands('b', takes(2));
+  assert.equal(queue.why('b')?.why, 'cores');
+});
+
+test('a short peak changes nothing, and work that goes on does', () => {
+  const quiet = { Anvil: { cores: 8, outside_cores: 0 } };
+  const busy = { Anvil: { cores: 8, outside_cores: 4 } };
+  const queue = place(quiet);
+  queue.goes(10); queue.goes(0.5, busy);
+  queue.hands('a', takes(4)); queue.hands('b', takes(4));
+  assert.deepEqual([queue.on('a'), queue.on('b')], ['Anvil', 'Anvil']);
+  queue.starts('a'); queue.starts('b');
+  queue.goes(12);
+  assert.deepEqual([queue.on('a'), queue.on('b')], ['Anvil', 'Anvil'], 'what runs is never stopped for it');
+  assert.equal(queue.stands('Anvil').some(({ tell }) => tell === 'end'), false);
+  queue.ends('a');
+  queue.hands('c', takes(4));
+  assert.equal(queue.why('c')?.why, 'busy-beside');
+  queue.goes(25, quiet);
+  assert.equal(queue.on('c'), 'Anvil', 'the room comes back by itself');
+});
+
+test('a pause between two words counts for as long as it was', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 0 } });
+  queue.goes(1);
+  queue.pass(40);
+  queue.says('Anvil', { cores: 8, outside_cores: 8 });
+  const once = queue.state.computers[0]?.outside.cores ?? 0;
+  assert.ok(Math.abs(once - 8 * (1 - Math.exp(-50 / 300))) < 1.1 && once > 0.9, `${once}`);
+});
+
+test('a job as wide as the computer is not kept waiting for ever by work that never stops', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 2 } });
+  queue.hands('wide', takes(8));
+  assert.deepEqual([queue.on('wide'), queue.runOf('wide').cores], ['Anvil', 6]);
+  const heavy = place({ Anvil: { cores: 8, outside_cores: 6 } });
+  heavy.hands('wide', takes(8));
+  assert.deepEqual(heavy.why('wide'), { on: 'Anvil', why: 'busy-beside', free: 2, needs: 4, uses: 6, of: 8, spare: 0 }, 'on less than half of its cores it would only be slow');
+});
+
+test('after an hour a job begins with what is free, is told so, and gets more time', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 6 } });
+  queue.hands('wide', takes(8));
+  queue.goes(59);
+  assert.equal(queue.why('wide')?.why, 'busy-beside');
+  queue.goes(2);
+  const { cores, wants, told } = queue.runOf('wide');
+  assert.deepEqual([cores, wants, told], [2, 8, 2], 'it takes no core of the other work');
+  const start = queue.stands('Anvil').find(({ tell }) => tell === 'start');
+  assert.ok(start?.tell === 'start' && start.cores === 2 && start.told === 2 && start.minutes === 120 && start.quiet_minutes === 20);
+  const begun = () => queue.stands('Anvil').flatMap((tell) => tell.tell === 'begun' ? [tell.fewer] : []);
+  queue.starts('wide');
+  assert.deepEqual(begun(), [{ cores: 2, usual_cores: 8, minutes: 120, usual_minutes: 30 }]);
+  // Nobody learns from one that was silent either, so it goes on speaking.
+  queue.goes(4);
+  queue.ends('wide', undefined, { core_seconds: 480, memory_mb: 500 });
+  assert.deepEqual(queue.state.known, [], 'what it used is not what the command takes');
+  queue.goes(40, { Anvil: { cores: 8, outside_cores: 0 } });
+  queue.hands('again', takes(8)); queue.starts('again');
+  assert.deepEqual(begun(), [null], 'one with its usual cores hears nothing of it');
+});
+
+test('no job waits for ever: beside work that takes the whole computer the old one begins alone, on one core', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 9 } });
+  queue.hands('a', takes(4)); queue.hands('b', takes(4)); queue.hands('c', takes(1));
+  queue.goes(59);
+  assert.deepEqual([queue.on('a'), queue.on('b'), queue.on('c')], [null, null, null]);
+  queue.goes(3);
+  assert.deepEqual([queue.on('a'), queue.runOf('a').cores, queue.on('b'), queue.on('c')], ['Anvil', 1, null, null], 'and only one of them');
+});
+
+test('an old job for the computer where somebody works gets its turn before new ones of the others with its processor', () => {
+  const desk = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
+  const linux = { typed_on: 'Heron', may_go: ['Heron'], measured: { cores: 2, memory_mb: null, seconds: 300 } };
+  // In the second row nothing is left on its own computer, while the others with that processor still have room and are never empty.
+  for (const [own, outside] of [[8, 5], [4, 4]] as const) {
+    const queue = place({ Anvil: { system: 'macos', cores: own, outside_cores: outside, ...desk }, Heron: { cores: 8, outside_cores: 0, ...desk } });
+    queue.hands('old', { ...takes(8), system: 'macos' });
+    for (let nth = 0; nth < 30; nth += 1) {
+      queue.hands(`l${nth}`, { ...linux, command: `npm run part${nth}`, project: `brook/part${nth}` });
+      queue.goes(1);
+      if (nth > 0 && queue.on(`l${nth - 1}`)) queue.ends(`l${nth - 1}`);
+      if (queue.on(`l${nth}`) && !queue.runOf(`l${nth}`).heard) queue.starts(`l${nth}`);
+      queue.goes(1);
+    }
+    assert.equal(queue.on('old'), 'Anvil', `${own} cores`);
+  }
+});
+
+test('an old job that lacks a core beside other work gets it before new ones, which would never leave it that one', () => {
+  const queue = place({ Anvil: { cores: 8, outside_cores: 4 } });
+  const begins = (nth: number) => {
+    queue.hands(`${nth}`, { ...takes(1), measured: { cores: 1, memory_mb: null, seconds: null }, command: `part ${nth}`, project: `brook/part${nth}` });
+    if (queue.on(`${nth}`)) queue.starts(`${nth}`);
+  };
+  begins(0); begins(1);
+  // Old enough it begins with half of its cores, and here one of these lacks.
+  queue.hands('old', takes(6));
+  assert.equal(queue.why('old')?.why, 'busy-beside');
+  // A new one comes before one of those that run ends, so two always run.
+  for (let nth = 2; nth < 12; nth += 1) { queue.goes(4); begins(nth); if (queue.on(`${nth - 2}`)) queue.ends(`${nth - 2}`); }
+  assert.equal(queue.on('old'), 'Anvil');
+});
+
+test('those that share a processor count what each of them says, once', () => {
+  const desk = { group: { name: called('Desk'), cores: 10, alone: called('Heron') } };
+  const queue = place({ Anvil: { cores: 8, outside_cores: 2, ...desk }, Heron: { system: 'macos', cores: 8, outside_cores: 3, ...desk } });
+  queue.hands('a', takes(5)); queue.hands('b', takes(1));
+  assert.equal(queue.on('a'), 'Anvil');
+  assert.deepEqual(queue.why('b'), { on: 'Anvil', why: 'busy-beside', free: 0, needs: 1, uses: 5, of: 10, spare: 0 });
+  // The spare is for one person at one desk, however many computers stand on it.
+  const spare = place({ Anvil: { cores: 10, outside_cores: 1, ...desk }, Heron: { system: 'macos', cores: 10, outside_cores: 1, ...desk } }, setting({}, { leaveCores: 1 }));
+  spare.hands('a', takes(6)); spare.hands('b', takes(1)); spare.hands('c', takes(1));
+  assert.deepEqual([spare.on('a'), spare.on('b'), spare.why('c')], ['Anvil', 'Anvil', { on: 'Anvil', why: 'busy-beside', free: 0, needs: 1, uses: 2, of: 10, spare: 1 }]);
+  const none = place({ Anvil: { cores: 8, outside_cores: 9 } }, setting({}, { leaveCores: 2 }));
+  none.hands('a', takes(1));
+  assert.deepEqual(none.why('a'), { on: 'Anvil', why: 'busy-beside', free: 0, needs: 1, uses: 9, of: 8, spare: 0 }, 'nothing stays free where everything is used');
+});
+
+test('one that is not heard any more takes nothing from the others of its group', () => {
+  const desk = { group: { name: called('Desk'), cores: 8, alone: called('Anvil') } };
+  const queue = place({ Anvil: { cores: 8, outside_cores: 0, ...desk }, Heron: { system: 'macos', cores: 8, outside_cores: 6, ...desk } });
+  queue.hands('a', takes(6));
+  assert.equal(queue.why('a')?.why, 'busy-beside');
+  queue.goes(3, { Anvil: { cores: 8, outside_cores: 0, ...desk } });
+  assert.deepEqual([queue.on('a'), queue.why('a')], ['Anvil', undefined]);
+});
+
+test('memory counts the same way, and nothing said takes nothing off', () => {
+  const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_cores: 0, outside_memory_mb: 9_000 } });
+  queue.hands('a', takes(1, 4_000)); queue.hands('b', takes(1, 4_000));
+  assert.deepEqual([queue.on('a'), queue.on('b'), queue.why('b')?.why], ['Anvil', null, 'short-memory']);
+  const quiet = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_cores: null, outside_memory_mb: null } });
+  quiet.hands('a', takes(4, 8_000)); quiet.hands('b', takes(4, 7_000));
+  assert.deepEqual([quiet.on('a'), quiet.on('b')], ['Anvil', 'Anvil']);
+});
+
+test('without free memory no job begins, however long it waits, and what others need less of goes first', () => {
+  const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 11_000 } });
+  queue.hands('big', takes(2, 6_000));
+  queue.goes(60);
+  assert.deepEqual(queue.why('big'), { on: 'Anvil', why: 'short-memory', free_mb: 5_000, needs_mb: 6_000 }, 'not even alone there');
+  queue.hands('small', takes(8, 2_000));
+  assert.equal(queue.on('small'), 'Anvil', 'nothing is kept for one that work outside of the jobs keeps waiting');
+  queue.ends('small');
+  queue.goes(30, { Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 9_000 } });
+  assert.equal(queue.on('big'), 'Anvil');
+});
+
+test('the memory that other jobs hold is kept for the one that has waited for long', () => {
+  const queue = place({ Anvil: { cores: 8, memory_mb: 16_000 } });
+  queue.hands('a', takes(1, 9_000)); queue.starts('a');
+  queue.hands('big', takes(1, 10_000));
+  queue.goes(31);
+  queue.hands('small', { ...takes(1, 3_000), measured: { cores: 1, memory_mb: 3_000, seconds: 900 } });
+  assert.deepEqual([queue.why('big')?.why, queue.why('small')?.why], ['short-memory', 'kept-for-another']);
+  queue.ends('a');
+  assert.equal(queue.on('big'), 'Anvil');
+});
+
+test('what a job said of its earlier runs counts for fourteen days, as what the queue knows of a command', () => {
+  const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 11_000 } });
+  queue.hands('big', { ...takes(2, 6_000), may_go: 'home' });
+  for (const [days, on] of [[13, null], [1, 'Anvil']] as const) { queue.pass(days * 86_400); queue.goes(1); assert.equal(queue.on('big'), on, `${days}`); }
+});
+
+test('a job that has just begun has the memory of its earlier runs set aside, and one that takes more has that', () => {
+  const queue = hand(EXACT);
+  queue.begins('Anvil');
+  const says = (free: number, used: number) => queue.says('Anvil', { cores: 8, memory_mb: 16_000, memory_free_mb: free }, queue.state.jobs.flatMap(({ asks, run }) => run?.heard && !run.gone ? [queue.there(asks.mark, { memory_mb: used })] : []));
+  says(12_000, 0);
+  queue.hands('a', takes(1, 8_000)); queue.starts('a');
+  says(11_500, 500);
+  queue.hands('b', takes(1, 5_000));
+  assert.equal(queue.on('b'), null, '7,500 of what is free belong to the first one');
+  says(4_000, 8_000);
+  queue.hands('c', takes(1, 3_900));
+  assert.equal(queue.on('c'), 'Anvil', 'and it holds nothing any more when it has filled it');
+  const grows = place({ Anvil: { cores: 8, memory_mb: 16_000 } });
+  grows.hands('a', takes(1, 2_000)); grows.starts('a');
+  grows.says('Anvil', { cores: 8, memory_mb: 16_000 }, [grows.there('a', { memory_mb: 12_000 })]);
+  grows.hands('b', takes(1, 5_000));
+  assert.equal(grows.why('b')?.why, 'short-memory');
+});
+
+const HOURS = 2;
+const STEADY: readonly Beside[] = ['Anvil', 'Heron', 'Skiff'].map((on) => ({ on, from: 0, to: HOURS * 3600, cores: 2, memory_mb: 6_000 }));
+const HEAVY: readonly Beside[] = ['Anvil', 'Heron'].flatMap((on) => Array.from({ length: HOURS }, (_, hour) => ({ on, from: hour * 3600 + 900, to: hour * 3600 + 1500, cores: 6, memory_mb: 8_000 })));
+const BUILDS: readonly Beside[] = ['Anvil', 'Heron'].flatMap((on) => Array.from({ length: HOURS * 6 }, (_, nth) => ({ on, from: nth * 600 + 200, to: nth * 600 + 230, cores: 6, memory_mb: 4_000 })));
+
+test('on days with agents at work, ten heavy minutes and short builds all jobs end, and nothing stands empty', async () => {
+  for (const seed of [4, 5]) for (const beside of [STEADY, [...STEADY, ...HEAVY, ...BUILDS]]) {
+    const day = await days({ seed, jobs: 50, hours: HOURS, mishaps: {}, beside });
+    assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
+    assert.ok(day.beside > 0);
+  }
+});
+
+const ON_ONE = { group: { name: called('Desk'), cores: 12, alone: called('Anvil') }, cores: 12, memory_mb: 16_000 };
+/** A Mac with two virtual machines on it. Heron is one of them, and nobody hears of the other. */
+const MAC: Its = { ...ON_ONE, outside_cores: 6, inside_cores: 5, outside_memory_mb: 9_000, inside_memory_mb: 6_000 };
+const MACHINE: Its = { ...ON_ONE, outside_cores: 1, used_cores: 3, outside_memory_mb: 1_000, used_memory_mb: 2_500 };
+/** What is used beside the jobs, as a job that wants everything hears it or finds it, and how much memory is left. */
+function seen(first: Readonly<Record<string, Its>>, later?: Readonly<Record<string, Its>>) {
+  const queue = place(first);
+  if (later) queue.goes(3, later);
+  queue.hands('wide', takes(12));
+  queue.hands('large', takes(1, 15_900));
+  const [wide, large] = [queue.why('wide'), queue.why('large')];
+  return [wide?.why === 'busy-beside' ? wide.uses : 12 - queue.runOf('wide').cores, large?.why === 'short-memory' ? large.free_mb : large?.why];
+}
+
+test('what the machines on a Mac use counts once, and what nobody else tells of stays counted', () => {
+  const TABLE: readonly (readonly [what: string, computers: Readonly<Record<string, Its>>, uses: readonly unknown[]])[] = [
+    ['one is in the queue and one is not', { Anvil: MAC, Heron: MACHINE }, [4, 8_500]],
+    ['it looked and found none', { Anvil: { ...MAC, inside_cores: 0, inside_memory_mb: 0 }, Heron: MACHINE }, [7, 6_000]],
+    ['it cannot tell', { Anvil: { ...MAC, inside_cores: null, inside_memory_mb: null }, Heron: MACHINE }, [7, 6_000]],
+    ['the machine is of an earlier version', { Anvil: MAC, Heron: { ...MACHINE, used_cores: null, used_memory_mb: null } }, [7, 6_000]],
+    ['the machine says that it uses more than the Mac sees of all', { Anvil: MAC, Heron: { ...MACHINE, used_cores: 9, used_memory_mb: 9_900 } }, [2, 12_000]],
+    ['both are in no queue', { Anvil: MAC }, [6, 7_000]],
+    ['the Mac stands in no group', { Anvil: { ...MAC, group: null }, Heron: { ...MACHINE, group: null } }, [6, 7_000]],
+  ];
+  for (const [what, computers, uses] of TABLE) assert.deepEqual(seen(computers), uses, what);
+  assert.deepEqual(seen({ Anvil: MAC, Heron: MACHINE }, { Anvil: MAC }), [6, 7_000], 'the machine is silent, and the Mac still sees what it uses');
+});
+
+test('a job that ends on a machine leaves nothing behind that the Mac would count', () => {
+  const busy = { Anvil: { ...MAC, outside_cores: 8, inside_cores: 8 }, Heron: { ...MACHINE, outside_cores: 0, used_cores: 8 } };
+  const queue = place(busy);
+  queue.goes(30);
+  queue.goes(0.2, { Anvil: { ...MAC, outside_cores: 0, inside_cores: 0 }, Heron: { ...MACHINE, outside_cores: 0, used_cores: 0 } });
+  queue.hands('wide', takes(12));
+  assert.equal(queue.on('wide'), 'Anvil');
+});
+
+const TRIO = { group: { name: called('Desk'), cores: 10, alone: called('Heron') }, cores: 10, processors: 14, memory_mb: 48_000, memory_free_mb: 48_000 };
+/** A Mac on which somebody uses 2 cores, and two machines on it that use 5 and 3. Of these, jobs use 3 and 2. */
+const ITSELF: Its = { ...TRIO, system: 'macos', outside_cores: 10, inside_cores: 8, used_cores: 10, outside_memory_mb: 26_000, inside_memory_mb: 20_000, used_memory_mb: 26_000 };
+const ONE: Its = { ...TRIO, outside_cores: 2, used_cores: 5, outside_memory_mb: 5_000, used_memory_mb: 13_000 };
+const OTHER: Its = { ...TRIO, outside_cores: 1, used_cores: 3, outside_memory_mb: 2_000, used_memory_mb: 7_000 };
+test('on a Mac with two machines nothing counts twice, also while one of them is silent', () => {
+  const queue = place({ Heron: ITSELF, Anvil: ONE, Skiff: OTHER });
+  const on = (cores: number, memory_mb: number, name: string) => ({ typed_on: 'Anvil', may_go: [name], system: 'linux' as const, measured: { cores, memory_mb, seconds: 3600 } });
+  queue.hands('a', on(3, 8_000, 'Anvil')); queue.starts('a');
+  queue.hands('b', on(2, 5_000, 'Skiff')); queue.starts('b');
+  const { on: computer, run } = queue.runOf('b');
+  queue.goes(5);
+  const beside = () => {
+    const view = viewOf(queue.state, { now: queue.awake, awake: queue.awake, key: '' as Fresh }, EXACT);
+    return view.line.computers.filter(({ name }) => name === 'Heron').map((mac) => [usesOf(view, mac).uses, memoryLeft(view, mac)]);
+  };
+  assert.deepEqual(beside(), [[5, 22_000]], '2 on the Mac, 2 and 1 on the machines, and 48 GB less 13 for the jobs and 13 for the rest');
+  queue.goes(4, { Heron: ITSELF, Anvil: ONE });
+  assert.deepEqual(beside(), [[5, 22_000]], 'the jobs of the silent one hold their places, and what they use is no other work');
+  queue.move({ what: 'gone', computer, run });
+  assert.deepEqual(beside(), [[7, 22_000]], 'without a job there nobody tells what the Mac sees');
+});
+
+const DESK = { name: called('Desk'), cores: 10, alone: called('Heron') };
+const ONE_MAC = { Heron: { cores: 8, system: 'macos', arm: true, group: DESK }, Skiff: { cores: 8, group: DESK } } as const;
+/** Two hours in which a machine that stands in no queue works too, or in which the same is done on the Mac itself. */
+const strangerOn = (on: string): readonly Beside[] => [{ on, from: 0, to: 4 * 3600, cores: 3, memory_mb: 4_000 }, { on, from: 3600, to: 2 * 3600, cores: 3, memory_mb: 6_000 }];
+test('on days of a Mac with one machine in the queue and one outside it, jobs run as if somebody worked on the Mac itself', async () => {
+  for (const seed of [1, 2]) {
+    const ask = { seed, jobs: 60, hours: 4, mishaps: {}, computers: ONE_MAC, memory: true };
+    const [day, plain] = [await days({ ...ask, beside: strangerOn('Wren'), machines: { Heron: ['Skiff', 'Wren'] } }), await days({ ...ask, beside: strangerOn('Heron') })];
+    const waited = ({ waits }: typeof day) => waits.reduce((sum, { seconds }) => sum + seconds, 0) / waits.length;
+    assert.deepEqual([day.wrong, day.ended.never ?? 0, day.beside], [[], 0, plain.beside], `seed ${seed}`);
+    assert.ok(Math.abs(waited(day) - waited(plain)) <= 0.15 * waited(plain) + 20, `seed ${seed}: ${waited(day)} and ${waited(plain)} seconds`);
+  }
+});

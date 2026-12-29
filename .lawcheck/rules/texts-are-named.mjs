@@ -66,5 +66,5 @@ export async function check({ files: [file] }) {
   if (file.type !== TYPES.call) return out;
   const may = CALLS[/([^/]+)\.ts$/.exec(file.path)[1]]?.texts ?? [];
   const taken = (await takenFrom(file, (path) => path === TEXTS)).filter((name) => !may.includes(name) && !/^is[A-Z]/.test(name));
-  return [...out, ...taken.map((name) => ({ message: `lets ${name} pass between the job's account and the person's; this call may hold ${may.join(', ') || 'numbers and codes'} and no other text` }))];
+  return [...out, ...taken.map((name) => ({ message: `lets ${name} pass between a worker and its receiver; this call may hold ${may.join(', ') || 'numbers and codes'} and no other text` }))];
 }

@@ -1,0 +1,165 @@
+// What becomes of a job and of its runs.
+import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { programsOf } from './bars.ts';
+import type { Computer } from './computer.ts';
+import { withJob } from './give.ts';
+import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Result, type Run, type Used } from './job.ts';
+import type { Known, Line, Moment } from './line.ts';
+import { besides, isOwn, mayRunOn } from './view.ts';
+
+const DAY = 86_400_000;
+export const isResult = (end: Run['end']): end is Result => end !== null && (RESULTS as readonly string[]).includes(end.how);
+export const jobOf = (line: Line, mark: string) => line.jobs.find((one) => one.asks.mark === mark);
+export const noted = (job: Job, ...notes: readonly Note[]): Job => ({ ...job, notes: [...job.notes, ...notes] });
+export const isGreen = ({ asks }: Job, { how, exit }: { readonly how: string; readonly exit: number }) => how === 'ran' && (exit === 0 || exit === asks.gap);
+
+/** Whether whoever asks can have the output of a run. One on the computer where its job was typed never leaves that. */
+const reaches = (job: Job, on: Name, asks: Handed) => on !== job.asks.typed_on || asks.typed_on === on;
+/** Those that wait with a job for a run that none of them could see stand in the line for themselves again, one of them for all. */
+export function parted(line: Line, mark: Mark, on: Name): Line {
+  const job = line.jobs.find((one) => one.asks.mark === mark);
+  const [first, ...others] = job && on === job.asks.typed_on ? line.jobs.filter((one) => one.over === null && one.with === mark && !reaches(job, on, one.asks)) : [];
+  if (!first) return line;
+  return others.reduce((next, one) => withJob(next, { ...one, with: first.asks.mark }), withJob(line, { ...first, with: null }));
+}
+
+/** The end of a job. Those that wait for its run get the same, or one of them goes on in its place. */
+export function ended(from: Line, job: Job, over: Over, now: Moment): Line {
+  const line = 'on' in over && over.of === null ? parted(from, job.asks.mark, over.on) : from;
+  const next = withJob(line, { ...job, over, over_at: now.now });
+  const others = line.jobs.filter((one) => one.over === null && one.with === job.asks.mark);
+  if (over.how === 'withdrawn' || over.how === 'replaced' || over.how === 'not-now') return handedOn(next, job, others);
+  const same: Over = 'exit' in over ? { ...over, of: job.number } : over;
+  return { ...next, jobs: next.jobs.map((one) => others.some(({ asks }) => asks.mark === one.asks.mark) ? { ...one, over: same, over_at: now.now } : one) };
+}
+/** The first of those that waited for the same run takes it over, with its place. One of another computer first, so that the output goes on to where all can have it. */
+function handedOn(line: Line, from: Job, all: readonly Job[]): Line {
+  const heir = all.find(({ asks }) => asks.typed_on !== from.run?.on) ?? all[0];
+  if (!heir) return from.run && !from.run.end ? withJob(line, { ...jobOf(line, from.asks.mark) ?? from, run: { ...from.run, ends: 'withdrawn' } }) : line;
+  let next = withJob(line, { ...jobOf(line, from.asks.mark) ?? from, run: null, before: [] });
+  next = withJob(next, { ...heir, with: null, run: from.run, before: from.before, since: Math.min(heir.since, from.since), code_here: heir.code_here || from.code_here });
+  for (const other of all) if (other !== heir) next = withJob(next, { ...other, with: heir.asks.mark });
+  return next;
+}
+export const failed = (line: Line, job: Job, because: Because, reasons: readonly Reason[], now: Moment) => ended(line, job, { how: 'did-not-run', because, reasons }, now);
+/** Whether anything ran on another computer with the same processor while this run did. */
+function hadCompany(line: Line, { on, begun, given }: Run): boolean {
+  const others = line.computers.filter((one) => one.name === on).flatMap((one) => besides(line, one)).filter(({ name }) => name !== on);
+  const known = line.jobs.flatMap((job) => job.run ? [job.run, ...job.before] : job.before);
+  return others.some(({ name, there }) => known.some((one) => one.on === name && one.begun !== null && (one.ended ?? Infinity) > (begun ?? given))
+    || there.some(({ run, begun: hasBegun }) => hasBegun && !known.some((one) => one.run === run)));
+}
+const resulted = (line: Line, job: Job, run: Run, { how, exit }: Result, now: Moment) => ended(line, job, { how, exit, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null }, now);
+
+export const has = ({ facts }: Computer, program: Name) => facts.programs.some(({ name, version }) => name === program && version !== null);
+/** One that has said so already. Nobody has looked for the program anywhere else yet. */
+export const whoHas = (line: Line, { asks }: Job, program: Name): Name | null =>
+  line.computers.find((one) => has(one, program) && mayRunOn(asks, one.name) && (asks.system === 'any' || asks.system === one.facts.system))?.name ?? null;
+/** A run has ended without a result. The job goes back into its place, unless a second try would do harm or bring nothing. */
+export function putBack(line: Line, job: Job, end: NonNullable<Run['end']>, now: Moment): Line {
+  if (!job.run) return line;
+  const run: Run = { ...job.run, end, ended: now.awake, ended_at: now.now, gone: job.run.gone || end.how === 'not-taken' };
+  if (job.over || run.ends) return withJob(line, { ...job, run });
+  let back: Job = { ...job, run: null, before: [...job.before, run] };
+  const isLast = isOwn(job) && run.begun !== null;
+  // Where a program was missing, nobody can say yet what comes of it.
+  if (end.how !== 'lacks' && !isLast) back = noted(back, { note: 'back', on: run.on, run: run.run, end, there_is: null });
+  if (end.how === 'no-code') back = { ...back, code_here: false, code_since: now.awake };
+  if (end.how === 'lacks' && !programsOf(job).some(({ name }) => name === end.program)) back = { ...back, also_needs: [...back.also_needs, { name: end.program, least: null }] };
+  const next = withJob(line, back);
+  if (end.how === 'not-believed') return failed(next, back, 'not-believed', [], now);
+  if (isLast) return end.how === 'lacks' ? resulted(next, back, run, { how: 'ran', exit: end.exit }, now) : failed(next, back, 'in-own-folder', [], now);
+  if (end.how === 'no-docker') return { ...next, computers: next.computers.map((one) => one.name === run.on ? { ...one, facts: { ...one.facts, docker: false } } : one) };
+  return next;
+}
+
+/** `isLate`: it may have ended long before now, and nobody can say when. */
+export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Used | null, now: Moment, isLate = false): Line {
+  if (!job.run || job.run.end) return line;
+  const run: Run = { ...job.run, used, heard: true, begun: isResult(end) ? job.run.begun ?? job.run.given : job.run.begun, begun_at: isResult(end) ? job.run.begun_at ?? job.run.given_at : job.run.begun_at };
+  if (!isResult(end)) return putBack(line, { ...job, run }, end, now);
+  const whole: Job = { ...job, run: { ...run, end, ended: now.awake, ended_at: now.now } };
+  if (job.over || run.ends) return withJob(line, whole);
+  const next = withJob(line, whole);
+  // Only a run of which this line has learned already has such numbers before its end.
+  return resulted(isLate || job.run.used ? next : learned(next, whole, { ...run, seconds: run.begun === null ? null : (now.awake - run.begun) / 1000 }, end, now), whole, run, end, now);
+}
+
+/** Its last three runs say how long a command takes and what it needs. */
+export function learned(line: Line, job: Job, run: Pick<Run, 'cores' | 'wants' | 'told' | 'used'> & { readonly seconds: number | null }, end: Result, now: Moment): Line {
+  const { project, command, needs: { arm } } = job.asks;
+  const { seconds } = run;
+  if (project === null || command === null || end.how !== 'ran' || seconds === null || run.told === 0 || run.cores < run.wants) return line;
+  const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
+  const last = (numbers: readonly number[] | undefined, one: number | null, most = 3) => one === null ? numbers ?? [] : [...numbers ?? [], one].slice(-most);
+  const green = isGreen(job, end);
+  const known: Known = {
+    project, command, arm, at: now.now,
+    seconds: last(old?.seconds, green ? seconds : null), red_seconds: last(old?.red_seconds, green ? null : seconds),
+    cores: last(old?.cores, run.used && seconds >= 1 ? run.used.core_seconds / seconds : null), given: last(old?.given, run.used && seconds >= 1 ? run.cores : null, 10), memory_mb: last(old?.memory_mb, run.used?.memory_mb ?? null),
+  };
+  return { ...line, known: [...line.known.filter((one) => one !== old), known] };
+}
+
+/** The same command on the same code, asked for in a way that the same run can answer. */
+const isTwin = (a: Handed, b: Handed) => a.exactly !== null && a.exactly === b.exactly && a.system === b.system && a.needs.arm === b.needs.arm && a.gpu === b.gpu && a.runs === b.runs && !b.alone;
+/** Nobody waits for the turn of one that has fewer computers to choose from. */
+const isAsFree = (a: Handed, b: Handed) => [b.typed_on, ...b.may_go === 'home' ? [] : b.may_go.computers].every((name) => mayRunOn(a, name) || !mayRunOn(b, name));
+const allows = (a: Handed, b: Handed) => a.short === b.short && (a.limits.minutes ?? 0) >= (b.limits.minutes ?? 0);
+
+/** The same words, some of them, or the same command with more words behind it, as whoever names a single test does. */
+function isPart(whole: string, part: string) {
+  const [all, some] = [whole.split(' '), part.split(' ')];
+  return some[0] === all[0] && (all.every((word, at) => word === some[at]) || some.every((word) => all.includes(word)));
+}
+/** Whether a command may run in the person's folder because they asked for it: it has failed as a job, or cannot be one. */
+function mayRunHere(line: Line, asks: Handed, now: Moment) {
+  if (asks.runs !== 'asked' || asks.no_job || line.listens !== null) return true;
+  const { project, command } = asks;
+  // Only the queue sees what the others typed, and nobody can ask it now. It cannot compare what it may not know by name.
+  if (line.queue && (line.queue.silent || asks.seen_outside === 'all')) return true;
+  if (project === null || command === null) return true;
+  return line.jobs.some((one) => {
+    const { asks: its, over } = one;
+    if (its.runs !== 'copy' || its.project !== project || its.command === null || !over || now.now - (one.over_at ?? 0) >= DAY) return false;
+    if (!('exit' in over ? !isGreen(one, over) : over.how === 'did-not-run')) return false;
+    const isSameAgent = asks.agent !== null && its.agent !== null ? asks.agent === its.agent : asks.typed_on === its.typed_on;
+    return its.command === command || (isSameAgent && isPart(its.command, command));
+  });
+}
+
+export function handedIn(line: Line, asks: Handed, code_here: boolean, now: Moment): Line {
+  const old = jobOf(line, asks.mark);
+  if (old) return code_here && !old.code_here ? withJob(line, { ...old, code_here }) : line;
+  // The queue gives numbers and looks for the same work, unless it is silent.
+  const led = line.queue !== null && !line.queue.silent;
+  const count = led ? line.count : line.count + 1;
+  const number = (line.of === null ? `${line.count + 1}` : `${line.of}-${line.count + 1}`) as Name;
+  let job: Job = { number, asks, since: now.awake, code_here, code_since: now.awake, first: null, with: null, run: null, missed: 0, before: [], also_needs: [], waited: [], notes: [], over: null, over_at: null, let_go: false };
+  let next: Line = { ...line, count };
+  const enter = (one: Job): Line => ({ ...next, jobs: [...next.jobs, one] });
+
+  if (!mayRunHere(line, asks, now)) return ended(enter(job), job, { how: 'not-for-here' }, now);
+  if (led) return enter(job);
+  if (!asks.again && !asks.alone) {
+    const ran = line.jobs.filter((one) => isTwin(asks, one.asks) && one.over !== null && 'exit' in one.over && one.over.of === null && now.now - (one.over_at ?? 0) < DAY).reverse();
+    const [last] = ran;
+    if (last?.over && 'exit' in last.over && last.over.how === 'ran') {
+      const { exit, on } = last.over;
+      const kept = ran.find((one) => one.over && 'on' in one.over && one.over.exit === 0 && !one.let_go && reaches(one, one.over.on, asks));
+      if (exit === 0 && kept?.over && 'on' in kept.over) return ended(enter(job), job, { how: 'ran', exit, on: kept.over.on, run: kept.over.run, of: kept.number, from_memory: true, missing: null, had_company: null, still_seconds: null }, now);
+      if (!isGreen(last, last.over)) job = noted(job, { note: 'red-before', number: last.number, title: last.asks.title, on, exit, at: last.over_at ?? now.now });
+    }
+    const twin = line.jobs.find((one) => one.over === null && one.with === null && isTwin(asks, one.asks) && allows(one.asks, asks) && !one.asks.again && (one.run === null ? isAsFree(one.asks, asks) : reaches(one, one.run.on, asks)));
+    if (twin) return enter(noted({ ...job, with: twin.asks.mark }, { note: 'joins', number: twin.number, title: twin.asks.title, typed_on: twin.asks.typed_on, runs: twin.run !== null }));
+  }
+  for (const older of line.jobs) {
+    if (asks.same === null || older.over || older.asks.same !== asks.same || older.asks.typed_on !== asks.typed_on) continue;
+    if (older.run || line.queue?.jobs.some(({ mark, on }) => mark === older.asks.mark && on !== null)) { job = noted(job, { note: 'older-runs', number: older.number }); continue; }
+    const now_older = jobOf(next, older.asks.mark);
+    if (!now_older || now_older.run) continue;
+    job = { ...job, since: Math.min(job.since, older.since), first: older.first ?? job.first };
+    next = ended(next, now_older, { how: 'replaced', by: number }, now);
+  }
+  return enter(job);
+}

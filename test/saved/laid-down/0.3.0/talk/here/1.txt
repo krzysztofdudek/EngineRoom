@@ -1,0 +1,90 @@
+hand-in 1657 0
+{"form":1,"job":{"mark":"j7h2k4m9","typed":{"resource":"cpu","title":"Tides page","what":null,"landing":false,"short":false,"alone":false,"again":false,"now":false,"pair":null,"no_job":false,"agent":"a93nt","folder":"/home/alice/tidebook","whole":"npm test --config=quick.json"},"found":{"project":"brook/tidebook","repository":"example.com/brook/tidebook","area":"Own work","of_client":false,"may_go":{"computers":["Heron","Anvil"],"rented":false},"seen_outside":"nothing","runs":"copy","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"kind":{"command":"npm test","name":"tests"},"remember":true,"gap":null,"rent":"default","same":"s4m3","copy":"c07be1d4","job":{"prepare":{"text":"npm ci","again_for":["package-lock.json"]},"keep":["node_modules"],"command":["npm","test",{"before":"--config=","brought":"0/quick.json"}],"folder":"","variables":["CI=1"],"docker":false,"bring":["report/*"]}},"picture":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","branch":"main","changed":2,"at":1000,"tree":"5555555555555555555555555555555555555555","along":[{"name":"0/quick.json","number":"7777777777777777777777777777777777777777"}],"store":"51be09aa","work":"3333333333333333333333333333333333333333","head":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","brought":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","branches":[{"name":"main","commit":"9999999999999999999999999999999999999999"}],"mark":"p1c7","packages":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","may_go":{"computers":["Heron","Anvil"],"rented":false},"exactly":"e8a6"}}}
+hand-in 1573 0
+{"form":1,"job":{"mark":"h0m3","typed":{"resource":"cpu","title":"Tides page","what":null,"landing":false,"short":false,"alone":false,"again":false,"now":false,"pair":null,"no_job":false,"agent":"a93nt","folder":"/home/alice/tidebook","whole":"npm test --config=quick.json"},"found":{"project":"brook/tidebook","repository":"example.com/brook/tidebook","area":"Own work","of_client":false,"may_go":"home","seen_outside":"nothing","runs":"copy","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"kind":{"command":"npm test","name":"tests"},"remember":true,"gap":null,"rent":"default","same":"s4m3","copy":"c07be1d4","job":{"prepare":{"text":"npm ci","again_for":["package-lock.json"]},"keep":["node_modules"],"command":["npm","test",{"before":"--config=","brought":"0/quick.json"}],"folder":"","variables":["CI=1"],"docker":false,"bring":["report/*"]}},"picture":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","branch":"main","changed":2,"at":1000,"tree":"5555555555555555555555555555555555555555","along":[{"name":"0/quick.json","number":"7777777777777777777777777777777777777777"}],"store":"51be09aa","work":"3333333333333333333333333333333333333333","head":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","brought":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","branches":[{"name":"main","commit":"9999999999999999999999999999999999999999"}],"mark":"p1c7","packages":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","may_go":"home","exactly":"e8a6"}}}
+hand-in 942 0
+{"form":1,"job":{"mark":"f0ld3r","typed":{"resource":"cpu","title":"Tides page","what":null,"landing":false,"short":false,"alone":false,"again":false,"now":false,"pair":null,"no_job":false,"agent":"a93nt","folder":"/home/alice/tidebook","whole":"npm test --config=quick.json"},"found":{"project":"brook/tidebook","repository":"example.com/brook/tidebook","area":"Own work","of_client":false,"may_go":"home","seen_outside":"nothing","runs":"asked","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"kind":{"command":"npm test","name":"tests"},"remember":true,"gap":null,"rent":"default","same":"s4m3","copy":null,"job":{"prepare":null,"keep":["node_modules"],"command":["npm","test",{"before":"--config=","brought":"0/quick.json"}],"folder":"/home/alice/tidebook","variables":["CI=1"],"docker":false,"bring":["report/*"]}},"picture":null}}
+follow 72 0
+{"form":1,"which":{"mark":"j7h2k4m9"},"from":{"run":"r1p5s8w3","at":18}}
+follow 51 0
+{"form":1,"which":{"number":"Heron-1"},"from":null}
+order 59 0
+{"form":1,"order":{"do":"cancel","which":{"number":"412"}}}
+order 61 0
+{"form":1,"order":{"do":"first","which":{"mark":"j7h2k4m9"}}}
+order 100 0
+{"form":1,"order":{"do":"out","of":null,"until":90000,"as":"backup","because":"the disk is copied"}}
+order 53 0
+{"form":1,"order":{"do":"in","of":"Anvil","as":null}}
+rent 23 0
+{"form":1,"order":null}
+rent 92 0
+{"form":1,"order":{"do":"limit","day":6000000,"month":40000000,"key":"service-key-EXAMPLE"}}
+rent 44 0
+{"form":1,"order":{"do":"on","until":90000}}
+rent 42 0
+{"form":1,"order":{"do":"off","now":true}}
+status 10 0
+{"form":1}
+report 23 0
+{"form":1,"since":5000}
+make-way 10 0
+{"form":1}
+
+kept 38 0
+{"form":1,"what":"kept","number":null}
+kept 39 0
+{"form":1,"what":"kept","number":"412"}
+state 779 0
+{"form":1,"what":"waits","number":"412","place":2,"after":"411","lone":false,"system":"any","usual_seconds":360,"minutes":20,"reasons":[{"on":"Anvil","why":"cores","free":2,"needs":4,"holds":[{"number":"410","project":"brook/tidebook","cores":6,"runs_seconds":780,"usual_seconds":900},{"number":null,"project":null,"cores":1,"runs_seconds":5,"usual_seconds":null}]},{"on":"Heron","why":"system","has":"linux"},{"on":"Kettle","why":"out","since":1000},{"on":"Kettle","why":"silent","since":null},{"on":"Anvil","why":"lacks","program":"node","least":"24","has":"22.1"},{"on":"Heron","why":"on-battery"},{"on":"Anvil","why":"busy-beside","free":1,"needs":3,"uses":8,"of":10,"spare":1},{"on":"Gable","why":"short-memory","free_mb":3072,"needs_mb":6144}],"renting":"money-of-the-day"}
+state 53 0
+{"form":1,"what":"given","number":"412","on":"Anvil"}
+state 442 0
+{"form":1,"what":"begun","number":"412","on":"Anvil","run":"r1p5s8w3","again":false,"folder":"copy","code":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","branch":"main","changed":2,"at":1000,"tree":"5555555555555555555555555555555555555555","along":[{"name":"0/quick.json","number":"7777777777777777777777777777777777777777"}]},"fewer":{"cores":1,"usual_cores":3,"minutes":90,"usual_minutes":30},"smaller":{"cores":4,"memory_mb":7168}}
+state 138 0
+{"form":1,"what":"begun","number":"412","on":"Anvil","run":"r1p5s8w3","again":true,"folder":"own","code":null,"fewer":null,"smaller":null}
+state 67 0
+{"form":1,"what":"back","number":"412","on":"Anvil","why":"silent"}
+state 80 0
+{"form":1,"what":"back","number":"412","on":"Anvil","why":"no-memory","gb":31.5}
+state 82 0
+{"form":1,"what":"back","number":"412","on":"Anvil","why":"not-prepared","exit":1}
+state 126 0
+{"form":1,"what":"back","number":"412","on":"Anvil","why":"lacks","program":"node","least":"24","has":null,"there_is":"Heron"}
+state 122 0
+{"form":1,"what":"same","number":"412","how":"from-memory","of":"398","title":"Tides page","on":"Anvil","at":700,"exit":0}
+state 56 0
+{"form":1,"what":"older-runs","number":"412","of":"398"}
+state 92 0
+{"form":1,"what":"without-its-pair","number":"412","of":"398","on":"Heron","was_on":"Anvil"}
+state 132 0
+{"form":1,"what":"queue","number":"412","answers":false,"why":"cannot-here","system":"macos","runs_on":null,"trouble":"key-refused"}
+state 55 0
+{"form":1,"what":"output","number":"412","comes":false}
+printed 48 10
+{"form":1,"run":"r1p5s8w3","from":"out","at":18}
+b2sgMSDwn5CfCg==
+over 292 0
+{"form":1,"what":"over","number":"412","how":"ran","on":"Anvil","exit":0,"elsewhere":true,"minutes":20,"quiet_minutes":5,"by":null,"result_of":null,"files":{"count":2,"folder":"/home/alice/.cache/lease/results/412"},"why":null,"reasons":[],"missing":null,"still_seconds":52.3,"lacks":"files"}
+over 260 0
+{"form":1,"what":"over","number":"412","how":"too-long","on":"Anvil","exit":-1,"elsewhere":true,"minutes":20,"quiet_minutes":5,"by":null,"result_of":null,"files":{"left":"too-large"},"why":null,"reasons":[],"missing":null,"still_seconds":null,"lacks":"output"}
+over 240 0
+{"form":1,"what":"over","number":"412","how":"replaced","on":null,"exit":null,"elsewhere":true,"minutes":20,"quiet_minutes":5,"by":"413","result_of":null,"files":null,"why":null,"reasons":[],"missing":null,"still_seconds":null,"lacks":null}
+over 793 0
+{"form":1,"what":"over","number":"412","how":"did-not-run","on":null,"exit":null,"elsewhere":true,"minutes":20,"quiet_minutes":5,"by":null,"result_of":null,"files":null,"why":"nowhere","reasons":[{"on":"Anvil","why":"cores","free":2,"needs":4,"holds":[{"number":"410","project":"brook/tidebook","cores":6,"runs_seconds":780,"usual_seconds":900},{"number":null,"project":null,"cores":1,"runs_seconds":5,"usual_seconds":null}]},{"on":"Heron","why":"system","has":"linux"},{"on":"Kettle","why":"out","since":1000},{"on":"Kettle","why":"silent","since":null},{"on":"Anvil","why":"lacks","program":"node","least":"24","has":"22.1"},{"on":"Heron","why":"on-battery"},{"on":"Anvil","why":"busy-beside","free":1,"needs":3,"uses":8,"of":10,"spare":1}],"missing":"npm","still_seconds":null,"lacks":null}
+done 10 0
+{"form":1}
+status 214 10
+{"form":1,"own":[{"number":"412","state":"runs","whole":"npm test","folder":"/home/alice/tidebook"},{"number":null,"state":null,"whole":null,"folder":"/home/alice/tidebook"}],"trouble":null,"waits_to_change":false}
+eyJmb3JtIjoxfQ==
+form 10 10
+{"form":1}
+eyJmb3JtIjoxfQ==
+refused 34 0
+{"form":1,"refused":"unknown-job"}
+refused 32 0
+{"form":1,"refused":"needs-key"}
+refused 35 0
+{"form":1,"refused":"not-for-here"}
+refused 92 0
+{"form":1,"refused":"output-gone","at":700,"number":"412","how":"ran","exit":1,"on":"Anvil"}

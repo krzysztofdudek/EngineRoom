@@ -1,0 +1,87 @@
+// The plugin: its one script with the Bash of this computer, in an empty home, and the files that lead the three programs to it. The
+// programs themselves are not started here.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { enveloped } from '../../../src/words/domain/envelope.ts';
+import { say } from '../../../src/words/offers.ts';
+import { NOT_REAL } from '../../driver/real.ts';
+
+const [HOSTS, MOMENTS] = [['claude', 'codex', 'copilot'], ['start', 'child']] as const;
+type Host = typeof HOSTS[number];
+const LIMIT = 10_000;
+const COMMAND = `exec '${process.execPath}' '${resolve('src/programs/command.ts')}' "$@"`;
+const WORDS = say({ say: 'session', lone: true, silent: false });
+
+/** A home with a program `lease` that is this text of a shell, or with none. */
+function computer(t: TestContext, { lease, joined = false }: { readonly lease?: string; readonly joined?: boolean }) {
+  const home = mkdtempSync(join(tmpdir(), 'plugin-'));
+  t.after(() => rmSync(home, { recursive: true }));
+  if (lease !== undefined) {
+    mkdirSync(join(home, '.local/bin'), { recursive: true });
+    writeFileSync(join(home, '.local/bin/lease'), `#!/bin/sh\n${lease}\n`, { mode: 0o755 });
+  }
+  if (joined) {
+    mkdirSync(join(home, '.oma/engine-room/config'), { recursive: true });
+    writeFileSync(join(home, '.oma/engine-room/config/computer.json'), '{}');
+  }
+  const before = readdirSync(home, { recursive: true }).sort();
+  return (host: Host = 'claude', moment: typeof MOMENTS[number] = 'start'): string => {
+    // Whatever the script starts holds the fourth channel too, and this does not come back before all of it has ended.
+    const { status, stdout, stderr, error } = spawnSync('bash', [resolve('plugin/hooks/engine-room.sh'), host, moment], {
+      env: { PATH: '/usr/bin:/bin', HOME: home }, encoding: 'utf8', timeout: LIMIT, stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+    });
+    assert.deepEqual([error, status, stderr], [undefined, 0, ''], 'no session is stopped, and nothing is left running');
+    assert.deepEqual(readdirSync(home, { recursive: true }).sort(), before, 'nothing is written');
+    return stdout;
+  };
+}
+
+test('real plugin: each program gets the words of the command in its own envelope', { skip: NOT_REAL }, (t) => {
+  const says = computer(t, { lease: COMMAND });
+  for (const host of HOSTS) for (const moment of MOMENTS) assert.equal(says(host, moment), `${enveloped({ name: host, moment }, WORDS)}\n`);
+});
+
+test('real plugin: a computer without Engine Room, and an answer that is none, say nothing', { skip: NOT_REAL }, (t) => {
+  assert.equal(computer(t, {})(), '');
+  const other = enveloped({ name: 'copilot', moment: 'start' }, 'hello');
+  const answers = ['echo "lease: there is no word hook" >&2; exit 2', 'echo "{}"', `printf 'a "b"\\n\\n{"c\\n'`, `echo '${other}'`, 'head -c 100000 /dev/zero | tr "\\0" x', 'exec yes'];
+  for (const lease of answers) assert.equal(computer(t, { lease, joined: true })(), '', lease);
+  const long = enveloped({ name: 'claude', moment: 'start' }, 'x'.repeat(100_000));
+  assert.equal(computer(t, { lease: `cat <<'END'\n${long}\nEND`, joined: true })(), '', 'the right envelope, and far too much in it');
+});
+
+test('real plugin: a command that is not there or hangs is told only where Engine Room was laid, and is ended', { skip: NOT_REAL }, (t) => {
+  const hangs = 'exec tail -f /dev/null';
+  const says = computer(t, { joined: true });
+  for (const host of HOSTS) {
+    const line = says(host, 'child');
+    const its = JSON.parse(line) as { additionalContext?: string; hookSpecificOutput?: { additionalContext: string } };
+    const text = its.additionalContext ?? its.hookSpecificOutput?.additionalContext ?? '';
+    assert.match(text, /one after the other.* lease does not answer\.$/);
+    assert.equal(line, `${enveloped({ name: host, moment: 'child' }, text)}\n`);
+  }
+  assert.equal(computer(t, { lease: hangs, joined: true })(), says());
+  assert.equal(computer(t, { lease: hangs })(), '');
+});
+
+test('real plugin: each program finds its hooks, and the plugin has one name and one version', { skip: NOT_REAL }, () => {
+  const file = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
+  type Hook = { readonly command?: string; readonly args?: readonly string[]; readonly hooks?: readonly Hook[] };
+  const FILES = { claude: ['.claude-plugin/plugin.json', 'hooks/hooks.json'], codex: ['.codex-plugin/plugin.json', 'hooks/codex.json'], copilot: ['.plugin/plugin.json', 'hooks/copilot.json'] } as const;
+  const manifests = HOSTS.map((host) => {
+    const [manifest, path] = FILES[host];
+    const { hooks } = file<{ hooks: Readonly<Record<string, readonly Hook[]>> }>(`plugin/${path}`);
+    assert.deepEqual(Object.keys(hooks), host === 'copilot' ? ['sessionStart', 'subagentStart'] : ['SessionStart', 'SubagentStart']);
+    for (const [n, [hook]] of Object.values(hooks).entries()) assert.match(hook?.args?.join(' ') ?? hook?.hooks?.[0]?.command ?? '', new RegExp(`PLUGIN_ROOT\\}/hooks/engine-room\\.sh"? ${host} ${MOMENTS[n]}$`));
+    const { hooks: named, ...same } = file<{ hooks?: string; name: string }>(`plugin/${manifest}`);
+    assert.equal(named?.replace('./', ''), host === 'claude' ? undefined : path, 'Claude Code takes hooks/hooks.json by itself, and a second time when it is named');
+    return same;
+  });
+  for (const one of manifests) assert.deepEqual(one, manifests[0]);
+  const market = file<{ plugins: readonly { name: string; source: string }[] }>('.claude-plugin/marketplace.json');
+  assert.deepEqual(market.plugins.map(({ name, source }) => [name, source]), [[manifests[0]?.name, './plugin']]);
+});

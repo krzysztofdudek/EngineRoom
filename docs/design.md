@@ -1,12 +1,14 @@
 # Engine Room: design
 
-**Nothing here can be installed yet.** This page shows Engine Room as it will be.
+This page shows Engine Room as a person sees it. The [README](../README.md) says how to put it up.
 
 Engine Room lets heavy commands take turns. You type `lease cpu -- npm test` in place of `npm test`. The command waits for its turn, runs on a copy of your code, and gives you its output and its exit code.
 
 It is for people whose agents work side by side. When three of them start three test suites at once, the computer crawls, and tests that measure time go red although the code is fine.
 
-You need a Mac with macOS 13.5 or newer and Apple's command line tools, or Linux with systemd, Git and nftables. You need no account and no server.
+You need a Mac with macOS 13.5 or newer and Apple's command line tools, or Linux with systemd and Git. You need no account and no server.
+
+**A job can do whatever you can.** It runs in your account, with your keys and sign-ins, as if you had typed the command yourself. Engine Room gives heavy commands turns, and does not protect you from them.
 
 ## 1. One laptop
 
@@ -15,12 +17,7 @@ Bob Oduya has a pottery, one laptop, and an agent that works on `kiln-log`, a sm
 ```
 $ curl -fsSL https://example.com/engine-room/install | sh
 Engine Room 1.0.0. The command lease goes to ~/.local/bin, the rest beside it in your home folder.
-
-Jobs should run without your keys and sign-ins. That takes an account for jobs, which owns nothing, and a rule that keeps it out of your private network. Only an administrator can make them, so this asks for your password once.
-Make them? [Y/n] y
-Password:
-macOS asks now whether Terminal may administer this computer. Choose Allow.
-Done. A trial job looked for your keys and sign-ins and found none.
+A job runs on a copy of your code, in your account, and can do whatever you can: lease help trust
 
 ~/.local/bin is not in your path. This line in ~/.zshrc puts it there:  export PATH="$HOME/.local/bin:$PATH"
 Now:  lease cpu -- npm test
@@ -33,7 +30,7 @@ At 16:20 the agent starts the tests, and right after them the program that works
 ```
 $ lease cpu -- npm test
 lease: oduya/kiln-log has no settings, so it runs on a copy of your code, with the packages from your folder; only its output comes back, not the files it makes
-lease: job 1 is number 1 in the queue, is ended after 30 min. When this command is cut: lease wait 1
+lease: job 1 has its place. When this command is cut: lease wait 1
 lease: job 1 runs, on commit c3d90e17 of main with 1 uncommitted file, as the folder was at 16:20 (tree 77a1f0c58be3)
 
 > kiln-log@0.9.0 test
@@ -71,64 +68,84 @@ job 2  npm run firing  waits for 46 s, until job 1 ends
 
 That is all of it: on one laptop one heavy thing runs at a time.
 
-### Without the password
+### What a job can do
 
-Whoever answers no gets turns and copies, and no account for jobs. When nobody can answer, because an agent runs the installer, that counts as no:
-
-```
-Make them? [Y/n] n
-No account was made. Commands take turns and run on a copy of your code. Every job runs as you, with your keys and sign-ins. A package that a job installs can read them.
-To change that, run this installer again.
-```
-
-On a Mac `Don't Allow` counts as no too, and so does an installer that runs over SSH, because macOS would then let nobody take the account away again. The last line is then:
-
-```
-To change that, run this installer again in the Terminal app on this Mac's own screen. After Don't Allow type first: tccutil reset SystemPolicySysAdminFiles com.apple.Terminal
-```
-
-`lease help trust` (part 16) then begins with the same news, and so does the first job of each day:
-
-```
-lease: there is no account for jobs on this computer, so this job runs as you, with your keys and sign-ins (said once a day)
-```
-
-### When the trial job finds a key
-
-The trial job runs again after every update and every day. It looks for keys that it has laid itself, and in the known places of keys and sign-ins. While it can read one, no job runs:
-
-```
-$ lease cpu -- npm test
-lease: no job runs on this computer: the trial job could read an SSH key in /Users/bob/.ssh, so any job could. It helps to close that folder: chmod 700 /Users/bob/.ssh. The next command tries again. Until then lease --here cpu -- npm test runs it in your folder, as you and with your keys. Nothing ran
-[2]
-```
-
-Jobs since the last good trial may have read that key, so make a new one as well. When it was no folder that let the trial job through, the line says what did: `the trial job reached your private network through the program of a VPN, so any job could. It helps to run the installer again and give the password. …`
-
-Any other file that looks like a key and is open to every account stops nothing. That holds for a socket too. `lease status` and `lease help trust` end with a hint, here one from a Mac and one from Linux:
-
-```
-hint: /Users/Shared/old/id_ed25519 looks like a key, and every account may open it, so a job can too
-hint: every account may open the socket /run/printer/door, so a job can talk with the program behind it
-```
+Whatever you can. A package that a job installs can read your keys and use your sign-ins, just as when you install it in your own folder. The copy is there so that you can go on editing, and it holds nothing back. `lease help trust` says the same in a few sentences, and [part 16](#16-before-you-trust-it) says more.
 
 ### Tests that need Docker
 
-On Linux jobs have a Docker of their own, which sees only what jobs see. It needs the parts of Docker that run without an administrator's rights. Where they are missing, jobs have none, and the installer names what to install. On a Mac jobs have none, because Docker there would open everything that you have:
+On Linux jobs use your Docker. The containers that a job starts go when it ends, and yours stay. On a Mac jobs have no Docker:
 
 ```
 $ lease cpu -- npm run test:db
-lease: this command needs Docker, and no job has Docker on a Mac. Hand it in with --here: it then runs in your folder, as you and with your keys. Nothing ran
+lease: this command needs Docker, and no job has Docker on a Mac. Hand it in with --here: it then runs in your folder. Nothing ran
 [2]
 ```
 
 `lease` knows that beforehand from the settings of the project (part 7). Without them the job goes red first.
 
+### A newer version, or an older one
+
+The newest `install`, typed again, brings the newest version. The `install` of a release fetches that release and no other, and so does the copy that lies beside the installed program. To choose a version, name where its files lie, as an address that begins with `https://` or `file://`, or as a folder:
+
+```
+$ sh ~/.oma/engine-room/program/current/install --from https://github.com/krzysztofdudek/EngineRoom/releases/download/v1.0.0
+Engine Room 1.0.0 is here instead of 1.1.0. Jobs went on meanwhile.
+[0]
+```
+
+That is how somebody goes back to an older version. The sum of what arrives is checked as always. The installer ends with 3 when it changed nothing and the same typed later may do it: a job of this computer is not over (`--remove`), the source does not answer, it answers with 5xx or 429, the transfer breaks off, or the sum of the archive is wrong. Every other failure ends with 1.
+
+### Is it whole?
+
+`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole.
+
+```
+$ lease check
+lease: the installation here is whole, version 1.0.0
+[0]
+$ lease check
+lease: the service that runs the jobs of this computer does not run. What it said stands in ~/.oma/engine-room/data/receiver.log; type the first command of the installation again once that is mended
+lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does
+[1]
+```
+
+For a program there is `lease check --json`:
+
+```json
+{ "form": 1, "version": "1.0.0", "whole": false, "receiver_version": null, "wrong": [{ "code": "receiver-service-stopped", "of": null }], "computers": null }
+```
+
+`version` is the one that is laid, and `receiver_version` that of the receiver that runs, or `null` where nobody can tell. On the computer that keeps the queue, `computers` names each computer that has a key file there, as `{ "name", "usable", "why" }`, with `why` `open-to-others`, `not-32-bytes`, `same-as-another`, `unread` or `null`. No key is ever shown. `of` names a field of `computer.json` or a computer. The codes are these and no others:
+
+`not-installed`, `program-incomplete`, `settings-wrong`, `receiver-service-absent`, `receiver-service-stopped`, `queue-service-absent`, `queue-service-stopped`, `receiver-silent`, `receiver-cannot-begin`, `receiver-other-version`, `key-absent`, `key-open-to-others`, `key-wrong`, `key-unread`, `key-refused`, `other-name`, `too-far-apart`, `queue-silent`, `keys-open-to-others`, `computer-key-unusable`, `could-not-ask`.
+
+The exit code is 0 when all is whole, 1 when something is wrong, and 2 when the command was typed wrongly.
+
 ### Getting rid of it
 
-`curl -fsSL https://example.com/engine-room/install | sh -s -- --remove` asks for the password once more. On a Mac this too needs the Mac's own screen and `Allow`; over SSH it removes nothing and says so. It deletes the account for jobs with its home, the network rule, the command, `/opt/engine-room`, and the folders `~/.local/share/engine-room`, `~/.local/state/lease`, `~/.cache/lease` and `~/.config/lease`, with what you wrote there. The cards in `~/.config/areas` stay.
+`sh ~/.oma/engine-room/program/current/install --remove` takes Engine Room off without a download, and so does the line below.
 
-On a computer that has joined a queue (part 9) type `lease leave` first. On the one that keeps it, `--remove` says first how many others are in it. Then it ends the rented computers and deletes the queue's account and `/var/lib/engine-room` too (on a Mac `/Library/Application Support/Engine Room`), with the record, the limits of money and the key of the renting service. The others go on with a line of their own, but each command there waits half a minute for the queue until `lease leave` is typed.
+`curl -fsSL https://example.com/engine-room/install | sh -s -- --remove` takes away what Engine Room has written: the command, the program, the copies of your code and what its jobs left in Docker, the output, the files that came back, and the record. It names each folder before it goes. What a person wrote stays: `~/.oma/engine-room/config` with the settings and the keys, and the cards in `~/.oma/areas`, which other programs read as well. This line deletes the settings and the keys too:
+
+```
+rm -r ~/.oma/engine-room
+```
+
+While a job or a command that waits still runs on this computer, nothing goes, and `--remove` says so. `--remove --with-jobs` ends them first.
+
+On a computer that has joined a queue (part 9) type `lease leave` first. On the one that keeps it, `--remove` says first how many others are in it. Then it ends the rented computers and deletes the queue, with the record, the limits of money and the key of the renting service. The others go on with a line of their own, but each command there waits half a minute for the queue until `lease leave` is typed.
+
+When a rented computer may be left, `--remove` stops before anything goes, because without the queue nobody would end it and it costs money:
+
+```
+These rented computers may still run: Rented 2. Renting is off now, and the queue still stands. Type the same again in a minute, or end them at boat.dev and type --remove --nothing-rented
+Nobody knows whether a computer is still rented, because the queue does not answer. The site of boat.dev shows it. When none is left there, type --remove --nothing-rented
+```
+
+The second one names what is wrong: the queue does not answer, renting could not be switched off, the state of the queue was damaged once and it began a new one, or this version of Engine Room cannot rent.
+
+Where nobody has ever given the key of a renting service, nothing is asked.
 
 ---
 
@@ -142,7 +159,7 @@ An agent on Heron has changed two files and wants to know whether the tests pass
 
 ```
 $ lease cpu -- npm test
-lease: job 412 is number 1 in the queue, takes the first free computer, usually runs 50 s. When this command is cut: lease wait 412
+lease: job 412 has its place on Anvil. When this command is cut: lease wait 412
 lease: job 412 runs, on commit 3f9c21d8 of main with 2 uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)
 
 > tidebook@2.3.0 test
@@ -155,14 +172,20 @@ lease: job 412 ran on Anvil
 [0]
 ```
 
-A green job adds these three lines to its own output: its number, which code it is, and how it ended. They go to the error output. The usual time comes from green runs of exactly the same words; without one the first line says when the job is ended. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
+A green job adds these three lines to its own output: its number, which code it is, and how it ended. They go to the error output. The number comes as soon as the job has its place, before its copy is prepared, so you can ask for the result even when the command is cut that early. A job that has to wait for its place says first where it stands:
+
+```
+lease: job 412 is number 1 in the queue, takes the first free computer, usually runs 50 s. When this command is cut: lease wait 412
+```
+
+The usual time comes from green runs of exactly the same words; without one this line says when the job is ended. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
 
 **The last line says how it ended:**
 
 | The last line | Exit code | What happened |
 |---|---|---|
 | `lease: job 412 ran on Anvil` | the command's own | It came to its own end. 0 is green. |
-| `lease: job 433 was ended on Anvil` | 124 | It ran too long, or it hung. The line above says which. |
+| `lease: job 433 was ended on Anvil` | 124 | It ran too long, it hung, or a disk was almost full. The line above says which. |
 | `lease: job 421 took the result of job 412` | 0 | The same command had passed on exactly this code (part 4). |
 | `… Nothing ran` | 2 | Refused. The line says what to do instead. |
 | any other | 75 or 76 | Not now, or no end: withdrawn, replaced, nowhere to run. The line says which, and what to do next. |
@@ -185,19 +208,35 @@ A command that keeps the processor or the graphics card busy for more than a mom
 typed in the root of the repository:
 
     lease cpu -- npm test
+    lease gpu -- <command>      when it needs the graphics card
 
 - Start it in the background and go on with other work. It ends when the result is there. Do not ask in between.
-- It runs on a copy of your files as they are now, so you may go on editing.
+- It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
 - The exit code is that of your command. The last line says how it ended: `ran on` means that it came to its own end.
 - When your command was cut, the job goes on: `lease wait <number>`.
-- A job has none of the keys and sign-ins of this account.
+- A job runs as this account, with its keys and sign-ins.
 - Red, and you doubt it? Repeat only what failed, in your own folder: `lease --here cpu -- <the failed test>`.
+- Work inside a container that you started yourself: `lease --here cpu -- docker exec <container> <command>`.
 - One test file, or a check of a few seconds, needs no lease.
 - Whatever acts on the outside, such as a push or a release, never goes through it.
+- The rest, such as a run of more than 30 minutes: `lease help`.
 ```
 
-Without an account for jobs, the sixth point reads `A job runs as this account, with its keys and sign-ins.`
+With several computers there is one line more, and another one while the queue is silent (part 11):
+
+```markdown
+- There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. `any` runs the same everywhere. A command that lease.json names needs none of it, and `lease gpu` neither: only a computer with a card gets it.
+- The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.
+```
+
+An agent hears the short form of this without being asked, at the start of each session, from the plugin of Engine Room for Claude Code, Codex and Copilot:
+
+```
+Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. The rest: lease help agents
+```
+
+With one computer only the first command is `lease cpu -- <command>`. The plugin lies on the computer with the program, and an update brings its newest files. Where no `lease` answers and there is no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.
 
 ### Which code was it?
 
@@ -214,9 +253,15 @@ It is the same number, so job 412 tested what is in that commit.
 A file that Git ignores goes along only when the command names it. So does one outside the repository, when it lies in a temporary folder or in another repository (with several computers: one whose code may leave). A script from a temporary folder brings its folder. The line then names them after the tree: `(tree 5e0b7c41d9a2, and probe.sh 0c1d22e8)`. Anything else in your home folder is refused:
 
 ```
-$ lease cpu -- cat ~/.ssh/id_ed25519
-lease: this command cannot be a job: /Users/alice/.ssh/id_ed25519 lies in no temporary folder and in no repository, so no job gets it. Hand it in with --here: it then runs in your folder, as you and with your keys. Nothing ran
+$ lease cpu -- node ~/Notes/compare.js
+lease: this command cannot be a job: /Users/alice/Notes/compare.js lies in no temporary folder and in no repository, so no job gets it. Hand it in with --here: it then runs in your folder. Nothing ran
 [2]
+```
+
+A folder that Git ignores can look like a plain word of the command, as `dist` does in `node --test dist`. It stays behind, and the command says so:
+
+```
+lease: Git ignores dist, so it did not come along. If the job needs it, type ./dist
 ```
 
 The output is kept for 24 hours, and one line about the job for 90 days:
@@ -249,7 +294,7 @@ At 10:40 a new session asks once, and then waits in the background:
 
 ```
 $ lease wait 418 --max 1m
-lease: job 418 is number 1 in the queue, waits for a computer with Linux. Wait on with: lease wait 418
+lease: job 418 is number 1 in the queue, needs 4 free cores on Anvil. Wait on with: lease wait 418
 [75]
 
 $ lease wait 418
@@ -259,20 +304,60 @@ lease: job 418 runs, on commit b27e04f1 of main with nothing uncommitted, as the
 > node e2e/run.js
 
 24 passed (5m 48s)
-lease: the files it brought back are in /Users/alice/.cache/lease/results/418
+lease: the files it brought back are in /Users/alice/.oma/engine-room/cache/results/418
 lease: job 418 ran on Anvil
 [0]
 ```
 
 The files are the report that `lease.json` names. They come back after a red run too, and stay for three days. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the files did not come back: together they are larger than 500 MB. The result stands`.
 
-**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings.
+When the network was away for a while and something did not come home, the command says so, and the exit code is still the one of the job:
+
+```
+lease: the output above may lack its end, and files may be missing: not everything came back from Anvil. The result stands. For a new run: lease --again
+lease: some of the files are missing: not everything came back from Anvil. The result stands. For a new run: lease --again
+```
+
+**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. While cores come free for it, a job that is over before then may still start.
+
+**Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on.
+
+Heron has 10 cores and gives 6 of them to jobs. Alice may use 3 herself, and jobs still get all 6. Then she cuts a film that takes 8, and an agent hands in the Mac app:
+
+```
+lease: job 614 waits: no computer can run it now. It needs macOS: Heron has 1 of the 2 free cores that this job needs, because work outside the queue uses 8 of its 10 and one more stays free for it, and Anvil has Linux
+```
+
+The job starts by itself when there is room. That may be on fewer cores than it usually uses:
+
+- **Half of them are enough,** when your own work leaves no more than that.
+- **After half an hour the job has the next turn** on that computer, and starts as soon as half of its cores are free. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
+
+The command says so when the job begins:
+
+```
+lease: job 614 runs on 1 core instead of 3, because the others are in use. It takes longer that way, so it may run for 90 min instead of 30
+```
+
+**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed. A command that never ran has no such number yet, so it starts, unless it says `memory` (part 7). With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
+
+```
+lease: job 615 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, and Anvil has Linux
+```
+
+The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status` says since when the job waits, and for what:
+
+```
+  1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
+```
+
+A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. After a shortage of a minute or more they wait two minutes longer. A job on an empty computer begins all the same, unless the system has no memory left at all.
 
 **Who cannot wait** types `--now`, as an agent of Alice's brother Till does. His work runs only on his own laptop, which is busy:
 
 ```
 $ lease cpu --now -- make figures
-lease: cpu is busy, and --now does not wait: job 419 is withdrawn
+lease: no computer takes this job now, and --now does not wait: job 419 is withdrawn
 [75]
 ```
 
@@ -294,7 +379,7 @@ lease: job 421 took the result of job 412
 [0]
 ```
 
-This happens only with commands that `lease.json` names, for 24 hours, on the same tree. The result comes from the queue and not from the agent that wrote the code. It is only as honest as the job was: your projects share the account for jobs, so a bad package in one could report green for another.
+This happens only with commands that `lease.json` names, for 24 hours, on the same tree. The result comes from the queue and not from the agent that wrote the code. It is only as honest as the job was: all jobs share your account, so a bad package in one project could report green for another.
 
 A red result is never given again. The command runs, after this line:
 
@@ -337,6 +422,7 @@ lease: the same command was handed in again from this folder and takes this one'
 | `ran on`, and a red output | the command's | Mostly. When in doubt, repeat what failed with `--here`. |
 | `ran longer than` | 124 | A loop, or a first run that needs more time. |
 | `the command hung` | 124 | Mostly: it waits for something that does not come. |
+| `is almost full` | 124 | When the command prints without end. Else somebody has to make room on that disk. |
 | `was not found on any computer` | 127 | A typing mistake, or something that is not installed. |
 | `ran on`, and no reason | 137 | The system ended it, mostly for lack of memory. |
 | `did not run` | 76 | No. |
@@ -361,7 +447,7 @@ The agent does that. It is red here too, so it is the code:
 
 ```
 $ lease --here cpu -- npm test -- test/tides.test.js
-lease: job 430 runs in your folder, as you and with your keys
+lease: job 430 runs in your folder
 
 not ok 3 - low tide of the next day
 # tests 9
@@ -371,11 +457,27 @@ lease: job 430 ran on Heron
 [1]
 ```
 
-`--here` waits for a place on this computer like every job. It is for a command that went red as a job in the last 24 hours, whoever handed it in and wherever it ran, and for a part of one that the same agent handed in. It is for what cannot be a job: work in a container that you started, a place to write to outside the repository, a script that names a path of this computer. And it is for every command that a line of `lease` sends there. Anything else is refused:
+**A job that something else holds still for some seconds goes on afterwards.** Nobody takes it for dead meanwhile. Another program may rely on that wherever `lease status --json` says `"form": 1`.
+
+**A job that was held still says so when it ends red.** Some computers have a guard that stops busy programs for a while, for example when the disk cannot keep up. The clock goes on meanwhile, so a test with a time limit can go red although nothing is wrong with the code. This line comes before the one about another computer, and also with `--here`:
+
+```
+lease: this job stood still for 52 s, because something on Anvil stopped it for a while. A test that timed out may be red for that reason alone
+```
+
+The seconds are those that the system counted. Less than one second is not worth a line, and a system that does not count them says nothing.
+
+`--here` waits for a place on this computer like every job. It is for a command that went red as a job in the last 24 hours, whoever handed it in and wherever it ran, and for a part of one that the same agent handed in. It is for what cannot be a job: work in a container that you started, a place to write to outside the repository, a script that names a path of this computer. And it is for every command that a line of `lease` sends there. It is for every command of code that runs nowhere else anyway: a card keeps it on this computer or names its repository under `as_you` (part 12), no card names it, or its folder is no repository. Where only one card lies on the computer, such a folder belongs to its area, and that card decides. The same holds for a copy of code that a card keeps. Anything else is refused:
 
 ```
 lease: --here is for repeating what has just failed as a job, and for what cannot be a job; this is neither. Without --here it runs on a copy of your code. Nothing ran
 [2]
+```
+
+In your own folder your containers and volumes are yours. A command there may use all of them, whatever the settings of the project say. When it ends, also because its minutes are over, the containers that it made go. Everything that was there before stays, also when the command put a newer one in its place, and so does every network and every volume with a name. When Docker does not answer, nothing is cleared up, and the answer says so (below). Every command clears up only after itself, so two that use one container need one that was there before them.
+
+```
+lease: Docker did not answer in time, or it is not on this computer, so nobody saw what this command made there. Containers that it has started are not cleared up. Look with docker ps, and remove what you do not need
 ```
 
 ### It ran too long
@@ -405,6 +507,26 @@ lease: job 440 was ended on Anvil
 [124]
 ```
 
+**Work that nobody can measure is never called hung.** A command that works in a container which was there already, such as `docker exec … npm test` with `--here`, does nothing itself, and `lease` cannot see what the container does. It is ended only by its limit of minutes, or when the project itself names `quietMinutes` for it.
+
+When such a command is ended, only the `docker exec` ends, and the answer says so:
+
+```
+lease: what the command had started inside the container was not ended and may still run there. End it in the container, or start that container again
+```
+
+### A disk is almost full
+
+A command that prints without end would fill any disk. With less than 2 GB free nobody takes more of its output, and the job ends:
+
+```
+lease: the job was ended, because the disk of Anvil is almost full and has no room for more of its output. Make room there, or let the command print less
+lease: job 617 was ended on Anvil
+[124]
+```
+
+The line names the computer whose disk it is: the one where the job ran, `the computer that keeps the queue`, or `this computer`. `lease wait 617` still gives what was printed until then.
+
 ### A program is missing
 
 12:20. `npm run docs` calls `pandoc`, which Heron has and Anvil has not:
@@ -421,53 +543,46 @@ lease: job 443 ran on Heron
 [0]
 ```
 
-When no computer has it, the red result comes at once, with this line:
+When no computer has it, the red result comes as soon as the others have looked, after 10 seconds at the latest, with this line:
 
 ```
-lease: eslnt was not found on any computer: a typing mistake, a package that is not installed in the project, or a program to install
+lease: eslnt was not found on any computer that this job may use: a typing mistake, a package that is not installed in the project, or a program to install
 ```
 
-When the program lies in your home folder, where jobs cannot look:
-
-```
-lease: typst is missing on Anvil: it lies in your home folder there, and jobs get a copy only of what is named. "programs": ["typst"] in lease.json names it
-```
-
-A copy is made of Node with npm, of a package that `npm install -g` put there, and of a program that is one file. A script is not copied, and jobs use the system's program of that name. A program that needs the files beside it is named on that computer, in `~/.config/lease/computer.json`: `"with_folder": ["blender"]`.
+A job finds the programs that you find on that computer, also those in your home folder there.
 
 ## 6. What a job gets
 
-The account for jobs and its network rule are called the fence on this page.
-
-| A job has | A job does not have |
+| In a job | What to know about it |
 |---|---|
-| a copy of your project as it was when you typed the command, with the history of that commit | your home folder: keys, notes, mail, browser |
-| the programs of the system, and copies of those in your home folder that a command begins with or `programs` names | your sign-ins: to Git, a package store, a cloud, an agent |
-| a home folder that all jobs share, where package tools keep what they fetched | your variables, but for a short list (`PATH`, `LANG` and the like) and what `lease.json` sets |
-| the public internet, and the ports that jobs open | your private network, and other programs' ports |
-| on Linux, a Docker that sees only what jobs see | the rights of an administrator |
+| a copy of your project as it was when you typed the command, with the history of that commit | What the job changes there stays there. Files that `bring` names come back (part 7). |
+| your programs, on your path | `programs` in `lease.json` says which ones a command needs, so it goes to a computer that has them. |
+| your home folder, with the keys and sign-ins that lie in it | On another computer it is your home folder there. On a Mac a job does not reach your keychain. A command that needs it runs with `--here`. |
+| a few variables, such as `PATH` and `LANG`, and what `lease.json` sets | None of the others that you or your agent have, so no token that stands in one. |
+| a temporary folder of its own | It goes with the job. |
+| your network | It is the same as for every command that you type. |
+| a number of cores | On Linux its programs together never use more, and no container does alone. Two busy containers can. A Mac cannot hold a program to a number. |
+| on Linux, your Docker | What the job makes there goes with it, but for the volumes that `volumes` names (part 7). |
 
-When a job ends, its programs, its containers and its temporary folder go; on a Mac, a program that copies itself without end may live on. A development container is only stopped: it stays with the copy, so that the next run starts fast, and goes with it.
+When a job ends, its programs, its containers and its temporary folder go. A service that it handed to the system may live on, and on a Mac so may a program that copies itself without end. A development container is only stopped: it stays with the copy, so that the next run starts fast, and goes with it.
 
-Once a day, at a moment when nothing runs, a computer ends everything that jobs have left behind. When there was no such moment for three days, it takes no new job until those that run have ended, for two hours at most. A laptop alone does it before the first job of a day.
+**A token in a variable does not reach a job.** A test that needs one is mostly a mistake in the command, so look there first. A command that does need one runs without `lease` when it is light. A heavy one goes red as a job first, and then runs with `--here`, which keeps your variables. When all heavy work of a repository needs your own folder, a card names it under `as_you` (part 12).
 
-**A job cannot be given a secret yet.** A test that needs a sign-in is mostly a mistake in the command, so look there first. A command that does need one runs without `lease` when it is light. A heavy one goes red as a job first, and then runs with `--here`, as you. When all heavy work of a repository needs your own folder, a card names it under `as_you` (part 12). Such work has everything that you have.
-
-At 12:52 an agent on Anvil runs a check without thinking of the sign-in:
+At 12:52 an agent on Anvil runs a check that takes its sign-in from the variable `NPM_TOKEN`:
 
 ```
 $ lease cpu --system any -- npm run release-check
 
 npm error code ENEEDAUTH
 npm error need auth This command requires you to be logged in.
-lease: "This command requires you to be logged in" may mean that the command wants a sign-in, and a job has none of yours. A test that wants one is mostly a mistake in the command: look there first. If it does need one, a light command runs without lease, a heavy one with lease --here. This goes by the words above and can be wrong
+lease: "This command requires you to be logged in" may mean that the command wants a sign-in from a variable, and a job gets none of yours. A test that wants one is mostly a mistake in the command: look there first. If it does need one, a light command runs without lease, a heavy one with lease --here. This goes by the words above and can be wrong
 lease: job 457 ran on Anvil
 [1]
 ```
 
 It does need one, so at 12:55 the agent repeats it with `--here`.
 
-`lease` knows a few such phrases, and what it quotes is its own list and never the job's line. When a tool says it another way, there is no such line. An address in your private network looks to a job like a computer that is switched off.
+`lease` knows a few such phrases, and what it quotes is its own list and never the job's line. When a tool says it another way, there is no such line.
 
 ## 7. The settings of a project
 
@@ -494,8 +609,7 @@ A project needs no settings. With them its agents type less, its files come back
       "prepareAgainFor": ["package-lock.json"],
       "keep": ["node_modules"],
       "bring": ["report/*"],
-      "minutes": 20,
-      "rent": false },
+      "minutes": 20 },
 
     { "command": "npm run build:mac",
       "name": "The Mac app",
@@ -509,22 +623,23 @@ A project needs no settings. With them its agents type less, its files come back
 |---|---|
 | `form` | the version of this file; the only field that a file must have |
 | `notSecret`, `history` | files that only look like a password; branches that jobs need beside their commit |
-| `command`, `name` | the command as it is typed in the root, with `*` at the end for any more words; what it is |
+| `command`, `name` | the command as it is typed in the root (a word with a space in it stands in quotes), with `*` at the end for any more words, or `*` alone for every command that no other entry names; what it is |
 | `system` | `linux`, `macos`, or `any` for what runs the same everywhere |
 | `needs` | `arm`, `memory` (over 7 GB) |
-| `programs` | what has to be there (part 5); `docker` means Linux |
+| `programs` | what has to be there (part 5): a program by its name, with a version when it matters, or a file or folder by its whole path, which takes no version; `docker` means Linux |
 | `prepare`, `prepareAgainFor`, `keep` | what runs in the copy before the first job there; files after whose change it runs again; folders that stay for the next job |
-| `bring`, `env` | files that come back, such as `report/*` or `$TMPDIR/logs-*`; a folder comes with all that is in it. Variables and their values, never a secret |
+| `volumes` | Docker volumes that jobs share and that stay, such as a store of packages, each by its name. It needs `docker` among the `programs`. A job may use exactly these, whoever made them, but not one that stands for a folder of the computer, and none of them is ever removed: a job that tries hears `volume-stays`. One that a job makes first carries the label `engine-room.shared`. A client's job on another computer than the one where it was typed gets one of its own instead, which goes with the job |
+| `bring`, `env` | files that come back, such as `report/*` or `$TMPDIR/logs-*`; a folder comes with all that is in it. Two files of one name both come: the one from `$TMPDIR` then lies below `TMPDIR/`. Variables and their values, never a secret |
 | `minutes`, `quietMinutes` | how long it may run, when 30 is too short; how long it may do nothing, when 5 is too short |
 | `remember` | `false`: a green result is not given again, because it depends on more than the code |
 | `gap` | an exit code that does not count as red: "it did its work and found something" |
-| `rent`, `rentSize` | `false`: never on a rented computer; `"large"`: one with 8 cores, at twice the price (part 13) |
+| `rent` | `true`: it may go to a rented computer; `"large"`: to one with 8 cores, at twice the price. Without this field it goes to none (part 13) |
 
-**A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.config/lease/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.config/lease/projects/example.com/osprey/booking.json`.
+**A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.oma/engine-room/config/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.oma/engine-room/config/projects/example.com/osprey/booking.json`.
 
-`lease project format` prints this list, on one laptop without `system`, `rent` and `rentSize`. There is no field for cores: `lease` measures them in the last three runs of a command, and gives an unknown one two.
+`lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
 
-What failed last can go first: a test runner that prints `LEASE_RED: <name>` for each red test finds the names in the variable `LEASE_RED_LAST` the next time.
+What failed last can go first: a test runner that prints `LEASE_RED: <name>` for each red test finds the names in the variable `LEASE_RED_LAST` the next time. Each stands on a line of its own. That holds for the same command in the same folder within a day, and not with `--again` or `--alone`.
 
 **Without the file** a command says its system, when there are several computers:
 
@@ -558,15 +673,15 @@ $ npm test
 
 not ok 88 - import of a whole year
 lease: this command was ended (npm test). It used 60 seconds of processor time outside the queue, which is all a test run, a build or a check may use there. Hand it in, from the root of the repository:  lease cpu -- npm test
-lease: red results in the output above may come from this end, not from the code. Until midnight the same command is ended as soon as it starts here. One test file at a time runs freely
+lease: red results in the output above may come from this end, not from the code, and what the command had changed for a while may still lie in the folder: look at git status. One test file at a time runs freely
 [143]
 ```
 
 On a Mac the command only ends with 143, because nobody can write into its output there. `lease guard` prints the same lines.
 
-Other heavy work of an agent is not ended. Its session reads once how much it used outside the queue, and how to hand it in.
+Other heavy work of an agent is not ended, and the guard says nothing about it.
 
-The guard never touches a job, what a person typed in a terminal, what Git runs at a commit, or a command that watches files.
+The guard never touches a job, what a person typed in a terminal, what Git runs at a commit, a command that watches files or serves something, or a daemon that a build tool keeps. It ends a test run, a build or a check only when the agent has typed it, itself or by a shell, `npm run`, `make` and the like. When another program has started it, that one goes on. A command that `lease.json` of the project names counts as such a run. In doubt it ends nothing.
 
 ---
 
@@ -574,13 +689,12 @@ The guard never touches a job, what a person typed in a terminal, what Git runs 
 
 Whoever has one computer can stop here and go on with [part 16](#16-before-you-trust-it).
 
-Alice has four. Anvil runs Linux and gives 8 cores to jobs. Heron, her MacBook, gives 6. Gable, with Linux and 4 cores, is only for the work of a client, Osprey Ferries. Kettle is small and always on; it keeps the queue and gives no cores. Up to three more, Rented 1 to 3, are rented by the minute, with Linux and 4 cores each. Her brother Till has brought his laptop Skiff into the queue, for his own work.
+Alice has four. Anvil runs Linux and gives 8 cores to jobs. Heron, her MacBook, gives 6. Gable, with Linux and 4 cores, is the computer of a client, Osprey Ferries. Kettle is small and always on; it keeps the queue and gives no cores. Up to three more, Rented 1 to 3, are rented by the minute, with Linux and 4 cores each. Her brother Till has brought his laptop Skiff into the queue, for his own work.
 
 One computer keeps the queue. The others ask it, and it calls none of them.
 
 ```
 $ lease share
-[sudo] password for alice:
 Kettle keeps the queue from now on, at kettle.example.com, port 4600. It gives none of its own cores: lease share --cores 2 would.
 Type this on each computer that should come in, within an hour. It works once:
   lease join kettle.example.com:4600 7KQ4-M2XD
@@ -591,19 +705,17 @@ Type this on each computer that should come in, within an hour. It works once:
 $ lease join kettle.example.com:4600 7KQ4-M2XD
 Nothing here says whose work this computer does. A name for it [Own work]:
 Anvil is in the queue: Linux, no graphics card, 8 of its 12 cores for jobs.
-It does the work of Own work: ~/.config/areas/Own work.json says so. Code typed here stays here until that file names its repository.
-A trial job looked for your keys and sign-ins here and found none.
+It does the work of Own work: ~/.oma/areas/Own work.json says so. Code typed here stays here until that file names its repository.
 [0]
 ```
 
-That file is a card; part 12 shows a whole one. `lease join` writes it for your own work, so on a client's computer put the client's card there first. `lease join --cores 6` changes how many cores Anvil gives.
+That file is a card; part 12 shows a whole one. `lease join` writes it for your own work, so on a client's computer put the client's card there first. `lease join --cores 6` changes how many cores Anvil gives. It gives fewer when your own work leaves less than that (part 3).
 
-A computer that comes in this way decides only about itself: it can end its own jobs and go out of the queue and back. Kettle may do that for all of them. When nobody but Alice is administrator of Heron, she can give it the same right, on Kettle:
+A computer that comes in this way decides only about itself: it can end its own jobs and go out of the queue and back. Kettle may do that for all of them. Alice can give Heron the same right, on Kettle:
 
 ```
 $ lease key "Heron" --may steer
-[sudo] password for alice:
-Heron may now end the jobs of other computers, take computers out, switch renting on and off, and read the whole record. So may everybody who is administrator of Heron.
+Heron may now end the jobs of other computers, take computers out, switch renting on and off, and read the whole record. So may every program of your account on Heron, a job there too.
 Take it back: lease key "Heron" --may look
 [0]
 ```
@@ -616,7 +728,25 @@ lease: Skiff decides only about itself. Type this on Anvil, or on the computer t
 [1]
 ```
 
-`lease leave` ends it. For a while, there is `lease out`, here typed on Heron:
+`lease leave` ends it, on the computer that goes:
+
+```
+$ lease leave
+Anvil is in no queue any more, and has a line of its own
+[0]
+```
+
+It is refused while a job that was typed there waits or runs, or a job of another computer runs there. A pause that holds only this computer, or that it began for its group, ends when it leaves, and the answer says so. When the queue does not answer, the computer goes all the same, and the answer says what to type on the one that keeps the queue. That is also the way to let go of a computer that will never answer again:
+
+```
+$ lease leave "Anvil"
+Anvil is no longer in the queue, and its key opens nothing any more
+[0]
+```
+
+That works only for a computer that is silent or asleep, and only when none of its jobs is open. In its first minute the queue does not know yet who is silent. It says so, and nothing changes. The one that keeps the queue cannot leave it, and no other computer can let go of a second one.
+
+For a while, there is `lease out`, here typed on Heron:
 
 ```
 $ lease out "Anvil"
@@ -624,77 +754,59 @@ Anvil is out of the queue: nothing new starts there, 2 jobs run to the end
 [0]
 ```
 
-**One computer, one area.** All jobs on a computer share an account, so in a queue it runs jobs of one area only, that of the card which names it. Till's work goes to Skiff and never to Anvil. Kettle runs no jobs at all. What is typed on the wrong one goes to a computer of its own area. Code that may not leave is refused:
+Where several computers share a processor (part 11), the one that their group names as `alone` stands for all of them. `lease out` and `lease in` typed there without a name, or with the name of the group, mean the whole group, and the answer names everyone who is out. The others of the group decide only about themselves. A pause of the whole group ends only for the whole group: `lease in` for one of the others ends what that computer began itself, and says that this computer is still out. Typed on another computer it is refused with 1 when only the pause of the group holds that one. When the computer that began it leaves the queue, its pause ends for all of them. When the group has the name of one of its computers, that name means the group.
+
+**Quiet holds for one area.** A job with `--alone` waits until no job of its own area runs on that processor, and keeps the others of its area away. A computer of the group that works only for another area goes on, and the answer says so:
 
 ```
-lease: this code belongs to brook/letters, whose files never leave their computer, and Kettle runs no jobs. Type the command on another computer that has this code, or here with --here: it then runs in your folder, as you and with your keys. Nothing ran
+lease: this job wanted quiet, but jobs of another area ran on the same processor meanwhile. What it measured may be too slow for that reason alone
+```
+
+When the queue does not answer, such an order holds at once on the computer where it was typed, and the queue hears it when it is back: a pause with what is left of its time, and its end too. A program may type the end of its pause so soon that it arrives before the beginning. Then that pause does not begin, and `lease out` says so and ends with 1.
+
+**A job names a system, never a computer.** `linux`, `macos` or `any` is all it says. Each computer with that system may get it when the card of its area names that computer, whoever typed it and wherever. A computer that should do less says so itself, in `~/.oma/engine-room/config/computer.json`:
+
+| Field | What it means |
+|---|---|
+| `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
+| `"of_others": 2` | At most so many jobs that were typed elsewhere run here at once. 0 means none. |
+
+`lease share --cores 2 --last` writes the first one for Kettle.
+
+**When nobody can take a job,** its command says at once why, computer by computer, and keeps its place:
+
+```
+lease: job 486 waits: no computer can run it now. It needs macOS: Heron is out of the queue since 09:12, and Anvil has Linux
+```
+
+**The card of an area says which computers run its jobs,** under `heavy_on` (part 12), and nothing else says it. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
+
+**A computer changes its name only when nothing of it waits.** The queue knows a job under the name of the computer where it was typed, and gives it to no other name.
+
+`lease status` says when a changed file still waits for that:
+
+```
+~/.oma/engine-room/config/computer.json has changed. Its new "name", "server" or "secret_files" counts as soon as no job waits or runs here
+```
+
+No card names Kettle there, and it gives no cores. That is best for a computer that keeps the queue: a job there could steer it, and read the key of the renting service. Code that may not leave is refused there:
+
+```
+lease: this code belongs to brook/letters, whose files never leave their computer, and Kettle runs no jobs. Type the command on another computer that has this code, or here with --here: it then runs in your folder. Nothing ran
 [2]
 ```
 
-For a client's code on Anvil the same line says `and Anvil runs only jobs of Own work`.
-
-**When a trial job finds a key.** On 20 April it finds one on Anvil. No job runs there then, and an agent on Anvil reads:
-
-```
-lease: no job runs on Anvil since 03:00: the trial job could read an SSH key in /home/alice/.ssh, so any job could. This job goes to another computer
-```
-
-What may not leave Anvil is refused, as in part 1. Once the way is closed, the next command typed on Anvil tries again. Until then `lease status` and Front Desk (part 15) show that a person is needed, here for a folder and for another way round the fence:
-
-```
-unusual: no job runs on Anvil since 20 April 03:00: the trial job could read an SSH key in /home/alice/.ssh. On 19 April at 03:00 it could not. Jobs that ran in between may have read it, so make a new key as well as closing the folder
-unusual: no job runs on Anvil since 20 April 03:00: the trial job reached the private network through the program of a VPN. On 19 April at 03:00 it could not. Jobs that ran in between may have used every program there that asks for no password, so give each of those one, or close it
-```
-
-A computer that has had no trial for two days takes no job from others either.
-
-When Heron is red too, a job that no rented computer may take keeps its place, and after a minute its command says:
-
-```
-lease: job 1204 waits: the computers that could run it run no jobs, Anvil since 03:00 and Heron since 03:10, because the trial job could read a key there. The job stays in the queue. Somebody who looks after the computers is needed. This command ends with the result
-```
-
-**When nobody can mend it at once,** whoever looks after the computers may take the fence off the one where they type this:
-
-```
-$ lease fence off --because "the nightly backup reads that folder, Alice decides on Friday"
-The fence is off on Anvil. Every job there, also one from another computer, now runs as alice, with the keys and sign-ins of that account.
-The trial job goes on in the account for jobs. When it finds nothing, the fence is back. lease fence on brings it back at once, and while the key is still open no job runs there then.
-[0]
-```
-
-Until then `lease status` has this line, on the other computers too:
-
-```
-unusual: Anvil is without a fence since 20 April 08:20, by "Computers", because "the nightly backup reads that folder, Alice decides on Friday"
-```
-
-Any agent of the account can type the command, without a password, so nothing about it is hidden: `lease help trust` on Anvil begins with the same line and keeps it for 90 days, and Front Desk shows it. The fence never goes off by itself, and no line in the output of a job offers it.
-
-Without `--because` nothing changes. The command works only while the trial job there finds a key or cannot run. It is refused while the area has another computer with the same system whose trial finds nothing or whose fence is off already, and always on a client's:
-
-```
-lease: the trial job finds nothing on Anvil, so the fence stays. Nothing changed
-lease: Heron has macOS too, and the trial job finds nothing there, so the fence stays here. Nothing changed
-lease: this computer works for a client, so nobody takes a fence off here. Nothing changed
-```
-
-A laptop alone has no such command. `--here` does the same there, for one command at a time.
-
-**A newer version** comes when somebody types the first command of part 1 again, a person or an agent. It asks for no password. The computer that keeps the queue goes first, and there it prints:
+**A newer version** comes when somebody types the first command of part 1 again, a person or an agent. The computer that keeps the queue goes first, and there it prints:
 
 ```
 Engine Room 1.1.0 is here instead of 1.0.0, and the queue runs it since 14:02. Jobs went on meanwhile.
 ```
 
-The program of the queue reads the key of the renting service, so nobody may put another in its place without the password. The installer only knocks. A small script, laid with the password at `lease share`, fetches the newest release from the public repository, when its number is higher and its sum is right. When that brings no new queue, one of these lines comes:
+When the newer queue does not start, this line comes in its place:
 
 ```
 The queue stays at 1.0.0: 1.1.0 was not ready within 2 minutes, so the one before runs again. Nothing is lost.
-Engine Room 1.1.0 changes what was laid with the password, so 1.0.0 stays. Run this installer in a terminal and give the password.
 ```
-
-**Two versions** next to each other work together. A computer that is too old to understand the queue takes no jobs from others and runs its own. An agent there notices nothing, except that it may wait longer. A command that has waited across several updates can end with 75: `lease: this command is older than the program that holds job 702, and they no longer understand each other. The job goes on. Go on with: lease wait 702`.
 
 ## 10. A computer vanishes
 
@@ -715,7 +827,9 @@ lease: job 431 ran on Anvil
 [0]
 ```
 
-A computer counts as silent after a minute. The job starts again on the same copy of the code. One that a computer has lost twice does not go there again.
+A computer counts as silent after a minute. The job starts again on the same copy of the code, on another computer when one can run it. When none can, it waits until Heron is back, however often Heron sleeps. For its first two minutes awake Heron gets no new job, because a closed laptop often wakes only for a moment. What it was running goes on, and a job that somebody types on Heron then starts at once.
+
+It is another matter when a computer comes back with a new receiver, after a crash or a restart: the job may have been the reason. One that a computer has lost twice in that way does not go there again.
 
 ## 11. The queue does not answer
 
@@ -730,7 +844,14 @@ From 13:02 to 13:19 Kettle is off. After half a minute, enough for a queue that 
 | a job that waits and cannot run there | It keeps its place, and the command keeps asking, for an hour. |
 | a new command | After its own half minute it runs there, as `Heron-1`, or keeps asking for an hour when it cannot. |
 
-**Computers that share one processor,** such as a Mac and a virtual machine on it, say so in `~/.config/lease/computer.json`: `"group": { "name": "Desk", "cores": 12, "alone": "Heron" }`. While the queue is silent, only Heron runs jobs, and the others keep asking:
+**A job that runs on another computer** than the one where it was typed sends its output over the queue. When that way is broken for about ten seconds, the command says so. When the network hangs, it takes half a minute. None of the output is lost:
+
+```
+lease: the queue does not answer. Job 706 goes on without it, and its output comes when the queue answers again
+lease: the queue answers again
+```
+
+**Computers that share one processor,** such as a Mac and a virtual machine on it, say so in `~/.oma/engine-room/config/computer.json`: `"group": { "name": "Desk", "cores": 8, "alone": "Heron" }`. All their jobs together get at most these 8 cores. Work outside the queue counts for all of them, whichever it runs on. While the queue is silent, only Heron runs jobs, and the others keep asking:
 
 ```
 lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs of this processor meanwhile. This command keeps asking
@@ -757,6 +878,7 @@ lease: the queue has not answered for an hour. Job 462 keeps its place. Go on wi
 
 ```
 $ lease cpu -- npm test
+lease: job Heron-1 has its place on Heron. When this command is cut: lease wait Heron-1
 lease: the queue does not answer (no answer for 30 s): job Heron-1 runs here, in this computer's own line, on commit 8a64f0d2 of main with nothing uncommitted, as the folder was at 13:05 (tree 1f7be2093ac5)
 
 # tests 143
@@ -766,13 +888,31 @@ lease: job Heron-1 ran on Heron
 [0]
 ```
 
-It has the same fence as every job, and `lease wait Heron-1` works there. When the queue is back, it first hears for up to a minute what ran in the meantime, and then gives out new work.
+`lease wait Heron-1` works there. When the queue is back, it first hears for up to a minute what ran in the meantime, and then gives out new work.
+
+**The queue does not let the computer in.** For its jobs that is the same as silence, but somebody has to mend it. A command says once what is wrong, before it says that the queue does not answer. `lease status` begins with the same words, and `lease status --json` leaves them out. These are all, on Heron:
+
+```
+lease: the queue does not let Heron in, because Heron has no key: "key_file" in ~/.oma/engine-room/config/computer.json names no file. Type lease share on the computer that keeps the queue, and then here the line that it prints
+lease: the queue does not let Heron in, because another account can read its key or change it, and then it does not count. Type: chmod 600 ~/.oma/engine-room/config/key
+lease: the queue does not let Heron in, because the file that "key_file" names in ~/.oma/engine-room/config/computer.json holds no key. Type lease share on the computer that keeps the queue, and then here the line that it prints
+lease: the queue does not let Heron in, because its key could not be read: the file that "key_file" names in ~/.oma/engine-room/config/computer.json
+lease: the queue does not let Heron in: it has another key for Heron, or none. Type lease share on the computer that keeps the queue, and then here the line that it prints
+lease: the queue does not let Heron in: it knows the key of Heron under another name. "name" in ~/.oma/engine-room/config/computer.json has to be the name that the queue knows
+lease: the queue does not let Heron in: the versions of Engine Room on the two computers do not understand each other. Type the first command of the installation again on the older one
+```
+
+When its key has been refused for half an hour, a job of which only the queue could tell ends as not run:
+
+```
+lease: the queue does not let this computer in any more, so no result of job 7 comes, and nobody here can say whether its command ran. Hand it in again if you need it
+```
 
 ## 12. Where work may go
 
 *With one computer only `as_you` is of use here: no code leaves it.*
 
-An area is work that belongs together, such as your own or that of one client. Its card says where its code may go, and lies on every computer that works for it. `lease join` writes the first one. This is Alice's own, `~/.config/areas/Own work.json`:
+An area is work that belongs together, such as your own or that of one client. Its card says where its code may go, and lies on every computer that works for it. `lease join` writes the first one. The cards lie in `~/.oma/areas`. Cards in `~/.config/areas`, where they lay before, are read as well. The same name in both places counts once when the files are the same, and else as a card that cannot be read, so nothing of its area leaves. This is Alice's own, `~/.oma/areas/Own work.json`:
 
 ```json
 {
@@ -790,20 +930,40 @@ An area is work that belongs together, such as your own or that of one client. I
 
 | Field | What `lease` reads there | Without it |
 |---|---|---|
-| `kind` | whether the area is your own (`own`) or a client's; on a client's computer nobody takes the fence off (part 9) | a client's |
+| `kind` | whether the area is your own (`own`) or a client's | a client's |
 | `recognise` | which code is of this area: `repositories` by their address, `folders` for what has none | none of its code leaves |
-| `heavy_on` | the computers that may run its heavy work | only the one where it was typed |
-| `rented` | whether it may go to a rented computer | no |
+| `heavy_on` | the computers that run its heavy work | only the one where it was typed |
+| `rented` | whether it may go to a rented computer, when the project names the command too (part 13) | no |
 | `stays` | repositories that never leave the computer where the command was typed | none |
-| `as_you` | repositories whose heavy commands always run in your own folder, as you, because they cannot be jobs | none |
+| `as_you` | repositories whose heavy commands always run in your own folder, because they cannot be jobs | none |
 | `seen_outside` | what others see of its jobs: `nothing`, `counts` or `all` | `nothing` |
+
+Under `stays` a repository may stand with its host or without it: `example.com/brook/letters` is that one, and `brook/letters` is that repository on every host. Under `recognise` the host is needed.
 
 Whoever has two computers writes this file once and copies it to the other.
 
-**Work that runs as you** begins with this line. Only a card can say so, never a file in the repository, or strange code would choose its own rights:
+**One computer can work for several areas.** Alice types the work of Larch Press on Anvil, so its card lies there beside her own:
+
+```json
+{
+  "area": 1,
+  "name": "Larch Press",
+  "kind": "client",
+  "recognise": { "repositories": ["example.com/larch/*"] },
+  "heavy_on": ["Anvil", "Heron"]
+}
+```
+
+Its jobs run on Anvil and on Heron, beside those of Own work. A computer sees the jobs of an area by name when the card of that area lies on it and names it under `heavy_on`. The card of Larch Press does not lie on Heron. So Heron runs its jobs, and `lease status` there says only how many cores are given.
+
+**All jobs on a computer share your account.** While a job of Larch Press runs on Heron, any other job there could read its copy, and it could read whatever you can read there. If you do not want that, leave the computer out of `heavy_on`.
+
+**A client's code does not stay on another computer.** The computer that ran the job deletes the copy as soon as the job is over, with the history, the packages and all that was installed. The computer that keeps the queue deletes the files of the project then, too. Both delete the output and the files that came back as soon as the computer where the command was typed has them, and after 24 hours at the latest. So the next job begins with nothing, and a result from memory (part 4) is not to be had. Two things stay: one line about the job, as for every job, and the images that it has built with Docker.
+
+**Work that runs in your own folder** begins with this line. Only a card can say so, never a file in the repository, or strange code could choose to work on your files:
 
 ```
-lease: job 612 runs in your folder, as you and with your keys: the card of Own work names brook/computers under "as_you"
+lease: job 612 runs in your folder: the card of Own work names brook/computers under "as_you"
 ```
 
 **Work that may not leave runs where it was typed.** The card of Osprey Ferries says `"stays": ["*"]`:
@@ -830,22 +990,36 @@ lease: this code belongs to osprey/booking, whose files never leave their comput
 **No card names it.** An agent on Heron tries out a repository that somebody recommended:
 
 ```
-lease: no card on Heron names example.com/kestrel/whistle, so nobody has said that this code may leave. The job runs here on Heron, on a copy beside. When you know whose it is: "recognise" on the card of that area, in ~/.config/areas
+lease: no card on Heron names example.com/kestrel/whistle, so nobody has said that this code may leave. The job runs here on Heron, on a copy beside. When you know whose it is: "recognise" on the card of that area, in ~/.oma/areas
 ```
 
-**It lies in no repository,** like a folder in `/tmp`. The only card on a computer decides whose it is. So from Heron, where one card lies, it may go to the computers that this card names under `heavy_on`. To a rented one it goes only when the card also names the folder, under `recognise`. With two cards or none nobody knows whose it is, and it stays. The look for passwords comes first each time:
+**It lies in no repository,** like a folder in `/tmp`. The only card on a computer decides whose it is, and it may go to the computers that this card names under `heavy_on`. It never goes to a rented one, because only a command that the `lease.json` of a project names does (part 13). When such a command takes along a file from a folder like this, the card has to name the folder too, under `recognise`. The look for passwords comes first each time. With two cards or none nobody knows whose it is, and it stays:
 
 ```
 lease: this folder is in no repository, and two cards lie on Anvil, so nobody has said that this code may leave. The job runs here on Anvil, on a copy beside
 ```
 
+Such a folder may be a copy of a repository that a card keeps under `stays`. So `lease` compares the two. Where that repository does not lie on the computer, it cannot, and the folder stays:
+
+```
+lease: this folder may be a copy of example.com/brook/letters, which never leaves its computer, and nobody can compare them, because it is not on Heron. So this code does not leave Heron. The job runs here on Heron, on a copy beside
+```
+
+**A copy of a kept repository under another name** stays too. `lease` knows it by its files and commits. When a quarter of the files are the same, or one commit is, the code stays where it is:
+
+```
+lease: 40 of 120 files are also in a repository that never leaves its computer, among them notes.ts, pages.ts and print.ts. So this code does not leave Heron. The job runs here on Heron, on a copy beside
+```
+
+In a folder that lies in no repository one such file is enough. Very small files, licences and fonts do not count.
+
 **A card is broken:**
 
 ```
-lease: the card ~/.config/areas/Own work.json cannot be read (line 9: a comma is missing). Until it is mended, no code leaves Heron. The job runs here on Heron, on a copy beside
+lease: the card ~/.oma/areas/Own work.json cannot be read (line 9: a comma is missing). Until it is mended, no code leaves Heron. The job runs here on Heron, on a copy beside
 ```
 
-The same happens when two cards on one computer claim one repository, or a card has a form that this Engine Room does not know. A computer that two cards name under `heavy_on` runs jobs of neither, and the line names both cards.
+The same happens when two cards on one computer claim one repository, or a card has a form that this Engine Room does not know.
 
 **A file looks like a password.** `lease` looks through what is about to leave, and can miss one.
 
@@ -853,37 +1027,83 @@ The same happens when two cards on one computer claim one repository, or a card 
 lease: tools/seed.js looks like a password, so this code does not leave Heron and the job runs here. If it is none, the project's lead names the file under "notSecret" in its settings
 ```
 
+The first look at a project takes in its whole history, and with a large one that takes some seconds. It gives way to all other work on the computer, and one project has its turn at a time. A command that was cut in the middle goes on there the next time. When another project has the turn for longer than five seconds, the command says so:
+
+```
+lease: before code may leave, this computer looks through it, one project at a time. Another one is first, and this command waits for its turn
+```
+
 ## 13. Rented computers and money
 
 *With one computer, or without renting, there is nothing here for you.*
 
-When your own computers are full, `lease` can rent Linux computers by the minute, once a person has set a limit on the computer that keeps the queue. It knows one renting service. The first time, the command names that service, asks for its key, and keeps the key where only the queue's own account can read it.
+When your own computers are full, `lease` can rent Linux computers by the minute, once a person has set a limit on the computer that keeps the queue. It knows one renting service. The first time, the command names that service, asks for its key, and keeps the key in a file that only your account there can read.
 
 ```
 $ lease rent limit 6.00 40.00
-[sudo] password for alice:
 Rented computers may cost $6.00 a day and $40.00 a month. This month ends on 27 April, as on the bill: $16.75 is spent, today nothing.
-Work goes there only from areas whose card allows it. Now that is Own work.
+Work goes there only when the card of its area allows it, and then only the commands that have "rent": true in the lease.json of their project. Now the card of Own work allows it.
 [0]
 ```
 
-A month is the one that the renting service bills. When the service names no end, it is the calendar month, and the line says `This month ends with April`. For every job the queue sets aside what it may cost at most. `make check` may run for 20 minutes, and a rented computer needs one to come up: 21 minutes at $0.03 are $0.63. So no job is cut because the money ends. The limit holds while the queue is off, too: a rented computer that hears nothing goes away when that time is over.
+**What a new one begins from.** As it is, a new rented computer fetches the newest public release. It can begin from a picture that is kept at the renting service instead, one that holds Engine Room already. On the computer that keeps the queue, `rented/picture <folder of a release> <name>` of this repository makes such a picture, with the key of the service in `~/.oma/engine-room/config/boat-key`. The service saves a picture only on its plan of $100 a month or higher. Then one line in `~/.oma/engine-room/config/rented-from` names it, and counts from the next renting on:
+
+```
+engine-room-1-4-0
+```
+
+Without the file it is the public release again. A file that cannot be read, or that holds anything but one name of letters, digits, `.`, `_` and `-`, at most 100, rents nothing.
+
+**What may go there** is said twice: first by the card of the area, with `rented` (part 12), and then by the project. Its `lease.json` names each command with `rent`, and any other goes to no rented computer. `brook/harbour` has this in its file:
+
+```json
+{ "command": "make check *", "system": "linux", "minutes": 20, "rent": true }
+```
+
+**A small job rents nothing.** For a command that usually takes less than a minute, or that comes with `--short`, no computer is rented, because one needs a minute to come up. When one is there already, the job may run on it.
+
+A month is the one that the renting service bills. When the service names no end, it is the calendar month, and the line says `This month ends with April`. For every job the queue sets aside what it may cost at most. `make check` may run for 20 minutes, and the last rented computers of this project needed one to come up and prepare the copy: 21 minutes at $0.03 are $0.63. For a project that never had one, five are set aside for that. So no job is cut because the money ends. The limit holds while the queue is off, too: a rented computer that hears nothing goes away when that time is over.
 
 **Before.** 14:10, three are at work:
 
 ```
 $ lease rent
 rented: on · today $4.65 of $6.00, this month $21.40 of $40.00 · $1.20 more is set aside for what runs, so nothing more is rented until two of the three have ended · at the rate of the last hour renting ends for today at about 14:58
+wanted: 3 · there: 3 · 12.5 hours of rented computers used this month
+Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" since 14:03
+Rented 2 (brook/harbour): runs: job 473 of Anvil "Harbour waves" since 14:03
+Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 [0]
 ```
 
-A line for each of the three stands below it, as in part 14. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
+The second line says how many are wanted, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
+
+**How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
+
+```
+$ lease rent size 1
+Up to 1 rented computer from now on, when jobs wait and the money lasts. 2 of those that are there go: an empty one at once, a busy one when its job has ended.
+[0]
+```
+
+The number is kept with the limits of money, and from then on it holds in place of `rent.most` of the tuning, which holds while nobody has said a number (3 by default). A higher one brings more when jobs wait, never beyond the limits. With a lower one, those above it take no new job, first those on their way and the empty ones; no job is cut off. One that is about to go stays on its way out when the number rises again. With 0 all go and nothing new is rented, while renting stays on. Money under one cent is shown as `under $0.01`.
+
+**Until an hour that you name:**
+
+```
+$ lease rent on --until 18:00
+Computers are rented until 18:00. Then the last one goes, and a job that still runs there goes back into the queue.
+[0]
+```
+
+A job that usually takes longer than is left does not go there any more. From that hour on it is as after `lease rent off`. Until then `lease rent` begins with `rented: on until 18:00`.
 
 **At the end.** The three end by 14:13, and two more jobs come at 14:49 and 14:59. At 15:10:
 
 ```
 $ lease rent
 rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00
+wanted: 3 · there: 0 · 13.3 hours of rented computers used this month
 [0]
 ```
 
@@ -891,6 +1111,33 @@ rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more 
 
 ```
 lease: job 497 waits for 4 free cores on Anvil. There: job 495 of brook/harbour on 6 cores, for 13 min of its usual 25. Nothing more is rented today. When a place comes free is not known. This command ends with the result
+```
+
+**No large one.** Not every account can have a computer with 8 cores. Then a command with `"rent": "large"` gets the usual size, and says so once, after the line that it runs:
+
+```
+lease: job 618 runs on a usual rented computer, with 4 cores and 7 GB of memory, because the renting service has no large one for this account
+```
+
+The queue asks for a large one again the next day, or after `lease rent limit`.
+
+**A limit that no day can pay.** When one job alone would cost more than the limit of a whole day, waiting does not help. `lease rent` says so, and the job names the same reason:
+
+```
+nothing is rented for the next job: it may cost $6.60, and the limit of a whole day is $6.00. Set a higher one with: lease rent limit <day> <month>
+```
+
+**When renting itself is in trouble,** the ordinary queue goes on, and `lease rent` begins with `renting had a fault at 14:05`. After `lease rent off --now` it can say:
+
+```
+lease: what was kept of rented computers cannot be read, so nobody knows whether a rented computer is still there. The queue asks the renting service for them and ends each one. Type this again in a minute, or look at your account at boat.dev
+```
+
+With a full disk an order about renting is not kept. Switching off holds all the same, because giving a computer back is the safe side; everything else changes nothing:
+
+```
+lease: the disk is full, so the order could not be kept. Until the queue begins anew it holds all the same: nothing new is rented, and what was rented goes now. Make room, and type it again
+lease: the disk is full, so the order could not be kept. Nothing changed
 ```
 
 **Too small.** A rented computer has 7 GB of memory. A job that needs more goes on by itself, as at 12:05:
@@ -916,32 +1163,33 @@ For 14 days that command goes to no rented computer.
 ```
 $ lease status
 waiting: 2, and 1 of other computers
-  1. cpu: job 481 of Anvil "Timetable import" /home/alice/import "npm run e2e" since 14:08, waits for a computer with Linux
-  2. cpu: job 483 of Anvil "Harbour waves" /home/alice/harbour "make simulation" since 14:09, waits for a computer with Linux
-Anvil cpu, beside it: runs, 2 cores: job 469 of Anvil "Harbour waves" /home/alice/harbour "make tables" since 13:50
+  1. cpu: job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free
+  2. cpu: job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free
+Anvil cpu, beside it: runs, 2 cores: job 469 of Anvil "Harbour waves" brook/harbour since 13:50
 Anvil cpu (6 of 8 cores given): runs, 4 cores: job 478 of Heron "Tides page" /Users/alice/tidebook "npm run e2e" since 14:06
 Heron cpu (3 of 6 cores given): runs, 3 cores: job 470 of Heron "Tides page" /Users/alice/tidebook "npm run build:mac" since 14:01
 Heron gpu: free
 Gable cpu (2 of 4 cores given): runs, 2 cores: one job of another computer
 Skiff cpu (2 of 4 cores given): runs, 2 cores: one job of another computer
 rented: on · today $4.65 of $6.00, this month $21.40 of $40.00
-Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" /home/alice/harbour "make check routes" since 14:03
-Rented 2 (brook/harbour): runs: job 473 of Anvil "Harbour waves" /home/alice/harbour "make check tides" since 14:03
-Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" /home/alice/harbour "make check buoys" since 14:04
+Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" since 14:03
+Rented 2 (brook/harbour): runs: job 473 of Anvil "Harbour waves" since 14:03
+Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 unusual: the money for rented computers ends for today at about 14:58
 [0]
 ```
 
-A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the three that are left beside those of part 9:
+A job that was typed on this computer stands there with its folder and its command. Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12).
+
+A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
 ```
 unusual: Heron is held for 24 min by job 702 of brook/harbour, which other computers could take; job 705 of brook/tidebook can run nowhere else and waits for 21 min
 unusual: Heron is silent since 11:21: asleep, off or without network
-unusual: no trial job on Anvil since 18 April 03:00, so it takes no job from other computers. Somebody has to look there
 unusual: nothing is rented since 11:40: the renting service refuses the key. Somebody has to look at the account there
 ```
 
-The jobs of the client and of Till are only counted. The same minute on Gable:
+The jobs of Osprey Ferries and of Till are only counted, as their cards say under `seen_outside`. The same minute on Gable:
 
 ```
 $ lease status
@@ -952,13 +1200,7 @@ Gable cpu (2 of 4 cores given): runs, 2 cores: job 480 of Gable "Booking form" /
 
 Agents there see no other computer, project or command, and no money. The same holds on Till's Skiff.
 
-A computer that the queue does not know gets no answer to any question:
-
-```
-$ lease status
-lease: the queue at kettle.example.com does not know this computer, so it says nothing. To let it in, type lease share on the computer that keeps the queue
-[1]
-```
+A computer that the queue does not let in gets no answer to any question. There `lease status` says first why (part 11), and then shows that computer's own line.
 
 **What cost time,** for whoever leads projects:
 
@@ -983,9 +1225,9 @@ Ended without a result             times   how
 [0]
 ```
 
-The rest of a row is the few seconds in which each job starts. A job can also end without a result because it had nowhere to run or a program was missing. A report shows only the areas that this computer works for. The queue writes to nobody: a scheduled task that runs `lease report` brings the numbers. Whatever else it measures is in its own record, which `lease report --json` prints (part 15).
+The rest of a row is the few seconds in which each job starts. A job can also end without a result because it had nowhere to run, a program was missing or a disk was almost full. A report shows only the areas that this computer may see by name. The queue writes to nobody: a scheduled task that runs `lease report` brings the numbers. Whatever else it measures is in its own record, which `lease report --json` prints (part 15).
 
-How the queue decides can be changed on its computer, in `/var/lib/engine-room/tuning/tuning.json` (on a Mac under `/Library/Application Support/Engine Room`). When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`.
+How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`.
 
 ---
 
@@ -997,7 +1239,6 @@ Engine Room needs none of these.
 
 ```
 $ lease key "Front Desk" --sees "Own work" --may steer
-[sudo] password for alice:
 This is the key. It is shown once:  erk_4GQ7-ZT1M-90XB-KD2E
 Front Desk sees Own work by name, counts the rest, and may pause computers and switch renting on and off.
 Take it back: lease key "Front Desk" --away
@@ -1017,20 +1258,22 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
 ```json
 { "form": 1, "at": "2027-04-14T12:10:00Z", "may_steer": true,
   "groups": [
-    { "name": "Anvil", "cores": 8, "given": 6, "held": [], "limits": [],
-      "computers": [{ "name": "Anvil", "state": "works", "since": null, "load_percent": 71 }],
+    { "name": "Anvil", "cores": 8, "given": 6, "held": [], "limits": [], "only_own_jobs": false,
+      "computers": [{ "name": "Anvil", "state": "works", "since": null, "load_percent": 71, "disk_free_mb": 210000, "memory_free_mb": 9200 }],
       "runs": [{ "number": 478, "on": "Anvil", "project": "brook/tidebook", "title": "Tides page", "since": "2027-04-14T12:06:05Z", "usual_seconds": 360, "state": "runs" },
                { "number": 469, "on": "Anvil", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T11:50:05Z", "usual_seconds": null, "state": "runs" }],
       "hidden": { "jobs": 0, "cores": 0, "computers": 0 } },
-    { "name": "Gable", "cores": 4, "given": 2, "held": [], "limits": [],
+    { "name": "Gable", "cores": 4, "given": 2, "held": [], "limits": [], "only_own_jobs": false,
       "computers": [], "runs": [], "hidden": { "jobs": 1, "cores": 2, "computers": 1 } }
   ],
   "waiting": [
-    { "number": 481, "project": "brook/tidebook", "title": "Timetable import", "since": "2027-04-14T12:08:00Z", "why": "no-free-cores", "on": null, "ahead": 0, "not_rented": "project-says-no", "starts_about": null },
-    { "number": 483, "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:09:00Z", "why": "no-free-cores", "on": null, "ahead": 1, "not_rented": "too-large", "starts_about": null }
+    { "number": 481, "project": "brook/tidebook", "title": "Timetable import", "since": "2027-04-14T12:08:00Z", "why": "no-free-cores", "on": null, "ahead": 0, "not_rented": "project-says-no", "starts_about": null,
+      "reasons": [{ "on": "Anvil", "why": "cores", "program": null, "needs_cores": 4, "free_cores": 2 }, { "on": "Heron", "why": "system", "program": null, "needs_cores": null, "free_cores": null }] },
+    { "number": 483, "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:09:00Z", "why": "no-free-cores", "on": null, "ahead": 1, "not_rented": "too-large", "starts_about": null,
+      "reasons": [{ "on": "Anvil", "why": "cores", "program": null, "needs_cores": 6, "free_cores": 2 }, { "on": "Heron", "why": "system", "program": null, "needs_cores": null, "free_cores": null }] }
   ],
   "waiting_hidden": 1,
-  "rented": { "on": true, "works": 3, "spent_today": 4.65, "limit_day": 6.00, "spent_month": 21.40, "limit_month": 40.00, "currency": "USD", "ends_at": "2027-04-14T12:58:00Z", "why_not_more": "money-set-aside",
+  "rented": { "on": true, "works": 3, "spent_today": 4.65, "limit_day": 6.00, "spent_month": 21.40, "limit_month": 40.00, "currency": "USD", "ends_at": "2027-04-14T12:58:00Z", "why_not_more": "money-set-aside", "wanted": 3, "computers": 3, "hours_month": 12.5,
     "runs": [{ "number": 472, "on": "Rented 1", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
              { "number": 473, "on": "Rented 2", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
              { "number": 475, "on": "Rented 3", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:04:00Z", "usual_seconds": 540, "state": "runs" }],
@@ -1038,26 +1281,96 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
   "unusual": [{ "what": "money-ends", "computer": null, "since": "2027-04-14T12:09:00Z", "ends": "by-itself", "who": null, "why": null }] }
 ```
 
-A group is one computer, or several that share a processor (part 11). With a key, `out` and `in` take the name of a group and mean all of it. Gable works for an area that this key may not see, so the computer is only counted. Its group still has a name, because this key may take it out. For a key made with `--may look`, and on a computer that may not steer, the `name`, `held` and `limits` of such a group are `null`, and so is `computer` in `unusual`. Without `--json` its lines say `a computer of another area`. Work that may not leave its computer is counted whatever the key, because Kettle does not know its name. `starts_about` is a guess. `"rented": null` means that there is no renting, and any other `null` that something is not known or does not apply.
+A group is one computer, or several that share a processor (part 11). `only_own_jobs` is `true` while its disk is getting full (part 17). With a key, `out` and `in` take the name of a group and mean all of it. When only some of a group are out, `on` in `held` names them, and the line of `lease status` does too: `Desk cpu: Mill out of the queue`. `null` means the whole group. Computers that this key may not see are left out, so the list can be empty. Gable works only for an area that this key may not see, so the computer is only counted. Its group still has a name, because this key may take it out. For a key made with `--may look`, and on a computer that may not steer, the `name`, `held`, `limits` and `only_own_jobs` of such a group are `null`, and so is `computer` in `unusual`. Without `--json` its lines say `a computer of another area`. A computer that works for several areas is named to whoever may see one of them, and the jobs of the others are counted under `hidden`. Work that may not leave its computer is counted whatever the key, because Kettle does not know its name. `starts_about` is a guess. So is `ends_at`, when the money sets it; with `--until` it is that hour, if it comes first. `"rented": null` means that there is no renting, and any other `null` that something is not known or does not apply.
 
 These are all codes of this form:
 
 | Field | Codes |
 |---|---|
 | `state` | of a computer `works`, `free`, `silent`, `asleep`; of a job `starts`, `runs`, `drags` |
-| `by`, in `held`, with `why` and `until` | `person`, `program`, `trial-found-a-key` |
+| `by`, in `held`, with `why`, `until` and `on` | `person`, `program` |
 | `limits` | `short-memory`, `short-disk`, `on-battery`, `hot`, `only-landings`, `one-at-a-time` |
-| `why` of a job that waits | `no-free-cores`, `no-free-mac`, `one-computer-only` (`on` names it), `after-other-work`, `needs-quiet`, `starts-now`, `nobody-takes-work` |
-| `not_rented` | `needs-a-mac`, `project-says-no`, `too-large` |
+| `why` of a job that waits | `no-free-cores`, `no-free-memory` (`on` names the computer when it is only one), `no-free-mac`, `one-computer-only` (`on` names it), `after-other-work`, `needs-quiet`, `starts-now`, `nobody-takes-work` |
+| `not_rented` | `needs-a-mac`, `project-says-no` (its settings do not name it for that), `too-large` |
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
-| `what`, in `unusual` (parts 9 and 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped`, `trial-found-a-key`, `without-a-fence`, `no-trial` |
+| `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
-`trial-found-a-key` also has the `kind` of the key, `last_green` and, for whoever may see the area of that computer, the `place`. The key itself is never in the answer, and neither is a command, the folder of a job or an output.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. The codes of `why` there come in three groups.
+
+For this job it stays so:
+
+- `system`: another system than the job needs
+- `lacks`: a program is missing or too old, and `program` names it
+- `chip`: another kind of processor than the job needs
+- `memory`: too little memory, however little runs there
+- `gpu`: no graphics card for jobs
+- `may-not-go`: the card of this job's area does not name it, or this code may not leave
+- `no-jobs`: it gives no cores to jobs
+- `takes-no-others`: it runs only what was typed on it
+- `lost-twice`: it has lost this job twice, each time by a restart or a crash
+- `rented-in-vain`: it was the second rented computer that came for this job and could not run it
+- `over-the-limit`: a rented computer would cost more for this job than the limit allows
+- `not-prepared`: the copy could not be prepared there
+
+Until somebody or something changes it:
+
+- `out`: it was taken out of the queue
+- `silent`: it does not answer
+- `just-back`: it was silent and has answered again for less than two minutes
+- `docker`: it has no Docker that works
+- `no-tools`: it lacks Apple's command line tools (`xcode-select --install` there brings them)
+- `old-version`: its Engine Room is too old for jobs of others
+- `on-battery`: it runs on battery
+- `hot`: it is too hot
+- `short-disk`: its disk is nearly full
+- `only-own-jobs`: its disk is getting full, so it takes no jobs of others
+- `group-waits`: it waits for the silent computer that goes on for its group, and the answer names that one
+
+Until something else is over:
+
+- `cores`: too few free cores
+- `one-at-a-time`: it runs one job at a time
+- `gpu-busy`: another job has the graphics card
+- `looks-for-card`: it still looks whether it has a graphics card. A job for the card ends as impossible once no computer has said for three minutes that it has one
+- `short-memory`: less memory is free than this job needs
+- `enough-of-others`: as many jobs of other computers as it takes
+- `enough-copies`: as many jobs of this project as it takes
+- `only-landings`: it takes only landings
+- `others-can`: it computes last, and another computer can take the job, now or once what keeps that one back has passed
+- `went-silent`: it went silent twice with this job, and another computer can take it
+- `needs-quiet`: this job, or one that runs there, wants nothing beside it
+- `kept-for-another`: its cores are kept for a job that waits longer
+- `copy-in-use`: another job has the only copy of this folder, and there is too little free disk for a second one
+- `busy-beside`: work outside the queue leaves too few cores
+- `looks-for-program`: it still looks whether it has a program
+- `code-on-its-way`: the code is not in the queue yet
+- `with-its-pair`: the other measurement of the pair ran on another computer
+- `not-heard-yet`: the queue has just started and has not heard from it
+
+The answer of the queue never holds a command, the folder of a job or an output.
+
+**The jobs that were typed on this computer** and have not ended stand beside it, under `own`. The command adds them itself, and only without `--key`. They never go over the queue. This is the field at 14:10 on Heron:
+
+```json
+{ "own": [
+    { "number": "470", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run build:mac", "run": "11111111a7b44e1b35d0", "session": "22222222-7a02-4d8e-9f61-c2a4e0b7d915" },
+    { "number": "478", "state": "runs", "folder": "/Users/alice/tidebook", "command": "npm run e2e", "run": "33333333c4d2418f9c6a", "session": null }
+] }
+```
+
+Each job has these fields too:
+
+- `run`: the id that its programs have in `LEASE_RUN`, and `null` while it waits. Each line of `runs` in a group has it as well, unless the queue is older than this field. A job that is only counted shows nothing of it.
+- `session`: the agent's session that typed it, and `null` when no agent did. It never leaves this computer, so it stands under `own` alone.
+
+`state` is `waits`, `starts` or `runs`. `number` is a text here, because a job of Heron's own line is called `Heron-1`. Both are `null` for the moment before the queue has told of the job. `command` is `null` when something in it looks like a password, or when it does not fit on a line. Two kinds of commands are missing: one whose code is still being copied, and one that runs in place because the receiver could not be started. So an empty list means only that no job typed here is under way. When the queue does not answer, nothing is printed, so a program that finds no `own` knows nothing of these jobs.
 
 `lease report --json --since 2027-04-14T00:00:00Z` prints one line for each job that ended since then, for whoever measures the queue. New fields may come, and a field that is there keeps its meaning.
 
-**A program that runs checks,** such as Minions or a script of yours, types `lease cpu -- npm test` and takes the exit code. Two variables are there for it:
+**A job that starts several processes** finds in `LEASE_CORES` how many. A test runner that asks the system instead hears all the cores of the computer, and its processes then wait for each other. Without a queue the variable is not there, and the system is asked.
+
+**A program that runs checks,** such as a script of yours, types `lease cpu -- npm test` and takes the exit code. Two variables are there for it:
 
 - `LEASE_TIED=yes`: the job ends with the command that handed it in, instead of going on.
 - `LEASE_RESULT=<file>`: at the end that file says how it ended and on which code, apart from the output.
@@ -1068,88 +1381,65 @@ These are all codes of this form:
   "tree": "5e0b7c41d9a2f6637b08cc1495ed20a7f1836be4" }
 ```
 
-`how` is `ran`, `too-long`, `hung`, `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran.
+`how` is `ran`, `too-long`, `hung`, `short-disk` (a disk was almost full, part 5), `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran.
 
 ## 16. Before you trust it
 
-`lease help trust` begins with what holds on this very computer. On Heron:
+**A job can do whatever you can.** It runs in your account. It can read your keys, use your sign-ins, change your files, end your programs and reach your network, like every command that you type. Engine Room decides when a command runs and where. It does not look at what the command does. So hand in only what you would also run in your own terminal.
+
+`lease help trust` says so on every computer:
 
 ```
 $ lease help trust
-What a job can reach on this computer
-  Jobs run under an account of their own, which owns nothing. They find none of your keys, sign-ins, notes and other computers.
-  This is a Mac, so they can open files that every account may open, and see the arguments of your running programs and the names of devices nearby.
-  The trial job looked for them last at 08:31 and found none. lease --here is no job: it runs as you. So does brook/computers, because the card of Own work says so.
+What a job can do on this computer
+  Whatever you can. It runs in your account, with your programs, keys and sign-ins. A package that a job installs can read them.
+  All jobs on a computer share that account. While a client's job runs, another job there could read its copy.
+  It works on a copy of your code and gets few of your variables. Neither would stop a program that means harm.
 What leaves this computer
   With one computer Engine Room sends nothing. It has no server of its own, no account, and tells nobody that you use it. Only when somebody types lease help does it ask the public repository for the number of the newest version, and it says nothing about this computer.
-  A job has the public internet, and could send away the code that it was given.
-  In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area says so.
+  A job has your network, and could send away whatever you can read.
+  In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area allows it and the project names the command.
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
   the output of a job, with the queue                               24 hours
   files that came back, on your computer                            3 days
   one line about each job: command, tree, exit code, when, where    90 days
-  the copy with what was installed in it, where it ran              24 hours after its last job
-  what package tools fetched, where it ran                          a week at most
+  the copy with what was installed in it, where it ran              24 hours after its last job, or less
+  packages that came from your folder, where it ran                 a week at most
   the files of the project in the queue's store                     3 days after its last job
+  images that a job has built, in the Docker where it ran           until somebody removes them
+  of a client's code, on any other computer                         the line and the images
   on a rented computer                                              nothing; its disk is deleted when it goes
 [0]
 ```
 
-**Without the administrator's password,** on a laptop like Bob's, the first part reads:
+**In a queue this holds for every computer in it.** A job that was typed on Heron runs on Anvil with the keys and sign-ins of the account there. Whoever may type jobs for a computer can do there what that account can. So let only computers and people into a queue whom you would also give a terminal on yours.
 
-```
-What a job can reach on this computer
-  Everything that you can. There is no account for jobs here, because no administrator's password was given at the installation.
-  Commands take turns and run on a copy of your code. Every job runs as bob, with your keys and sign-ins. A package that a job installs can read them.
-  To change that, run the installer again and give the password.
-```
+**What it sees to:**
 
-**On Gable,** the computer for Osprey Ferries, nobody has made that account either:
-
-```
-What a job can reach on this computer
-  Everything that the account carol can. There is no account for jobs on Gable.
-  Commands take turns and run on a copy of the code. Every job runs as carol, with its keys and sign-ins. A package that a job installs can read them.
-  Gable takes no job from other computers and sends none. But the sign-ins on Gable open the same things for a bad package as they do for carol.
-  To change it, an administrator of Gable runs the installer again and gives the password.
-```
-
-A computer without the account takes no job from another one. A computer that has it runs a job outside it only while somebody has taken its fence off ([part 9](#9-several-computers)). The last column below then holds there.
-
-**What the fence holds, and where:**
-
-| | Linux | Mac | Rented | No password given |
-|---|---|---|---|---|
-| your keys, sign-ins and notes | closed | closed; files that every account may open stay open | not there | open |
-| private network, other computers, other programs' ports | closed | closed, but for `ping` and network disks (NFS) | not there | open |
-| Docker | the jobs' own | none | the jobs' own | none on a Mac; on Linux yours, with all its rights |
-| the arguments of your running programs | may be seen | seen | not there | open |
-| work of another area | one computer, one area | one computer, one area | wiped before the next project | open |
-| other projects of the same area: copies, fetched packages, results | open | open | open | open |
-| the public internet | open | open | open | open |
+- Code goes only where a card allows it (part 12). What is about to leave is searched for passwords, and the search can miss one.
+- On another computer a client's code goes as soon as the job is over (part 12).
+- A rented computer holds none of your keys. It works for one project. As soon as it runs nothing and no job of that project waits for it, it goes with its disk.
+- When a job ends, what it started ends too (part 6). Your own programs and containers stay.
+- The exit code and the output come from the run, and not from the agent that wrote the code.
 
 **What it does not do:**
 
-- A bad package finds no keys in a job. It can still send away the code it was given, and report a false result.
-- A job can ask what your private network calls its computers. It can talk with a program whose socket is open to every account, and the trial job names each one that it does not know.
-- On a Mac the network rule stands on a filter that Apple does not support in products. An update of macOS may break it. Then the trial job says so, and no job runs until a new version of Engine Room is there. Until then `--here` runs a command in your folder, as you and with your keys.
-- On a Mac a test that opens a window hangs as a job, until the account for jobs is signed in on a screen of its own, again after each restart. Else it needs `--here`.
-- On a Mac a server that a job starts sees its own clients as `127.61.0.1`, or over IPv6 as `fd61:6a6f:6273::1`, and not as `127.0.0.1`. A test that compares that address fails as a job. Let it accept both, or run it with `--here`.
-- Your agents keep all the rights that they have, and `--here` runs with them. A package that an agent installs in its own folder meets no fence.
-- On a laptop alone there is no wall between the jobs of two areas, such as two clients. `lease help trust` says so there.
-- An agent of your account can change the cards and `lease.json`, and so what may leave, where to, and what runs as you.
-- The password keeps the fence up against an agent that helps itself, except while the trial job finds a key (part 9). It does not hold against one that attacks you. Where `sudo` asks for no password, an agent can take the fence down, raise the limit of money and make a key for Front Desk.
+- It does not notice a file of a repository that a card keeps at home, once somebody has committed it into another project. Such files leave with that project, as long as they are less than a quarter of it (part 12).
+- It does not keep the jobs of two areas apart while they run on one computer, such as those of two clients. The card decides which computers they may share.
+- It does not hold back a bad package. Such a package can read your keys, send them away, and report a false result.
+- It does not guard its own settings. An agent of your account can change the cards and `lease.json`, and so what may leave and where to. On the computer that keeps the queue, an agent or a job can also raise the limit of money, read the key of the renting service and make a key for Front Desk.
 - Whoever is administrator of a computer can read what is on it, the company that you rent from too.
-- Whoever can publish a release of Engine Room decides what the queue runs, and the queue reads the key of the renting service.
+- Whoever can publish a release of Engine Room decides what runs on your computers once you install it.
 
 You can try it yourself, as Alice does the next morning on Anvil:
 
 ```
-$ lease cpu --system any --what "can a job read my key" -- bash -c 'cat ~/.ssh/id_ed25519'
-cat: /var/lib/lease-jobs/.ssh/id_ed25519: No such file or directory
+$ lease cpu --system any --what "can a job see my keys" -- bash -c 'ls ~/.ssh'
+id_ed25519
+id_ed25519.pub
 lease: job 530 ran on Anvil
-[1]
+[0]
 ```
 
 ## 17. Commands, exit codes, rare messages
@@ -1169,7 +1459,7 @@ lease: heavy commands take turns
       --landing       the check a finished batch waits for: before all others
       --alone         nothing else runs beside it: only to measure time
 *     --pair "<name>" with --alone: measurements to compare run on the same computer
-      --here          in this folder, as you and with your keys: to repeat what has just failed, or because it cannot be a job
+      --here          in this folder: to repeat what has just failed, or because it cannot be a job
       --again         run it, although it has passed on exactly this code
       --now           do not wait: when no place is free, say so and exit 75
       --as "<name>"   whose job it is; the variable LEASE_WHO does the same
@@ -1177,20 +1467,23 @@ lease: heavy commands take turns
   lease cancel <number>             withdraw a job that waits, or end one of yours that runs
   lease first <number>              put a waiting job before the other jobs of its project
   lease status [--json]             what runs and what waits
+  lease check [--json]              whether the installation here is whole; starts and changes nothing
   lease report [--days 7] [--project "<name>"]   who waited for what, how long and why
   lease report --json --since <moment>   one line for each ended job, for a program
   lease project try -- <command>    what would happen to this command; nothing runs
   lease project format              every field of lease.json
   lease guard [on|off]              end heavy work beside the queue on this computer
-* lease out ["<computer>"] [--for 30m --because "<why>"]   no new job there; lease in ends that
+                                    what you type with ! in the window of an agent counts as its own
+* lease out ["<computer>"] [--for 30m --because "<why>" [--as <name>]]   no new job there; lease in ends that, and lease in --as <name> only what that name began
 *     --key <file>    for a program: with out, in, rent, status and report, as the key in this file; out, in and rent then print the new state with --json, or why not
-* lease fence off --because "<why>"  while the trial job finds a key: jobs here run as you, with your keys; lease fence on ends that
-* lease rent [on|off [--now]]       the rented computers
-* lease rent limit <day> <month>    how much they may cost (password)
-* lease key "<program>" ...         a key for a program that shows or steers the queue (password); with the name of a computer of the queue: whether it may steer the others
-  lease share [--cores <n>]         this computer keeps a queue for several (password)
-  lease join <address> <word>, lease leave   this computer goes into a queue, or out of it; lease join --cores <n>: so many cores for jobs
-What a job can reach, and what leaves this computer: lease help trust
+* lease rent [on [--until <hour>]|off [--now]]   the rented computers
+* lease rent size <n>               how many there may be, 0 to 100
+* lease rent limit <day> <month>    how much they may cost
+* lease key "<program>" ...         a key for a program that shows or steers the queue; with the name of a computer of the queue: whether it may steer the others
+  lease share [--cores <n>] [--last] this computer keeps a queue for several; --last: it runs a job only when nobody else can
+  lease join <address> <word>       this computer goes into a queue; lease join --cores <n>: so many cores for jobs
+* lease leave ["<computer>"]        this computer goes out of the queue for good; on the one that keeps it, with a name: one that is silent for good
+What a job can do, and what leaves this computer: lease help trust
 For the file that your agents read first: lease help agents
 This is Engine Room 1.0.0, and 1.1.0 is out. The first command of the installation, typed again, brings it
 [0]
@@ -1198,33 +1491,52 @@ This is Engine Room 1.0.0, and 1.1.0 is out. The first command of the installati
 
 The last line comes only when a newer version is out, and `lease help` does not wait for the answer.
 
-The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`, `out`, `in`, `fence`, `rent`, `report` or `status` could not do it; 127 and 137, which are the command's own; and 129, 130 or 143, when this command was cut and the job goes on.
+The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`, `out`, `in`, `rent`, `report` or `status` could not do it; 127 and 137, which are the command's own; and 129, 130 or 143, when this command was cut and the job goes on.
 
-**The job goes back into the queue by itself** after `Anvil did not take the job in time`, `the run on Anvil was ended from outside, without a result`, `Anvil lacks node 24 or newer (it has 20.1)`, or `Anvil could not prepare the copy ("npm ci" ended with 1; what it printed stands above)`. When a second computer cannot prepare it either, the job ends with 76.
+**The job goes back into the queue by itself** after `Anvil did not take the job in time`, `the run on Anvil was ended from outside, without a result`, `Anvil lacks node 24 or newer (it has 20.1)`, or `Anvil could not prepare the copy ("npm ci" ended with 1; what it printed stands above)`. When a second computer cannot prepare it either, the job ends with 76. It also ends with 76 when the only computer that can run it has lost it twice. A command that had begun in your own folder, with `--here`, is not repeated: `lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again`. Nor does a job start again whose worker broke the rules of the passage: `lease: what came back from the run on Anvil cannot be believed, so job 451 ends without a result`.
 
 **Nothing ran:**
 
 ```
 lease: "git push" acts on the outside, and that never goes through the queue: run it without lease. Nothing ran
 lease: this command cannot go to another computer: the container it works in stands only on this computer. Hand it in with --here: it then waits for this computer alone, so what repeats belongs into a command of the project, which runs anywhere. Nothing ran
+lease: this command is too long: one word of it may have 120 KB, and all of them together 900 KB. Put what is long into a file that the command reads. Nothing ran
 lease: no computer can run this job: Heron lacks swift 7 or newer (it has 6.2). The command did not run
 ```
 
-All end with 2, the last one with 76. On a laptop alone, no line speaks of another computer: `this command cannot be a job: the container it works in is yours. Hand it in with --here: it then runs in your folder, as you and with your keys. Nothing ran`.
+All end with 2, the last one with 76. On a laptop alone, no line speaks of another computer: `this command cannot be a job: the container it works in is yours. Hand it in with --here: it then runs in your folder. Nothing ran`.
 
-**When the line of a computer cannot be read,** its file is set aside and a new one begins, and waiting commands hand their jobs in again. Only when that fails too, jobs run at once, in their own account all the same. When that account cannot be used, nothing runs:
+**When `computer.json` says something that cannot be,** no job begins there, because nobody knows which queue is meant:
 
 ```
-lease: !!! THE LINE IS BROKEN: its file cannot be read: running WITHOUT A QUEUE, perhaps beside another heavy run (delete ~/.local/state/lease/line to mend it) !!!
-lease: the account for jobs cannot be used on Anvil (it does not answer), and no job runs without it. Run the installer again. Until then --here runs a command in your folder, as you and with your keys. Nothing ran
+lease: "server" in ~/.oma/engine-room/config/computer.json has to be like { "address": "kettle.example.com:4600", "key_file": "~/.oma/engine-room/config/key" }. Until somebody mends that, nobody knows which queue this computer asks, and it begins no job. Nothing ran
 ```
+
+**When the line of a computer cannot be read,** its file is set aside and a new one begins, and waiting commands hand their jobs in again. Only when that fails too, jobs run at once:
+
+```
+lease: !!! THE LINE IS BROKEN: its file cannot be read: running WITHOUT A QUEUE, perhaps beside another heavy run (delete ~/.oma/engine-room/data/line to mend it) !!!
+```
+
+**"Nothing ran" stands only where that is certain.** When the receiver of a computer falls silent in the middle, the command says what it knows:
+
+```
+lease: the part of Engine Room that keeps the jobs of this computer does not answer. The job keeps its place: lease status shows it
+lease: the part of Engine Room that keeps the jobs of this computer does not answer, so nobody can say whether it has the job. Look with: lease status
+lease: the part of Engine Room that keeps the jobs of this computer does not answer, so nobody can say whether that was done. Look with: lease status
+lease: the disk is full, so the job could not be kept. Nobody can say whether it ran before. Look with: lease status
+```
+
+They end with 75, 75, 1 and 76. The third one is for an order, such as `lease cancel`. A command that has handed its job in and got no answer never runs it by itself beside that: the same work twice in one folder is worse than none.
 
 **What else is settled:**
 
 - **A job asks for input:** there is none. It reads the end of the input at once.
-- **Two different jobs at once from one folder:** two copies, each prepared and kept by itself.
+- **Two different jobs at once from one folder:** two copies, each prepared and kept by itself. With less than 30 GB free there is no second copy, and the jobs run one after the other.
 - **Very much output:** it is passed on whole; from a rented computer 200 MB.
-- **The disk is full:** the run goes on, up to 100 MB of output wait for room, and nothing new starts there.
+- **Copies** go when a job ends, and every six hours without one. A copy goes 24 hours after its last job. While less than 40 GB of the disk are free, it goes 6 hours after its last job. All copies of an account together take at most 6 GB, and above that the one unused longest goes first. A copy that a job has never goes for that, nor the one used last, nor the one on which a job has just ended, even when they take more. What a copy takes is measured when a job there ends; ten copies that have no size yet are measured each time. It counts the room on the disk, a file with several names in one copy once, and a file that is also linked from outside the copy whole. What Docker keeps is not counted.
+- **The disk is almost full,** with less than 2 GB free: nothing new starts there, and a job that still prints is ended (part 5). A result that is there already waits for room.
+- **The disk is getting full,** with less than 30 GB free: that computer runs only what was typed there, because each new copy needs room. `lease status` says so behind its name, `takes only its own jobs: 21 GB are free`, and a job that waits says `Heron takes only its own jobs, because only 21 GB are free there`.
 - **The laptop sleeps, or the clock jumps:** neither counts towards a limit or as hanging.
 - **The queue comes back with an older state:** the computers tell it the highest number they have seen, and it goes on above that.
 - **Two people work on the same project:** each computer goes by its own cards.

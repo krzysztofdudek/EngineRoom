@@ -1,0 +1,152 @@
+// What the line has to know of rented computers. Whoever rents says it anew before each move, and the line keeps nothing of it.
+import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
+import type { Handed, Job, Reason, Run, Smaller } from './job.ts';
+import type { Line } from './line.ts';
+import { on, type Settings } from './tuning.ts';
+import { expectedSeconds, isOwn, memoryFor, minutesFor, type View } from './view.ts';
+
+export type Size = 'default' | 'large';
+/** What a rented computer has, in the two sizes that a project may ask for. */
+export type Sizes = Readonly<Record<Size, { readonly cores: number; readonly memory_mb: number }>>;
+export type Rented = {
+  /** The only project whose jobs it runs. */
+  readonly project: Name; readonly size: Size;
+  /** Nothing new starts on one that is about to go. */
+  readonly takes: boolean;
+  /** At this moment of the wall clock it goes away by itself. */
+  readonly goes_at: number;
+  /** So many minutes a job has to have left there beside its limit, until its copy is prepared. */
+  readonly prepares: number;
+};
+export type Rents = {
+  readonly sizes: Sizes;
+  readonly there: ReadonlyMap<Name, Rented>;
+  /** Those that are on their way. */
+  readonly comes: readonly Pick<Rented, 'project' | 'size'>[];
+  /**
+   * For how many minutes a new one could be paid, those until a job begins there counted: now, with nothing set aside for others, by the day and by the month alone, and with
+   * nothing spent yet. `null`: nothing is rented until a person does something.
+   */
+  readonly pays: { readonly [when in 'now' | 'day' | 'month' | 'ever']: Readonly<Record<Size, number>> } | null;
+  /** Why no other one is rented now, whatever it costs. */
+  readonly halts: Halts | null;
+  /** The hour at which renting ends. */
+  readonly until: number | null;
+  /** Commands that needed more memory than a rented computer has. */
+  readonly too_large: readonly { readonly project: Name; readonly command: CommandWord }[];
+  /** Jobs for which computers came in vain, so that no other one is rented for them, and the last that came. */
+  readonly in_vain: ReadonlyMap<Mark, Name>;
+  /** So many minutes the last ones of a project needed until the first job began there. */
+  readonly aside: ReadonlyMap<Name, number>;
+  /** The service has no large computer for this account, so a usual one takes its place. */
+  readonly no_large: boolean;
+};
+
+export const HALTS = ['starts-of-the-day', 'most-at-once', 'service-pauses'] as const;
+export type Halts = (typeof HALTS)[number];
+/** What a job that waits hears of renting. `comes`: one is on its way for its project. `soon`: nothing stands in the way of one. */
+export const RENTING = ['comes', 'soon', ...HALTS, 'money-set-aside', 'money-of-the-day', 'money-of-the-month'] as const;
+export type Renting = (typeof RENTING)[number];
+/** Why a job goes to no rented computer. The first three are the codes of the design, part 15. */
+export type NotThere = 'needs-a-mac' | 'project-says-no' | 'too-large' | 'card-says-no' | 'own-folder' | 'gpu' | 'needs-quiet' | 'failed-there' | 'code-on-its-way';
+
+const MINUTE_MS = 60_000;
+/** So long a job steps aside for a computer that nobody has rented yet, and so long for one that is on its way. */
+const [STEPS_ASIDE_MS, ON_ITS_WAY_MS] = [5 * MINUTE_MS, 15 * MINUTE_MS];
+/** One comes up in a minute, so none is rented for less. */
+const SMALL_SECONDS = 60;
+/** So many minutes are set aside for coming up and preparing where no computer of the project has shown it yet. */
+export const ASIDE_MINUTES = 5;
+/** So much its system holds. */
+const SYSTEM_MB = 512;
+
+/** Only whoever rents gives such names, and the runs of one that has gone are known by it. */
+export const isRentedName = (name: Name): boolean => /^Rented [1-9]\d*$/.test(name);
+export const sizeFor = ({ rents }: Settings, { rent }: Handed): Size => rent === 'large' && !rents?.no_large ? 'large' : 'default';
+export const isSmall = (view: View, asks: Handed): boolean => asks.short || expectedSeconds(view, asks) < SMALL_SECONDS;
+
+/** What a job can have there when nothing else runs. */
+const roomIn = (settings: Settings, { memory_mb }: Sizes[Size]) => memory_mb - on(settings, 'Rented 1' as Name).leaveMemoryGb * 1024 - SYSTEM_MB;
+const CANNOT_THERE = ['lacks', 'not-prepared', 'no-docker'];
+/** What stands in the way on every rented computer. */
+export function neverRented({ line, settings }: View, job: Job): Exclude<NotThere, 'code-on-its-way'> | null {
+  const { rents } = settings;
+  const { asks, before } = job;
+  if (asks.system === 'macos' || asks.needs.arm) return 'needs-a-mac';
+  if (isOwn(job)) return 'own-folder';
+  if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';
+  if (asks.rent === 'no' || asks.project === null) return 'project-says-no';
+  if (asks.gpu) return 'gpu';
+  if (asks.alone || asks.pair !== null) return 'needs-quiet';
+  const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
+  if (ends.includes('no-memory') || rents?.too_large.some(({ project, command }) => project === asks.project && command === asks.command)) return 'too-large';
+  if (rents && (memoryFor(line, asks) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
+  return rents?.in_vain.has(asks.mark) || ends.some((how) => CANNOT_THERE.includes(how)) || ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2 ? 'failed-there' : null;
+}
+
+
+/** Whether a job is over in time there: its limit before the computer goes, or what it mostly takes before the hour at which renting ends. */
+export function isInTime(view: View, job: Job, goes_at: number, minutes: number): boolean {
+  const { now, settings: { rents } } = view;
+  const isHour = rents?.until != null && goes_at >= rents.until;
+  return now.now + (isHour ? expectedSeconds(view, job.asks) * 1000 : minutes * MINUTE_MS) <= goes_at;
+}
+const waitsSince = ({ since, before }: Job) => Math.max(since, ...before.map(({ ended }) => ended ?? 0));
+/** What a new one has to be paid for: the limit of the job, and the time until it begins. */
+const paidMinutes = ({ settings }: View, { asks }: Job) => minutesFor(settings, asks, asks.typed_on) + ((asks.project === null ? undefined : settings.rents?.aside.get(asks.project)) ?? ASIDE_MINUTES);
+const isPaid = (view: View, job: Job, when: 'now' | 'ever') => {
+  const { now, settings } = view;
+  const { rents } = settings;
+  return rents?.pays != null && !isSmall(view, job.asks) && paidMinutes(view, job) <= rents.pays[when][sizeFor(settings, job.asks)]
+    && (rents.until === null || now.now + (SMALL_SECONDS + expectedSeconds(view, job.asks)) * 1000 <= rents.until);
+};
+const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.some(({ project, size }) => project === asks.project && size === sizeFor(settings, asks)) ?? false;
+/**
+ * Whether a computer that takes a job only when no other one does steps back for one that is to be rented. A promise is no computer, so
+ * it holds for a short time only.
+ */
+export function isPromised(view: View, job: Job): boolean {
+  if (neverRented(view, job)) return false;
+  const waits = view.now.awake - waitsSince(job);
+  return (waits < STEPS_ASIDE_MS && isPaid(view, job, 'now')) || (waits < ON_ITS_WAY_MS && isComing(view, job));
+}
+/** Whether a job that none of the others will ever take can still get a rented computer. */
+export const mayBeRented = (view: View, job: Job): boolean => !neverRented(view, job) && (isPaid(view, job, 'ever') || isComing(view, job));
+
+/** Of a run that was to have a large computer and has a usual one. */
+export function smallerOf({ rents }: Settings, { rent }: Handed, { on }: Run): Smaller | null {
+  if (rent !== 'large' || rents?.there.get(on)?.size !== 'default') return null;
+  const { cores, memory_mb } = rents.sizes.default;
+  return { cores, memory_mb };
+}
+
+/** What a job hears of rented computers beside the reasons of those that are there: they came in vain, or none can ever be paid for it. */
+export function noneRented(view: View, job: Job): readonly Reason[] {
+  const { line, settings } = view;
+  const { rents } = settings;
+  const last = rents?.in_vain.get(job.asks.mark);
+  if (last !== undefined) return line.computers.some(({ name }) => name === last) ? [] : [{ on: last, why: 'rented-in-vain' }];
+  if (!rents?.pays || neverRented(view, job) || isSmall(view, job.asks) || isComing(view, job)) return [];
+  return paidMinutes(view, job) > rents.pays.ever[sizeFor(settings, job.asks)] ? [{ on: freeName(line, []), why: 'over-the-limit' }] : [];
+}
+
+/** What keeps a rented computer from a job that could go there. Nothing when none will ever be rented for it. */
+export function rentingFor(view: View, job: Job): Renting | null {
+  const { settings } = view;
+  const { rents } = settings;
+  if (!mayBeRented(view, job)) return null;
+  if (isComing(view, job)) return 'comes';
+  const { pays, halts } = rents ?? { pays: null, halts: null };
+  if (!pays || halts) return halts;
+  const minutes = paidMinutes(view, job);
+  const isShort = (when: 'now' | 'day' | 'month') => minutes > pays[when][sizeFor(settings, job.asks)];
+  return isShort('month') ? 'money-of-the-month' : isShort('day') ? 'money-of-the-day' : isShort('now') ? 'money-set-aside' : 'soon';
+}
+
+/** The last computer whose name can come back must have gone from the line. */
+export const freeName = (line: Line, taken: readonly Name[]): Name => {
+  for (let nth = 1; ; nth += 1) {
+    const name = `Rented ${nth}` as Name;
+    if (!taken.includes(name) && !line.computers.some((one) => one.name === name)) return name;
+  }
+};

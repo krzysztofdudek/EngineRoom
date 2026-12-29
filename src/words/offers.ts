@@ -1,0 +1,15 @@
+export { lease, type Parts } from './acts/lease.ts';
+export { show, type Show } from './acts/show.ts';
+export { checked, type Checked, type ToCheck } from './acts/check.ts';
+export type { Installed } from './ports/installed.ts';
+export { ends, hears, NOTHING, SAYS_WHY_AFTER, whyItWaits, type Asker, type Shows, type Told } from './domain/hears.ts';
+export { preparedWith, type Mine, type Prepared, type Says } from './domain/says.ts';
+export { ownOf, typed, type Options, type Own, type Typed, type WrongWords } from './domain/typed.ts';
+export type { Result } from './domain/result.ts';
+export type { ResultFile } from './ports/result.ts';
+export type { Running, Runs } from './ports/runs.ts';
+export type { Cut, Terminal } from './ports/terminal.ts';
+export type { Held, Showing, Speaks, Stream } from './domain/speaks.ts';
+export { heldLines, MARK, showing } from './sentences/printed.ts';
+export { typedPath } from './sentences/pieces.ts';
+export { say } from './sentences/say.ts';

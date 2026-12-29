@@ -1,0 +1,21 @@
+{ "form": 1, "at": "2027-04-14T12:10:00Z", "may_steer": true,
+  "groups": [
+    { "name": "Anvil", "cores": 8, "given": 6, "held": [], "limits": [],
+      "computers": [{ "name": "Anvil", "state": "works", "since": null, "load_percent": 71 }],
+      "runs": [{ "number": 478, "on": "Anvil", "project": "brook/tidebook", "title": "Tides page", "since": "2027-04-14T12:06:05Z", "usual_seconds": 360, "state": "runs" },
+               { "number": 469, "on": "Anvil", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T11:50:05Z", "usual_seconds": null, "state": "runs" }],
+      "hidden": { "jobs": 0, "cores": 0, "computers": 0 } },
+    { "name": "Gable", "cores": 4, "given": 2, "held": [], "limits": [],
+      "computers": [], "runs": [], "hidden": { "jobs": 1, "cores": 2, "computers": 1 } }
+  ],
+  "waiting": [
+    { "number": 481, "project": "brook/tidebook", "title": "Timetable import", "since": "2027-04-14T12:08:00Z", "why": "no-free-cores", "on": null, "ahead": 0, "not_rented": "project-says-no", "starts_about": null },
+    { "number": 483, "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:09:00Z", "why": "no-free-cores", "on": null, "ahead": 1, "not_rented": "too-large", "starts_about": null }
+  ],
+  "waiting_hidden": 1,
+  "rented": { "on": true, "works": 3, "spent_today": 4.65, "limit_day": 6.00, "spent_month": 21.40, "limit_month": 40.00, "currency": "USD", "ends_at": "2027-04-14T12:58:00Z", "why_not_more": "money-set-aside",
+    "runs": [{ "number": 472, "on": "Rented 1", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
+             { "number": 473, "on": "Rented 2", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
+             { "number": 475, "on": "Rented 3", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:04:00Z", "usual_seconds": 540, "state": "runs" }],
+    "hidden": { "jobs": 0 } },
+  "unusual": [{ "what": "money-ends", "computer": null, "since": "2027-04-14T12:09:00Z", "ends": "by-itself", "who": null, "why": null }] }

@@ -1,0 +1,77 @@
+// What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
+import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
+import type { Wrong } from '../../line/offers.ts';
+import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
+
+export const SYSTEMS = ['any', 'linux', 'macos'] as const;
+export type System = typeof SYSTEMS[number];
+export type Currency = 'USD';
+/** What the card of an area lets others see of its jobs. */
+export const OUTSIDE = ['nothing', 'counts', 'all'] as const;
+export type SeenOutside = typeof OUTSIDE[number];
+/** Whose something is. Nothing for work that never leaves its computer: the queue does not know its name. */
+export type Whose = { readonly area: Name | null; readonly outside: SeenOutside };
+
+/** `on`: these of the group are out, each by a pause of its own or by what is left of one. `null`: one and the same pause holds all of it. */
+export type Held = { readonly by: HeldBy; readonly why: Name | null; readonly until: number | null; readonly on: readonly Name[] | null };
+export type Computer = {
+  readonly name: Name; readonly area: Name | null; readonly state: ComputerState; readonly since: number | null;
+  readonly loadPercent: number | null; readonly diskFreeMb: number | null; readonly memoryFreeMb: number | null;
+  /** Its graphics card, on which jobs run beside those on its cores. `null`: it has none for them. */
+  readonly gpu: CardState | null;
+};
+/** One computer, or several that share a processor. */
+export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly computers: readonly Computer[] };
+
+/** What a job is called. A number in the queue, and `Heron-1` when the line of a computer has begun it while the queue was silent. */
+export type JobNumber = number | Name;
+export const numberOf = (called: Name): JobNumber => /^[1-9]\d{0,14}$/.test(called) ? +called : called;
+export const isNumber = (some: unknown): some is JobNumber => typeof some === 'number' ? Number.isSafeInteger(some) && some > 0 : typeof some === 'string' && isName(some);
+export const inOrder = (a: JobNumber, b: JobNumber): number => typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : 1;
+
+/** What a job is, as far as a program that shows or measures the queue may know it. Never a command, a folder or an output. */
+export type Job = Whose & {
+  readonly number: JobNumber; readonly typedOn: Name; readonly project: Name | null; readonly title: Name | null;
+  readonly system: System; /** It needs the graphics card. */ readonly gpu: boolean; readonly landing: boolean; readonly stays: boolean;
+  /** Git's number for the code, and a sum of the command: two jobs that ran the same thing can be found. */
+  readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
+  readonly typedAt: number;
+};
+export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; readonly state: JobState };
+/** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free. */
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null };
+export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; readonly startsAbout: number | null };
+
+export type Money = {
+  /** The areas whose card lets work go to a rented computer. Nobody else hears of the money. */
+  readonly areas: readonly Name[];
+  readonly on: boolean; readonly works: number; readonly spentToday: number; readonly limitDay: number | null; readonly spentMonth: number; readonly limitMonth: number | null;
+  readonly currency: Currency; readonly endsAt: number | null; readonly whyNotMore: WhyNotMore | null;
+  /** For whoever asks for renting alone. */
+  readonly more: MoreMoney;
+};
+export type MoreMoney = {
+  /** The hour that a person has named, and what is set aside for what is there. */
+  readonly until: number | null; readonly aside: number;
+  /** When the month ends, and whether the service has said so. */
+  readonly monthEnds: number; readonly isBilled: boolean;
+  /** When the money of the day or of the month is spent, if the last hour goes on like that. */
+  readonly moneyEnds: number | null; readonly moneyOf: MoneyOf | null;
+  /** What keeps the next computer away, what it may cost, and how many have to go before it comes. */
+  readonly whyNot: WhyNothingRented | null; readonly nextCost: number; readonly mustGo: number | null; readonly goesOnAt: number | null;
+  readonly stopped: WhyStopped | null; readonly stoppedAt: number | null;
+  readonly there: readonly Name[];
+  readonly wanted: number; readonly hoursMonth: number; readonly each: readonly RentedComputer[];
+};
+/** `leaves`: it takes nothing new. */
+export type RentedComputer = { readonly name: Name; readonly state: 'comes' | 'runs' | 'free'; readonly leaves: boolean };
+export type WrongValue = Wrong;
+export type Unusual = { readonly what: What; readonly computer: Name | null; readonly since: number };
+export type Stands = {
+  readonly at: number; readonly groups: readonly Group[]; readonly runs: readonly Runs[]; readonly waits: readonly Waits[];
+  /** Nothing when there is no renting. Its runs stand among the others, on computers of no group. */
+  readonly rented: Money | null;
+  readonly unusual: readonly Unusual[];
+  /** Values of the tuning that are none, with what holds in their place. */
+  readonly wrongTuning: readonly WrongValue[];
+};

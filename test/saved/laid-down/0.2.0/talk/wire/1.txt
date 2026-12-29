@@ -1,0 +1,69 @@
+look 561 0
+{"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":7},"seen":null,"look":{"facts":{"system":"linux","arm":false,"gpu":false,"cores":8,"processors":1,"group":null,"last":false,"of_others":null,"areas":null,"docker":false,"programs":[{"name":"node","version":"24.1"}],"memory_mb":32000,"memory_free_mb":20000,"memory_short":false,"disk_free_mb":90000,"battery":false,"hot":false,"load_percent":null,"outside_cores":null,"outside_memory_mb":null,"understands":true,"asleep":false},"there":[],"open":null,"highest":0,"knows":[],"meanwhile":[],"ended":[]}}
+look 2555 0
+{"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":8},"seen":{"series":"s3r1e5","at":7},"look":{"facts":{"system":"linux","arm":false,"gpu":false,"cores":12,"processors":1,"group":{"name":"the desk","cores":10,"alone":"Heron"},"last":false,"of_others":2,"areas":["Own work"],"docker":false,"programs":[{"name":"node","version":"24.1"}],"memory_mb":32000,"memory_free_mb":20000,"memory_short":false,"disk_free_mb":90000,"battery":false,"hot":false,"load_percent":null,"outside_cores":1.5,"outside_memory_mb":4200,"understands":true,"asleep":false},"there":[{"run":"r1p5s8w3","mark":"j7h2k4m9","begun":true,"cores":4,"alone":false,"gpu":true,"most_seconds":1200,"core_seconds":31.5,"memory_mb":640}],"open":["j7h2k4m9"],"highest":412,"knows":["r2q6t9x4"],"meanwhile":[{"number":"Heron-1","asks":{"mark":"j7h2k4m9","typed_on":"Heron","typed_at":1000,"gpu":false,"runs":"copy","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"landing":false,"short":false,"alone":false,"again":false,"now":false,"no_job":false,"measured":{"cores":3.5,"memory_mb":900,"seconds":360},"project":"brook/tidebook","command":"npm test --config=0/quick.json","title":"Tides page","what":null,"tree":"5555555555555555555555555555555555555555","area":"Own work","client":false,"may_go":{"computers":["Heron","Anvil"],"rented":false},"seen_outside":"nothing","rent":"default","gap":null,"same":"s4m3","exactly":"e8a6","pair":null,"agent":"a93nt","folder":null},"run":{"run":"10000005000000000000001","on":"Anvil","cores":2,"told":8,"wants":2,"given_at":1000000000,"given":0,"asked":0,"begun_at":1000000000,"begun":0,"ended_at":1000050000,"ended":50000,"heard":true,"fills":false,"ends":null,"end":{"how":"ran","exit":0},"used":{"core_seconds":90,"memory_mb":700,"still_seconds":null},"gone":true}}],"ended":[{"run":"3nd3d0","end":{"how":"ran","exit":0},"used":{"core_seconds":90,"memory_mb":700,"still_seconds":52.3},"printed":0,"files":{"count":2}},{"run":"3nd3d1","end":{"how":"withdrawn"},"used":null,"printed":10,"files":null},{"run":"3nd3d2","end":{"how":"lost"},"used":null,"printed":20,"files":null},{"run":"3nd3d3","end":{"how":"not-prepared","exit":1},"used":null,"printed":30,"files":null},{"run":"3nd3d4","end":{"how":"no-room"},"used":null,"printed":40,"files":null},{"run":"3nd3d5","end":{"how":"not-believed"},"used":null,"printed":50,"files":null},{"run":"3nd3d6","end":{"how":"lacks","program":"node","exit":127},"used":null,"printed":60,"files":null}]}}
+hand-in 1399 0
+{"form":1,"computer":"Heron","job":{"asks":{"mark":"j7h2k4m9","typed_on":"Heron","typed_at":1000,"gpu":false,"runs":"copy","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"landing":false,"short":false,"alone":false,"again":false,"now":false,"no_job":false,"measured":{"cores":3.5,"memory_mb":900,"seconds":360},"project":"brook/tidebook","command":"npm test --config=0/quick.json","title":"Tides page","what":null,"tree":"5555555555555555555555555555555555555555","area":"Own work","client":false,"may_go":{"computers":["Heron","Anvil"],"rented":false},"seen_outside":"nothing","rent":"default","gap":null,"same":"s4m3","exactly":"e8a6","pair":null,"agent":"a93nt"},"work":{"job":{"prepare":{"text":"npm ci","again_for":["package-lock.json"]},"keep":["node_modules"],"command":["npm","test",{"before":"--config=","brought":"0/quick.json"}],"folder":"","variables":["CI=1"],"docker":false,"bring":["report/*"]},"copy":"c07be1d4","packages":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","code":{"store":"51be09aa","work":"3333333333333333333333333333333333333333","head":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","brought":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","branches":[{"name":"main","commit":"9999999999999999999999999999999999999999"}]},"leaves_nothing":false}}}
+hand-in 334 0
+{"form":1,"computer":"Heron","job":{"home":{"mark":"h0m3","typed_on":"Heron","typed_at":1000,"gpu":false,"runs":"copy","system":"any","needs":{"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"landing":false,"short":false,"alone":false,"again":false,"now":false,"no_job":false,"measured":null}}}
+hand-in 702 0
+{"form":1,"computer":"Heron","job":{"asks":{"mark":"c4rd","typed_on":"Heron","typed_at":1000,"gpu":false,"runs":"card","system":"any","needs":{"programs":[{"name":"node","least":"24"}],"arm":false,"memory":false,"docker":false},"limits":{"minutes":20,"quiet_minutes":null},"landing":false,"short":false,"alone":false,"again":false,"now":false,"no_job":false,"measured":null,"project":"brook/tidebook","command":"npm test --config=0/quick.json","title":"Tides page","what":null,"tree":null,"area":"Own work","client":false,"may_go":{"computers":["Heron","Anvil"],"rented":false},"seen_outside":"nothing","rent":"default","gap":null,"same":"s4m3","exactly":null,"pair":null,"agent":"a93nt"},"work":null}}
+work 47 0
+{"form":1,"computer":"Heron","mark":"j7h2k4m9"}
+code-up 61 8
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","what":"code"}
+YSBidW5kbGU=
+code-up 65 10
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","what":"packages"}
+YW4gYXJjaGl2ZQ==
+code-down 112 0
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","what":"code","has":["9999999999999999999999999999999999999999"]}
+output-up 88 18
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","run":"r1p5s8w3","from":"prepare","at":0}
+YWRkZWQgMTIgcGFja2FnZXMK
+output-down 72 0
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","run":"r1p5s8w3","at":18}
+file-up 120 6
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","run":"r1p5s8w3","nth":0,"name":"report/1.html","length":63,"runs":false}
+cGFja2Vk
+file-down 72 0
+{"form":1,"computer":"Heron","mark":"j7h2k4m9","run":"r1p5s8w3","nth":0}
+order 159 0
+{"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":9},"order":{"do":"out","of":"the desk","until":null,"as":null,"because":"the lid is closed soon"}}
+status 29 0
+{"form":1,"computer":"Heron"}
+report 42 0
+{"form":1,"computer":"Heron","since":5000}
+
+look 3533 0
+{"form":1,"now":{"series":"s3r1e5","at":7},"tells":[{"tell":"look-for","to":"Heron","programs":["node"]},{"tell":"code","to":"Heron","mark":"j7h2k4m9"},{"tell":"start","to":"Anvil","mark":"j7h2k4m9","run":"r1p5s8w3","number":"412","cores":4,"told":4,"alone":false,"gpu":false,"minutes":20,"quiet_minutes":5,"given_at":2000},{"tell":"end","to":"Heron","run":"r1p5s8w3","why":"not-counting"},{"tell":"waits","to":"Heron","mark":"j7h2k4m9","number":"412","place":2,"after":"411","lone":false,"system":"any","usual_seconds":null,"minutes":20,"why":"no-free-cores","reasons":[{"on":"Anvil","why":"cores","free":2,"needs":4,"holds":[{"number":"410","project":"brook/tidebook","cores":6,"runs_seconds":780,"usual_seconds":900},{"number":null,"project":null,"cores":1,"runs_seconds":5,"usual_seconds":null}]},{"on":"Heron","why":"system","has":"linux"},{"on":"Kettle","why":"out","since":1000},{"on":"Kettle","why":"silent","since":null},{"on":"Anvil","why":"lacks","program":"node","least":"24","has":"22.1"},{"on":"Heron","why":"on-battery"},{"on":"Anvil","why":"busy-beside","free":1,"needs":3,"uses":8,"of":10,"spare":1},{"on":"Gable","why":"short-memory","free_mb":3072,"needs_mb":6144}],"with":null},{"tell":"given","to":"Heron","mark":"j7h2k4m9","number":"412","on":"Anvil","run":"r1p5s8w3"},{"tell":"begun","to":"Heron","mark":"j7h2k4m9","number":"412","on":"Anvil","run":"r1p5s8w3","again":false,"own_folder":false,"fewer":{"cores":1,"usual_cores":3,"minutes":90,"usual_minutes":30}},{"tell":"note","to":"Heron","mark":"j7h2k4m9","number":"412","nth":0,"note":{"note":"back","on":"Anvil","run":"r1p5s8w3","end":{"how":"silent"}}},{"tell":"note","to":"Heron","mark":"j7h2k4m9","number":"412","nth":1,"note":{"note":"red-before","number":"398","title":null,"on":"Anvil","exit":1,"at":700}},{"tell":"note","to":"Heron","mark":"j7h2k4m9","number":"412","nth":2,"note":{"note":"joins","number":"398","title":"Tides page","typed_on":"Anvil","runs":true}},{"tell":"note","to":"Heron","mark":"j7h2k4m9","number":"412","nth":3,"note":{"note":"older-runs","number":"398"}},{"tell":"note","to":"Heron","mark":"j7h2k4m9","number":"412","nth":4,"note":{"note":"without-its-pair","number":"398","on":"Anvil"}},{"tell":"over","to":"Heron","mark":"j7h2k4m9","number":"412","over":{"how":"ran","exit":0,"on":"Anvil","run":"r1p5s8w3","of":null,"from_memory":false,"still_seconds":52.3},"minutes":20,"quiet_minutes":5},{"tell":"over","to":"Heron","mark":"j7h2k4m9","number":"412","over":{"how":"withdrawn"},"minutes":20,"quiet_minutes":5},{"tell":"over","to":"Heron","mark":"j7h2k4m9","number":"412","over":{"how":"not-for-here"},"minutes":20,"quiet_minutes":5},{"tell":"over","to":"Heron","mark":"j7h2k4m9","number":"412","over":{"how":"replaced","by":"413"},"minutes":20,"quiet_minutes":5},{"tell":"over","to":"Heron","mark":"j7h2k4m9","number":"412","over":{"how":"did-not-run","because":"nobody-can","reasons":[{"on":"Anvil","why":"cores","free":2,"needs":4,"holds":[{"number":"410","project":"brook/tidebook","cores":6,"runs_seconds":780,"usual_seconds":900},{"number":null,"project":null,"cores":1,"runs_seconds":5,"usual_seconds":null}]},{"on":"Heron","why":"system","has":"linux"},{"on":"Kettle","why":"out","since":1000},{"on":"Kettle","why":"silent","since":null},{"on":"Anvil","why":"lacks","program":"node","least":"24","has":"22.1"},{"on":"Heron","why":"on-battery"},{"on":"Anvil","why":"busy-beside","free":1,"needs":3,"uses":8,"of":10,"spare":1}]},"minutes":20,"quiet_minutes":5}],"beside":[{"run":"r1p5s8w3","cores":4,"seconds":1100}]}
+kept 104 0
+{"form":1,"number":"412","wants":["code","packages"],"has":["9999999999999999999999999999999999999999"]}
+work 627 0
+{"form":1,"job":{"prepare":{"text":"npm ci","again_for":["package-lock.json"]},"keep":["node_modules"],"command":["npm","test",{"before":"--config=","brought":"0/quick.json"}],"folder":"","variables":["CI=1"],"docker":false,"bring":["report/*"]},"copy":"c07be1d4","packages":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","code":{"store":"51be09aa","work":"3333333333333333333333333333333333333333","head":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","brought":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","branches":[{"name":"main","commit":"9999999999999999999999999999999999999999"}]},"leaves_nothing":false}
+done 10 0
+{"form":1}
+code 10 8
+{"form":1}
+YSBidW5kbGU=
+have 18 0
+{"form":1,"at":18}
+printed 48 9
+{"form":1,"run":"r1p5s8w3","from":"err","at":18}
+bm90IG9rIDIK
+end 43 0
+{"form":1,"printed":27,"files":{"count":1}}
+end 49 0
+{"form":1,"printed":0,"files":{"left":"no-room"}}
+nothing 31 0
+{"form":1,"what":"nothing yet"}
+file 101 6
+{"form":1,"mark":"j7h2k4m9","run":"r1p5s8w3","nth":0,"name":"report/1.html","length":63,"runs":false}
+cGFja2Vk
+form 10 10
+{"form":1}
+eyJmb3JtIjoxfQ==
+refused 33 0
+{"form":1,"refused":"stays-home"}
+refused 35 0
+{"form":1,"refused":"not-for-here"}

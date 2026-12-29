@@ -1,0 +1,200 @@
+// The guard on an invented account: what it ends, how, and what it leaves alone.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { inventedHeavy } from '../../../sim/ports/guard/heavy.ts';
+import { clockOf } from '../../../sim/ports/shared/clock.ts';
+import { inventedClock } from '../../../sim/things/clock.ts';
+import { passes } from '../../../sim/things/passing.ts';
+import { guard, type How, type Kept, type Seen } from '../../../src/guard/offers.ts';
+import { isMeant } from '../../../src/shared/domain/named.ts';
+
+const FOLDER = '/home/alice/tidebook';
+const CLAUDE = 10;
+const one = (number: number, parent: number, words: string, more: Partial<Seen> = {}): Seen => ({ number, start: number * 100, parent, words: words.split(' '), folder: FOLDER, own: 0, gone: 0, job: false, ...more });
+/** An agent with a shell in which something runs. The guard has looked before that began. */
+async function beside(programs: readonly Seen[], { how = 'on', named = [], stays, full = false, first = false, agent = 'claude', breaks = 0 }: { how?: How; named?: readonly string[]; stays?: (one: Seen) => boolean; full?: boolean; first?: boolean; agent?: string; breaks?: number } = {}) {
+  const clock = inventedClock();
+  const all = [one(CLAUDE, 1, agent), one(11, CLAUDE, '/bin/zsh -c text', { apart: true })];
+  const { heavy, said, asked, forced } = inventedHeavy(all, stays);
+  if (first) all.push(...programs);
+  const [asks, rows, faults]: [string[], Kept[], unknown[]] = [[], [], []];
+  const it = guard({
+    heavy, clock: clockOf(clock), kept: { form: 1, how, noted: [] }, async keeps(what) { if (full) return false; rows.push(what); return true; },
+    async isNamed(_folder, words) { if (breaks-- > 0) throw new Error('broken'); asks.push(words.join(' ')); return named.some((its) => isMeant(its, words)); }, fault: (error) => faults.push(error), system: 'linux', says: ({ words }) => `ended: ${words.join(' ')}`,
+  });
+  await passes(clock, 100);
+  if (!first) all.push(...programs);
+  const uses = (number: number, seconds: number, field: 'own' | 'gone' = 'own') => { const at = all.findIndex((its) => its.number === number); if (at >= 0) all[at] = { ...all[at] as Seen, [field]: seconds * 1_000 }; };
+  return { clock, all, it, said, asked, forced, asks, rows, faults, uses, left: () => all.map(({ number }) => number) };
+}
+const HEAVY = { own: 61_000 };
+
+test('a test run ends after a minute of processor time, as a tree, and says so', async () => {
+  const its = await beside([one(12, 11, 'npm test'), one(13, 12, 'sh -c text'), one(14, 13, 'node --test'), one(15, 14, 'node a.test.ts')]);
+  its.uses(14, 20, 'gone');
+  its.uses(15, 39);
+  await passes(its.clock, 20_000);
+  assert.deepEqual([its.asked, its.said], [[], []], 'not a second too early');
+  its.uses(12, 1);
+  await passes(its.clock, 5_000);
+  assert.deepEqual([its.asked, its.said, its.left()], [[12, 13, 14, 15], ['ended: npm test'], [CLAUDE, 11]]);
+  assert.deepEqual(its.it.now().noted.map(({ words, seconds, ended, folder, system }) => ({ words, seconds, ended, folder, system })), [{ words: ['npm', 'test'], seconds: 60, ended: true, folder: FOLDER, system: 'linux' }]);
+  await passes(its.clock, 60_000);
+  assert.equal(its.rows.length, 1);
+});
+test('it leaves alone what is no run of an agent', async () => {
+  for (const [what, programs] of Object.entries({
+    'a person typed it': [one(20, 1, 'bash'), one(21, 20, 'npm test', HEAVY)],
+    'it lost its parents': [one(21, 1, 'npm test', HEAVY)],
+    'Git runs it': [one(12, 11, 'git commit'), one(13, 12, 'sh .git/hooks/pre-commit'), one(14, 13, 'npm test', HEAVY)],
+    'it is a job': [one(12, 11, 'npm test', { ...HEAVY, job: true })],
+    'the command of a job runs it': [one(12, 11, '/engine/node /engine/src/programs/command.ts cpu'), one(13, 12, 'npm test', HEAVY)],
+    'another program has started it': [one(12, 11, 'node test/planted.mjs', HEAVY), one(13, 12, 'node --test', HEAVY)],
+    'it watches': [one(12, 11, 'npm test'), one(13, 12, 'node vitest --watch', HEAVY)],
+    'it is one test file': [one(12, 11, 'node --test a.test.ts', HEAVY), one(13, 12, 'node --test b c', HEAVY)],
+    'it is no run': [one(12, 11, 'node server.ts', HEAVY)],
+  })) {
+    const its = await beside(programs);
+    await passes(its.clock, 60_000);
+    assert.deepEqual([its.asked, its.forced, its.said, its.rows], [[], [], [], []], what);
+  }
+});
+test('what the settings of the project name is a run, and they are asked once and only when it is heavy', async () => {
+  const its = await beside([one(12, 11, 'node test/run.mjs --all'), one(13, 11, 'node server.ts', HEAVY)], { named: ['node test/run.mjs --all'] });
+  await passes(its.clock, 30_000);
+  assert.deepEqual([its.asks, its.asked], [['/bin/zsh -c text', 'node server.ts'], []]);
+  its.uses(12, 70);
+  await passes(its.clock, 30_000);
+  assert.deepEqual([its.asks, its.asked, its.it.now().noted[0]?.system], [['/bin/zsh -c text', 'node server.ts', 'node test/run.mjs --all'], [12], null]);
+});
+test('a job inside a run is not touched, and its time does not count', async () => {
+  const its = await beside([one(12, 11, 'npm test', { own: 5_000 }), one(13, 12, '/bin/sh /home/alice/.local/bin/lease cpu'), one(14, 13, 'node --test', HEAVY)]);
+  await passes(its.clock, 10_000);
+  its.all.splice(its.all.findIndex(({ number }) => number === 13), 2);
+  its.uses(12, 61, 'gone');
+  await passes(its.clock, 10_000);
+  assert.deepEqual(its.asked, []);
+  its.uses(12, 60);
+  await passes(its.clock, 5_000);
+  assert.deepEqual(its.asked, [12]);
+});
+test('whoever stays is ended by force after five seconds, and what puts something back gets thirty', async () => {
+  const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts'), one(14, 12, 'node b.ts')], { stays: () => true });
+  await passes(its.clock, 5_000);
+  assert.deepEqual([its.asked, its.forced], [[12, 13, 14], []]);
+  its.all.push(one(15, 13, 'git checkout -- a.ts'));
+  await passes(its.clock, 6_000);
+  assert.deepEqual(its.forced, [14], 'the others wait for what came after');
+  await passes(its.clock, 30_000);
+  assert.deepEqual([its.forced, its.left()], [[14, 12, 13, 15], [CLAUDE, 11]]);
+});
+test('a program that got the number of another one is not ended', async () => {
+  const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts')], { stays: ({ number }) => number === 13 });
+  await passes(its.clock, 5_000);
+  its.all.splice(its.all.findIndex(({ number }) => number === 13), 1, one(13, 1, 'node a.ts', { start: 9_999 }));
+  await passes(its.clock, 60_000);
+  assert.deepEqual([its.forced, its.left()], [[], [CLAUDE, 11, 13]]);
+});
+test('it only says what it would end', async () => {
+  const its = await beside([one(12, 11, 'make test', HEAVY), one(13, 12, 'node --test', HEAVY)], { how: 'only-says' });
+  await passes(its.clock, 60_000);
+  assert.deepEqual([its.asked, its.said, its.it.now().noted.map(({ words, ended }) => [words.join(' '), ended])], [[], [], [['make test', false]]]);
+});
+test('what ran before it was switched on gets its whole minute, and off is off', async () => {
+  const its = await beside([one(12, 11, 'npm test', { own: 500_000 })], { first: true });
+  its.uses(12, 559);
+  await passes(its.clock, 20_000);
+  assert.deepEqual(its.asked, []);
+  assert.equal(await its.it.turn(null), 'done');
+  its.uses(12, 600);
+  await passes(its.clock, 60_000);
+  assert.deepEqual([its.asked, its.it.now().how], [[], null]);
+  await its.it.turn('on');
+  await passes(its.clock, 100);
+  its.uses(12, 661);
+  await passes(its.clock, 10_000);
+  assert.deepEqual(its.asked, [12]);
+});
+test('it ends nothing that it cannot write down', async () => {
+  const its = await beside([one(12, 11, 'npm test', HEAVY)], { full: true });
+  await passes(its.clock, 30_000);
+  assert.deepEqual([its.asked, its.said, await its.it.turn(null), its.it.now().how], [[], [], 'not kept', 'on']);
+});
+
+const HIDDEN = { hidden: true };
+const under = (words: string, more: Partial<Seen> = {}) => [one(12, 11, words, { ...HEAVY, ...more })];
+const inRun = (words: string, more: Partial<Seen> = {}) => [one(12, 11, 'npm test', HEAVY), one(13, 12, words, more)];
+test('in doubt it ends nothing', async () => {
+  type Row = readonly [string, 'ends' | 'leaves', readonly Seen[], Parameters<typeof beside>[1]?];
+  const rows: readonly Row[] = [
+    ['an agent by its own name', 'ends', under('npm test'), { agent: '/usr/bin/codex' }],
+    ['an agent as the entry of its package', 'ends', under('npm test'), { agent: 'node /lib/node_modules/@anthropic-ai/claude-code/cli.js' }],
+    ['a folder named like an agent', 'leaves', under('npm test'), { agent: 'node /home/alice/claude-code/build.js' }],
+    ['a name that only begins like one', 'leaves', under('npm test'), { agent: 'codexgen' }],
+    ['a server below', 'leaves', inRun('node server.js serve')],
+    ['a watcher below', 'leaves', inRun('tool -w')],
+    ['--continuous below', 'leaves', inRun('tool --continuous')],
+    ['--mcp below', 'leaves', inRun('tool --mcp')],
+    ['the run itself serves', 'leaves', under('pytest --serve')],
+    ['the run itself has a ui', 'leaves', under('vitest run --ui')],
+    ['continuous build of Gradle', 'leaves', under('./gradlew -t test')],
+    ['a start above', 'leaves', [one(12, 11, 'npm start'), one(13, 12, 'npm test', HEAVY)]],
+    ['-t of another tool', 'ends', under('pytest -t tides')],
+    ['an option that is off', 'ends', under('jest --watchAll=false')],
+    ['a wildcard names a task that stays', 'leaves', under('npm run dev'), { named: ['npm run *'] }],
+    ['a wildcard names a task that watches', 'leaves', under('npm run lint -- --watch'), { named: ['npm run *'] }],
+    ['a wildcard names a task', 'ends', under('npm run lint'), { named: ['npm run *'] }],
+    ['a daemon below, however heavy', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'java org.gradle.launcher.daemon.bootstrap.GradleDaemon', HEAVY)]],
+    ['a session of its own below', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { ...HEAVY, apart: true })]],
+    ['a session of its own behind a shell', 'leaves', [one(12, 11, 'bash all.sh'), one(13, 12, 'npm test', { ...HEAVY, apart: true })]],
+    ['nothing shows its environment', 'leaves', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'cc a.c', HIDDEN)], { named: [] }],
+    ['one above shows it', 'ends', under('make test', HIDDEN)],
+    ['one below shows it', 'ends', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'node a.ts')]],
+    ['only a job below shows it', 'leaves', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, 'node a.ts', { job: true })]],
+  ];
+  for (const [what, then, programs, options] of rows) {
+    const its = await beside(programs, options);
+    // The shell of the agent is hidden too where the run is, or it would be the one that shows.
+    if (programs.some(({ hidden }) => hidden) && what !== 'one above shows it') its.all[1] = { ...its.all[1] as Seen, ...HIDDEN };
+    await passes(its.clock, 30_000);
+    assert.equal(its.asked.length ? 'ends' : 'leaves', then, what);
+    assert.ok(!its.asked.includes(13) || then === 'ends', what);
+  }
+});
+test('by force it ends only what still runs the same words, and nothing once it is off', async () => {
+  const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts')], { stays: () => true });
+  await passes(its.clock, 5_000);
+  assert.deepEqual(its.asked, [12, 13]);
+  its.all[its.all.findIndex(({ number }) => number === 13)] = one(13, 12, 'node other.ts');
+  await passes(its.clock, 60_000);
+  assert.deepEqual([its.asked, its.forced], [[12, 13], [12]]);
+  const off = await beside([one(12, 11, 'npm test', HEAVY)], { stays: () => true });
+  await passes(off.clock, 5_000);
+  await off.it.turn(null);
+  await passes(off.clock, 60_000);
+  assert.deepEqual([off.asked, off.forced], [[12], []]);
+});
+test('a fault of its own is told once, and it goes on with the next look', async () => {
+  const its = await beside([one(12, 11, 'npm test', { own: 500_000 })], { breaks: 2, first: true });
+  its.uses(12, 561);
+  await passes(its.clock, 6_000);
+  assert.deepEqual([its.faults.length, its.asked], [1, []]);
+  await passes(its.clock, 20_000);
+  assert.deepEqual([its.faults.length, its.asked], [1, [12]]);
+});
+
+/** As Node 24 starts each file of `node --test`, read from /proc; the long list of ciphers is cut. */
+const CHILD_OF_NODE_TEST = [
+  '/opt/node/bin/node', '--test-coverage-functions=0', '--test-concurrency=0', '--inspect-publish-uid=stderr,http', '--inspect-port=127.0.0.1:9229', '--stack-trace-limit=10', '--report-signal=SIGUSR2', '--test-coverage-lines=0',
+  '--secure-heap-min=2', '--test-isolation=process', '--heap-prof-interval=524288', '--cpu-prof-interval=1000', '--v8-pool-size=4', '--trace-event-file-pattern=node_trace.${rotation}.log', '--test-coverage-branches=0', '--watch-kill-signal=SIGTERM',
+  '--tls-cipher-list=TLS_AES_256_GCM_SHA384:!aNULL', '--experimental-addon-modules', '--use-largepages=off', '--max-http-header-size=16384', '--test-timeout=0', '--node-snapshot', '--secure-heap=0', '--network-family-autoselection-attempt-timeout=250',
+  '--heapsnapshot-near-heap-limit=0', '/home/alice/tidebook/a.test.mjs', '',
+];
+test('the options that Node hands to each file of tests do not make its run a watcher', async () => {
+  const run = (words: string) => [one(12, 11, 'timeout 600 node --test'), one(13, 12, words), one(14, 13, '', { ...HEAVY, words: CHILD_OF_NODE_TEST })];
+  for (const [words, asked] of [['node --test', [13, 14]], ['node --test --watch-preserve-output', [13, 14]], ['node --test --watch', []], ['node --test --watch-path=src', []]] as const) {
+    const its = await beside(run(words));
+    await passes(its.clock, 30_000);
+    assert.deepEqual(its.asked, asked, words);
+  }
+});

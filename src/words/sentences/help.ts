@@ -1,0 +1,89 @@
+// What `lease help` prints, for a person, for the file of an agent, and for whoever wants to know what a job may do.
+import type { Says } from '../domain/says.ts';
+
+type Of<S extends Says['say']> = Extract<Says, { say: S }>;
+
+const SEVERAL = 'several';
+/** What is marked means something only where there are several computers, and one alone does not print it. */
+const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
+  ['lease: heavy commands take turns'],
+  ['  lease cpu -- <command>      wait for a place, run it on a copy of your code, give back output and exit code'],
+  ['  lease gpu -- <command>      the same for the graphics card'],
+  ['      --system <kind> any (it runs the same everywhere), linux or macos; not needed for a command that lease.json names', SEVERAL],
+  ['      --minutes <n>   it may run this long; without it 30 minutes, or what lease.json says'],
+  ['      --short         it takes less than a minute (then it is ended)'],
+  ['      --what "<...>"  what a script of your own checks; such a job needs it'],
+  ['      --need <what>   arm, memory (over 7 GB); several with commas', SEVERAL],
+  ['      --landing       the check a finished batch waits for: before all others'],
+  ['      --alone         nothing else runs beside it: only to measure time'],
+  ['      --pair "<name>" with --alone: measurements to compare run on the same computer', SEVERAL],
+  ['      --here          in this folder: to repeat what has just failed, or because it cannot be a job'],
+  ['      --again         run it, although it has passed on exactly this code'],
+  ['      --now           do not wait: when no place is free, say so and exit 75'],
+  ['      --as "<name>"   whose job it is; the variable LEASE_WHO does the same'],
+  ['  lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)'],
+  ['  lease cancel <number>             withdraw a job that waits, or end one of yours that runs'],
+  ['  lease first <number>              put a waiting job before the other jobs of its project'],
+  ['  lease status [--json]             what runs and what waits'],
+  ['  lease check [--json]              whether the installation here is whole; starts and changes nothing'],
+  ['  lease report [--days 7] [--project "<name>"]   who waited for what, how long and why'],
+  ['  lease report --json --since <moment>   one line for each ended job, for a program'],
+  ['  lease project try -- <command>    what would happen to this command; nothing runs'],
+  ['  lease project format              every field of lease.json'],
+  ['  lease guard [on|off]              end heavy work beside the queue on this computer'],
+  ['                                    what you type with ! in the window of an agent counts as its own'],
+  ['  lease out ["<computer>"] [--for 30m --because "<why>" [--as <name>]]   no new job there; lease in ends that, and lease in --as <name> only what that name began', SEVERAL],
+  ['  lease rent [on [--until <hour>]|off [--now]]   the rented computers', SEVERAL],
+  ['  lease rent size <n>               how many there may be, 0 to 100', SEVERAL],
+  ['  lease rent limit <day> <month>    how much they may cost', SEVERAL],
+  ['  lease leave ["<computer>"]        this computer goes out of the queue for good; on the one that keeps it, with a name: one that is silent for good', SEVERAL],
+  ['What a job can do, and what leaves this computer: lease help trust'],
+  ['For the file that your agents read first: lease help agents'],
+];
+export const help = ({ lone }: Of<'help'>): string => HELP.filter(([, among]) => !(among && lone)).map(([line]) => line).join('\n');
+
+const SILENT = 'The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.';
+export const agents = ({ lone, silent }: Of<'agents'>): string => `# Heavy commands take turns
+
+A command that keeps the processor or the graphics card busy for more than a moment
+(a whole test suite, a build, a render, a local model) goes through \`lease\`,
+typed in the root of the repository:
+
+    lease cpu -- npm test
+    lease gpu -- <command>      when it needs the graphics card
+
+- Start it in the background and go on with other work. It ends when the result is there. Do not ask in between.
+- It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
+- Make all your changes first, then hand in once.
+- The exit code is that of your command. The last line says how it ended: \`ran on\` means that it came to its own end.
+- When your command was cut, the job goes on: \`lease wait <number>\`.
+- A job runs as this account, with its keys and sign-ins.
+- Red, and you doubt it? Repeat only what failed, in your own folder: \`lease --here cpu -- <the failed test>\`.
+- Work inside a container that you started yourself: \`lease --here cpu -- docker exec <container> <command>\`.
+- One test file, or a check of a few seconds, needs no lease.
+- Whatever acts on the outside, such as a push or a release, never goes through it.
+- The rest, such as a run of more than 30 minutes: \`lease help\`.${lone ? '' : `
+- There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. \`any\` runs the same everywhere. A command that lease.json names needs none of it, and \`lease gpu\` neither: only a computer with a card gets it.`}${silent ? `
+- ${SILENT}` : ''}`;
+/** The same for whoever has not asked: in one piece, as each session begins with it. */
+export const session = ({ lone, silent }: Of<'session'>): string => `Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu ${lone ? '' : '--system any|linux|macos '}-- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. ${silent ? `${SILENT} ` : ''}The rest: lease help agents`;
+
+export const trust = (): string => `What a job can do on this computer
+  Whatever you can. It runs in your account, with your programs, keys and sign-ins. A package that a job installs can read them.
+  All jobs on a computer share that account. While a client's job runs, another job there could read its copy.
+  It works on a copy of your code and gets few of your variables. Neither would stop a program that means harm.
+What leaves this computer
+  With one computer Engine Room sends nothing. It has no server of its own, no account, and tells nobody that you use it.
+  A job has your network, and could send away whatever you can read.
+  In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area allows it and the project names the command.
+  Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
+What stays there
+  the output of a job, with the queue                               24 hours
+  files that came back, on your computer                            3 days
+  one line about each job: command, tree, exit code, when, where    90 days
+  the copy with what was installed in it, where it ran              24 hours after its last job
+  packages that came from your folder, where it ran                 a week at most
+  the files of the project in the queue's store                     3 days after its last job
+  images that a job has built, in the Docker where it ran           until somebody removes them
+  of a client's code, on any other computer                         the line and the images
+  on a rented computer                                              nothing; its disk is deleted when it goes`;

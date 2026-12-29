@@ -1,0 +1,216 @@
+// What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
+// field here is told to nobody.
+import { isRentedName, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import type { Name } from '../../shared/domain/texts.ts';
+import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
+import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
+import type { Ended, Try, Waited } from './ended.ts';
+import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
+import { seen, seesArea, type Sees } from './sees.ts';
+import { numberOf, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
+
+/** What goes to a computer. That a job ended is for the record alone. */
+type ToReader = Exclude<Tell, { readonly tell: 'ended' }>;
+
+const MINUTE_MS = 60_000;
+/** So long a job may hold a computer that another one waits for, before that is unusual. */
+const HOLDS_LONG_MS = 20 * MINUTE_MS;
+const MB = 1_024;
+
+const on = (settings: Settings, name: Name) => ({ ...settings.everywhere, ...settings.some.get(name) });
+const isHere = ({ run }: Of): boolean => run !== null && !run.gone;
+const onlyThere = (asks: Handed): boolean => asks.may_go === 'home' || asks.runs !== 'copy';
+/** A computer of which two cards speak runs jobs of neither area, so it belongs to none. */
+const areaOf = ({ areas }: Facts): Name | null => areas?.length === 1 ? areas[0] ?? null : null;
+
+function stateOf(line: Line, one: Kept, now: Moment, settings: Settings): ComputerState {
+  const limit = on(settings, one.name).silentSeconds * 1_000;
+  // Until a holder has listened for a while, whoever has not spoken to it is no news.
+  const isSilent = one.heard === null ? line.listens === null && now.now - one.heard_at > limit : now.awake - one.heard > limit;
+  if (one.facts.asleep) return 'asleep';
+  if (isSilent) return 'silent';
+  return line.jobs.some((job) => isHere(job) && job.run?.on === one.name) ? 'works' : 'free';
+}
+const heldBy = ({ name, outs }: Kept, now: number) => outs.filter(({ until }) => until === null || until > now).map((out) => ({ by: out.as === null ? 'person' : 'program', why: out.because, until: out.until, on: name, pause: JSON.stringify([out.as, out.since]) } as const));
+/** A pause of a whole group stands in each of its computers, and is told once. Two of them that look the same are told once too, but only one that holds everywhere is a pause of the group. */
+function heldIn(all: readonly Kept[], now: number): readonly Held[] {
+  const held = all.flatMap((one) => heldBy(one, now));
+  return [...Map.groupBy(held, ({ by, why, until }) => JSON.stringify([by, why, until])).values()].flatMap((same) => {
+    const isWhole = [...Map.groupBy(same, ({ pause }) => pause).values()].some(({ length }) => length === all.length);
+    return same.slice(0, 1).map(({ by, why, until }) => ({ by, why, until, on: isWhole ? null : [...new Set(same.map(({ on }) => on))] }));
+  });
+}
+function limitsOf({ name, facts }: Kept, settings: Settings): readonly Limit[] {
+  const { jobs, takes } = settings.computers.get(name) ?? {};
+  const is: Readonly<Record<Limit, boolean>> = {
+    'short-memory': facts.memory_short, 'short-disk': facts.disk_free_mb !== null && facts.disk_free_mb < on(settings, name).fullDiskGb * MB, 'on-battery': facts.battery, hot: facts.hot,
+    'only-landings': takes === 'bound', 'one-at-a-time': facts.cores === null || jobs === 1,
+  };
+  return (Object.keys(is) as Limit[]).filter((limit) => is[limit]);
+}
+/** With so little free it takes no job from others. Those that share a processor share the disk too. */
+function takesOnlyItsOwn(all: readonly Kept[], settings: Settings): boolean {
+  const free = Math.min(...all.map(({ facts }) => facts.disk_free_mb ?? Infinity));
+  return all.map(({ name }) => on(settings, name)).some(({ fullDiskGb, guestDiskGb }) => free >= fullDiskGb * MB && free < guestDiskGb * MB);
+}
+/** What it says of itself, and what the tuning makes less of it. Without a number it runs one job, on all that it has. */
+const coresOf = ({ name, facts }: Kept, settings: Settings): number => Math.min(facts.cores ?? 1, settings.computers.get(name)?.cores ?? Infinity);
+
+function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
+  const own = line.computers.filter(({ name }) => !isRentedName(name));
+  const names = [...new Set(own.map(({ name, facts }) => facts.group?.name ?? name))];
+  return names.map((name) => {
+    const all = own.filter((one) => (one.facts.group?.name ?? one.name) === name);
+    const computers = all.map((one): Computer => {
+      const state = stateOf(line, one, now, settings);
+      const isThere = state === 'works' || state === 'free';
+      return {
+        name: one.name, area: areaOf(one.facts), state, since: isThere ? null : one.heard_at,
+        loadPercent: isThere ? one.facts.load_percent : null, diskFreeMb: one.facts.disk_free_mb, memoryFreeMb: isThere ? one.facts.memory_free_mb : null,
+        gpu: !one.facts.gpu ? null : line.jobs.some((job) => job.asks.gpu && isHere(job) && all.some(({ name }) => name === job.run?.on)) ? 'works' : 'free',
+      };
+    });
+    return {
+      name, cores: Math.min(...all.map(({ facts }) => facts.group?.cores ?? Infinity), all.reduce((sum, one) => sum + coresOf(one, settings), 0)),
+      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), computers,
+    };
+  });
+}
+
+/** The longest of the last three green runs of the command, and of the red ones while there is none. */
+function usualOf(line: Line, { project, command, measured, needs: { arm } }: Handed): number | null {
+  const known = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
+  const seconds = known?.seconds.length ? known.seconds : known?.red_seconds ?? [];
+  return seconds.length ? Math.max(...seconds) : measured?.seconds ?? null;
+}
+const dragsAfter = (usual: number) => Math.max(2 * usual, usual + 300);
+
+const jobOf = ({ number, asks }: Of): Job => ({
+  number: numberOf(number), area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, title: asks.title, system: asks.system, gpu: asks.gpu, landing: asks.landing,
+  stays: onlyThere(asks), tree: asks.tree, commandSum: null, typedAt: asks.typed_at,
+});
+function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
+  const usual = usualOf(line, job.asks);
+  const drags = usual !== null && run.begun !== null && (now.awake - run.begun) / 1_000 > dragsAfter(usual);
+  return {
+    ...jobOf(job), run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at, usualSeconds: usual,
+    state: run.begun === null ? 'starts' : drags ? 'drags' : 'runs',
+  };
+}
+
+const WHY: Readonly<Record<Of['waited'][number]['why'], { readonly status: WhyWaiting | null; readonly record: WaitedFor }>> = {
+  'no-free-cores': { status: 'no-free-cores', record: 'no-free-cores' }, 'no-free-mac': { status: 'no-free-mac', record: 'no-free-mac' }, 'no-free-memory': { status: 'no-free-memory', record: 'no-free-memory' },
+  'one-computer-only': { status: 'one-computer-only', record: 'one-computer-only' }, 'after-other-work': { status: 'after-other-work', record: 'after-other-work' },
+  'needs-quiet': { status: 'needs-quiet', record: 'needs-quiet' }, 'starts-now': { status: 'starts-now', record: 'starts-now' },
+  'nobody-can': { status: 'nobody-takes-work', record: 'nobody-can' }, listens: { status: null, record: 'queue-listens' }, 'code-on-its-way': { status: null, record: 'code-on-its-way' },
+};
+const notThere = (one: Reason): readonly NotThere[] => {
+  const why = COULD_NOT.find((code) => code === one.why);
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null }] : [];
+};
+/** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
+const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {
+  const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
+  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark) ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere) }] : [];
+}).toSorted((a, b) => a.ahead - b.ahead);
+
+function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
+  const silent = groups.filter(({ cores }) => cores > 0).flatMap(({ computers }) => computers).filter(({ state }) => state === 'silent')
+    .map(({ name, since }): Unusual => ({ what: 'computer-silent', computer: name, since: since ?? now.now }));
+  return [...silent, ...heldWithoutNeed(line, now)];
+}
+/** A job that others could take holds a computer, and one that can run nowhere else waits for it, both for long. */
+function heldWithoutNeed(line: Line, now: Moment): readonly Unusual[] {
+  return line.computers.flatMap(({ name }): readonly Unusual[] => {
+    const holds = line.jobs.find(({ run, asks }) => run?.on === name && !run.gone && now.awake - run.given >= HOLDS_LONG_MS && !onlyThere(asks) && couldGo(line, asks, name));
+    const waits = line.jobs.find(({ run, over, waited }) => !run && !over && waited.at(-1)?.why === 'one-computer-only' && waited.at(-1)?.on === name && now.awake - (waited.at(-1)?.since ?? now.awake) >= HOLDS_LONG_MS);
+    return holds?.run && waits ? [{ what: 'held-without-need', computer: name, since: holds.run.given_at }] : [];
+  });
+}
+const couldGo = (line: Line, { may_go, system }: Handed, not: Name) => may_go !== 'home'
+  && line.computers.some(({ name, facts }) => name !== not && may_go.computers.includes(name) && facts.cores !== 0 && (system === 'any' || facts.system === system));
+
+/** `told` is what `standing` of the line says to every computer. */
+export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null): Stands {
+  const groups = groupsOf(line, now, settings);
+  return {
+    at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map()),
+    rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
+  };
+}
+
+const ENDED_BY: Readonly<Record<NonNullable<Run['end']>['how'], RunEndedBy>> = {
+  ran: 'itself', 'too-long': 'too-long', hung: 'hung', 'full-disk': 'no-room', 'full-queue': 'no-room', withdrawn: 'withdrawn', lost: 'ended-outside', silent: 'computer-silent', 'not-taken': 'not-taken', 'not-prepared': 'not-prepared',
+  'no-code': 'no-code', 'no-docker': 'no-docker', 'no-room': 'no-room', 'no-memory': 'no-memory', 'not-believed': 'not-believed', lacks: 'lacks-program',
+};
+/** A computer of another area could never have taken the job, and its name is nothing for this one. */
+const NOBODYS: readonly Reason['why'][] = ['may-not-go'];
+function becauseOf(over: NonNullable<Of['over']>): Because | null {
+  if (over.how !== 'did-not-run') return null;
+  if (over.because === 'in-own-folder') return 'again-in-folder';
+  if (over.because !== 'nobody-can') return over.because;
+  const why = new Set(over.reasons.filter((one) => !NOBODYS.includes(one.why)).map((one) => one.why));
+  return why.has('lacks') ? 'no-program' : why.has('memory') ? 'no-memory' : 'no-place';
+}
+/** Each reason lasts until the next one, or until a run begins to count. */
+function waitedOf({ waited, before, run, over }: Of, end: number): readonly Waited[] {
+  const stops = [...waited.map(({ since }) => since), ...[...before, ...run ? [run] : []].map(({ given }) => given), end].toSorted((a, b) => a - b);
+  const reasons = over?.how === 'did-not-run' ? over.reasons.flatMap(({ on: name, why }) => { const known = COULD_NOT.find((one) => one === why); return known && !NOBODYS.includes(why) ? [{ on: name, why: known }] : []; }) : [];
+  return waited.map(({ why, on: name, since }, at) => ({
+    why: WHY[why].record, on: name, seconds: Math.max(0, Math.round(((stops.find((one) => one > since) ?? since) - since) / 1_000)),
+    ...why === 'nobody-can' && at === waited.length - 1 && { nobody: reasons },
+  }));
+}
+/** A command that names a place from the root or from a home is not written down: the record holds no path. */
+const commandOf = ({ command }: Handed) => command !== null && !/(^|[\s=:,'"])[/~]/.test(command) ? command : null;
+const needsOf = ({ needs }: Handed): readonly Name[] => needs.programs.map(({ name }) => name).filter((name) => name !== KNOWS_VOLUMES);
+
+function howOf({ how }: NonNullable<Of['over']>): How {
+  if (how === 'full-disk' || how === 'full-queue') return 'short-disk';
+  return how === 'not-for-here' ? 'refused' : how;
+}
+/** The line of the record for a job that is over. `usual` is what was expected of it before it ran. */
+export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
+  const { asks, over, run, before } = job;
+  const runs = [...before, ...run ? [run] : []];
+  const last = runs.at(-1);
+  const endedAt = last?.ended_at ?? now.now;
+  const counted = { job: numberOf(job.number), coresSetAside: last?.cores ?? null, typedAt: asks.typed_at, startedAt: last?.begun_at ?? null, endedAt };
+  if (!over || asks.area === null || asks.project === null || asks.may_go === 'home') return { ...counted, known: null };
+  const lasted = last?.begun_at ? (endedAt - last.begun_at) / 1_000 : 0;
+  const took = 'of' in over ? over.of : null;
+  const other: JobNumber | null = took === null ? null : numberOf(took);
+  return {
+    ...counted,
+    known: {
+      area: asks.area, outside: asks.seen_outside, mark: asks.mark, project: asks.project, command: commandOf(asks), what: asks.what, title: asks.title, system: asks.system, landing: asks.landing,
+      folder: null, thread: null, loose: null, typedOn: asks.typed_on, limitMinutes: asks.limits.minutes, needs: needsOf(asks), expectedSeconds: usual,
+      waited: waitedOf(job, now.awake),
+      runs: runs.map((one): Try => ({ on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
+      coresTold: last?.told ?? null, coresUsed: last?.used && lasted > 0 ? Math.round(last.used.core_seconds / lasted * 10) / 10 : null, cpuSeconds: last?.used?.core_seconds ?? null, memoryMb: last?.used?.memory_mb ?? null,
+      how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
+      fromMemory: 'from_memory' in over && over.from_memory ? other : null, runsWith: 'from_memory' in over && !over.from_memory ? other : null,
+      tree: asks.tree, commandSum: null,
+    },
+  };
+}
+export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, job.asks);
+
+/** Without what this reader may not see: computers and jobs of other areas. Nothing when nothing of it is left. */
+export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
+  const jobOfNumber = (number: Name | null) => line.jobs.find((one) => one.number === number);
+  const whole = (number: Name | null) => { const job = jobOfNumber(number); return !!job && seen(sees, { area: job.asks.area, outside: job.asks.seen_outside }) === 'whole'; };
+  const own = (number: Name | null) => jobOfNumber(number)?.asks.typed_on === sees.self;
+  const known = (number: Name | null) => own(number) || whole(number);
+  const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesArea(sees, areaOf(one.facts))); };
+  const reasonsFor = (reasons: readonly Reason[]) => reasons.filter((one) => hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair)))
+    .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
+      : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
+  switch (tell.tell) {
+    case 'ended': return null;
+    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons) };
+    case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
+    case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;
+    default: return tell;
+  }
+}

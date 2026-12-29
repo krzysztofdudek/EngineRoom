@@ -1,0 +1,29 @@
+{
+  "form": 1,
+  "notSecret": ["test/keys/*"],
+  "jobs": [
+    { "command": "npm test *",
+      "name": "Unit tests",
+      "system": "any",
+      "programs": ["node>=24"],
+      "prepare": "npm ci",
+      "prepareAgainFor": ["package-lock.json"],
+      "keep": ["node_modules"] },
+
+    { "command": "npm run e2e *",
+      "name": "Browser tests",
+      "system": "linux",
+      "programs": ["node>=24", "docker"],
+      "prepare": "npm ci",
+      "prepareAgainFor": ["package-lock.json"],
+      "keep": ["node_modules"],
+      "bring": ["report/*"],
+      "minutes": 20,
+      "rent": false },
+
+    { "command": "npm run build:mac",
+      "name": "The Mac app",
+      "system": "macos",
+      "bring": ["dist/Tidebook.dmg"] }
+  ]
+}

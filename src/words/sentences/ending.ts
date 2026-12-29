@@ -1,0 +1,53 @@
+import type { Says } from '../domain/says.ts';
+import { long, many } from './pieces.ts';
+import { reasons } from './because.ts';
+
+type Of<S extends Says['say']> = Extract<Says, { say: S }>;
+
+export const hadCompany = (): string =>
+  'lease: this job wanted quiet, but jobs of another area ran on the same processor meanwhile. What it measured may be too slow for that reason alone';
+export const stoodStill = ({ seconds, on }: Of<'stood-still'>): string =>
+  `lease: this job stood still for ${long(seconds)}, because something on ${on ?? 'this computer'} stopped it for a while. A test that timed out may be red for that reason alone`;
+export const redElsewhere = ({ on }: Of<'red-elsewhere'>): string =>
+  `lease: this red result comes from ${on}, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...`;
+export const tooLong = ({ minutes }: Of<'too-long'>): string =>
+  `lease: the job ran longer than ${minutes === null ? 'it may' : many(minutes, 'minute')} and was ended. If it is healthy and only needs more, hand it in with lease --minutes <more>`;
+export const hung = ({ minutes }: Of<'hung'>): string =>
+  `lease: the command hung: ${minutes === null ? '' : `for ${many(minutes, 'minute')} `}it did no work (under 2 % of one core) and printed nothing, so it was ended. What it still ran stands above. If this command only waits for something, its project's settings can allow longer ("quietMinutes")`;
+
+export const goesOnInside = (): string =>
+  'lease: what the command had started inside the container was not ended and may still run there. End it in the container, or start that container again';
+
+export const noDoor = (): string =>
+  'lease: Docker did not answer in time, or it is not on this computer, so nobody saw what this command made there. Containers that it has started are not cleared up. Look with docker ps, and remove what you do not need';
+
+export const fullDisk = ({ of }: Of<'full-disk'>): string =>
+  `lease: the job was ended, because the disk of ${of === 'queue' ? 'the computer that keeps the queue' : of.on ?? 'this computer'} is almost full and has no room for more of its output. Make room there, or let the command print less`;
+
+export const notFound = ({ program, lone }: Of<'not-found'>): string =>
+  `lease: ${program} was not found${lone ? '' : ' on any computer that this job may use'}: a typing mistake, a package that is not installed in the project, or a program to install`;
+
+/** The last line of a run that came to an end. */
+export function over({ over: { number, how, on, result_of } }: Of<'over'>): string {
+  if (result_of !== null) return `lease: job ${number} took the result of job ${result_of}`;
+  return `lease: job ${number} ${how === 'ran' ? 'ran' : 'was ended'} on ${on ?? 'this computer'}`;
+}
+export const withdrawn = (): string => 'lease: ended by lease cancel';
+export const replaced = ({ by }: Of<'replaced'>): string => `lease: the same command was handed in again from this folder and takes this one's place${by === null ? '' : ` as job ${by}`}`;
+export const notNow = ({ number }: Of<'not-now'>): string => `lease: no computer takes this job now, and --now does not wait: job ${number} is withdrawn`;
+
+export function didNotRun({ over: { number, on, why, reasons: all }, now }: Of<'did-not-run'>): string {
+  const where = on === null ? '' : ` on ${on}`;
+  switch (why) {
+    case 'nowhere': return `lease: no computer can run this job${all.length ? `: ${reasons(all, now)}` : ''}. The command did not run`;
+    case 'lost-twice': return `lease: ${on ?? 'the computer'} has lost job ${number} twice, and no other computer can run it, so it ends without a result`;
+    case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
+    case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
+    case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';
+    case 'stays-home': return `lease: the queue does not take the code of job ${number}, because a card on its computer says that this code stays. The command did not run`;
+    case 'looks-like-password': return `lease: the queue found a file that looks like a password in the code of job ${number}, so no computer gets it. The command did not run. If it is none, the project's lead names the file under "notSecret" in its settings`;
+    case 'let-go': return `lease: the queue does not let this computer in any more, so no result of job ${number} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
+    default: return `lease: job ${number} ended${where} without a result`;
+  }
+}
+export const notStarted = ({ program }: Of<'not-started'>): string => `lease: ${program} could not be started. The command did not run`;

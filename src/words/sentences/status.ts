@@ -1,0 +1,152 @@
+import type { Name } from '../../shared/domain/texts.ts';
+import type { Status } from '../../telling/offers.ts';
+import type { OwnJob } from '../../talk/offers.ts';
+import type { Says } from '../domain/says.ts';
+import { shownOf } from '../domain/typed.ts';
+import { barely, beside, ONLY_OWN } from './because.ts';
+import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
+import { called, clock, dayAfter, gigabytes, joined, listed, long, many, sinceTime } from './pieces.ts';
+import { money, runLines, spentLine } from './rented.ts';
+import { whyNotIn } from './waiting.ts';
+
+type Of<S extends Says['say']> = Extract<Says, { say: S }>;
+type Group = Status['groups'][number];
+type Runs = Group['runs'][number];
+type Waits = Status['waiting'][number];
+
+/** The jobs that were typed here, by their numbers. */
+type OwnJobs = ReadonlyMap<string, OwnJob>;
+const placeOf = ({ number, project }: Runs | Waits, own: OwnJobs) => {
+  const mine = own.get(String(number));
+  const shown = shownOf(mine?.whole ?? null);
+  if (mine) return ` ${mine.folder}${shown === null ? '' : ` "${shown}"`}`;
+  return project === null ? '' : ` ${project}`;
+};
+const job = (one: Runs | Waits, own: OwnJobs, now: number) => `job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`}${placeOf(one, own)} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`;
+const others = (jobs: number) => jobs === 1 ? 'one job of another computer' : `${jobs} jobs of other computers`;
+
+/** The computer where the fewest are missing. An older queue tells no numbers. */
+function lacksCores({ reasons, why: whole }: Waits): string | null {
+  if (whole === 'after-other-work') return null;
+  const [soon] = reasons.flatMap(({ on, why, needs_cores: needs, free_cores: some }) => why === 'cores' && needs != null && some != null ? [{ on, needs, some }] : []).sort((a, b) => a.needs - a.some - (b.needs - b.some));
+  return soon ? `, needs ${many(soon.needs, 'free core')} on ${soon.on}, and ${soon.some === 0 ? 'none is' : soon.some === 1 ? '1 is' : `${soon.some} are`} free` : null;
+}
+function waitsFor(one: Waits): string {
+  const { why, on, system, gpu } = one;
+  // It has a computer with that system already, and only memory is missing there.
+  if (why === 'no-free-memory') return `, waits for free memory${on === null ? '' : ` on ${on}`}`;
+  const cores = lacksCores(one);
+  if (cores !== null) return cores;
+  if (system !== 'any') return `, waits for a computer with ${called(system)}`;
+  switch (why) {
+    case 'no-free-cores': case 'no-free-mac': return gpu ? ', waits for a free graphics card' : ', waits for free cores';
+    case 'one-computer-only': return on === null ? ', waits for the only computer that can run it' : `, waits for ${on}`;
+    case 'after-other-work': return ', waits for the jobs before it';
+    case 'needs-quiet': return ', waits until nothing else runs';
+    case 'starts-now': return ', starts now';
+    case 'nobody-takes-work': return one.reasons.some((its) => its.why === 'others-can') ? ', waits for another computer' : ', and no computer takes work now';
+    case null: return '';
+  }
+}
+/** Computer by computer, so that a person sees what they could do about it. */
+function inTheWay({ reasons, why }: Waits): string {
+  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory');
+  return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one)}`))})` : '';
+}
+const LIMITED: Readonly<Record<NonNullable<Group['limits']>[number], string>> = {
+  'short-memory': 'short of memory', 'short-disk': 'short of disk', 'on-battery': 'on battery', hot: 'too hot', 'only-landings': 'only landings now', 'one-at-a-time': 'one job at a time',
+};
+/** The computers of a group share the disk. When one of them is not shown, the number may be its own, and nobody says one. */
+function onlyOwn({ only_own_jobs, computers, hidden }: Group): readonly string[] {
+  if (!only_own_jobs) return [];
+  const free = Math.min(...computers.map(({ disk_free_mb }) => disk_free_mb ?? Infinity));
+  return [hidden.computers || free === Infinity ? ONLY_OWN : `${ONLY_OWN}: ${gigabytes(free)} free`];
+}
+/** With one of these it takes no job, so its card is not called free. */
+const CLOSED: readonly NonNullable<Group['limits']>[number][] = ['short-memory', 'short-disk', 'on-battery', 'hot'];
+/** The jobs on a graphics card, and the cards that are free. They stand beside those on the cores. */
+function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limits }: Group, own: OwnJobs, now: number): string[] {
+  const those = runs.filter(({ gpu }) => gpu);
+  const silent = computers.filter((one) => one.gpu === 'works' && !those.some(({ on }) => on === one.name));
+  // Several with one processor share its card, so all of them say that it works, and nobody knows for which one.
+  const untold = silent.length > gpu_jobs ? [] : silent;
+  const elsewhere = gpu_jobs - untold.length;
+  const isShort = !!limits?.some((one) => CLOSED.includes(one));
+  const isOut = (name: Name) => !!held?.some(({ on }) => !on || on.includes(name));
+  return [
+    ...those.map((one) => `${one.on} gpu: ${one.state === 'starts' ? 'starts' : 'runs'}: ${job(one, own, now)}`),
+    ...untold.map((one) => `${one.name} gpu: runs: ${others(1)}`),
+    ...elsewhere > 0 ? [`${name ?? 'a computer of another area'} gpu: runs: ${others(elsewhere)}`] : [],
+    ...computers.filter(({ name: its, gpu, state }) => gpu === 'free' && !isShort && !isOut(its) && state !== 'silent' && state !== 'asleep').map((one) => `${one.name} gpu: free`),
+  ];
+}
+function groupLines(group: Group, own: OwnJobs, now: number): string[] {
+  const { cores, given, held, limits, computers, hidden } = group;
+  const [runs, jobs] = [group.runs.filter(({ gpu }) => !gpu), hidden.jobs - (hidden.gpu_jobs ?? 0)];
+  const name = group.name ?? 'a computer of another area';
+  const alone = computers.length === 1 ? computers[0] : undefined;
+  const away = computers.filter(({ state }) => state === 'silent' || state === 'asleep').map((one) => `${alone ? '' : `${one.name} `}${one.state}${sinceTime(one.since === null ? null : Date.parse(one.since), now)}`);
+  const kept = (held ?? []).map(({ why, until, on }) => `${on ? `${on.length ? listed(on) : 'a computer of another area'} ` : ''}out of the queue${until === null ? '' : ` until ${clock(Date.parse(until))}`}${why === null ? '' : ` ("${why}")`}`);
+  const notes = [...away, ...kept, ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
+  const front = `${name} cpu${given ? ` (${given} of ${many(cores, 'core')} given)` : ''}: `;
+  const lines = [
+    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
+    ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
+  ];
+  const cards = cardLines(group, own, now);
+  if (!lines.length) return [`${name} cpu: ${notes.length ? listed(notes) : 'free'}`, ...cards];
+  return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...cards];
+}
+const rentedLines = ({ rented }: Status, now: number): readonly string[] => rented ? [spentLine(rented), ...runLines(rented.runs, now)] : [];
+/** Whichever comes first is news, and the end of the month's money lasts longer. */
+function moneyEnds(rented: Status['rented']): string {
+  const { ends_at = null, spent_month = 0, limit_month = null } = rented ?? {};
+  if (limit_month !== null && limit_month - spent_month <= limit_month / 10) return `unusual: only ${money(Math.max(0, limit_month - spent_month))} of the money for rented computers is left for this month`;
+  return `unusual: the money for rented computers ends for today${ends_at === null ? ' soon' : ` at about ${clock(Date.parse(ends_at))}`}`;
+}
+function unusual({ what: code, computer, since }: Status['unusual'][number], rented: Status['rented'], now: number): string {
+  const [on, from] = [computer ?? 'a computer of another area', sinceTime(Date.parse(since), now)];
+  switch (code) {
+    case 'computer-silent': return `unusual: ${on} is silent${from}: asleep, off or without network`;
+    case 'held-without-need': return `unusual: ${on} is held${from} by a job that other computers could take, and a job that can run nowhere else waits for it`;
+    case 'money-ends': return moneyEnds(rented);
+    case 'renting-stopped': return `unusual: nothing is rented${from}. Somebody has to look at the account of the renting service`;
+    default: return `unusual: ${on} needs somebody who looks after it${from}`;
+  }
+}
+
+/** On a laptop alone one job waits for the other, unless something else is in the way. */
+function until({ reasons }: Waits, running: readonly Runs[]): string {
+  const other = beside(reasons).filter(({ why }) => why !== 'one-at-a-time');
+  if (other.length) return `: this computer ${joined(other.map(barely))}`;
+  return running.length ? `, until ${joined(running.map(({ number }) => `job ${number}`))} ends` : '';
+}
+const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
+  `tuning: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${holds === null ? 'the default holds' : `${holds} holds as before`}`;
+
+function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] {
+  const running = groups.flatMap(({ runs }) => runs);
+  const rows = [
+    ...running.map((one) => ({ one, how: `${one.state === 'starts' ? 'starts' : 'runs'} for ${long((now - Date.parse(one.since)) / 1000)}` })),
+    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${until(one, running)}` })),
+  ].map(({ one, how }) => { const mine = own.get(String(one.number)); return [`job ${one.number}`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.title ?? one.project ?? '', how] as const; });
+  const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
+  return rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`);
+}
+/** How the computers stand, as a person reads it. */
+export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, here, key }: Of<'status'>): string {
+  const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : []];
+  const own: OwnJobs = new Map(typedHere.flatMap((one) => one.number === null ? [] : [[one.number, one]]));
+  if (alone) return [...wrong, lone(form, own, now).join('\n') || 'nothing runs, and nothing waits'].join('\n');
+  const { waiting, waiting_hidden, groups } = form;
+  return [
+    ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
+    ...wrong,
+    `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
+    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one)}`),
+    ...groups.flatMap((one) => groupLines(one, own, now)),
+    ...rentedLines(form, now),
+    ...(form.wrong_tuning ?? []).map(tuning),
+    ...form.unusual.map((one) => unusual(one, form.rented, now)),
+  ].join('\n');
+}

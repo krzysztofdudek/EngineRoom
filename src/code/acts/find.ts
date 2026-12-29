@@ -1,0 +1,172 @@
+import { isFileName, isName, isWholePath, type FileName, type FolderName, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
+import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
+import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
+import type { Asked, Found, Prepare, Refused, Stays, System } from '../domain/found.ts';
+import { isIn } from '../domain/folders.ts';
+import { isOfMany, nameOf, relative } from '../domain/paths.ts';
+import { secretInWords } from '../domain/secrets.ts';
+import type { Named, Settings } from '../domain/settings.ts';
+import { together, unrented, whose, type Laid } from '../domain/whose.ts';
+import { readCard } from '../forms/card.ts';
+import { readProject } from '../forms/project.ts';
+import type { Along, Where } from '../ports/folder.ts';
+import { goesAlong } from './along.ts';
+import type { Around, Here } from './code.ts';
+
+/** What a picture has to be taken of. */
+export type Takes = {
+  readonly from: Exclude<Where, { readonly kind: 'no-files' }>; readonly store: Mark; readonly ignored: readonly FileName[]; readonly along: readonly Along[];
+  /** Folders that Git ignores and the command names like a plain word. They stay behind. */
+  readonly left: readonly FileName[];
+  /** The folders of packages that go as they are. */
+  readonly packages: readonly FileName[];
+  readonly cards: readonly Laid[] | 'could not ask'; readonly area: Name | null;
+  readonly settings: Settings; readonly written: string | null;
+};
+
+const NO_SETTINGS: Settings = { not_secret: [], history: [], jobs: [] };
+const SETTINGS_MOST = 1_000_000;
+/** A folder in no repository goes as a whole, so it has to be the folder of one piece of work. */
+const LOOSE = { files: 20_000, bytes: 300_000_000 };
+
+export async function find(around: Around, path: WholePath, words: readonly string[], asked: Asked): Promise<{ readonly found: Found; readonly takes: Takes | null } | Refused> {
+  const { folder, here } = around;
+  if (!words.length) return { refused: 'no-command' };
+  if (areTooLong(words)) return { refused: 'long-words' };
+  const from = await folder.where(path);
+  if (from === 'could not ask') return { refused: 'could-not-ask', what: 'git' };
+  if (from === 'not there') return { refused: 'not-there', path };
+  if (from.kind === 'no-files') return { refused: 'no-files' };
+  const repository = from.kind === 'repository' ? from : null;
+
+  const cards = await cardsOf(around);
+  const theirs = whose({ top: from.top, repository }, cards, here.name);
+  const got = await settingsOf(around, from, theirs.repository);
+  if ('refused' in got) return got;
+  const { settings, by, written } = got;
+
+  const inside = repository?.inside ?? '' as FolderName;
+  const [typedAt, area] = [isWholePath(`${from.top}/${inside}`.replace(/\/$/, '')) ? `${from.top}/${inside}`.replace(/\/$/, '') as WholePath : from.top, theirs.area];
+  // The settings name a command as it is typed in the root.
+  const named = inside === '' ? namedBy(settings.jobs, words.map((word) => word.startsWith(`${from.top}/`) ? relative(from.top, word) : word)) : undefined;
+  const rent = named?.rent ?? 'no';
+  const runs = theirs.asYou ? 'card' : asked.here ? 'asked' : 'copy';
+  const system = systemOf(asked.system, named?.system, here.several && runs === 'copy');
+  if (system === 'no-system') return { refused: system };
+  if (system === 'another-system') return { refused: system, needs: named?.system as System, asked: asked.system as System };
+
+  const volumes = named?.volumes ?? [];
+  const variables = withVolumes(named?.variables ?? [], volumes);
+  const what = {
+    project: projectOf(theirs.repository, repository?.main ?? from.top), repository: theirs.repository, in_repository: repository !== null, area: area?.name ?? null, ...together([area]), system,
+    needs: { programs: [...named?.programs.filter(({ name }) => name !== 'docker') ?? [], ...volumes.length ? [{ name: KNOWS_VOLUMES, least: null }] : []], arm: needs('arm'), memory: needs('memory'), docker: named?.programs.some(({ name }) => name === 'docker') ?? false },
+    limits: { minutes: asked.minutes ?? named?.minutes ?? null, quiet_minutes: named?.quiet_minutes ?? null },
+    kind: { command: named?.command ?? null, name: named?.name ?? null }, settings: by,
+    remember: named?.remember ?? false, gap: named?.gap ?? null, rent, same: folder.sum(JSON.stringify([from.top, inside, words])),
+  } as const;
+  function needs(one: 'arm' | 'memory') { return Boolean(asked.needs?.includes(one) || named?.needs.includes(one)); }
+
+  if (runs !== 'copy') {
+    const command = words.filter((word) => !word.includes('\0')) as unknown as Found['job']['command'];
+    const job = { prepare: null, keep: [], command, folder: typedAt, variables, docker: what.needs.docker, bring: [] };
+    return { found: { ...what, runs, may_go: 'home', stays: theirs.stays, copy: null, job }, takes: null };
+  }
+
+  const text = words.join(' ');
+  const outside = named && !isForRest(named) ? null : actsOutside(text);
+  if (outside !== null) return { refused: 'acts-outside', words: (isName(outside) ? outside : 'push') as Name };
+  if (isInContainer(words)) return { refused: 'command-in-a-container' };
+  if (!repository && (isOfMany(from.top, here) || await folder.light(from.top, LOOSE) !== 'light')) return { refused: 'not-one-job', path: from.top };
+
+  const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : rent === 'no' ? unrented(theirs, here.name) : theirs;
+  const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
+  if ('refused' in went) return went;
+  const prepared = await preparedBy(around, from, named, settings, system);
+  if ('refused' in prepared) return prepared;
+  const ignored = repository ? await ignoredOf(around, repository, went.ignored, prepared.keep) : [];
+  if ('refused' in ignored) return ignored;
+  const plain = went.plain.filter(({ name }) => isBrought(name, prepared.keep));
+  const behind = repository && plain.length ? await folder.ignored(repository, plain.map(({ name }) => name)) : [];
+  if (behind === 'could not ask') return { refused: 'could-not-ask', what: 'git' };
+  const refused = nowhere(here, { project: what.project, system, stays: went.stays });
+  if (refused) return refused;
+
+  const job = { prepare: prepared.prepare, keep: prepared.keep, command: went.words, folder: inside, variables, docker: what.needs.docker, bring: named?.bring ?? [] };
+  return {
+    found: { ...what, ...together([area, ...went.areas]), runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
+    takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, cards, area: area?.name ?? null, settings, written },
+  };
+}
+
+/** Work that has to stay runs here, whatever the cards name, unless this computer cannot run it. */
+export function nowhere(here: Here, { project, system, stays }: { readonly project: Name; readonly system: System; readonly stays: Stays | null }): Refused | undefined {
+  if (!stays) return undefined;
+  const say = (why: 'runs-none' | 'another-system'): Refused => ({ refused: 'runs-nowhere', project, stays, here: why });
+  if (!here.gives_cores) return say('runs-none');
+  return system === 'any' || system === here.system ? undefined : say('another-system');
+}
+
+const projectOf = (address: string | null, main: WholePath): Name => {
+  const said = address === null ? nameOf(main) : address.slice(address.indexOf('/') + 1);
+  return (isName(said) ? said : 'folder') as Name;
+};
+
+export async function cardsOf({ cards, here }: Pick<Around, 'cards'> & { readonly here: Pick<Here, 'home'> }): Promise<readonly Laid[] | 'could not ask'> {
+  const all = await cards.cards();
+  return typeof all === 'string' ? all : all.map(({ file, text }) => {
+    const called = nameOf(file).replace(/\.json$/, '');
+    return { file, card: text === null ? { name: isName(called) ? called : null, broken: { why: 'not-json', field: null } } : readCard(text, called, here.home) };
+  });
+}
+
+/** The file in the repository counts, committed or not. The one outside is for a repository that may not get one. */
+async function settingsOf({ folder, cards }: Around, from: Where & { readonly top: WholePath }, address: Found['repository']): Promise<{ readonly settings: Settings; readonly by: Found['settings']; readonly written: string | null } | Refused> {
+  const none = { settings: NO_SETTINGS, by: null, written: null } as const;
+  if (from.kind !== 'repository') return none;
+  const file = `${from.top}/lease.json` as WholePath;
+  const mine = await folder.text(file, SETTINGS_MOST);
+  if (mine === 'could not ask' || mine === 'too large') return { refused: 'cannot-read', path: file };
+  const theirs = mine === 'not there' && address !== null ? await cards.settings(address) : 'not there';
+  if (theirs === 'could not ask') return { refused: 'could-not-ask', what: 'disk' };
+  if (mine === 'not there' && theirs === 'not there') return none;
+  const [read, text] = typeof mine !== 'string' ? [file, mine.text] : typeof theirs !== 'string' ? [theirs.file, theirs.text] : [file, null];
+  if (text === null) return { refused: 'cannot-read', path: read };
+  const got = readProject(text);
+  return 'wrong' in got ? { refused: 'settings-wrong', file: read, wrong: got.wrong } : { settings: got.settings, by: read === file ? 'repository' : 'computer', written: read === file ? text : null };
+}
+
+/** By its own settings, else as another command of the project for the same system is. Without any the packages of the folder go along, or are made new by the lock file when they were built for one system. */
+type Prepared = { readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly packages: readonly FileName[] };
+async function preparedBy({ folder }: Around, from: Where & { readonly top: WholePath }, named: Named | undefined, { jobs }: Settings, system: System): Promise<Prepared | Refused> {
+  if (named) return { prepare: named.prepare, keep: named.keep, packages: [] };
+  const like = jobs.filter(({ prepare }) => prepare).toSorted((a, b) => Number(b.system === system) - Number(a.system === system))[0];
+  if (like) return { prepare: like.prepare, keep: like.keep, packages: [] };
+  if (from.kind !== 'repository') return { prepare: null, keep: [], packages: [] };
+  const there = await folder.packages(from);
+  if (there === 'could not ask') return { refused: 'could-not-ask', what: 'disk' };
+  if (there.folders.length && there.moves) return { prepare: null, keep: [], packages: there.folders };
+  for (const { file, text, keep } of LOCKS) {
+    const lies = await folder.lies(`${from.top}/${file}` as WholePath);
+    if (typeof lies !== 'string' && lies.kind === 'file') return { prepare: { text, again_for: [file] } as unknown as Prepare, keep: [keep as FileName], packages: [] };
+  }
+  return { prepare: null, keep: [], packages: there.folders };
+}
+
+/** The folders of packages are made on the other computer, and what is kept lies there already. */
+const isBrought = (name: FileName, keep: readonly FileName[]) => !name.split('/').some((one) => one === 'node_modules' || one === '.git') && !keep.some((one) => name === one || name.startsWith(`${one}/`));
+const IGNORED = { files: 2_000, bytes: 20_000_000 };
+/** What the command names although Git ignores it. */
+async function ignoredOf({ folder }: Around, from: Extract<Where, { readonly kind: 'repository' }>, names: readonly FileName[], keep: readonly FileName[]): Promise<readonly FileName[] | Refused> {
+  const asked = names.filter((name) => isBrought(name, keep));
+  const ignored = asked.length ? await folder.ignored(from, asked) : [];
+  if (ignored === 'could not ask') return { refused: 'could-not-ask', what: 'git' };
+  for (const name of ignored) {
+    const path = `${from.top}/${name}` as WholePath;
+    const lies = await folder.lies(path);
+    if (typeof lies === 'string') return { refused: 'cannot-read', path };
+    if (!isIn(lies.path, from.top)) return { refused: 'nobody-gets-it', path: lies.path };
+    if (lies.kind === 'folder' ? await folder.light(path, IGNORED) !== 'light' : lies.bytes > IGNORED.bytes) return { refused: 'large-file', path };
+  }
+  return ignored.filter(isFileName);
+}
+

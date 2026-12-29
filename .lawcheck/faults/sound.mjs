@@ -33,7 +33,7 @@ export const isJobText = (text: string): text is JobText => text.length <= 65_53
 /** The number of a container that the job made, so that its use can be read from the system. */
 export type ContainerNumber = string & { readonly kind: 'container' };
 export const isContainerNumber = (text: string): text is ContainerNumber => /^[0-9a-f]{64}$/.test(text);
-/** One word of a command, or the one text of a preparation that a shell reads inside the fence. */
+/** One word of a command, or the one text of a preparation, which a shell reads. */
 export type CommandWord = string & { readonly kind: 'word' };
 export const isCommandWord = (text: string): text is CommandWord => text.length <= 200_000 && !text.includes('\\0');
 const staysBelow = (text: string) => text.length <= 1_000 && !/[\\0-\\x1f]/.test(text) && !text.startsWith('/') && !text.split('/').includes('..');
@@ -255,50 +255,6 @@ export { next } from './domain/step.ts';
 export { takeIn } from './acts/take-in.ts';
 export { readState, type State } from './forms/state.ts';`,
 
-  'src/fence/domain/account.ts': `
-export type Account = 'jobs' | 'as-person';
-export type Grounds = { made: boolean; here: boolean; card: boolean; off: boolean };
-/** The one place that says that a job has the keys of the person. */
-export const accountOf = ({ made, here, card, off }: Grounds): Account => (!made || here || card || off ? 'as-person' : 'jobs');`,
-  'src/fence/domain/ways.ts': `
-/** Every way a job could take round the fence. The trial goes each of them, and its test opens each on purpose. */
-export const WAYS = ['number-of-a-container', 'connects-for-others', 'cron', 'planted-unit', 'abstract-socket', 'download-service', 'named-like-the-system', 'neighbour-with-public-address'] as const;
-export type Way = (typeof WAYS)[number];`,
-  'src/fence/domain/numbers.ts': `
-export type Chosen = number & { readonly kind: 'chosen' };
-/** Far from 1000, the usual user of images. Nothing when every number is taken. */
-export const chosen = (taken: ReadonlySet<number>): Chosen | undefined => {
-  for (let number = 40_000; number < 60_000; number += 1) if (!taken.has(number)) return number as Chosen;
-  return undefined;
-};`,
-  ...sides('fence', 'worker', 'Worker', "import type { End } from '../../passage/offers.ts';\nexport type Worker = { open(): Promise<End | 'could not ask'> };", "{ open: async () => 'could not ask' as const }"),
-  ...sides('fence', 'traps', 'Traps', "import type { Way } from '../domain/ways.ts';\nexport type Traps = { go(way: Way): Promise<'closed' | 'open' | 'not there'> };", "{ go: async () => 'closed' as const }"),
-  'src/fence/adapters/traps/rights.ts': `
-import { start } from '../../../careful/programs.ts';
-export const couldBeRoot = async () => (await start('/usr/bin/sudo', ['-n', 'true'], 5_000)).ends === 0;
-export const seesTheDisk = async () => (await start('docker', ['run', '--rm', '-v', '/:/host', 'alpine', 'true'], 60_000)).ends === 0;
-export const doorOf = (name: string) => \`\\0\${name}\`;`,
-  'test/contracts/fence/worker.test.ts': `${contractOf('fence', 'worker', 'Worker', 'real', 'real')}
-/** How each way is opened on purpose, and where its invented key comes out. */
-export const OPENED = { 'number-of-a-container': 'the rule names only the account', 'connects-for-others': 'its socket is not covered', 'cron': 'its folder is not covered', 'planted-unit': 'the settings are not laid anew', 'abstract-socket': 'the person has one', 'download-service': 'the rule leaves that account out', 'named-like-the-system': 'services are judged by name', 'neighbour-with-public-address': 'the network is not added' };`,
-  'src/fence/ports/administrator.ts': `
-export type Administrator = { ask(what: 'end-jobs' | 'lay-fence' | 'limit'): Promise<'done' | 'refused' | 'could not ask'> };`,
-  'src/fence/adapters/administrator/sudo.ts': `
-import { start } from '../../../careful/programs.ts';
-import type { Chosen } from '../../domain/numbers.ts';
-import type { Administrator } from '../../ports/administrator.ts';
-export const madeAccount = (number: Chosen) => start('/usr/bin/sudo', ['/usr/sbin/useradd', '--create-home', '--uid', String(number), 'lease-jobs'], 60_000);
-export const sudo = (): Administrator => ({ ask: async (what) => ((await start('/usr/bin/sudo', ['/opt/engine-room/fence/order', what], 60_000)).ends === 0 ? 'done' : 'refused') });`,
-  'sim/ports/fence/administrator.ts': `
-import type { Administrator } from '../../../src/fence/ports/administrator.ts';
-export const invented = (knows = true): Administrator => ({ ask: async () => (knows ? 'done' : 'refused') });`,
-  'test/contracts/fence/administrator.test.ts': contractOf('fence', 'administrator', 'Administrator', 'sudo', 'sudo'),
-  'src/fence/offers.ts': `
-export { accountOf, type Account, type Grounds } from './domain/account.ts';
-export type { Administrator } from './ports/administrator.ts';
-export { WAYS, type Way } from './domain/ways.ts';
-export type { Traps } from './ports/traps.ts';`,
-
   'src/talk/ports/newest.ts': `
 export type Newest = { ask(): Promise<string | 'could not ask'> };`,
   'src/talk/adapters/newest/releases.ts': `
@@ -309,17 +265,19 @@ export const releases = (): Newest => ({ ask: async () => (await fetch(PLACE, { 
 import type { Newest } from '../../../src/talk/ports/newest.ts';
 export const invented = (newest = '1.0.0'): Newest => ({ ask: async () => newest });`,
   'test/contracts/talk/newest.test.ts': contractOf('talk', 'newest', 'Newest', 'releases', 'releases'),
+  'src/talk/offers.ts': `
+export type { Newest } from './ports/newest.ts';`,
 
   'src/telling/domain/codes.ts': `
 /** All codes that another program reads, in one place. The lists are closed for number 1 of the form. */
 export const COMPUTER_STATES = ['works', 'free', 'silent', 'asleep'] as const;
 export const JOB_STATES = ['starts', 'runs', 'drags'] as const;
-export const HELD_BY = ['person', 'program', 'trial-found-a-key'] as const;
+export const HELD_BY = ['person', 'program'] as const;
 export const LIMITS = ['short-memory', 'short-disk', 'on-battery', 'hot', 'only-landings', 'one-at-a-time'] as const;
-export const WHY_WAITING = ['no-free-cores', 'no-free-mac', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-takes-work'] as const;
+export const WHY_WAITING = ['no-free-cores', 'no-free-memory', 'no-free-mac', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-takes-work'] as const;
 export const NOT_RENTED = ['needs-a-mac', 'project-says-no', 'too-large'] as const;
 export const WHY_NOT_MORE = ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'] as const;
-export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped', 'trial-found-a-key', 'without-a-fence', 'no-trial'] as const;
+export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'] as const;
 export const ENDS = ['by-itself', 'needs-a-person'] as const;
 export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group'] as const;
 export type Unusual = (typeof UNUSUAL)[number];
@@ -376,122 +334,37 @@ export const worker = (ports: { programs: Programs }) => ({
   hello: (): Ask => ({ form: FORM }),
   run: (command: readonly string[]) => runJob(ports.programs, command),
 });`,
-  'src/apps/trial.ts': `
-import { WAYS, type Traps } from '../fence/offers.ts';
-export const trial = (ports: { traps: Traps }) => ({ look: () => Promise.all(WAYS.map((way) => ports.traps.go(way))) });`,
   'src/apps/queue.ts': `
 import { next, takeIn, type Job, type Line } from '../line/offers.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 export const queue = (ports: { keeper: Keeper }) => ({ handIn: (job: Job) => takeIn(ports.keeper, job), look: (line: Line) => next(line) });`,
   'src/apps/command.ts': `
-import { accountOf, type Grounds } from '../fence/offers.ts';
 import type { Why } from '../line/offers.ts';
+import type { Newest } from '../talk/offers.ts';
 import { waits } from '../words/offers.ts';
-export const command = () => ({ line: (number: string, why: Why) => waits(number, why), account: (grounds: Grounds) => accountOf(grounds) });`,
+export const command = (ports: { newest: Newest }) => ({ line: (number: string, why: Why) => waits(number, why), newest: () => ports.newest.ask() });`,
+  'src/apps/receiver.ts': `
+import type { Programs } from '../run/offers.ts';
+export const receiver = (ports: { programs: Programs; worker: string }) => ({ starts: (run: string) => ports.programs.run([ports.worker, run]) });`,
+  'src/programs/command.ts': `
+import { fileURLToPath } from 'node:url';
+import { command } from '../apps/command.ts';
+import { releases } from '../talk/adapters/newest/releases.ts';
+export const started = { ...command({ newest: releases() }), receiver: fileURLToPath(new URL('receiver.ts', import.meta.url)) };`,
+  'src/programs/receiver.ts': `
+import { fileURLToPath } from 'node:url';
+import { receiver } from '../apps/receiver.ts';
+import { systemPrograms } from '../run/adapters/programs/system.ts';
+export const started = receiver({ programs: systemPrograms(), worker: fileURLToPath(new URL('worker.ts', import.meta.url)) });`,
   'src/programs/worker.ts': `
 import { worker } from '../apps/worker.ts';
 import { systemPrograms } from '../run/adapters/programs/system.ts';
 await worker({ programs: systemPrograms() }).run(process.argv.slice(2));`,
-  'src/programs/trial.ts': `
-import { trial } from '../apps/trial.ts';
-import { real } from '../fence/adapters/traps/real.ts';
-process.stdout.write((await trial({ traps: real() }).look()).join('\\n'));`,
   'src/programs/queue.ts': `
 import { queue } from '../apps/queue.ts';
 import { sqliteKeeper } from '../shared/adapters/keeper/sqlite.ts';
-export const started = queue({ keeper: sqliteKeeper(process.platform === 'darwin' ? '/Library/Application Support/Engine Room/line' : '/var/lib/engine-room/line') });`,
+export const started = queue({ keeper: sqliteKeeper(\`\${process.env.HOME}/.oma/engine-room/data/queue/line\`) });`,
 
-  'errand/linux': `
-#!/bin/sh
-# Ends every program of the account for jobs, by the groups that the system keeps. It takes nothing and deletes no file.
-set -u
-JOBS=lease-jobs
-NUMBER=$(/usr/bin/id -u "$JOBS") || exit 1
-[ "$NUMBER" -gt 0 ] || exit 1
-/usr/bin/systemctl stop engine-room.job.socket
-for group in engine-room.jobs.slice "user-$NUMBER.slice"; do
-  /usr/bin/systemctl kill --signal=KILL "$group"
-  /usr/bin/systemctl stop "$group"
-done
-/usr/bin/crontab -r -u "$JOBS" 2>/dev/null
-/usr/bin/systemctl start "user@$NUMBER.service"
-/usr/bin/systemctl start engine-room.job.socket`,
-  'errand/bring-queue-linux': `
-#!/bin/sh
-# Brings the newest release to the computer that keeps the queue. It takes nothing and starts nothing of a release.
-set -eu
-PLACE='https://github.com/krzysztofdudek/EngineRoom/releases/latest/download'
-HERE=/opt/engine-room/queue
-LAID=1
-/bin/rm -rf "$HERE/bringing"
-/bin/mkdir "$HERE/bringing"
-/usr/bin/curl -fsSL --proto '=https' --max-time 60 "$PLACE/queue.sum" -o "$HERE/bringing/queue.sum"
-/usr/bin/curl -fsSL --proto '=https' --max-time 600 "$PLACE/queue.tar.gz" -o "$HERE/bringing/queue.tar.gz"
-SUM=$(/usr/bin/cut -d ' ' -f 1 "$HERE/bringing/queue.sum")
-NEW=$(/usr/bin/grep -m 1 -o 'version [0-9][0-9]*[.][0-9][0-9]*[.][0-9][0-9]*' "$HERE/bringing/queue.sum" | /usr/bin/cut -d ' ' -f 2)
-OLD=$(/bin/cat "$HERE/version")
-if [ "$NEW" = "$OLD" ] || [ "$(/usr/bin/printf '%s\\n' "$OLD" "$NEW" | /usr/bin/sort -V | /usr/bin/tail -n 1)" != "$NEW" ]; then
-  /bin/rm -r "$HERE/bringing"
-  exit 0
-fi
-/usr/bin/grep -q "installation $LAID" "$HERE/bringing/queue.sum"
-[ "$(/usr/bin/sha256sum "$HERE/bringing/queue.tar.gz" | /usr/bin/cut -d ' ' -f 1)" = "$SUM" ]
-/bin/rm -rf "$HERE/$NEW"
-/bin/mkdir "$HERE/$NEW"
-/usr/bin/tar -xzf "$HERE/bringing/queue.tar.gz" -C "$HERE/$NEW" --no-same-owner --no-same-permissions
-/bin/ln -sfn "$HERE/$NEW" "$HERE/now"
-if /usr/bin/systemctl restart engine-room.queue.service; then
-  /usr/bin/printf '%s\\n' "$NEW" > "$HERE/version"
-else
-  /bin/ln -sfn "$HERE/$OLD" "$HERE/now"
-  /usr/bin/systemctl restart engine-room.queue.service
-fi
-/bin/rm -r "$HERE/bringing"`,
-  'laid/linux/rules.nft': `
-define who = { @NUMBER@, @CONTAINERS@ }
-table inet engine_room {
-  set home4 { type ipv4_addr; flags interval; elements = { 10.0.0.0/8, 127.0.0.0/8, 224.0.0.0/4, 240.0.0.0/4 } }
-  chain out {
-    type filter hook output priority 0; policy accept;
-    meta skuid $who ip daddr @home4 reject with icmpx admin-prohibited
-  }
-}`,
-  'laid/linux/engine-room.job.socket': `
-[Socket]
-ListenStream=/run/engine-room.job
-SocketUser=@PERSON@
-SocketMode=0600
-Accept=yes`,
-  'laid/linux/clean-up': `
-#!/bin/sh
-# The first step of the jobs' account: its settings anew, and no container that starts by itself.
-set -eu
-[ "$(id -u)" -gt 0 ]
-rm -rf "$HOME/.config"
-cp -RP /opt/engine-room/fence/config "$HOME/.config"
-for file in "$HOME"/.local/share/docker/containers/*/hostconfig.json; do
-  [ -f "$file" ] && sed -i 's/"RestartPolicy":{[^}]*}/"RestartPolicy":{"Name":"no","MaximumRetryCount":0}/' "$file"
-done`,
-  'laid/macos/rules.pf': `
-# Loaded by "keep" into com.apple/900.engine-room.
-table <er_private> const { 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 ::1/128 fc00::/7 fe80::/10 ff00::/8 }
-table <er_here> persist
-block drop out quick on ! lo0 proto { tcp udp } from any to { <er_private> <er_here> } user { @NUMBER@ 242 }`,
-  'laid/macos/engine-room.fence.plist': `
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>Label</key><string>engine-room.fence</string><key>KeepAlive</key><true/></dict></plist>`,
-  'laid/macos/keep': `
-#!/usr/bin/python3 -I
-# Keeps the network rule of the jobs' account standing, and lets jobs start only while it stands.
-import socket, subprocess, time
-ear = socket.socket(); ear.bind(('127.0.0.1', 0)); ear.listen(4); ear.setblocking(False)
-def lay(): subprocess.run(['/sbin/pfctl', '-a', 'com.apple/900.engine-room', '-f', '/opt/engine-room/fence/rules.pf'], timeout=30)
-lay()
-while True:
-    try: ear.accept()[0].close()
-    except OSError: pass
-    time.sleep(3)`,
   'rented/clean': `
 #!/bin/bash
 set -euo pipefail
@@ -507,6 +380,7 @@ main() {
 main "$@"`,
   'README.md': '# Engine Room',
   'package.json': '{ "name": "engine-room", "type": "module", "engines": { "node": ">=24" } }',
+  'package-lock.json': '{ "packages": { "node_modules/typescript": { "resolved": "https://registry.npmjs.org/typescript/-/typescript-7.0.2.tgz" } } }',
   'lease.json': '{ "form": 1, "jobs": [{ "command": "node test/run.mjs *", "system": "any", "programs": ["node>=24"] }] }',
   'SECURITY.md': '# Who hears of a hole',
   '.devcontainer/devcontainer.json': '{ "name": "engine-room", "image": "node:24" }',

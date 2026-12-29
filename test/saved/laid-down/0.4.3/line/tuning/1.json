@@ -1,0 +1,26 @@
+{
+  "form": 1,
+  "agedMinutes": 20,
+  "unknownSeconds": 90,
+  "fillSeconds": { "value": 60, "because": "long ones waited" },
+  "minutes": 45,
+  "quietMinutes": { "value": 7, "on": ["Anvil", "Gable"] },
+  "silentSeconds": 90,
+  "outsideMinutes": 6,
+  "leaveCores": 2,
+  "leaveMemoryGb": 4,
+  "guestDiskGb": 40,
+  "fullDiskGb": 3,
+  "guessCores": 3,
+  "copies": 4,
+  "briefSeconds": 20,
+  "briefCores": 1,
+  "calmMinutes": 10,
+  "ahead": { "brook/tidebook": 0.5 },
+  "setAside": { "brook/harbour": { "npm run waves": { "value": 6, "on": ["Anvil"] } } },
+  "computers": {
+    "Anvil": { "cores": { "value": 7, "because": "eight left nothing for Docker" }, "told": 4, "jobs": 3, "takes": { "value": "bound", "until": "2027-04-14T22:15:00+02:00", "then": "all", "because": "landings waited" }, "quietMinutes": 9 },
+    "Gable": { "takes": "own" }
+  },
+  "rent": { "most": 3 }
+}

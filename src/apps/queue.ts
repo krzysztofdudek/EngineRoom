@@ -1,0 +1,661 @@
+// The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
+// calls nobody. Every move is kept first and told after that.
+import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, meant, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
+import { judge as judgeBy, type Judge } from '../code/offers.ts';
+import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting } from '../rent/offers.ts';
+import { fault } from '../shared/domain/fault.ts';
+import { isMark, isName, isWholePath, type Bytes, type FileName, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
+import type { Shelf } from '../shared/ports/shelf.ts';
+import type { Came, Looks, Store } from '../shared/ports/store.ts';
+import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong } from '../talk/offers.ts';
+import { endedOf, expectedOf, rented, report, standsOf, status, tellFor, writeDown, type Record as Ends, type Sees, type Stands } from '../telling/offers.ts';
+
+export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
+  /** `tuning.json`. It counts from the next tick on. */
+  readonly tuning: SettingsFile;
+  readonly shelf: Shelf; readonly store: Store; readonly record: Ends;
+  /** Looks at the code of a job before another computer can have it, by the cards on this one. */
+  readonly judge: () => Promise<Judge | 'could not ask'>;
+  /** The computer on which this runs, as its person calls it now. Whoever sits there sees everything and steers everything. */
+  readonly self: () => Name | null;
+  /** Who may ask, besides the rented ones: whoever has a key here. */
+  readonly keyed: { has(name: Name): boolean; drops(name: Name): Promise<'gone' | 'could not ask'> };
+  /** The renting service, with the key that a person has given for it. */
+  readonly renting: (key: () => Promise<string | null>) => Renting;
+};
+export type AtLine = {
+  readonly answers: AtQueue;
+  /** The key of a rented computer that may speak now. */
+  rentedKey(name: string): Uint8Array | undefined;
+  /** Has to come every five seconds. After `another-holder` this program ends. */
+  tick(): Promise<'goes on' | 'another-holder'>;
+  close(): Promise<void>;
+};
+
+const TICK_MS = 5_000;
+const MINUTE_MS = 60_000;
+/** So long whoever looks at code goes by the cards as they were. Reading them can mean to look through every repository that they keep. */
+const JUDGES_MS = MINUTE_MS;
+const DAY_MS = 86_400_000;
+/** So often it lets go of what nobody needs, and with a full disk each minute. */
+const TIDY_MS = 10 * MINUTE_MS;
+/** So long packages and the history of a project stay for its next job. */
+const STAYS_MS = 3 * DAY_MS;
+/** So long after its beginning a job that nobody knows may still be one that a lost state had, and whoever has it tells of it again. */
+const MAY_COME_MS = 2 * MINUTE_MS;
+/** So many jobs of one computer may wait. The rest waits there. */
+const MOST_WAITING = 200;
+/** So many commits it names to whoever brings code. */
+const HAS_MOST = 64;
+/** Each upload is a part, and with many of them every look into a store takes longer. One that goes is brought whole by the next job. */
+const PARTS_MOST = 500;
+/** So long it wants no code at which it could not look, because nothing changes from one second to the next. */
+const LOOKS_AGAIN_MS = 10 * MINUTE_MS;
+/** So long a bundle that was made for one computer is there for the next that has the same. */
+const READY_MS = 60 * MINUTE_MS;
+/** So long whoever orders something waits for a word of the renting service. */
+const SERVICE_MS = 10_000;
+const SETTINGS = 'lease.json' as FileName;
+const WRONG_FILE: Tuned['wrong'] = [{ path: ['tuning.json' as Name], why: 'wrong-value', holds: null }];
+const no = (refused: Exclude<Refusal['refused'], 'output-gone' | 'cannot-begin' | 'has-jobs' | 'of-group'>): Refusal => ({ refused });
+const NOT_DONE: Readonly<Record<NotDone | 'no-room' | 'another-holder' | 'fault', Refusal>> = {
+  'unknown-job': no('unknown-job'), 'has-ended': no('too-late'), 'does-not-wait': no('too-late'), 'may-not-steer': no('may-not-steer'), 'unknown-computer': no('unknown-computer'),
+  'still-there': no('still-there'), 'not-heard-yet': no('not-heard-yet'), 'has-jobs': { refused: 'has-jobs', jobs: 1 }, 'of-group': { refused: 'of-group', group: null }, 'no-room': no('not-kept'), 'another-holder': no('not-kept'), fault: no('rent-fault'),
+};
+
+/** Only a full disk keeps an order from being kept. Of anything else nobody knows how far it came. */
+const notOrdered = (how: 'no-room' | 'another-holder' | 'fault') => how === 'no-room' ? NOT_DONE[how] : NOT_DONE.fault;
+
+const runsOf = ({ run, before }: Job): readonly Run[] => run ? [run, ...before] : before;
+/** The line counts the looks without a job, and a receiver names a job until all of its result lies on its disk. */
+const HOME_AFTER = 2;
+const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
+const jobOf = (line: Line, mark: Mark) => line.jobs.find(({ asks }) => asks.mark === mark);
+/** A job whose code comes here, so that another computer can have it. */
+const travels = ({ may_go, runs }: Job['asks']) => may_go !== 'home' && runs === 'copy';
+
+/** Does one thing after the other for each name, in the order in which they came. */
+function turns() {
+  const last = new Map<string, Promise<unknown>>();
+  return <T>(name: string, does: () => Promise<T>): Promise<T> => {
+    const mine = (last.get(name) ?? Promise.resolve()).then(does, does);
+    last.set(name, mine);
+    const over = () => { if (last.get(name) === mine) last.delete(name); };
+    mine.then(over, over);
+    return mine;
+  };
+}
+
+/** Small things lie beside the line, and are kept with it. */
+const beside = { work: (job: Mark) => `work ${job}`, end: (run: Mark) => `end ${run}`, file: (run: Mark, nth: number) => `file ${run} ${nth}` };
+/** Large ones lie on the shelf. */
+const shelved = { output: (run: Mark) => `runs/${run}/output`, file: (run: Mark, nth: number) => `runs/${run}/files/${nth}` };
+/** What came with a job, and the place where the history of its repository lies here. */
+type Lies = Kept & { readonly place: Mark };
+/** Without a place while the queue has not heard yet what the computer of the job is. */
+type Kept = { readonly work: Work; readonly place: Mark | null; /** An earlier version kept nothing of it. */ readonly in_repository?: boolean | null };
+/** Whether a job is one of a repository without an address, or of none. Without a word of it the slash in its name decides, which only an address has. */
+const liesIn = (project: Name | null, said: boolean | null | undefined) => { const hasAddress = project?.includes('/') ?? false; return { isLoose: !(said ?? hasAddress), isNameless: said === true && !hasAddress }; };
+/** Packages belong to the history they came with, so nobody can ask by their sum whether another project has them. */
+const packagesOf = (place: Mark) => `packages/${place}`;
+const packagesAt = ({ work: { packages }, place }: Lies) => packages && `${packagesOf(place)}/${packages}`;
+/** The place of a client's code is known by its name, also when the state is lost. No store is called so by itself. */
+const OF_CLIENT = 'x';
+const isOfClient = (place: string) => place.startsWith(OF_CLIENT);
+const cameOf = ({ work: { code: { work, head, brought, branches } } }: Lies): Came => ({ work, others: [head, ...branches.map(({ commit }) => commit)], brought });
+const written = (name: string, some: object) => ({ puts: new Map([[name, JSON.stringify(some)]]) });
+const formOf = (some: object) => new TextEncoder().encode(JSON.stringify(some));
+
+/** What the keys of the kept rows of renting begin with. The first word of any other names what it is, and the second a job or a run. */
+const RENT = 'rent';
+const SERVICE_KEY = `${RENT} service`;
+/** A rented computer is a stranger's. It says nothing of others, types no jobs, and shares a processor with nobody. */
+const alone = ({ meanwhile: _, ...look }: Look): Look => ({ ...look, meanwhile: [], facts: { ...look.facts, group: null, last: false, of_others: null, areas: [] } });
+
+/** Holds the line from the last kept state on, and answers. */
+export async function holdLine({ shelf, store, judge, record, self, keyed, renting, tuning: file, ...holds }: Around, stir: OpenWire['stir']): Promise<AtLine | Exclude<Awaited<ReturnType<typeof hold>>, Holding>> {
+  const { clock } = holds;
+  /** Nothing when the file cannot be read, and then all stays as it was. */
+  async function tunedNow(before: Tuned): Promise<Tuned | undefined> {
+    const said = await file.read();
+    if (typeof said === 'string') { if (said === 'absent') rentTuned = readRentTuning(undefined); return said === 'absent' ? UNTUNED : undefined; }
+    let all: unknown;
+    try { all = JSON.parse(said.text); } catch (error) { if (error instanceof SyntaxError) return undefined; throw error; }
+    const { [RENT]: its, ...lines } = typeof all === 'object' && all !== null ? all as Readonly<Record<string, unknown>> : {};
+    const now = readTuning(lines, before);
+    if (now) rentTuned = readRentTuning(its, rentTuned.tuning);
+    return now;
+  }
+  let rentTuned: ReturnType<typeof readRentTuning> = { tuning: TUNING, wrong: [] };
+  let tuned = UNTUNED;
+  let wrongTuning: Tuned['wrong'] = [];
+  async function tunes(): Promise<void> {
+    const now = await tunedNow(tuned);
+    tuned = now ?? tuned;
+    wrongTuning = now ? [...now.wrong, ...rentTuned.wrong] : WRONG_FILE;
+  }
+  await tunes();
+  let rent: HoldingRent | undefined;
+  const settings = () => ({ ...settingsAt(tuned, clock.now()), rents: rent?.rents() ?? null });
+  const inTurn = turns();
+  /** Jobs that are over and do not stand in the record yet, with what was expected of each. */
+  let owed: readonly { readonly job: Job; readonly usual: number | null }[] = [];
+  let was: Line | undefined;
+  const held = await hold({
+    ...holds, settings, of: null, queue: null,
+    tells(tells) {
+      // What the first move says stands in the line, and nobody listens yet.
+      if (!was) return;
+      for (const tell of tells) {
+        if (tell.tell === 'ended') { owed = [...owed, { job: tell.job, usual: expectedOf(was, tell.job) }]; continue; }
+        stir(tell.to, 'tells');
+        if (tell.tell === 'over') stir(tell.to, 'output');
+        // Nothing starts in a group before the one that goes on alone for it knows of the run.
+        const alone = tell.tell === 'given' ? holding.state.computers.find(({ name }) => name === tell.on)?.facts.group?.alone : undefined;
+        if (alone && alone !== tell.to) stir(alone, 'tells');
+      }
+      was = holding.state;
+      if (owed.length) void writeOwed();
+    },
+  });
+  if (typeof held === 'string') return held;
+  const holding = held;
+  was = holding.state;
+  const serviceKey = () => holding.beside.get(SERVICE_KEY) ?? null;
+  const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(async () => serviceKey()), tuning: () => rentTuned.tuning, settings });
+  let isOver = false;
+
+  async function move(happened: Happened, more?: { readonly puts: ReadonlyMap<string, string> }): Promise<Refusal | null> {
+    const { refused } = await holding.move(happened, more);
+    if (refused === 'another-holder') isOver = true;
+    return refused && NOT_DONE[refused];
+  }
+  const moment = (): Moment => ({ now: clock.now(), awake: holding.state.awake, key: '' });
+  const writeOwed = () => inTurn('record', async () => {
+    while (owed[0]) {
+      const [{ job, usual }, ...rest] = owed;
+      if (await writeDown(record, endedOf(job, moment(), usual), clock.now()) === 'not kept') return;
+      owed = rest;
+    }
+  });
+  const seesOf = (from: Name): Sees => isRentedName(from) ? { self: from, areas: [], steers: false } : from === self() ? { self: from, areas: 'all', steers: true }
+    : { self: from, areas: holding.state.computers.find(({ name }) => name === from)?.facts.areas ?? [], steers: false };
+  /** Areas whose card on this computer lets work go to a rented one. The cards are read again now and then, and nobody waits for that. */
+  let areas: readonly Name[] = [];
+  async function readsAreas(): Promise<void> { const judged = await judge(); if (judged !== 'could not ask') areas = judged.rented; }
+  function standsNow(): Stands {
+    const [line, now, tuning] = [holding.state, moment(), settings()];
+    const told = [...new Set(line.jobs.map(({ asks }) => asks.typed_on))].flatMap((name) => standing(line, name, now, tuning));
+    const money = renter.state.limits && renter.now(tuning.everywhere.minutes);
+    return standsOf(line, told, now, tuning, wrongTuning, money && { now: money, jobs: toRent(line, now, tuning), areas });
+  }
+  const typedOn = (from: Name, mark: Mark) => { const job = jobOf(holding.state, mark); return job?.asks.typed_on === from ? job : undefined; };
+  /** The job of a run that this computer has, whether it counts or not. */
+  function runOn(from: Name, run: Mark): { readonly job: Job; readonly its: Run } | undefined {
+    for (const job of holding.state.jobs) { const its = runsOf(job).find((one) => one.run === run && one.on === from); if (its) return { job, its }; }
+    return undefined;
+  }
+  /** The job for which a computer runs what it has got under this mark. When the first of several was taken back, the run is another one's. */
+  function runsFor(from: Name, mark: Mark): Mark | undefined {
+    if (jobOf(holding.state, mark)?.run?.on === from) return mark;
+    const its = holding.state.computers.find(({ name }) => name === from)?.there.find((one) => one.mark === mark);
+    const known = its && runOn(from, its.run);
+    return known?.job.run === known?.its ? known?.job.asks.mark : undefined;
+  }
+  /** A run whose output this job may read: its own, or the one whose result it gets. */
+  function readBy(job: Job, run: Mark): 'goes on' | 'is over' | undefined {
+    if (job.over && 'run' in job.over && job.over.run === run) return 'is over';
+    const main = job.with === null ? undefined : jobOf(holding.state, job.with);
+    const its = [...runsOf(job), ...main ? runsOf(main) : []].find((one) => one.run === run);
+    return its && (its.end !== null || its.gone || job.over !== null ? 'is over' : 'goes on');
+  }
+  /** Of a client's code nothing stays for longer than a day, whoever has not spoken. */
+  const isOld = ({ asks: { client }, over_at }: Job) => client && over_at !== null && clock.now() - over_at >= DAY_MS;
+  /** Everybody has the result of a run who may read it, so nothing more of it has to come here. */
+  const isRead = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || (job.over !== null && (job.missed >= HOME_AFTER || isOld(job))));
+  const stirReaders = (run: Mark) => { for (const job of holding.state.jobs) if (readBy(job, run)) stir(job.asks.typed_on, 'output'); };
+  function lies<T>(name: string): T | undefined { const text = holding.beside.get(name); return text === undefined ? undefined : JSON.parse(text) as T; }
+  function workOf(mark: Mark): Lies | undefined {
+    const its = lies<Kept>(beside.work(mark));
+    return its?.place ? { ...its, place: its.place } : undefined;
+  }
+  /** A computer that says nothing of the area of a job has a history of its own for it, so nobody learns or gets what another one brought. */
+  function placeOf(from: Name, { area, client, project }: Job['asks'], { work: { code }, in_repository }: Omit<Kept, 'place'>): Mark | null {
+    const { areas } = seesOf(from);
+    if (from !== self() && !holding.state.computers.some(({ name, heard, facts }) => name === from && (heard !== null || facts.areas !== null))) return null;
+    const whose = JSON.stringify([areas === 'all' || (area !== null && areas.includes(area)) ? null : from, area, code.store]);
+    // A folder is looked at more strictly, so it gets nothing that passed as a repository without an address.
+    const place = `${client ? OF_CLIENT : ''}${store.called(liesIn(project, in_repository).isNameless ? `repository ${whose}` : whose)}`;
+    if (!isMark(place)) throw fault('a store is called by no mark');
+    return place;
+  }
+  const began = clock.awake();
+  const mayCome = () => clock.awake() - began < MAY_COME_MS;
+  let isFull = false;
+  const noRoom = () => { isFull = true; return no('no-room'); };
+  /** Code on its way into a store. Whoever says it again meanwhile waits for the same answer. */
+  const comes = new Map<Mark, Promise<Refusal | null>>();
+  /** Places to which something is on its way. */
+  const brings = new Set<{ readonly place: Mark }>();
+  /** Places from which something goes just now. */
+  const going = new Map<Mark, Promise<void>>();
+  const isUsed = (does: (its: Lies) => boolean) => holding.state.jobs.some((job) => { const its = isDone(job) || isOld(job) ? undefined : workOf(job.asks.mark); return its !== undefined && does(its); });
+  const isNeeded = (place: Mark) => isUsed((its) => its.place === place) || [...brings].some((one) => one.place === place);
+  /** Lets go of something in a place that nobody needs. Whoever asks meanwhile what lies there waits until it is gone. */
+  const empties = (place: Mark, does: () => Promise<void>, isFree = () => !isNeeded(place)) => inTurn(`place ${place}`, async () => {
+    if (!isFree()) return false;
+    const gone = does();
+    going.set(place, gone);
+    try { await gone; } finally { going.delete(place); }
+    return true;
+  });
+  /** Jobs whose code is not wanted before this moment awake, or never, and why. */
+  const closed = new Map<Mark, { readonly until: number; readonly because?: Refused }>();
+  /** What is missing here of the code of a job, and which of it somebody should bring now. */
+  async function lacks(mark: Mark, its: Lies): Promise<{ readonly isHere: boolean; readonly wants: readonly Parcel[] }> {
+    await going.get(its.place);
+    const [packages, judged] = [packagesAt(its), await judge()];
+    const [hasCode, hasPackages] = [judged !== 'could not ask' && await store.holds(its.place, cameOf(its), judged.rules), !packages || await shelf.get(packages) !== 'nothing'];
+    const wantsCode = !hasCode && judged !== 'could not ask' && !comes.has(mark) && clock.awake() >= (closed.get(mark)?.until ?? 0);
+    return { isHere: hasCode && hasPackages, wants: isFull ? [] : [...wantsCode ? ['code' as const] : [], ...hasPackages ? [] : ['packages' as const]] };
+  }
+  async function takesCode({ asks }: Job, its: Lies, bytes: Bytes): Promise<Refusal | null> {
+    const { mark, project, area } = asks;
+    const came = await store.gather(mark, bytes);
+    if (came !== 'whole') return came === 'gone' ? no('connection-ended') : noRoom();
+    const judged = await judge();
+    if (judged === 'could not ask') return no('not-kept');
+    const seen: { verdict: Awaited<ReturnType<Judge['looks']>> } = { verdict: 'may leave' };
+    const look: Looks = {
+      rules: judged.rules, file: SETTINGS,
+      async looks(part, text, printed, held) {
+        seen.verdict = await judged.looks({ project, area, loose: part === 'brought' || liesIn(project, its.in_repository).isLoose, settings: text, held }, printed);
+        return seen.verdict === 'may leave';
+      },
+    };
+    const how = await inTurn(`place ${its.place}`, () => store.take(its.place, mark, cameOf(its), look));
+    if (how === 'taken') return null;
+    if (how === 'no room') return noRoom();
+    if (how === 'lacks') return no('not-there');
+    if (seen.verdict === 'could-not-look') { closed.set(mark, { until: clock.awake() + LOOKS_AGAIN_MS }); return no('not-kept'); }
+    const because = seen.verdict === 'looks-like-password' ? seen.verdict : 'stays-home';
+    closed.set(mark, { until: Infinity, because });
+    return await move({ what: 'code-refused', mark, because }) ?? no('stays-home');
+  }
+  /** One thing at a time is laid in a place or taken from there. */
+  const lays = async (place: string, bytes: Bytes): Promise<Refusal | null> => {
+    const put = await inTurn(`place ${place}`, () => shelf.put(place, bytes));
+    return put === 'kept' ? null : put === 'gone' ? no('connection-ended') : noRoom();
+  };
+  const isWhole = async ({ run, printed, files }: Ended) => await shelf.length(shelved.output(run)) >= printed
+    && (!files || !('count' in files) || Array.from({ length: files.count }, (_, nth) => nth).every((nth) => holding.beside.has(beside.file(run, nth))));
+
+  const answers: AtQueue = {
+    said: (from, said) => inTurn(`said ${from}`, async () => {
+      if (hasLeft(from)) return no('unknown-computer');
+      const { ended, meanwhile, ...look } = isRentedName(from) ? alone(said) : said;
+      // Before anything else, because runs of it can be among those that ended.
+      if (meanwhile.length) { const refused = await move({ what: 'meanwhile', computer: from, jobs: meanwhile }); if (refused) return refused; }
+      let { there } = look;
+      let isLate = false;
+      for (const one of ended) {
+        const known = runOn(from, one.run);
+        if (!known) { isLate ||= mayCome(); continue; }
+        const { job, its } = known;
+        // Of a run that does not count nobody reads a word.
+        const counts = (job.run === its || countsAgain(job, its)) && its.ends === null && !isRead(one.run);
+        if (counts && !await isWhole(one)) {
+          isLate = true;
+          if (!there.some(({ run }) => run === its.run)) there = [...there, { run: its.run, mark: job.asks.mark, begun: its.begun !== null, cores: its.cores, alone: job.asks.alone, gpu: job.asks.gpu, most_seconds: 0, core_seconds: null, memory_mb: null }];
+          continue;
+        }
+        const all: AllPrinted = { printed: one.printed, files: one.files };
+        const refused = await move({ what: 'over', computer: from, run: one.run, end: one.end, used: one.used }, counts ? written(beside.end(one.run), all) : undefined);
+        if (refused) return refused;
+        stirReaders(one.run);
+      }
+      const refused = await move({ what: 'said', computer: from, ...look, there });
+      return refused ?? (isLate ? no('not-there') : 'kept');
+    }),
+    neighbours: (from) => holding.neighbours(from),
+    howFar: () => ({ changes: holding.state.changes, highest: holding.state.count }),
+    standing: async (from) => holding.standing(from).flatMap((tell) => tellFor(holding.state, seesOf(from), tell) ?? []),
+    handIn: (from, { asks, work, in_repository }) => inTurn(`job ${asks.mark}`, async () => {
+      if (isRentedName(from)) return no('may-not-steer');
+      if (hasLeft(from)) return no('unknown-computer');
+      const mark = asks.mark;
+      const known = jobOf(holding.state, mark);
+      if (known && known.asks.typed_on !== from) return no('unknown-job');
+      if (!known && holding.state.jobs.filter(({ asks: { typed_on }, over, run }) => typed_on === from && !over && !run).length >= MOST_WAITING) return no('too-many');
+      const goes = travels(asks) ? work : null;
+      const refused = known ? null : await move({ what: 'handed-in', asks: { ...asks, typed_on: from }, code_here: !goes }, goes ? written(beside.work(mark), { work: goes, place: placeOf(from, asks, { work: goes, in_repository }), in_repository } satisfies Kept) : undefined);
+      if (refused) return refused;
+      const job = jobOf(holding.state, mark);
+      if (!job) throw fault('a job that was kept is not there');
+      const lying = job.over || job.code_here ? undefined : lies<Kept>(beside.work(mark));
+      // Its first look makes the queue ask for the code again.
+      const place = lying && (lying.place ?? placeOf(from, job.asks, lying));
+      const its = lying && place ? { ...lying, place } : undefined;
+      if (its && !lying?.place) { const how = await holding.keep(written(beside.work(mark), its satisfies Kept)); if (how !== 'kept') return NOT_DONE[how]; }
+      if (!its) return { number: job.number, wants: [], has: [] };
+      // It had a run where it was typed when its code was refused, and may wait again now.
+      const because = closed.get(mark)?.because;
+      if (because) return await move({ what: 'code-refused', mark, because }) ?? { number: job.number, wants: [], has: [] };
+      const { isHere, wants } = await lacks(mark, its);
+      if (isHere) { const late = await move({ what: 'code-here', mark }); if (late) return late; }
+      return { number: job.number, wants, has: wants.includes('code') ? await store.has(its.place, HAS_MOST) : [] };
+    }),
+    async work(from, mark) { const its = runsFor(from, mark); return (its && lies<Kept>(beside.work(its))?.work) || no('unknown-job'); },
+    async codeUp(from, { mark, what }, bytes) {
+      const job = typedOn(from, mark);
+      if (!job) return no('unknown-job');
+      if (job.asks.may_go === 'home') return no('stays-home');
+      if (job.over) return no('too-late');
+      const its = workOf(mark);
+      const place = its && packagesAt(its);
+      if (!its || (what === 'packages' && !place)) return no('not-there');
+      const brought = { place: its.place };
+      brings.add(brought);
+      let refused: Refusal | null;
+      try {
+        await going.get(its.place);
+        if (what === 'packages') refused = await lays(place as string, bytes);
+        else {
+          const mine = comes.get(mark) ?? takesCode(job, its, bytes).finally(() => comes.delete(mark));
+          comes.set(mark, mine);
+          refused = await mine;
+        }
+      } finally { brings.delete(brought); }
+      if (refused) return refused;
+      return (await lacks(mark, its)).isHere ? await move({ what: 'code-here', mark }) ?? 'kept' : 'kept';
+    },
+    async codeDown(from, { mark, what, has }) {
+      const now = runsFor(from, mark);
+      const its = now && workOf(now);
+      if (!its) return no('unknown-job');
+      const place = packagesAt(its);
+      const bytes = what === 'code' ? await store.give(its.place, cameOf(its), has) : place ? await shelf.get(place) : 'nothing';
+      return bytes === 'nothing' ? no('not-there') : bytes === 'no room' ? noRoom() : { bytes };
+    },
+    outputUp: (from, piece, bytes) => inTurn(`run ${piece.run}`, async () => {
+      if (!runOn(from, piece.run)) return no(mayCome() ? 'not-kept' : 'unknown-job');
+      if (isRead(piece.run)) return no('unknown-job');
+      const have = await shelf.length(shelved.output(piece.run));
+      const fresh = follows(have, piece.at, bytes.length);
+      if (fresh === 'gap' || fresh.skip === bytes.length) return { at: have };
+      const now = isAlmostFull(settings(), self(), await shelf.free()) ? 'no room' : await shelf.add(shelved.output(piece.run), piece.from, bytes.subarray(fresh.skip));
+      if (now === 'no room') return noRoom();
+      stirReaders(piece.run);
+      return now;
+    }),
+    async outputDown(from, { mark, run, at }) {
+      const job = typedOn(from, mark);
+      const its = job && readBy(job, run);
+      if (!its) return no('unknown-job');
+      // Asked before the piece, so that what comes in between is not cut off.
+      const end = lies<AllPrinted>(beside.end(run));
+      const piece = await shelf.piece(shelved.output(run), at);
+      if (piece !== 'nothing') return { what: 'printed', run, ...piece };
+      if (end) return { what: 'end', ...end };
+      return its === 'is over' ? { what: 'end', printed: await shelf.length(shelved.output(run)), files: null } : { what: 'nothing yet' };
+    },
+    fileUp: (from, file, bytes) => inTurn(`run ${file.run}`, async () => {
+      if (!runOn(from, file.run)) return no(mayCome() ? 'not-kept' : 'unknown-job');
+      if (isRead(file.run)) return no('unknown-job');
+      const refused = await lays(shelved.file(file.run, file.nth), bytes);
+      if (refused) return refused;
+      const kept = await holding.keep(written(beside.file(file.run, file.nth), file));
+      return kept === 'kept' ? kept : NOT_DONE[kept];
+    }),
+    async fileDown(from, { mark, run, nth }) {
+      const job = typedOn(from, mark);
+      if (!job || !readBy(job, run)) return no('unknown-job');
+      const file = lies<FileUp>(beside.file(run, nth));
+      const bytes = file ? await shelf.get(shelved.file(run, nth)) : 'nothing';
+      return !file || bytes === 'nothing' ? no('not-there') : { file: { ...file, mark }, bytes };
+    },
+    async order(from, order) {
+      if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));
+      const happened = happens(from, order);
+      if ('refused' in happened) return happened;
+      const refused = await move(happened);
+      if (refused?.refused === 'of-group' && 'of' in happened) return { ...refused, group: meant(holding.state, happened.of)[0]?.facts.group?.name ?? null };
+      if (refused) return refused;
+      if (happened.what === 'out' && !holdsFor(holding.state, happened.of, happened.out.as)) return no('is-back');
+      const whom = 'of' in happened ? meant(holding.state, happened.of) : [];
+      return whom.length < 2 ? 'done' : { whom: whom.map((one) => isSeen(from, one) ? one.name : null) };
+    },
+    async rent(from, order) {
+      const sees = seesOf(from);
+      if (order) {
+        const refused = sees.steers ? await orders(order) : no('may-not-steer');
+        if (refused) return refused;
+      }
+      const { state: { limits, unread }, fault_at } = renter;
+      if (sees.steers && unread && (order ? order.do === 'off' : !limits)) return no('rent-unknown');
+      const stands = standsNow();
+      if (sees.steers && limits && !stands.rented) return NOT_DONE.fault;
+      const form = rented(stands, sees, fault_at);
+      return form ? { form: formOf(form) } : no('may-not-steer');
+    },
+    // What runs on a rented computer has its key too, so that one hears nothing of others here.
+    status: async (from) => isRentedName(from) ? no('may-not-steer') : ({ form: formOf(status(standsNow(), seesOf(from))) }),
+    /** One line for each job. */
+    report: async (from, since) => isRentedName(from) ? no('may-not-steer') : ({ form: new TextEncoder().encode((await report(record, seesOf(from), since)).map((one) => `${JSON.stringify(one)}\n`).join('')) }),
+  };
+  /** What a person orders about rented computers. The answer waits a moment for what the service says. */
+  async function orders(order: RentOrder): Promise<Refusal | null> {
+    const { limits, stopped } = renter.state;
+    if (order.do === 'limit' && order.key === null && (serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');
+    if ((order.do === 'on' || order.do === 'size') && !limits) return no('no-limit');
+    if (order.do === 'limit' && order.key !== null) { const kept = await holding.keep({ puts: new Map([[SERVICE_KEY, order.key]]) }); if (kept !== 'kept') return notOrdered(kept); }
+    const how = await renter.order(order.do === 'limit' ? { do: order.do, limits: { day: order.day, month: order.month } } : order);
+    if (how !== 'kept') return notOrdered(how);
+    // The service hears of it now, and not with the next look at the clock.
+    await renter.tick();
+    // What these two change shows at once, so nobody waits for the service.
+    if (order.do === 'size' || (order.do === 'off' && !order.now)) return null;
+    if (order.do !== 'off' || renter.state.unread) renter.asks();
+    let calm = () => {};
+    await Promise.race([Promise.all([renter.answers(), readsAreas()]), new Promise<void>((resolve) => { calm = clock.ring(SERVICE_MS, resolve); })]);
+    calm();
+    return null;
+  }
+  const seesOneOf = ({ areas: sees }: ReturnType<typeof seesOf>, areas: readonly (Name | null)[]) => sees === 'all' || areas.some((area) => area !== null && sees.includes(area));
+  const isSeen = (from: Name, { name, facts }: InLine) => name === from || seesOneOf(seesOf(from), facts.areas ?? []);
+  /** Those that are just leaving. What such a one says meanwhile would bring it back. */
+  const leaving = new Set<Name>();
+  const hasLeft = (from: Name) => !isRentedName(from) && (leaving.has(from) || !keyed.has(from));
+  async function leaves(from: Name, { of }: Leave): Promise<Refusal | Done> {
+    const name = of ?? from;
+    const its = holding.state.computers.find((one) => one.name === name);
+    if (isRentedName(name) || (name !== from && !(its ? isSeen(from, its) : seesOf(from).steers && keyed.has(name)))) return no('unknown-computer');
+    if (name !== from && !seesOf(from).steers) return no('may-not-steer');
+    if (name === self()) return no('keeps-queue');
+    leaving.add(name);
+    try {
+      const asked = name === from ? 'there' : 'at-queue';
+      const stays = mayNotLeave(holding.state, name, asked, moment(), settings());
+      if (stays) return stays === 'has-jobs' ? { refused: stays, jobs: jobsWith(holding.state, name, asked).length } : no(stays);
+      // With its key it would be back with its next look. Without its key nothing else can bring it back, so that goes first.
+      if (await keyed.drops(name) !== 'gone') return no('not-kept');
+      const out = ({ computers }: Line) => computers.filter(({ outs }) => outs.length);
+      // Once it has left nobody knows any more what it may see.
+      const were = out(holding.state).map((one) => ({ name: one.name, shown: isSeen(from, one) ? one.name : null }));
+      const refused = await move({ what: 'leaves', computer: name, asked: null });
+      if (refused) return refused;
+      const still = out(holding.state);
+      const whom = were.filter((one) => !still.some((other) => other.name === one.name));
+      return whom.length ? { whom: whom.map(({ shown }) => shown) } : 'done';
+    } finally { leaving.delete(name); }
+  }
+  /** Of a job or a computer that this one may not see it hears that there is none. */
+  function happens(from: Name, order: Exclude<Order, Leave>): Happened | Refusal {
+    const sees = seesOf(from), by = sees.steers ? null : from;
+    if ('which' in order) {
+      const { which } = order;
+      const job = holding.state.jobs.find(({ asks, number }) => 'mark' in which ? asks.mark === which.mark : number === which.number);
+      return job && (job.asks.typed_on === from || seesOneOf(sees, [job.asks.area])) ? { what: order.do, mark: job.asks.mark, by } : no('unknown-job');
+    }
+    const of = order.of ?? { itself: from };
+    if (!meant(holding.state, of).some((one) => isSeen(from, one))) return no('unknown-computer');
+    if (order.do === 'in') return { what: 'in', of, as: order.as, by };
+    return { what: 'out', of, by, out: { until: order.until, because: order.because, as: order.as } };
+  }
+
+  /** A job whose code was refused could still share the run of another one. When it waits for itself, nobody can run it. */
+  async function refuses(): Promise<void> {
+    for (const [mark, { because }] of closed) {
+      const job = because && jobOf(holding.state, mark);
+      if (job && !job.over && !job.run && job.with === null) await move({ what: 'code-refused', mark, because });
+    }
+  }
+  /** Runs of which nothing is left here. */
+  const left = new Set<Mark>();
+  /** Runs of clients that may have left something here. A job can leave the line before its output does. */
+  const ofClients = new Set<Mark>();
+  /** Lets go of the code of a client whose jobs are over, and of a result that everybody has. */
+  async function forgets(): Promise<void> {
+    const clients = holding.state.jobs.filter(({ asks }) => asks.client);
+    const inLine = new Set(clients.flatMap((job) => [...runsOf(job).map((one) => one.run), ...job.over && 'run' in job.over ? [job.over.run] : []]));
+    for (const run of inLine) if (!left.has(run)) ofClients.add(run);
+    for (const run of ofClients) {
+      // Before it goes nobody new may be given this result, and somebody may have been just now.
+      if (!isRead(run) || (inLine.has(run) && await move({ what: 'let-go', run })) || !isRead(run)) continue;
+      await inTurn(`run ${run}`, () => shelf.drop(`runs/${run}`));
+      const drops = [...holding.beside.keys()].filter((name) => name.split(' ')[1] === run);
+      if (!drops.length || await holding.keep({ drops }) === 'kept') { left.add(run); ofClients.delete(run); }
+    }
+    for (const job of clients) {
+      const { mark } = job.asks;
+      const its = job.over ? lies<Kept>(beside.work(mark)) : undefined;
+      const { place } = its ?? {};
+      if (its && (!place || await empties(place, async () => { await store.drop(place); await shelf.drop(packagesOf(place)); }))) await holding.keep({ drops: [beside.work(mark)] });
+    }
+  }
+  /** Lets go of what no job of the line needs any more. A job leaves the line a day after its end. */
+  async function tidy(): Promise<void> {
+    const { jobs } = holding.state;
+    const runs = new Set(jobs.flatMap((job): readonly string[] => [...runsOf(job).map(({ run }) => run), ...job.over && 'run' in job.over ? [job.over.run] : []]));
+    const drops = [...holding.beside.keys()].filter((name) => { const [what, of = ''] = name.split(' '); return what === RENT ? false : what === 'work' ? !jobs.some(({ asks }) => asks.mark === of) : !runs.has(of); });
+    if (drops.length) await holding.keep({ drops });
+    // After a lost state it may be of a job that somebody will still tell of.
+    const isPast = (changed: number, most = DAY_MS) => clock.now() - changed > most;
+    const stays = (place: string) => isOfClient(place) ? DAY_MS : STAYS_MS;
+    for (const { name, changed } of await shelf.list('runs')) if (!runs.has(name) && isPast(changed)) await shelf.drop(`runs/${name}`);
+    for (const mark of closed.keys()) if (!jobs.some(({ asks }) => asks.mark === mark)) closed.delete(mark);
+    for (const run of left) if (!runs.has(run)) left.delete(run);
+    for (const { store: place, used, parts } of await store.list()) if (isFull || parts >= PARTS_MOST || isPast(used, stays(place))) await empties(place, () => store.drop(place));
+    await store.tidy(clock.now() - READY_MS);
+    for (const { name: of } of await shelf.list('packages')) if (isMark(of)) for (const { name, changed } of await shelf.list(packagesOf(of))) {
+      const place = `${packagesOf(of)}/${name}`;
+      if (isFull || isPast(changed, stays(of))) await empties(of, () => shelf.drop(place), () => !isUsed((its) => packagesAt(its) === place) && ![...brings].some((one) => one.place === of));
+    }
+  }
+  /** The first round comes at once: a job can have left the line while nobody was here. */
+  let [tidied, read] = [-Infinity, -Infinity];
+  async function tidyNow(): Promise<void> {
+    if (clock.awake() - tidied < (isFull ? MINUTE_MS : TIDY_MS)) return;
+    tidied = clock.awake();
+    await tidy();
+    isFull = false;
+  }
+
+  const done = holding.state.jobs.filter(isDone);
+  const known = new Set(done.length ? (await record.since(Math.min(...done.map(({ over_at }) => over_at ?? 0)) - DAY_MS)).map(({ job }) => `${job}`) : []);
+  owed = [...done.filter(({ number }) => !known.has(number)).map((job) => ({ job, usual: expectedOf(holding.state, job) })), ...owed];
+  await writeOwed();
+  return {
+    answers, rentedKey: (name) => renter.keyOf(name),
+    async tick() {
+      await tunes();
+      if (renter.state.limits && clock.awake() - read >= TIDY_MS) { read = clock.awake(); void readsAreas(); }
+      if (await renter.tick() === 'another-holder') isOver = true;
+      await move({ what: 'time' }); await writeOwed();
+      await refuses(); await forgets();
+      await tidyNow();
+      return isOver ? 'another-holder' : 'goes on';
+    },
+    close: () => holding.close(),
+  };
+}
+
+export type WrongHere = Wrong | Keys['wrong'][number] | { readonly file: 'computer.json' | 'keys'; readonly why: Extract<Computer, string> | NoKey };
+export type AtDoor = Omit<Around, 'expects' | 'judge' | 'self' | 'keyed'> & {
+  readonly wire: Wire;
+  /** The door for whoever sits at this computer. It opens for orders about renting and to let go of a computer, also when `computer.json` names no queue. */
+  readonly here: Here;
+  /** The disk and the cards of the computer on which this runs, for whoever looks at code. Its name counts when `computer.json` says none. */
+  readonly code: Pick<Parameters<typeof judgeBy>[0], 'folder' | 'here'> & { cards(secrets: readonly WholePath[]): Parameters<typeof judgeBy>[0]['cards'] };
+  /** `computer.json`, the same file that the receiver on this computer reads. Whoever has a key in the folder `keys_in` gets an answer, and nobody else. Both are read again with each tick. */
+  readonly computer: SettingsFile; readonly keys: KeyFiles; readonly keys_in: WholePath;
+};
+/** Keeps the queue until somebody closes it, or another program has taken the line. */
+export async function queue({ wire, here, computer, keys, keys_in, code, ...around }: AtDoor): Promise<{ close(): Promise<void>; readonly over: Promise<'another-holder'>; readonly computers: readonly Name[]; readonly wrong: readonly WrongHere[] } | Exclude<Awaited<ReturnType<typeof holdLine>>, AtLine> | 'could not ask'> {
+  const { clock, chance } = around;
+  let open: OpenWire | undefined;
+  let its = COMPUTER_DEFAULTS;
+  let known: Keys['keys'] = new Map();
+  const inTurn = turns();
+  /** What is wrong with the file and the keys. Of a wrong file the last good one holds. A folder of keys that cannot be used lets nobody in. */
+  async function reads(): Promise<readonly WrongHere[]> {
+    const said = await computer.read();
+    const now = said === 'could not ask' ? 'wrong-file' : readComputer(said === 'absent' ? said : said.text, code.here.home, its);
+    if (typeof now !== 'string') its = now.settings;
+    const all = await inTurn('keys', async () => { const lie = await keys.all(keys_in); known = typeof lie === 'string' ? new Map() : lie.keys; return lie; });
+    return [...typeof now === 'string' ? [{ file: 'computer.json', why: now } as const] : now.wrong, ...typeof all === 'string' ? [{ file: 'keys', why: all } as const] : all.wrong];
+  }
+  const wrong = await reads();
+  const computers = [...known.keys()].filter(isName);
+  let asked: Promise<Judge | 'could not ask'> | undefined;
+  let until = Infinity;
+  const judge = () => {
+    if (asked && clock.awake() < until) return asked;
+    until = Infinity;
+    asked = judgeBy({ folder: code.folder, cards: code.cards(its.secret_files), clock, here: code.here }).then((said) => { until = said === 'could not ask' ? 0 : clock.awake() + JUDGES_MS; return said; });
+    return asked;
+  };
+  const self = () => its.name ?? code.here.name;
+  const keyed: Around['keyed'] = {
+    has: (name) => known.has(name),
+    drops: (name) => inTurn('keys', async () => {
+      const how = await keys.drop(keys_in, name);
+      if (how === 'gone') known = new Map([...known].filter(([one]) => one !== name));
+      return how;
+    }),
+  };
+  const held = await holdLine({ ...around, judge, self, keyed, expects: computers }, (of, what) => open?.stir(of, what));
+  if (typeof held === 'string') return held;
+  const keyFor = (name: string) => {
+    if (!isName(name) || !isRentedName(name)) return known.get(name);
+    const key = held.rentedKey(name);
+    return key && { bytes: () => key };
+  };
+  const opened = await openWire(wire, clock, chance, keyFor, held.answers);
+  if (opened === 'could not ask') { await held.close(); return opened; }
+  open = opened;
+  const no = async () => ({ refused: 'may-not-steer' } as const);
+  const door = await openHere(here, clock, { handIn: no, follow: no, order: (order) => order.do === 'leave' ? held.answers.order(self(), order) : no(), status: no, report: no, guard: no, makeWay: no, rent: (order) => held.answers.rent(self(), order) })
+    .catch(() => { /* A full disk can keep it shut, and the queue does all its other work without it. */ return 'could not ask' as const; });
+  const over = Promise.withResolvers<'another-holder'>();
+  let calm = () => {};
+  const shut = () => { open = undefined; calm(); opened.close(); if (door !== 'could not ask') door(); };
+  const waits = () => {
+    calm = clock.ring(TICK_MS, () => void reads().then(() => held.tick()).then((how) => {
+      if (how === 'another-holder') { shut(); over.resolve(how); } else if (open) waits();
+    }));
+  };
+  waits();
+  return { computers, wrong, over: over.promise, async close() { shut(); await held.close(); } };
+}
+
+export type Starts = { readonly folder: WholePath; readonly line: WholePath; readonly tuning: WholePath; readonly computer: WholePath; readonly keys_in: WholePath; readonly host: string; readonly port: number; readonly system: Name };
+/**
+ * What the program was started with: the folder of what it keeps, and the address and the port of its door. What a person writes lies in
+ * the same place as on every other computer, below `home`. `system` is what the system calls this computer.
+ */
+export function startsWith([folder = '', host = '', port = '', ...more]: readonly string[], home: WholePath, called: string): Starts | 'wrong arguments' {
+  const [line, tuning, computer, keys_in, system] = [`${folder}/line`, `${home}/.oma/engine-room/config/tuning.json`, `${home}/.oma/engine-room/config/computer.json`, `${home}/.oma/engine-room/config/keys`, called.split('.')[0] || 'this computer'];
+  if (!isWholePath(folder) || !isWholePath(line) || !isWholePath(tuning) || !isWholePath(computer) || !isWholePath(keys_in) || !host || !/^\d{1,5}$/.test(port) || +port > 65_535 || !isName(system) || more.length) return 'wrong arguments';
+  return { folder, line, host, port: +port, system, tuning, computer, keys_in };
+}

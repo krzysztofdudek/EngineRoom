@@ -1,0 +1,586 @@
+#!/bin/sh
+# Engine Room, the first command. It brings the newest version into the home folder of whoever types it, and asks for no password.
+#   curl -fsSL <where this file lies> | sh                      brings it; typed again, it brings the newer version
+#   curl -fsSL <where this file lies> | sh -s -- --remove       takes away what it has written, and nothing else; not while a job runs
+#   ... | sh -s -- --remove --with-jobs                         ends the jobs too
+#   ... | sh -s -- --remove --nothing-rented                    asks nobody whether a rented computer is left, because you have looked
+#   ... | sh -s -- --queue <address> <port>                     this computer keeps the queue, behind that door
+#   ... | sh -s -- --from <address or folder>                   brings the version that lies there, also an older one
+# The exit code is 3 when nothing was changed and the same typed later may do it, and 1 for every other failure.
+# Everything stands in functions, so that a download that breaks off runs nothing.
+set -eu
+
+FROM='https://github.com/krzysztofdudek/EngineRoom/releases/latest/download'
+RECEIVER='engine-room.receiver'
+QUEUE='engine-room.queue'
+WORKER='engine-room.worker'
+READY_SECONDS=120
+STATE_FILES='line line-journal line-wal line-shm'
+
+say() { printf '%s\n' "$*"; }
+stop() { printf 'Engine Room: %s\n' "$*" >&2; exit 1; }
+# What passes by itself: whoever asked may type the same again, and nothing was changed.
+later() { printf 'Engine Room: %s\n' "$*" >&2; exit 3; }
+
+places() {
+  # The programs of Engine Room know each path by its own name and not by that of a link.
+  HOME=$(cd "${HOME:?}" && pwd -P)
+  root="$HOME/.oma/engine-room/program"
+  state="$HOME/.oma/engine-room/data"
+  cache="$HOME/.oma/engine-room/cache"
+  command="$HOME/.local/bin/lease"
+  if [ "$(uname -s)" = Darwin ]; then
+    system=macos units="$HOME/Library/LaunchAgents" kind=plist mine="gui/$(id -u)"
+  else
+    system=linux units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" kind=service
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  fi
+}
+on_a_mac() { [ "$system" = macos ]; }
+
+fits() {
+  if on_a_mac; then fits_a_mac; needs='curl tar git shasum launchctl'; else needs='curl tar git flock sha256sum systemctl'; fi
+  for one in $needs; do
+    command -v "$one" >/dev/null || stop "it needs $one, and this computer has none. Nothing changed"
+  done
+  on_a_mac || systemctl --user show-environment >/dev/null 2>&1 || stop 'it needs the systemd of your account, and "systemctl --user" does not answer. Nothing changed'
+  case "$(uname -m)" in
+    x86_64) archive="engine-room-$system-x64.tar.gz" ;;
+    aarch64 | arm64) archive="engine-room-$system-arm64.tar.gz" ;;
+    *) stop "there is none for $(uname -m). Nothing changed" ;;
+  esac
+}
+# Without the command line tools git and python3 are there all the same, and each opens a window that offers to install them.
+fits_a_mac() {
+  sw_vers -productVersion | awk -F. '{ exit !($1 > 13 || ($1 == 13 && $2 >= 5)) }' || stop "it needs macOS 13.5 or newer, and this is $(sw_vers -productVersion). Nothing changed"
+  xcode-select -p >/dev/null 2>&1 || stop "it needs Apple's command line tools. This brings them:  xcode-select --install  Nothing changed"
+  launchctl print "$mine" >/dev/null 2>&1 || stop 'it needs you to be signed in on the screen of this Mac. Nothing changed'
+}
+
+# The lock goes with this program, however it ends. It lies on a folder that nobody takes away.
+alone() {
+  mkdir -p "$HOME/.local/share"
+  exec 9<"$HOME/.local/share"
+  locks LOCK_NB || { say 'Another installation is under way, and this one waits for it.'; locks 0; }
+}
+locks() {
+  if on_a_mac; then /usr/bin/python3 -c "from fcntl import *; flock(9, LOCK_EX | $1)" 2>/dev/null
+  elif [ "$1" = 0 ]; then flock 9; else flock -n 9; fi
+}
+
+current() { readlink "$root/current" 2>/dev/null || true; }
+is_on() { [ -f "$units/$1.$kind" ]; }
+
+# Whoever keeps the two services of the account: systemd, or launchd on a Mac.
+begins() {
+  if on_a_mac; then halts "$1"; launchctl bootstrap "$mine" "$units/$1.plist"; else systemctl --user restart "$1.service"; fi
+}
+# launchd answers before the service has gone, sometimes with an error that says it is still at it, and does not start it again until then.
+halts() {
+  if on_a_mac; then
+    launchctl bootout "$mine/$1" 2>/dev/null || true
+    left=60
+    while launchctl print "$mine/$1" >/dev/null 2>&1; do
+      [ "$left" -gt 0 ] || { held=yes; stop "$1 does not go: launchd still has this service a minute after it was asked to end it. Restart this Mac, and type the same again"; }
+      left=$((left - 1))
+      sleep 1
+    done
+  else systemctl --user stop "$1.service"; fi
+}
+runs() {
+  if on_a_mac; then [ -n "$(number_of "$1")" ]; else systemctl --user is-active --quiet "$1.service"; fi
+}
+number_of() {
+  if on_a_mac; then launchctl print "$mine/$1" 2>/dev/null | sed -n 's/^[[:space:]]*pid = \([0-9]*\)$/\1/p'; else systemctl --user show -p MainPID --value "$1.service" 2>/dev/null; fi
+}
+forgets() {
+  if on_a_mac; then halts "$1"; rm -f "${units:?}/${1:?}.plist"; return 0; fi
+  systemctl --user disable --quiet --now "$1.service"
+  rm -f "${units:?}/${1:?}.service"
+  systemctl --user daemon-reload
+}
+drops_new() { rm -rf "${new:?}"; }
+
+comes_from() {
+  case "$chosen" in
+    https://?* | file://?*) FROM=${chosen%/} ;;
+    *://*) stop '--from takes an address that begins with https:// or file://, or a folder. Nothing changed' ;;
+    *)
+      [ -d "$chosen" ] || stop "there is no folder $chosen. Nothing changed"
+      FROM="file://$(cd "$chosen" && pwd -P | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')" ;;
+  esac
+}
+# What passes by itself: the other side was not reached (no such name, no connection, no TLS, no answer in time), it broke off while it
+# sent, or it answers that it is in trouble or too busy. `-g`: a folder may have brackets in its name.
+fetches() {
+  status=$(curl -fsSLg -w '%{http_code}' "$FROM/$1" -o "$new/$1") && return 0
+  case $? in
+    6 | 7 | 28 | 35) later "$FROM does not answer. Nothing changed" ;;
+    18 | 52 | 55 | 56 | 92) later "$2 did not arrive whole. Type the command again. Nothing changed" ;;
+    22) case "$status" in 5?? | 429) later "$FROM answers with $status, so $2 could not be fetched. Nothing changed" ;; esac ;;
+  esac
+  stop "$2 could not be fetched from $FROM. Nothing changed"
+}
+
+# A folder with a number for its name is always whole, because it gets that name last.
+bring() {
+  mkdir -p "$root"
+  find "${root:?}" -maxdepth 1 -name 'new.*' -exec rm -rf {} +
+  new=$(mktemp -d "$root/new.XXXXXX")
+  trap drops_new EXIT
+  # PIPE: nobody reads any more what it says.
+  trap 'exit 1' HUP INT TERM PIPE
+  if [ -n "$newest" ]; then fetches release 'the newest version'; else fetches release 'the version'; fi
+  version=$(sed -n 's/^version //p' "$new/release")
+  case "$version" in [0-9]*.[0-9]*.[0-9]*) ;; *) stop "what came from $FROM is no release. Nothing changed" ;; esac
+  case "$version" in *[!0-9.]*) stop "what came from $FROM is no release. Nothing changed" ;; esac
+  if [ -d "$root/$version" ]; then knows "$root/$version"; return 0; fi
+  fetches "$archive" "$archive"
+  (cd "$new" && grep " $archive\$" release | sums -c --status 2>/dev/null) || later "$archive did not arrive whole. Type the command again. Nothing changed"
+  mkdir "$new/it"
+  tar -xzf "$new/$archive" -C "$new/it" || stop "$archive could not be unpacked. Nothing changed"
+  why=$("$new/it/node" "$new/it/src/programs/command.ts" help 2>&1 >/dev/null) || stop "$version does not run on this computer: $(say "$why" | grep -m 1 Error || say "$why" | head -n 1). Nothing changed"
+  knows "$new/it"
+  mv "$new/it" "$root/$version"
+}
+
+# Whether this computer asks a queue, and so needs the service. The version that comes reads the file for it, as its receiver will. A file
+# that is wrong is never taken for a missing one, or the person hears that all went well and no service runs.
+knows() {
+  asks=yes
+  ! is_on "$RECEIVER" || return 0
+  asks=$("$1/node" -e '
+    const [program, home] = process.argv.slice(1);
+    const ends = (why) => { console.log(why); process.exit(1); };
+    (async () => {
+      const { readComputer } = await import(`${program}/src/talk/domain/computer.ts`);
+      let text = "absent";
+      try { text = require("node:fs").readFileSync(`${home}/.oma/engine-room/config/computer.json`, "utf8"); } catch (error) { if (error.code !== "ENOENT") ends("it could not be read"); }
+      const said = readComputer(text, home);
+      if (typeof said === "string") ends("it holds no JSON object, or one of a newer Engine Room");
+      if (said.settings.server) return console.log("yes");
+      if (said.wrong.some(({ field }) => field === "server")) ends("\"server\" is wrong");
+      const other = said.wrong.find(({ why }) => why === "no-such-field");
+      if (other) ends(`nobody knows "${other.field}", and "server" is missing`);
+    })();
+  ' "$1" "$HOME" 2>/dev/null) || stop "$HOME/.oma/engine-room/config/computer.json does not say which queue this computer asks: ${asks:-$version could not judge it}. Mend it, and type the command again. Nothing changed"
+}
+
+sums() { if on_a_mac; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
+
+# `mv` would follow the link that is there, and what it needs against that is called differently on each system.
+points() {
+  ln -sfn "$1" "$root/current.new"
+  "$root/$1/node" -e 'require("node:fs").renameSync(...process.argv.slice(1))' "$root/current.new" "$root/current"
+}
+
+# Each reads the link once, so that a program never takes one half from the version before.
+writes() {
+  {
+    say '#!/bin/sh'
+    say "version=\$(readlink '$root/current') || exit 127"
+    say 'program=$1'
+    say 'shift'
+    say "[ \"\$program\" != command ] || exec '$root/'\"\$version/node\" --require '$root/cannot-start.cjs' '$root/'\"\$version/src/programs/command.ts\" \"\$@\""
+    say "exec '$root/'\"\$version/node\" '$root/'\"\$version/src/programs/\$program.ts\" \"\$@\""
+  } >"$root/start.new"
+  {
+    say '#!/bin/sh'
+    say "exec '$root/start' command \"\$@\""
+  } >"$root/lease.new"
+  # A program with a part gone cannot say so itself: it ends before its first line, with a trace.
+  {
+    say 'process.on("uncaughtException", (error) => {'
+    say '  const gone = ["ERR_MODULE_NOT_FOUND", "ERR_INVALID_TYPESCRIPT_SYNTAX"].includes(error.code) || /does not provide an export named/.test(error.message);'
+    say '  if (!gone) console.error(error);'
+    say '  else process.stderr.write(`Engine Room: it cannot start, because a part of it is missing or damaged (${error.message.split("\n")[0]}). Type the first command of the installation again, with --from an older release if the newest does not mend it\n`);'
+    say '  process.exit(1);'
+    say '});'
+  } >"$root/cannot-start.new"
+  chmod 755 "$root/start.new" "$root/lease.new"
+  mv "$root/cannot-start.new" "$root/cannot-start.cjs"
+  mv "$root/start.new" "$root/start"
+  mv "$root/lease.new" "$root/lease"
+}
+
+# The login shell knows where the person's programs are. What starts the services does not.
+service() {
+  name=$1 about=$2 log=$3
+  shift 3
+  mkdir -p "$units" "$state"
+  chmod 700 "$state"
+  if on_a_mac; then agent "$@"; else unit "$@"; fi >"$units/$name.new"
+  mv "$units/$name.new" "$units/$name.$kind"
+  on_a_mac || { systemctl --user daemon-reload; systemctl --user enable --quiet "$name.service"; }
+}
+unit() {
+  say '[Unit]'
+  say "Description=Engine Room: $about"
+  say 'StartLimitIntervalSec=0'
+  say '[Service]'
+  say "ExecStart=\"${SHELL:-/bin/sh}\" -lc \"exec '$root/start' $*\""
+  say 'Restart=always'
+  say 'RestartSec=3'
+  say "StandardOutput=append:$state/$log"
+  say "StandardError=append:$state/$log"
+  say '[Install]'
+  say 'WantedBy=default.target'
+}
+# In a session of its own a job finds no open keychain, and opens no window that asks for the password. And without the word about the
+# group launchd would end the jobs together with the receiver.
+agent() {
+  say '<?xml version="1.0" encoding="UTF-8"?>'
+  say '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+  say '<plist version="1.0"><dict>'
+  say "<key>Label</key><string>$name</string>"
+  say "<key>ProgramArguments</key><array><string>${SHELL:-/bin/sh}</string><string>-lc</string><string>exec '$root/start' $*</string></array>"
+  for one in RunAtLoad KeepAlive SessionCreate AbandonProcessGroup; do say "<key>$one</key><true/>"; done
+  say '<key>ProcessType</key><string>Interactive</string>'
+  say "<key>StandardOutPath</key><string>$state/$log</string>"
+  say "<key>StandardErrorPath</key><string>$state/$log</string>"
+  say '</dict></plist>'
+}
+
+# A computer may refuse this to an account, or have it on already. On a Mac the services begin when the person signs in.
+lingers() {
+  ! on_a_mac || return 0
+  loginctl enable-linger 2>/dev/null || [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ] || stays_not=yes
+}
+
+# A receiver that a command has started keeps the one of the service from its line, and stays with its version. The next command
+# starts another.
+end_lone() {
+  number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p' "$state/here.json" 2>/dev/null) || true
+  [ -n "$number" ] || return 0
+  [ "$number" != "$(number_of "$RECEIVER")" ] || return 0
+  if programs | grep -qx "$number receiver"; then kill "$number" 2>/dev/null || true; fi
+}
+
+# It writes this line when it holds the state and its door hangs.
+said() { if [ -f "$state/queue.log" ]; then wc -c <"$state/queue.log" | tr -d ' '; else echo 0; fi; }
+answers() {
+  after=$1
+  [ "$(said)" -ge "$after" ] || after=0
+  tail -c "+$((after + 1))" "$state/queue.log" 2>/dev/null | grep -q '^{"answers"'
+}
+starts_queue() {
+  from=$(said)
+  begins "$QUEUE"
+  left=$READY_SECONDS
+  until answers "$from"; do
+    left=$((left - 1))
+    [ "$left" -gt 0 ] || return 1
+    sleep 1
+  done
+}
+
+copies() {
+  for one in $STATE_FILES; do
+    if [ -f "$1/$one" ]; then cp -p "$1/$one" "$2/$one"; else rm -f "${2:?}/${one:?}"; fi
+  done
+}
+# `before` holds the state as the version before left it, that version's number, and how long the log was. When it is still there, an
+# installation broke off. A queue that has answered since then has gone on working, and the older state would undo that.
+settles() {
+  if answers "$(cat "$root/before/log")"; then rm -rf "${root:?}/before"; else goes_back; fi
+}
+goes_back() {
+  trap drops_new EXIT
+  before=$(cat "$root/before/version")
+  halts "$QUEUE" || true
+  copies "$root/before" "$state/queue"
+  # One that was not ready is never the one before.
+  touch -t 200001010000 "$root/$(current)"
+  points "$before"
+  begins "$QUEUE"
+  rm -rf "${root:?}/before"
+}
+# A newer version may write the state in a way that the one before cannot read.
+newer_queue() {
+  mkdir "$new/before"
+  say "$old" >"$new/before/version"
+  trap 'if [ -d "$root/before" ]; then settles; elif [ -z "$held" ]; then begins "$QUEUE"; fi; drops_new' EXIT
+  halts "$QUEUE"
+  copies "$state/queue" "$new/before"
+  said >"$new/before/log"
+  mv "$new/before" "$root/before"
+  points "$version"
+  if starts_queue; then trap drops_new EXIT; rm -rf "${root:?}/before"; return 0; fi
+  goes_back
+  say "The queue stays at $old: $version was not ready within 2 minutes, so the one before runs again. Nothing is lost."
+  exit 1
+}
+
+# The version before stays, for the way back, and any other one as long as a program from it runs. The one before is the last that was
+# replaced, by the time of its folder: `old` is the running one itself when the same version is typed twice.
+tidies() {
+  kept=
+  ls -td "$root"/[0-9]*/ | while IFS= read -r one; do
+    one=${one%/}
+    [ "${one##*/}" != "$version" ] || continue
+    if [ -z "$kept" ]; then kept=yes; continue; fi
+    is_used "$one/node" || rm -rf "${one:?}"
+  done
+}
+
+is_used() {
+  if on_a_mac; then ps -xwwo command= | awk -v node="$1" '$0 == node || index($0, node " ") == 1 { found = 1 } END { exit !found }'; return; fi
+  for exe in /proc/[0-9]*/exe; do if [ "$exe" -ef "$1" ]; then return 0; fi; done
+  return 1
+}
+
+# Another program of that name is somebody's, and only a person puts this one in its place.
+names() {
+  [ "$(readlink "$command")" != "$root/lease" ] || return 0
+  say "$command is another program, and it stays. This puts the one of Engine Room there:  ln -sf '$root/lease' '$command'"
+}
+
+installs() {
+  bring
+  [ ! -d "$root/before" ] || settles
+  old=$(current)
+  [ -z "$old" ] || [ "$old" = "$version" ] || touch "$root/$old"
+  writes
+  if [ -n "$old" ] && [ "$old" != "$version" ] && is_on "$QUEUE"; then newer_queue; else points "$version"; fi
+  if [ -n "$door" ]; then
+    service "$QUEUE" 'keeps the queue' queue.log queue "'$state/queue'" "$door"
+    starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
+  fi
+  if [ -n "$asks" ]; then
+    service "$RECEIVER" 'runs the jobs of this computer' receiver.log receiver
+    if [ "$old" != "$version" ] || ! runs "$RECEIVER"; then end_lone; begins "$RECEIVER"; fi
+  elif [ "$old" != "$version" ]; then end_lone; fi
+  if is_on "$RECEIVER" || is_on "$QUEUE"; then lingers; fi
+  tidies
+  lays_plugin
+  [ -e "$command" ] || [ -L "$command" ] || { mkdir -p "$HOME/.local/bin" && ln -s "$root/lease" "$command"; }
+  drops_new
+  # Whoever reads only the first line ends it here, and all is done.
+  trap - EXIT PIPE
+  tells
+  tells_codex
+}
+
+tells() {
+  [ -z "$stays_not" ] || say 'This account runs programs only while you are signed in, so Engine Room starts when you sign in.'
+  if [ -z "$old" ]; then
+    say "Engine Room $version. The command lease goes to ~/.local/bin, the rest beside it in your home folder."
+    say 'A job runs on a copy of your code, in your account, and can do whatever you can: lease help trust'
+    say ''
+  elif [ "$old" = "$version" ]; then say "Engine Room $version is here already$newest."
+  elif is_on "$QUEUE"; then say "Engine Room $version is here instead of $old, and the queue runs it since $(date +%H:%M). Jobs went on meanwhile."
+  else say "Engine Room $version is here instead of $old. Jobs went on meanwhile."; fi
+  names
+  [ -z "$old" ] || return 0
+  case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *)
+      case "${SHELL:-}" in */zsh) its='~/.zshrc' ;; */bash) its='~/.bashrc' ;; *) its='the settings of your shell' ;; esac
+      say "~/.local/bin is not in your path. This line in $its puts it there:  export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+  esac
+  say 'Now:  lease cpu -- npm test'
+  say 'For the file that your agent reads first:  lease help agents'
+}
+
+# What the programs of the agents read. It lies outside of the versions, because Codex keeps the path that a link leads to. Each file
+# comes whole, and one that stays the same is not touched.
+lays_plugin() {
+  from="$root/$version/marketplace" to="$root/marketplace"
+  files_in "$from" | while IFS= read -r one; do
+    cmp -s "$from/$one" "$to/$one" || { mkdir -p "$(dirname "$to/$one")" && cp "$from/$one" "$to/$one.new" && mv "$to/$one.new" "$to/$one"; } || exit 1
+  done || stop "the plugin could not be laid into $to. The rest is there"
+  files_in "$to" | while IFS= read -r one; do [ -f "$from/$one" ] || rm -f "${to:?}/${one:?}"; done
+}
+files_in() { (cd "$1" && find . -type f); }
+# Codex runs a copy, and only as long as it is the one that a person has trusted. Its folder has the number of the plugin for a name.
+tells_codex() {
+  for one in "${CODEX_HOME:-$HOME/.codex}/plugins/cache/engine-room-marketplace/engine-room"/*/; do
+    [ -d "$one" ] || continue
+    if holds "$one" "$root/marketplace/plugin"; then continue; fi
+    say 'The plugin for your agents is a newer one, and Codex keeps the one before until you type  codex plugin add engine-room@engine-room-marketplace  and trust its hooks once more.'
+    return 0
+  done
+}
+# Whether a copy has each file as it is here.
+holds() { files_in "$2" | while IFS= read -r one; do cmp -s "$2/$one" "$1/$one" || exit 1; done; }
+# Only the programs themselves change their settings.
+still_in() {
+  plugin='engine-room@engine-room-marketplace' market='engine-room-marketplace'
+  its() { grep -qs "$market" "$1"; }
+  ! its "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/known_marketplaces.json" || say "Claude Code still has the plugin. This takes it out:  claude plugin uninstall $plugin; claude plugin marketplace remove $market"
+  ! its "${CODEX_HOME:-$HOME/.codex}/config.toml" || say "Codex still has the plugin. This takes it out:  codex plugin remove $plugin; codex plugin marketplace remove $market"
+  ! its "${COPILOT_HOME:-$HOME/.copilot}/settings.json" || say "Copilot still has the plugin. This takes it out:  copilot plugin marketplace remove --force $market"
+}
+
+guests() { find "$HOME/.oma/engine-room/config/keys" -maxdepth 1 -type f ! -name '.*' 2>/dev/null | grep -c . || true; }
+# The programs of this home that run now, each as its number and its name.
+programs() {
+  if on_a_mac; then ps -xwwo pid=,command= | awk -v from="$root/" '{ number = $1; sub(/^ *[0-9]+ /, "") } index($0, from) == 1 && match($0, /\/src\/programs\/[a-z]+\.ts/) { print number, substr($0, RSTART + 14, RLENGTH - 17) }'; return; fi
+  for one in /proc/[0-9]*; do
+    for its in "$root"/[0-9]*/node; do
+      if [ "$one/exe" -ef "$its" ]; then say "${one#/proc/} $(tr '\0' ' ' 2>/dev/null <"$one/cmdline" | sed -n 's#.*/src/programs/\([a-z]*\)\.ts.*#\1#p')"; fi
+    done
+  done
+}
+numbers() { programs | sed -n "s/ $1\$//p"; }
+ends() { for one in $(numbers "$1"); do kill "$one" 2>/dev/null || true; done; }
+
+# Another program may keep its own in these folders too, so each piece is named here. Whatever stands beside them stays.
+its_own() {
+  for one in "$root" "$state/line" "$state"/line[.-]* "$state/here" "$state/here.json" "$state/doors" "$state/output" "$state/record" "$state/queue" "$state/receiver.log" "$state/workers.log" "$state/queue.log" "$cache/code" "$cache/heavy" "$cache/jobs"; do
+    if [ -e "$one" ] || [ -L "$one" ]; then say "$one"; fi
+  done
+}
+# Files that came back lie under the numbers of jobs, and another program can have the same numbers.
+drops_results() {
+  [ "$(ls -A "$cache" 2>/dev/null)" != results ] || rm -rf "${cache:?}/results"
+}
+
+# Whatever a job has made in Docker carries the folder of the runs of this home, and stays there for the next job on its copy.
+its_docker() { docker "$@" --filter "label=engine-room.runs=$HOME/.oma/engine-room/cache/jobs/runs" 2>/dev/null || true; }
+drops_containers() {
+  # On a Mac no job has Docker.
+  ! on_a_mac || return 0
+  command -v docker >/dev/null || return 0
+  for one in $(its_docker ps -aq); do docker rm -fv "$one" >/dev/null 2>&1 || true; done
+  for one in $(its_docker network ls -q); do docker network rm "$one" >/dev/null 2>&1 || true; done
+  for one in $(its_docker volume ls -q); do docker volume rm "$one" >/dev/null 2>&1 || true; done
+}
+# A container writes into a copy as another account, and only with Docker does this one get that back.
+opens_copies() {
+  "$root/$(current)/node" -e '
+    const [program, jobs] = process.argv.slice(1);
+    const from = (path) => import(`${program}/src/${path}`);
+    (async () => {
+      const [{ dockerOn }, { realClock }] = [await from("run/adapters/docker/linux.ts"), await from("shared/adapters/clock/node.ts")];
+      await dockerOn(jobs, realClock, process.env).takeBack(jobs);
+      process.exit(0);
+    })();
+  ' "$root/$(current)" "$cache/jobs" >/dev/null 2>&1 || true
+}
+# A job may close a folder, and a run that was ended names the temporary one that it left.
+drops_jobs() {
+  [ -d "$cache/jobs" ] || return 0
+  for one in "$cache"/jobs/runs/*/tmp; do
+    its=$(cat "$one" 2>/dev/null) || continue
+    its=${its#/private}
+    case "$its" in /tmp/j-*[!A-Za-z0-9]*) ;; /tmp/j-??????) [ -L "$its" ] || { chmod -R u+rwX "$its" 2>/dev/null || true; rm -rf "$its" || true; } ;; esac
+  done
+  chmod -R u+rwX "$cache/jobs" 2>/dev/null || true
+  rm -rf "${cache:?}/jobs" 2>/dev/null || { on_a_mac || opens_copies; rm -rf "${cache:?}/jobs" || true; }
+}
+
+# On a Mac each worker is a service of its own. launchd keeps that after its program has gone, until the receiver takes it away, and here
+# there is none any more. A job can also have left programs that no longer show who started them.
+ends_services() {
+  "$root/$(current)/node" -e '
+    const [program, folder, kind] = process.argv.slice(1);
+    const from = (path) => import(`${program}/src/${path}`);
+    (async () => {
+      const [{ startsOnMac }, { realClock }] = [await from("run/adapters/starts/macos.ts"), await from("shared/adapters/clock/node.ts")];
+      const starts = startsOnMac({ number: process.getuid(), own: {}, worker: [], folder, log: "/dev/null", fresh: () => "", endOf: (wire) => wire, clock: realClock, kind });
+      for (let left = 20; left > 0; left -= 1) {
+        const all = await starts.all();
+        if (!all.length) break;
+        if (all !== "could not ask") for (const run of all) await starts.end(run);
+        await new Promise((done) => { setTimeout(done, 500); });
+      }
+      process.exit(0);
+    })();
+  ' "$root/$(current)" "$state/doors" "$WORKER" >/dev/null 2>&1 || true
+}
+ends_jobs() {
+  if on_a_mac; then
+    ends_services
+    for worker in $(numbers worker); do for one in $(below "$worker"); do kill "$one" 2>/dev/null || true; done; done
+  # The jobs of this home have a group of their own. Beside it can be those of another one.
+  else systemctl --user stop "engineroom-$(printf %s "$state/doors" | sums | cut -c1-12).slice" 2>/dev/null || true; fi
+}
+# A program and whatever it has started, and those in turn.
+below() { ps -axo pid=,ppid= | awk -v from="$1" '{ by[$1] = $2 } END { for (one in by) { up = one; while (up > 1 && up != from) up = by[up]; if (up == from) print one } }'; }
+
+# Nothing is rented without the key of the renting service, and the queue keeps that with its state. A state that was damaged lies aside,
+# and the one that the queue has begun then knows nothing of a key, or of a computer, from before.
+may_have_rented() {
+  its="$state/queue/line" aside=$(find "$state/queue" -maxdepth 1 -name 'line.damaged-*' 2>/dev/null | head -n 1)
+  [ -e "$its" ] || [ -n "$aside" ] || return 1
+  key=$("$root/$(current)/node" -e '
+    const { DatabaseSync } = require("node:sqlite");
+    const file = new DatabaseSync(process.argv[1], { readOnly: true, timeout: 5000 });
+    console.log(file.prepare("SELECT count(*) AS keys FROM rows WHERE name = ?").get("beside rent service").keys);
+  ' "$its" 2>/dev/null) || key=unknown
+  [ "$key" = 0 ] || return 0
+  [ -n "$aside" ] || return 1
+  nobody_knows 'the state of the queue was damaged once, and it began a new one'
+}
+nobody_knows() { stop "Nobody knows whether a computer is still rented, because $1. The site of boat.dev shows it. When none is left there, type --remove --nothing-rented"; }
+# Without the queue nobody ends a rented computer, and each costs money until somebody does.
+ends_rented() {
+  [ -z "$nothing_rented" ] || return 0
+  may_have_rented || return 0
+  if said=$("$root/lease" rent off --now 2>&1 </dev/null); then return 0; fi
+  left=$(say "$said" | grep -o 'Rented [0-9][0-9]*' | sort -u | paste -sd , - | sed 's/,/, /g')
+  [ -z "$left" ] || stop "These rented computers may still run: $left. Renting is off now, and the queue still stands. Type the same again in a minute, or end them at boat.dev and type --remove --nothing-rented"
+  case "$said" in *'does not answer'*) nobody_knows 'the queue does not answer' ;; esac
+  say "$said" >&2
+  nobody_knows 'renting could not be switched off'
+}
+
+removes() {
+  busy=$( (numbers worker; numbers command) | paste -sd ' ' -)
+  [ -z "$busy" ] || [ -n "$with_jobs" ] || later "a job of this computer is not over (programs: $busy). Type it again when it is, or end it too with --remove --with-jobs. Nothing changed"
+  if is_on "$QUEUE"; then say "This computer keeps the queue for $(guests) computers, and the queue goes with it. The others go on with lines of their own; each command there waits half a minute until lease leave is typed on that computer."; fi
+  ends_rented
+  say 'This goes:'
+  for one in "$RECEIVER" "$QUEUE"; do if is_on "$one"; then say "  $units/$one.$kind"; fi; done
+  its_own | sed 's/^/  /'
+  # A command that waits would start a receiver again.
+  ends command
+  for one in "$RECEIVER" "$QUEUE"; do if is_on "$one"; then forgets "$one"; fi; done
+  ends receiver
+  ends_jobs
+  left=10
+  while [ -n "$(programs)" ] && [ "$left" -gt 0 ]; do left=$((left - 1)); sleep 1; done
+  drops_containers
+  drops_jobs
+  [ "$(readlink "$command")" != "$root/lease" ] || rm -f "${command:?}"
+  its_own | while read -r one; do rm -rf "${one:?}" || true; done
+  drops_results
+  rmdir "$state" "$cache" "$HOME/.oma/engine-room" "$HOME/.oma" 2>/dev/null || true
+  left=$(its_own)
+  [ -z "$left" ] || stop "this could not be deleted, and the rest is gone: $left"
+  say 'Engine Room is gone.'
+  still_in
+  stays=$(for one in "$HOME/.oma/areas" "$HOME/.config/areas" "$HOME/.oma/engine-room/config"/* "$state"/* "$cache"/*; do if [ -e "$one" ]; then say "  $one"; fi; done)
+  [ -z "$stays" ] || { say 'This stays, because you or another program wrote it:'; say "$stays"; }
+}
+
+main() {
+  door= with_jobs= nothing_rented= held= stays_not= chosen=
+  places
+  if [ "${1-}" = --remove ]; then
+    for one in "$@"; do
+      case "$one" in --remove) ;; --with-jobs) with_jobs=yes ;; --nothing-rented) nothing_rented=yes ;; *) stop 'behind --remove stands nothing, --with-jobs or --nothing-rented. Nothing changed' ;; esac
+    done
+    fits
+    alone
+    removes
+    return
+  fi
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --queue) [ $# -ge 3 ] && [ -z "$door" ] || stop 'type --queue <address> <port>. Nothing changed'; door="$2 $3"; shift 3 ;;
+      --from) [ $# -ge 2 ] && [ -z "$chosen" ] && [ -n "$2" ] || stop 'type --from <address or folder>. Nothing changed'; chosen=$2; shift 2 ;;
+      *) stop "it knows --remove, --queue <address> <port> and --from <address or folder>, and not \"$1\". Nothing changed" ;;
+    esac
+  done
+  # A script of one release fetches that one, and so cannot say that there is no newer one.
+  newest=', and there is no newer one'
+  case "$FROM" in */releases/download/*) newest= ;; esac
+  [ -z "$chosen" ] || { comes_from; newest=; }
+  fits
+  alone
+  installs
+}
+
+main "$@"

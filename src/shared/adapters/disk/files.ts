@@ -1,0 +1,34 @@
+import { createReadStream } from 'node:fs';
+import { lstat, readdir, stat } from 'node:fs/promises';
+import { isNoRoom, remove, unpackOne } from '../../../careful/files.ts';
+import type { Disk } from '../../ports/disk.ts';
+
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+async function goes(at: string, before: number): Promise<'done' | 'could not ask'> {
+  try { if ((await lstat(at)).mtimeMs < before) await remove(at); return 'done'; } catch { return 'could not ask'; }
+}
+
+export const realDisk: Disk = {
+  async read(at) {
+    try { const { size } = await stat(at); return { size, async *pieces() { yield* createReadStream(at); } }; } catch (error) { if (isMissing(error)) return 'nothing'; throw error; }
+  },
+  async isEmpty(at) {
+    try { return (await readdir(at)).length === 0; } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT') return true;
+      if (code === 'ENOTDIR') return false;
+      throw error;
+    }
+  },
+  async unpack(at, { length, runs, bytes }) {
+    try { return await unpackOne(bytes.pieces(), at, length, runs ? 0o700 : 0o600); } catch (error) { if (isNoRoom(error)) return 'no room'; throw error; }
+  },
+  async changed(at) { try { return (await lstat(at)).mtimeMs; } catch (error) { if (isMissing(error)) return 'nothing'; throw error; } },
+  async tidy(folder, before) {
+    if (await realDisk.changed(folder) === 'nothing') return 'done';
+    try {
+      const all = await Promise.all((await readdir(folder)).map((name) => goes(`${folder}/${name}`, before)));
+      return all.every((how) => how === 'done') ? 'done' : 'could not ask';
+    } catch { return 'could not ask'; }
+  },
+};

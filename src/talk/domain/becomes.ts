@@ -1,0 +1,66 @@
+// What a tell of the line means for the command that waits: the state or the end that it hears.
+import type { Name } from '../../shared/domain/texts.ts';
+import { BARS, type Because, type Note } from '../../line/offers.ts';
+import type { Was } from './handed.ts';
+import type { Trouble } from './key.ts';
+import type { ToComputer } from './said.ts';
+import type { Back, Over, OwnJob, State } from './told.ts';
+import type { With } from './fields.ts';
+
+type TellOf<W extends ToComputer['tell']> = With<ToComputer, 'tell', W>;
+export type Standing = TellOf<'waits' | 'given' | 'begun'>;
+
+export function stateOf(tell: Standing, code: Was | null): State {
+  const { number } = tell;
+  switch (tell.tell) {
+    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting };
+    case 'given': return { what: 'given', number, on: tell.on };
+    case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
+  }
+}
+
+/** The same for whoever asks how it stands. */
+export const ownStateOf = ({ what }: State): OwnJob['state'] => what === 'begun' ? 'runs' : what === 'given' ? 'starts' : 'waits';
+
+/** The queue says nothing. `runs_on` is the one of the group that goes on meanwhile. */
+export type Quiet = { readonly runs_on: Name | null; readonly trouble: Trouble | null };
+/** What a command hears of it. */
+export function silentOf(tell: Standing, here: Name, { runs_on, trouble }: Quiet): Extract<State, { what: 'queue' }> {
+  const said = { what: 'queue', number: tell.number, answers: false, system: null, runs_on: null, trouble } as const;
+  const bar = tell.tell === 'waits' ? tell.reasons.find(({ on }) => on === here)?.why : undefined;
+  if (bar === 'group-waits') return { ...said, why: 'group', runs_on };
+  return tell.tell === 'waits' && bar && (BARS.never as readonly string[]).includes(bar) ? { ...said, why: 'cannot-here', system: tell.system } : { ...said, why: 'here' };
+}
+
+function backOf({ end: { how, ...end }, there_is }: Extract<Note, { note: 'back' }>): Back {
+  if (how === 'silent' || how === 'not-taken') return { why: how };
+  if (how === 'lost') return { why: 'ended-outside' };
+  if ('behind' in end) return { why: 'copy-in-use' };
+  if (how === 'no-memory') return { why: how, gb: null };
+  if (how === 'not-prepared' && 'exit' in end) return { why: how, exit: end.exit };
+  if (how === 'lacks' && 'program' in end) return { why: how, program: end.program, least: null, has: null, there_is };
+  return { why: 'other' };
+}
+/** Nothing for a note that no sentence speaks of. */
+export function noteOf({ number, note }: TellOf<'note'>): State | null {
+  switch (note.note) {
+    case 'back': return { what: 'back', number, on: note.on, ...backOf(note) };
+    case 'red-before': return { what: 'same', number, how: 'was-red', of: note.number, title: note.title, on: note.on, at: note.at, exit: note.exit };
+    case 'joins': return { what: 'same', number, how: 'shares', of: note.number, title: note.title, on: null, at: null, exit: null };
+    case 'older-runs': return { what: 'older-runs', number, of: note.number };
+    case 'without-its-pair': return null;
+  }
+}
+
+const WHY: Readonly<Record<Because, Over['why']>> = { 'nobody-can': 'nowhere', 'lost-twice': 'lost-twice', 'not-prepared': 'not-prepared', 'in-own-folder': 'own-folder', 'not-believed': 'not-believed', 'stays-home': 'stays-home', 'looks-like-password': 'looks-like-password' };
+/** `here` is where it was typed. */
+export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>, here: Name, files: Over['files'], lacks: Over['lacks'] = null): Over | 'not-for-here' {
+  if (over.how === 'not-for-here') return over.how;
+  const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
+  switch (over.how) {
+    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks };
+    case 'withdrawn': case 'not-now': return none;
+    case 'replaced': return { ...none, by: over.by };
+    case 'did-not-run': return { ...none, why: WHY[over.because], reasons: over.reasons };
+  }
+}

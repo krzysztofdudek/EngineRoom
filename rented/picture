@@ -1,0 +1,153 @@
+#!/bin/bash
+# Keeps a picture of a rented computer at the renting service, with Engine Room on it already. A person types it on the computer
+# that keeps the queue:  rented/picture <folder of a release> <name>
+# It rents one computer for half an hour at most, and ends it however this ends.
+set -euo pipefail
+umask 077
+
+PLACE='https://boat.dev/api/v1'
+THERE='.oma/engine-room/rented'
+FILES=(begin install release engine-room-linux-x64.tar.gz)
+
+say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
+stop() { say "Stopped: $*" >&2; exit 1; }
+
+[ $# = 2 ] || stop 'type: rented/picture <folder of a release> <name>'
+folder=$1 name=$2
+# What the service takes as a name.
+[[ $name =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || stop 'a name has 1 to 63 small letters, digits and dashes, and does not begin with a dash'
+case $name in latest | tree | pull | rm | save | current | self | new) stop "the service keeps the name $name for itself" ;; esac
+for one in "${FILES[@]}"; do [ -f "$folder/$one" ] || stop "$folder holds no $one"; done
+for one in curl ssh ssh-keygen tar; do command -v "$one" >/dev/null || stop "it needs $one"; done
+node=$(command -v node) || node="$HOME/.oma/engine-room/program/current/node"
+[ -x "$node" ] || stop 'it needs node'
+keyfile="$HOME/.oma/engine-room/config/boat-key"
+[ -r "$keyfile" ] || stop "it needs the key of the renting service, alone on one line in $keyfile, readable by you alone"
+key=$(tr -d '[:space:]' <"$keyfile")
+[[ $key =~ ^[A-Za-z0-9._~+/=-]+$ ]] || stop "$keyfile holds no key"
+
+# The key goes to curl on its input, so no list of programs shows it. Sets `status` and `answer`.
+asks() {
+  local method=$1 where=$2 out
+  shift 2
+  out=$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl -sS --config - --max-time 90 -X "$method" -w '\n%{http_code}' "$@" "$PLACE$where") || out=$'\n000'
+  status=${out##*$'\n'}
+  answer=${out%$'\n'*}
+}
+# One field of the answer by its path, or nothing.
+field() {
+  "$node" -e 'let at; try { at = JSON.parse(process.argv[1]); for (const one of process.argv[2].split(".")) at = at?.[one]; } catch {} process.stdout.write(at === undefined || at === null || typeof at === "object" ? "" : String(at));' "$answer" "$1"
+}
+refusal() { local code; code=$(field error.code); printf '%s %s' "$status" "${code:-$(field error)}" | head -c 200; }
+
+work=$(mktemp -d)
+id=''
+asked=''
+ends() {
+  local code=$?
+  trap '' INT TERM HUP PIPE
+  trap - EXIT
+  set +e
+  if [ -n "$id" ]; then
+    say "Ending the computer $id."
+    local gone=''
+    for _ in 1 2 3 4 5 6; do
+      asks DELETE "/sandboxes/$id" -H "x-ascii-confirm-delete: $id"
+      asks GET "/sandboxes/$id"
+      case "$status $(field sandbox.state)" in
+        404\ * | 200\ archiving | 200\ archived | 200\ cancelled) gone=yes && break ;;
+      esac
+      sleep 10
+    done
+    if [ -n "$gone" ]; then say "The computer $id is ended."; else
+      say "WARNING: THE COMPUTER $id COULD NOT BE ENDED. It may cost money. Delete it at boat.dev now." >&2
+      code=1
+    fi
+  elif [ -n "$asked" ]; then
+    say "WARNING: a computer named picture-$name may have been made, and its id is not known. Look at boat.dev; it goes by itself after 30 minutes." >&2
+  fi
+  rm -rf "$work"
+  exit "$code"
+}
+trap ends EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+say "Looking whether a picture named $name is there already."
+asks GET "/saved-snapshots/$name"
+[ "$status" != 200 ] || stop "a picture named $name is there already"
+[ "$status" = 404 ] || stop "the service did not say whether it is there: $(refusal)"
+say 'Looking whether a start is free.'
+asks GET /limits
+[ "$status" = 200 ] && [ "$(field canStart)" = true ] && [ "$(field nextStartDollars)" = 0 ] || stop "no computer can be started for nothing now: $status"
+
+say 'Renting one computer for 30 minutes at most.'
+# No `snapshots: false` here: the service saves no computer that has it. No label: the queue would take it for its own.
+body="{\"type\":\"default\",\"ttlSeconds\":1800,\"failFast\":true,\"noEnv\":true,\"monitoring\":false,\"name\":\"picture-$name\"}"
+once="picture-$name-$(date +%s)-$$"
+asked=yes
+for _ in 1 2 3; do
+  # Ctrl-C waits for this one answer, or nobody would learn which computer to end. The same key makes no second one.
+  trap '' INT TERM HUP
+  asks POST /sandboxes -H 'content-type: application/json' -H "idempotency-key: $once" --data "$body"
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  case $status in 000 | 409 | 5??) sleep 5 ;; *) break ;; esac
+done
+case $status in
+  2??) id=$(field sandbox.id) ;;
+  000 | 409 | 5??) stop "the service did not answer: $(refusal)" ;;
+  *) asked='' && stop "the service rents no computer: $(refusal)" ;;
+esac
+[[ $id =~ ^[A-Za-z0-9_-]+$ ]] || { id='' && stop 'the answer names no computer'; }
+say "Rented the computer $id."
+
+ssh-keygen -q -t ed25519 -N '' -C engine-room-picture -f "$work/key"
+public=$(cat "$work/key.pub")
+say 'Waiting until it lets us in. This can take a minute.'
+in=()
+for _ in $(seq 48); do
+  asks POST "/sandboxes/$id/sshkey" -H 'content-type: application/json' --data "{\"key\":\"$public\"}"
+  if [ "$status" = 200 ]; then
+    host=$(field machineIp) port=22 user=$(field sshUser) hostkey=$(field hostKey) endpoint=$(field sshEndpoint)
+    [ -z "$endpoint" ] || { host=${endpoint%:*} port=${endpoint##*:}; }
+    if [[ $host =~ ^[A-Za-z0-9_][A-Za-z0-9_.:-]*$ && $port =~ ^[0-9]+$ && $user =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ && $hostkey =~ ^(ssh|ecdsa)-[A-Za-z0-9_-]+\ [A-Za-z0-9+/=]+$ ]]; then
+      printf 'picture %s\n' "$hostkey" >"$work/known"
+      in=(ssh -F none -T -i "$work/key" -p "$port" -l "$user" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=yes
+        -o "UserKnownHostsFile=$work/known" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlias=picture -o UpdateHostKeys=no -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 -- "$host")
+      "${in[@]}" true </dev/null 2>/dev/null && break
+      in=()
+    fi
+  fi
+  sleep 5
+done
+[ ${#in[@]} -gt 0 ] || stop "the computer let nobody in: $status"
+
+say 'Copying the release there.'
+tar -C "$folder" -cf - "${FILES[@]}" | "${in[@]}" "mkdir -p ~/$THERE && tar -xf - -C ~/$THERE"
+"${in[@]}" "sed -i 's|^FROM=.*|FROM=\"file://\$HOME/$THERE\"|' ~/$THERE/begin ~/$THERE/install" </dev/null
+say 'Installing Engine Room there.'
+"${in[@]}" "bash ~/$THERE/begin" </dev/null
+say 'Checking what lies there.'
+"${in[@]}" '~/.local/bin/lease help >/dev/null' </dev/null || stop 'lease does not run there'
+"${in[@]}" 'test ! -e ~/.oma/engine-room/config/key && test ! -e ~/.oma/engine-room/config/computer.json' </dev/null || stop 'a key or a computer.json lies there'
+say 'Taking the throwaway key out again, and writing everything to the disk.'
+blob=${public#* }
+blob=${blob%% *}
+"${in[@]}" "f=~/.ssh/authorized_keys; if [ -f \$f ]; then grep -vF '$blob' \$f >\$f.new; cat \$f.new >\$f; rm \$f.new; fi; sync" </dev/null
+
+say "Saving the picture as $name."
+asks POST /saved-snapshots -H 'content-type: application/json' --data "{\"sandboxId\":\"$id\",\"name\":\"$name\"}"
+[[ $status = 2?? ]] || stop "the picture could not be saved: $(refusal)"
+say 'Waiting until it is ready. This can take some minutes.'
+for _ in $(seq 120); do
+  asks GET "/saved-snapshots/$name"
+  case $(field snapshot.status) in
+    ready) say "The picture $name is ready. Name it in ~/.oma/engine-room/config/rented-from to rent from it." && exit 0 ;;
+    failed) stop "the service could not save the picture: $(field snapshot.error | head -c 200)" ;;
+  esac
+  sleep 5
+done
+stop 'the picture was not ready after 10 minutes'

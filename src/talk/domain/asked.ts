@@ -1,0 +1,71 @@
+// What is asked beside handing in and looking: to steer, to fetch and to bring.
+import { isCommitNumber, isFileName, isMark, isName, isServiceKey, type CommitNumber, type FileName, type Mark, type Name, type ServiceKey } from '../../shared/domain/texts.ts';
+import { amount, count, either, listOf, oneOf, orNull, record, text, yesOrNo, type Read } from './fields.ts';
+import { readFiles, readWhich, type Files, type Piece, type Which } from './told.ts';
+
+/** What a person types to steer. `of` names a computer or a group, and is `null` for the computer where it was typed. */
+export type Order =
+  | { readonly do: 'cancel' | 'first'; readonly which: Which }
+  /** `until` is a moment of the wall clock. `as` is the program that does it, and it ends only its own. A person has none, and ends all. */
+  | { readonly do: 'out'; readonly of: Name | null; readonly until: number | null; readonly as: Name | null; readonly because: Name | null }
+  | { readonly do: 'in'; readonly of: Name | null; readonly as: Name | null }
+  /** A computer leaves the queue for good. Its own person says so there, or somebody at the queue of one that is silent. */
+  | { readonly do: 'leave'; readonly of: Name | null };
+export type OutOrIn = Extract<Order, { readonly do: 'out' | 'in' }>;
+export type Leave = Extract<Order, { readonly do: 'leave' }>;
+
+/** What a person types about rented computers. */
+export type RentOrder =
+  /** Money in millionths of a dollar. The key of the renting service comes along when the queue has said that it needs one. */
+  | { readonly do: 'limit'; readonly day: number; readonly month: number; readonly key: ServiceKey | null }
+  /** `until` is a moment of the wall clock. */
+  | { readonly do: 'on'; readonly until: number | null }
+  /** `now`: their jobs go back into the queue. */
+  | { readonly do: 'off'; readonly now: boolean }
+  /** So many rented computers at once. */
+  | { readonly do: 'size'; readonly most: number };
+
+/** What a person types about the guard of this computer. `only-says`: it notes what it would end, and ends nothing. Nothing: it only asks. */
+export type GuardOrder = 'on' | 'only-says' | 'off' | null;
+
+/** More than anybody rents, so a slip of the finger is caught. */
+export const SIZE_MOST = 100;
+const size: Read<number> = (some) => { const its = count(some); return its !== undefined && its <= SIZE_MOST ? its : undefined; };
+
+export type Parcel = 'code' | 'packages';
+/** The queue has kept the job. `wants` is what it lacks of its code, and `has` are commits of that store which need not come along. */
+export type Kept = { readonly number: Name; readonly wants: readonly Parcel[]; readonly has: readonly CommitNumber[] };
+/** One of the two that come with a job, for `mark`. */
+export type CodeUp = { readonly mark: Mark; readonly what: Parcel };
+export type CodeDown = CodeUp & { readonly has: readonly CommitNumber[] };
+/** A piece of the output of a run. */
+export type OutputUp = Piece & { readonly mark: Mark };
+export type OutputDown = { readonly mark: Mark; readonly run: Mark; readonly at: number };
+/** Nothing comes after the end. Before it the run may still print. */
+export type AllPrinted = { readonly printed: number; readonly files: Files | null };
+/** One file of a result, packed with gzip. `nth` counts from 0. `length` is that of the unpacked file, and `runs` whether it can be run. */
+export type FileUp = { readonly mark: Mark; readonly run: Mark; readonly nth: number; readonly name: FileName; readonly length: number; readonly runs: boolean };
+export type FileDown = { readonly mark: Mark; readonly run: Mark; readonly nth: number };
+
+const mark = text(isMark), name = text(isName), of = orNull(name), has = listOf(text(isCommitNumber));
+export const readOutOrIn: Read<OutOrIn> = either(
+  record<Extract<Order, { do: 'out' }>>({ do: oneOf('out'), of, until: orNull(amount), as: orNull(name), because: orNull(name) }),
+  record<Extract<Order, { do: 'in' }>>({ do: oneOf('in'), of, as: orNull(name) }),
+);
+export const readOrder: Read<Order> = either(record<{ readonly do: 'cancel' | 'first'; readonly which: Which }>({ do: oneOf('cancel', 'first'), which: readWhich }), readOutOrIn, record<Leave>({ do: oneOf('leave'), of }));
+export const readRentOrder: Read<RentOrder> = either(
+  record<Extract<RentOrder, { do: 'limit' }>>({ do: oneOf('limit'), day: count, month: count, key: orNull(text(isServiceKey)) }),
+  record<Extract<RentOrder, { do: 'on' }>>({ do: oneOf('on'), until: orNull(amount) }),
+  record<Extract<RentOrder, { do: 'off' }>>({ do: oneOf('off'), now: yesOrNo }),
+  record<Extract<RentOrder, { do: 'size' }>>({ do: oneOf('size'), most: size }),
+);
+export const readGuardOrder: Read<GuardOrder> = orNull(oneOf('on', 'only-says', 'off'));
+const what = oneOf('code', 'packages');
+export const readKept = record<Kept>({ number: name, wants: listOf(what), has });
+export const readCodeUp = record<CodeUp>({ mark, what });
+export const readCodeDown = record<CodeDown>({ mark, what, has });
+export const readOutputUp = record<OutputUp>({ mark, run: mark, from: oneOf('out', 'err', 'prepare', 'programs', 'files'), at: count });
+export const readOutputDown = record<OutputDown>({ mark, run: mark, at: count });
+export const readAllPrinted = record<AllPrinted>({ printed: count, files: orNull(readFiles) });
+export const readFileUp = record<FileUp>({ mark, run: mark, nth: count, name: text(isFileName), length: count, runs: yesOrNo });
+export const readFileDown = record<FileDown>({ mark, run: mark, nth: count });

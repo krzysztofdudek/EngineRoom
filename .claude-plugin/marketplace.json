@@ -1,0 +1,14 @@
+{
+  "name": "engine-room-marketplace",
+  "owner": {
+    "name": "Engine Room"
+  },
+  "description": "Engine Room: heavy commands of your agents take turns.",
+  "plugins": [
+    {
+      "name": "engine-room",
+      "source": "./plugin",
+      "description": "Tells an agent at the start of a session that heavy commands take turns through the command lease, and how to hand one in. It says nothing on a computer without Engine Room."
+    }
+  ]
+}

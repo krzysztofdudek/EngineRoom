@@ -1,0 +1,1141 @@
+// The receiver: runs on every computer. It keeps the jobs that are typed there, talks with the queue, starts the workers of the runs
+// that this computer has taken, and brings home what became of them.
+import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code/offers.ts';
+import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
+import { guard, namableAs, readKept, type Heavy } from '../guard/offers.ts';
+import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
+import { handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
+import { newBell } from '../shared/domain/bell.ts';
+import { usedBetween, type Counted } from '../shared/domain/used.ts';
+import { rowOf, type Row } from '../shared/domain/row.ts';
+import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
+import { KNOWS_VOLUMES } from '../shared/domain/volumes.ts';
+import type { Chance } from '../shared/ports/chance.ts';
+import type { Clock } from '../shared/ports/clock.ts';
+import type { Disk } from '../shared/ports/disk.ts';
+import type { Machine, Now } from '../shared/ports/machine.ts';
+import type { Keeper } from '../shared/ports/keeper.ts';
+import type { Shelf } from '../shared/ports/shelf.ts';
+import { askedOfQueue, DAY, fileOf, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
+import { endedOf, expectedOf, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
+import { say } from '../words/offers.ts';
+
+export { clearing, tidying } from '../run/offers.ts';
+
+export type Around = {
+  readonly name: Name; readonly keeper: Keeper; readonly here: Here; readonly starts: Starts;
+  /** `null`: this computer is in no queue, and its own line decides everything. */
+  readonly queue: ToQueue | null;
+  /** Where the jobs of a computer without a queue are written down. */
+  readonly record: Record;
+  readonly shelf: Shelf; readonly disk: Disk; readonly code: Pick<Code, 'bundle' | 'packages' | 'drop' | 'tidy'>; readonly clock: Clock; readonly chance: Chance;
+  readonly results: WholePath;
+  /** Deletes what workers have left that are gone, however they ended. */
+  clears(): Promise<'cleared' | 'left' | 'could not ask'>;
+  /** Deletes the copies that have had their time or take too much room, and what else nobody needs any more. */
+  tidiesCopies(): Promise<void>;
+  readonly machine: Machine;
+  /** The Docker of this account, as far as this program has to know it. */
+  readonly docker: Pick<Docker, 'answers' | 'starts'>;
+  /** The programs of this account, for the guard. */
+  readonly heavy: Heavy;
+  /** Whether the settings of the project in this folder name a command. */
+  isNamed(folder: WholePath, words: readonly string[]): Promise<boolean>;
+  /** What a person or the system says of this computer now. */
+  own(): Own;
+  /** The areas whose jobs never leave this computer, by its cards. The queue gets a mark for each and no name. */
+  only_here(): readonly Name[];
+  /** Whether the words of a pause that is typed here may leave, by its cards at this moment. */
+  mayTell(): Promise<boolean>;
+  /** Whether other settings lie there now, with which only another receiver can begin. This one makes way once nothing waits or runs. */
+  anew?(): boolean;
+  /** Once the queue has let go of this computer: comes back when no queue is named here any more, or when whoever wanted that has not written it down in time. */
+  forgets?(): Promise<void>;
+  /** A command has started it for itself, so it goes when nothing waits or runs. In a queue it stays, until the one of the service asks for its place. */
+  readonly leaves?: boolean;
+  /** For the log of this program. */
+  notes?(run: Mark, what: Noted): void;
+  /** The same, for a fault of the guard. */
+  faults?(error: unknown): void;
+};
+/** What the machine itself is asked for each time stands beside it. */
+export type Own = Pick<Facts, 'system' | 'arm' | 'cores' | 'group' | 'last' | 'of_others' | 'areas'>;
+/** Why it did not begin, or does not go on. */
+export type Stopped = 'held' | 'another-holder' | 'new-settings' | 'idle' | 'folder gone' | 'could not ask';
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+/** So much of an output is read for the name of a missing program. */
+const READS = 16_384;
+/** So long after a refusal that may pass the same is asked again. */
+const LATER = 5 * SECOND;
+/** So long an order waits for the queue before it holds here alone. The command that brings it waits for five seconds. */
+const ANSWERS_WITHIN = 3 * SECOND;
+/** After so long a program is looked for again, because a person can install another one. */
+const LOOKS_AGAIN = 10 * 60 * SECOND;
+/** So often the line hears that time has passed. */
+const TICK = 5 * SECOND;
+/** So often it tries again to delete what a worker has left, when Docker or the system did not answer. */
+const CLEARS_AGAIN = 60 * SECOND;
+/** So long nothing waits or runs before it goes, because one command often follows another. */
+const IDLE = 60 * SECOND;
+/** The one before it closes its door first and then lets go of the line. That takes no longer. */
+const [LOOKS, CLOSES_WITHIN] = [100, 5 * SECOND];
+/** So long whoever has a computer leave its queue may take to write down that it asks none any more. */
+const FORGETS_WITHIN = 10 * SECOND;
+/** After the limit of a job its worker may tidy up and send, and so long nobody else gets its cores. */
+const TIDIES = 1_200;
+/** So often it asks whether Docker is there. */
+const DOCKER_AGAIN = 60 * SECOND;
+/** For so long after its beginning it looks at each tick, because Docker can come up after it. */
+const DOCKER_COMES = 3 * 60 * SECOND;
+/** So often it deletes what is too old. A receiver that a command has started lives for minutes, so the time of the last time is kept. */
+const TIDY = 6 * 3_600 * SECOND;
+const [RESULTS_STAY, LEFT_STAYS] = [3 * DAY, 90 * DAY];
+/** So long the worker of a job in the own folder may take to hang its door: its command may only just be starting it. */
+const COMES = 30 * SECOND;
+const KNOCKS_AGAIN = 200;
+/** So long somebody can mend the key of this computer before its jobs that only the queue knows of end without a result. */
+const MENDS_WITHIN = 30 * MINUTE;
+/** Over a shorter time the load says nothing. */
+const SHORTEST = 5 * SECOND;
+const mb = (bytes: number) => Math.floor(bytes / 1_048_576);
+const NONE: Bytes = { size: 0, async *pieces() {} };
+
+/** A run that this computer has taken. */
+type Live = {
+  readonly run: Mark; readonly row: Row<TakenRun>; watched: Watched | null;
+  /** The processor time of each of its groups, also of those that have gone, and the memory that they held at the last look. */
+  readonly worked: Map<string, number>; held: number;
+  /** The longest time for which one of its groups was held still. Nothing where nobody counts it. */
+  still: number | null;
+  /** Since its command began: the processor time and the standing still from before, and the most memory of any look. Not known of one that began under an earlier receiver. */
+  used: { readonly before: number; readonly still: number; readonly most: number } | null;
+  /** Why this program ended its command: it hung, or that disk was too full for its output. */
+  cut: 'hung' | 'full-disk' | 'full-queue' | null;
+  /** When its command last did something. */
+  stirred: Stirred;
+  readonly news: ReturnType<typeof newBell>;
+  readonly over: PromiseWithResolvers<Awaited<OwnRun['over']>>;
+};
+
+/** What the system says of this computer. */
+export type Place = {
+  readonly name: Name; readonly system: 'linux' | 'macos'; readonly arm: boolean; readonly home: WholePath; readonly temporary: readonly WholePath[];
+};
+export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults'> & {
+  readonly chance: Chance; readonly folder: OfCode['folder']; readonly settings: SettingsFile;
+  /** The cards of this computer, for the files whose values are secret. */
+  cards(secrets: readonly WholePath[]): OfCode['cards'];
+  /** The way to the queue. */
+  wire(server: Server, name: Name): Wire;
+};
+
+/** The receiver of a computer that says itself, in its files, what it is. */
+export async function receiverAt({ name: called, system, arm, home, temporary }: Place, { chance, folder, settings, cards, wire, ...ports }: Ports): Promise<Stopped> {
+  const { clock, here, keeper } = ports;
+  const rest = (ms: number) => new Promise<void>((resolve) => { clock.ring(ms, resolve); });
+  const looks = async (before?: ComputerSettings) => knownFrom(await settings.read(), home, before);
+  let now = await looks();
+  if (now.unsure) {
+    // Whoever has the line goes on with what the file said before, and keeps its door.
+    const kept = await onceLeft(here, clock, ports.leaves, () => keeper.open());
+    if (kept === 'held') return kept;
+    const shuts = await refuses(here, clock, () => ({ refused: 'cannot-begin', field: null, why: 'unread-file', ...now.unsure }));
+    while (now.unsure && typeof shuts === 'function') { await rest(SECOND); now = await looks(); }
+    if (typeof shuts === 'function') shuts();
+    if (typeof kept === 'object') await kept.close();
+    if (typeof shuts !== 'function') return shuts;
+  }
+  const { settings: { server, secret_files } } = now;
+  const name = now.settings.name ?? called;
+  const code = codeOf({ folder, cards: cards(secret_files), clock, chance, here: { name, system, several: server !== null, gives_cores: now.settings.cores !== 0, home, temporary } });
+  let areas = server && await code.areas();
+  let isAnew = false;
+  /** What makes it another computer needs another receiver. Everything else counts from the next look. */
+  const identity = ({ settings: { name: its, server: asks, secret_files: secret } }: typeof now) => JSON.stringify([its, asks, secret]);
+  async function watches(): Promise<void> {
+    for (let [first, before] = [identity(now), identity(now)]; ;) {
+      await rest(LATER);
+      areas &&= await code.areas();
+      const next = await looks(now.settings);
+      if (next.unsure) continue;
+      const is = identity(next);
+      // An editor can take the file away for a moment.
+      if (is !== first && is === before) { isAnew = true; return; }
+      before = is;
+      if (is === first) now = next;
+    }
+  }
+  async function forgets(): Promise<void> {
+    for (const until = clock.awake() + FORGETS_WITHIN; clock.awake() < until; await rest(LOOKS)) {
+      const next = await looks(now.settings);
+      if (!next.unsure && !next.settings.server) return;
+    }
+  }
+  void watches();
+  return receiver({
+    ...ports, chance, name, code, queue: server && toQueue(wire(server, name), name, clock, chance), anew: () => isAnew, forgets,
+    async isNamed(at, words) {
+      // A command that the settings name with its script alone runs behind the program that reads the script.
+      for (const one of namableAs(words)) {
+        const found = one.length ? await code.find(at, one, { needs: [], here: true }) : null;
+        if (found && !('refused' in found) && found.kind.command !== null && found.kind.command.trim() !== '*') return true;
+      }
+      return false;
+    },
+    own() { const { cores, group, last, of_others } = now.settings; return { system, arm, cores, group, last, of_others, areas: areas && areas.all }; },
+    only_here: () => areas?.only_here ?? [], mayTell: async () => (await code.areas()).tells,
+  });
+}
+/** Whoever cannot begin opens its door all the same, and says there why. Otherwise every command would wait for it. */
+function refuses(here: Here, clock: Clock, why: () => Refusal): ReturnType<typeof openHere> {
+  const no = async () => why();
+  return openHere(here, clock, { handIn: no, follow: no, order: no, rent: no, guard: no, status: no, report: no, makeWay: no });
+}
+/** Waits for a receiver that is just going, and has one that a command started make way for the one of the service. Any other that opens its door stays. */
+async function onceLeft<T>(here: Here, clock: Clock, leaves: boolean | undefined, open: () => Promise<T | 'held'>): Promise<T | 'held'> {
+  for (let until = clock.awake() + CLOSES_WITHIN; ;) {
+    const held = await open();
+    if (held !== 'held' || clock.awake() >= until) return held;
+    const end = await here.knock();
+    if (typeof end === 'object') {
+      const how = leaves ? 'stays' : await makesWay(end, clock);
+      end.close();
+      if (how === 'stays') return held;
+      if (how === 'went') until = clock.awake() + CLOSES_WITHIN;
+    }
+    await new Promise<void>((resolve) => { clock.ring(LOOKS, resolve); });
+  }
+}
+/** Comes back once this receiver is no more the one whose door stands in the folder: somebody has deleted that, or it cannot be read. One look alone can fail. */
+async function untilGone(here: Here, clock: Clock): Promise<void> {
+  const mine = JSON.stringify(await here.holder());
+  for (let misses = 0; misses < 2;) {
+    await new Promise<void>((resolve) => { clock.ring(LATER, resolve); });
+    misses = JSON.stringify(await here.holder()) === mine ? 0 : misses + 1;
+  }
+}
+const BARS = {
+  'no-room': { refused: 'no-room' }, newer: { refused: 'cannot-begin', why: 'newer-state', field: null }, 'could not ask': { refused: 'cannot-begin', why: 'unread-state', field: null },
+} as const satisfies { readonly [bar: string]: Refusal };
+
+/** What the line hears of a run that is over. A shell says 124 of a command that was ended for its time. */
+export function endOf(over: RunOver): RunEnd {
+  const cut = (why: Exclude<Why, 'withdrawn'>, exit: number) => ({ how: why === 'late' ? 'too-long' : why, exit } as const);
+  switch (over.how) {
+    case 'whole': return over.cut === null ? { how: 'ran', exit: over.exit } : over.cut === 'withdrawn' ? { how: 'withdrawn' } : cut(over.cut, over.exit);
+    case 'ended': return over.why === 'withdrawn' ? { how: 'withdrawn' } : cut(over.why, 124);
+    case 'not-ready': return over.notReady.why === 'did-not-prepare' ? { how: 'not-prepared', exit: over.notReady.exit } : 'taken' in over.notReady ? { how: 'no-room', behind: [] } : { how: over.notReady.why };
+    case 'no-code': return { how: 'no-code' };
+    case 'wrong': return { how: 'not-believed' };
+    case 'lost': return { how: 'lost' };
+  }
+}
+
+const isOfFull = ({ how }: RunEnd) => how === 'full-disk' || how === 'full-queue';
+
+type Rows = { readonly [row: string]: object };
+const NOWHERE: Wire = { hang: async () => 'could not ask', knock: async () => 'could not ask' };
+
+/** Comes back only when it cannot begin or go on. Its workers live on, and the next receiver takes them up. */
+export async function receiver(around: Around): Promise<Stopped> {
+  const { name, queue, starts, shelf, disk, code, clock } = around;
+  const rest = (ms: number) => new Promise<void>((resolve) => { clock.ring(ms, resolve); });
+  const isFull = async () => isAlmostFull(DEFAULTS, name, await shelf.free());
+  const stopped = Promise.withResolvers<Stopped>();
+  /** What the line said last, one after the other. Nobody listens before what lies on the disk was read. */
+  let said_: Promise<unknown> | undefined;
+  const mine_ = (tells: readonly Tell[]) => tells.filter(({ to }) => to === name);
+  const opens = () => onceLeft(around.here, clock, around.leaves, () => hold({
+    keeper: around.keeper, clock, chance: around.chance, settings: () => DEFAULTS, of: name, queue: queue && newQueue, expects: [name],
+    tells(tells) { said_ = said_?.then(() => hears(tells)); },
+  }));
+  let held = await opens();
+  if (typeof held === 'string' && held !== 'held') {
+    let bar: keyof typeof BARS = held;
+    const shuts = await refuses(around.here, clock, () => BARS[bar]);
+    if (shuts === 'could not ask') return shuts;
+    let isGone = false;
+    if (around.leaves) void untilGone(around.here, clock).then(() => { isGone = true; });
+    for (const since = clock.awake(); typeof held === 'string' && held !== 'held'; held = await opens()) {
+      bar = held;
+      await rest(LATER);
+      if (isGone) return 'folder gone';
+      if (around.leaves && !queue && clock.awake() - since >= IDLE) { shuts(); return 'idle'; }
+    }
+    shuts();
+  }
+  if (held === 'held') return held;
+  const line = held;
+  /** Never beside what is heard already, or two of them would take the same run. */
+  function again(): void { said_ = said_?.then(() => hears(line.standing(name))); }
+  const lies = (puts: Rows) => ({ puts: new Map(Object.entries(puts).map(([row, some]) => [row, JSON.stringify(some)])) });
+  async function keeps(puts: Rows, drops: readonly string[] = []): Promise<boolean> {
+    const how = await line.keep({ ...lies(puts), drops });
+    if (how === 'another-holder') stopped.resolve(how);
+    return how === 'kept';
+  }
+  async function moves(happened: Happened, puts: Rows = {}): Promise<Moved['refused']> {
+    const { refused } = await line.move(happened, lies(puts));
+    if (refused === 'another-holder') stopped.resolve(refused);
+    return refused;
+  }
+  /** Until there is room for it. */
+  async function surely(happened: Happened): Promise<void> { while (await moves(happened) === 'no-room') await rest(LATER); }
+  /** Whether the queue decides. Without one, and while it is silent, the line here does. */
+  const isLed = () => line.state.queue !== null && !line.state.queue.silent;
+  const row = (kind: string, of: Mark) => `${kind}/${of}`;
+  /** One that cannot be read is passed over, and stays. */
+  function rows<T>(kind: string, read: (some: unknown) => T | undefined): Map<Mark, T> {
+    return new Map([...line.beside].flatMap(([called, text]) => {
+      const [its, of = ''] = called.split('/');
+      const some = its === kind && isMark(of) ? read(JSON.parse(text)) : undefined;
+      return some && isMark(of) ? [[of, some] as const] : [];
+    }));
+  }
+
+  /** Without a queue nobody asks it anything. */
+  const far = queue ?? toQueue(NOWHERE, name, clock, around.chance);
+  /** Something that the queue should hear at once is new. */
+  const news = newBell();
+  const taken = new Map<Mark, Live>();
+  const live = (its: TakenRun, watched: Watched | null): Live => {
+    const { run } = its.start;
+    const one = { run, watched, worked: new Map(), held: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
+    if (its.over) one.over.resolve({ files: its.over.files, brought: its.files });
+    return one;
+  };
+
+  /** What is left of jobs that were typed here, and of runs that were here. */
+  const left: Map<Mark, Left> = rows('left', readLeft);
+  const ran: Map<Mark, Ran> = rows('ran', readRan);
+  /** What was ordered here about this computer or its group and the queue has not heard. */
+  let ordered: readonly OutOrIn[] = readOrdered(JSON.parse(line.beside.get('ordered') ?? 'null'))?.orders ?? [];
+  /** The name behind each mark that the queue has in place of one. */
+  const unnamed = new Map((readUnnamed(JSON.parse(line.beside.get('unnamed') ?? 'null'))?.names ?? []).map(({ mark, name: its }) => [mark, its] as const));
+  function markOf(its: Name): Name {
+    const known = [...unnamed].find(([mark, one]) => one === its && mark !== its)?.[0];
+    const mark = known ?? newUnnamed(around.chance.key());
+    // The oldest go first, so what is still asked for has to be new.
+    unnamed.delete(mark);
+    unnamed.set(mark, its);
+    return mark;
+  }
+  /** Without room for it a mark holds as long as this program. Those of a pause that goes on are always among the newest. */
+  function keepsUnnamed(): Promise<boolean> {
+    const ours = new Set(line.state.computers.flatMap(({ outs }) => outs.map(({ as }) => as)));
+    for (const [mark, its] of [...unnamed]) if (ours.has(its)) { unnamed.delete(mark); unnamed.set(mark, its); }
+    return keeps({ unnamed: writtenUnnamed(unnamed) });
+  }
+  /**
+   * The names under which the queue knows the pauses of this program: marks, and its own name once the cards let that go, which then stands
+   * beside the marks as one of itself. An earlier version has not written that down, but this line has heard of the pause.
+   */
+  function namesOfPause(as: Name, tells: boolean): readonly Name[] {
+    const known = [...unnamed].flatMap(([mark, its]) => its === as ? [mark] : []);
+    if (known.length) return known;
+    return [tells || line.state.computers.some(({ outs }) => outs.some((out) => out.as === as)) ? as : markOf(as)];
+  }
+  /** Of a pause the queue hears neither the words nor who began it, unless the cards of this computer let them go. */
+  async function asksQueue(asked: Order): ReturnType<ToQueue['order']> {
+    if (!('as' in asked)) return far.order(asked);
+    const { as } = asked;
+    const [tells, known] = [await around.mayTell(), unnamed.size];
+    if (asked.do === 'out') {
+      const told = tells ? asked : { ...asked, as: as && markOf(as), because: asked.because && markOf(asked.because) };
+      if (tells && as) unnamed.set(as, as);
+      // A program ends its pause by the same name, also when another receiver hears of it and the cards say something else by then.
+      if (unnamed.size > known) await keepsUnnamed();
+      return far.order(told);
+    }
+    if (as === null) return far.order(asked);
+    let refused: Refusal | undefined;
+    let done: Awaited<ReturnType<ToQueue['order']>> = 'done';
+    for (const its of namesOfPause(as, tells)) {
+      const how = await far.order({ ...asked, as: its });
+      if (how === 'no answer') return how;
+      if (isDone(how)) done = how; else refused ??= how;
+    }
+    if (!refused) unnamed.delete(as);
+    if (unnamed.size !== known) await keepsUnnamed();
+    return refused ?? done;
+  }
+  /** Of a job that stays here the queue hears that a program was missing, and not which. */
+  const endFor = (end: RunEnd, isHome: boolean): RunEnd => isHome && end.how === 'lacks' ? { ...end, program: markOf(end.program) } : end;
+  const typed = typedHere(rows('typed', readTyped), {
+    left, name, queue: far, shelf, disk, clock, results: around.results, isLed, isFull, order,
+    silent: () => line.state.queue?.silent ? { runs_on: around.own().group?.alone ?? null, trouble: far.trouble() } : null,
+    again,
+    measured: (asks) => line.measured(asks, facts, [...taken.values()].filter((one) => !one.row.now.over).map(thereOf)),
+    isInLine: (mark) => line.state.jobs.some(({ asks }) => asks.mark === mark),
+    keep: (mark, next) => keeps({ [row('typed', mark)]: writtenTyped(next) }),
+    async begins(asks, next) {
+      const refused = await moves({ what: 'handed-in', asks, code_here: true }, { [row('typed', asks.mark)]: writtenTyped(next) });
+      return refused === null ? 'kept' : refused === 'no-room' ? refused : 'not-kept';
+    },
+    async cancels(next) {
+      const { mark } = next.job;
+      const puts = { [row('typed', mark)]: writtenTyped(next) };
+      const refused = await moves({ what: 'cancel', mark, by: null }, puts);
+      // Its end is on its way already.
+      return refused === null || (refused === 'has-ended' && await keeps(puts));
+    },
+    bundle: async (picture, has) => bytesOf(await code.bundle(picture, has, 'away')),
+    packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
+    drops: (picture) => code.drop(picture),
+    frees() { void sweeps(); },
+    own: (run) => { const one = taken.get(run); return one && { over: one.over.promise }; },
+    stir: () => news.ring(),
+  });
+
+  async function bytesOf(made: Awaited<ReturnType<Code['bundle']>>): Promise<Bytes | 'stays'> {
+    if ('refused' in made) return 'stays';
+    const { file, bytes } = made;
+    if (bytes === 0) return NONE;
+    const there = await disk.read(file);
+    return there === 'nothing' ? 'stays' : there;
+  }
+
+  /** All processor time that runs have used here, as far as anybody has looked. */
+  let ours = 0;
+  /** Says whether the system knew it all. */
+  async function measures(one: Live): Promise<boolean> {
+    const names = await namesOf(one);
+    const all = await Promise.all(names.map((name, nth) => starts.uses(name, nth ? [] : one.row.now.containers)));
+    if (all.includes('could not ask')) return false;
+    const uses = all.flatMap((some) => some === 'could not ask' ? [] : some);
+    for (const { of, processor } of uses) {
+      const before = one.worked.get(of) ?? 0;
+      if (processor > before) { ours += processor - before; one.worked.set(of, processor); }
+    }
+    for (const { still } of uses) if (still !== null) one.still = Math.max(one.still ?? 0, still);
+    one.held = uses.reduce((sum, { memory }) => sum + memory, 0);
+    if (one.used) one.used = { ...one.used, most: Math.max(one.used.most, one.held) };
+    // A container that the system never showed may work, and nobody would see it.
+    return one.row.now.containers.every((number) => one.worked.has(number));
+  }
+  const workedBy = ({ worked }: Live) => [...worked.values()].reduce((sum, processor) => sum + processor, 0);
+  async function measuresFromHere(one: Live): Promise<void> { await measures(one); one.used = { before: workedBy(one), still: one.still ?? 0, most: one.held }; }
+  const usedBy = (one: Live) => one.used && { core_seconds: (workedBy(one) - one.used.before) / SECOND, memory_mb: mb(one.used.most), still_seconds: one.still === null ? null : (one.still - one.used.still) / SECOND };
+  const stirs = (one: Live) => { one.stirred = { at: clock.awake(), worked: workedBy(one) }; };
+  /**
+   * Whether it may work in a container that somebody else has started. Nobody names that one here, so its work is seen by nobody.
+   * Only a job in the person's own folder can, and a project that names its own time for the command has thought of it.
+   */
+  async function mayWorkElsewhere(one: Live): Promise<boolean> {
+    const its = typed.jobOf(one.row.now.start.mark);
+    if (!its || its.picture || its.found.limits.quiet_minutes !== null) return false;
+    if (isInContainer(its.found.job.command.map(String))) return true;
+    const all = await Promise.all((await namesOf(one)).map((name) => starts.words(name)));
+    return all.some((some) => some === 'could not ask' || some.some(handsOn));
+  }
+  /** Until its command is over. Memory that was held between two looks is not seen. */
+  async function weighs(one: Live): Promise<void> {
+    const quiet = one.row.now.start.quiet_minutes * MINUTE;
+    stirs(one);
+    for (let looked = one.stirred; one.watched?.over === null && !one.row.now.over;) {
+      await rest(SECOND);
+      const isKnown = await measures(one);
+      const now = { at: clock.awake(), worked: workedBy(one) };
+      // Whoever has stood still here cannot say what a job did meanwhile.
+      if (!isKnown || now.at - looked.at > MINUTE || (isIdle(looked, now) && await mayWorkElsewhere(one))) stirs(one);
+      looked = now;
+      one.stirred = stirredBy(one.stirred, now, quiet);
+      if (isHanging(one.stirred, now, quiet)) cuts(one, 'hung');
+    }
+  }
+
+  const secondsOf = ({ minutes }: Start) => Math.max(1, Math.round(minutes * 60));
+  /** A command that is over already has its result, and that waits for room. */
+  const cuts = (one: Live, why: NonNullable<Live['cut']>) => { if (!one.watched?.over) one.cut ??= why; };
+  const isWithdrawn = ({ row: { now } }: Live) => now.ends || typed.isWithdrawn(now.start.mark);
+
+  function ownJob(run: Mark, seconds: number, { found: { job, copy }, picture }: HandIn): Job {
+    if (!picture) return { ...job, run, copy: null, code: null, packages: null, seconds, leaves_nothing: false };
+    const { store, work, head, brought, branches, packages } = picture;
+    return { ...job, run, copy: copy ?? run, code: { store, work, head, brought, branches }, packages, seconds, leaves_nothing: false };
+  }
+  const theirJob = (run: Mark, seconds: number, { job, copy, code: its, packages, leaves_nothing }: Work): Job => ({ ...job, run, copy: copy ?? run, code: its, packages, seconds, leaves_nothing });
+
+  const copyOf = ({ run, row: { now: { start, work } } }: Live): Mark => (typed.jobOf(start.mark)?.found.copy ?? work?.copy) ?? run;
+  /** The runs that are not over and work on copies of the same folder. */
+  const sharing = (one: Live): readonly Mark[] => [...taken.values()].filter((other) => other !== one && !other.row.now.over && copyOf(other) === copyOf(one)).map(({ run }) => run);
+  /** Before a run ends for what the queue has refused. Its job may get the next one at once. */
+  async function letsPass(one: Live): Promise<void> { for (const until = clock.awake() + LATER; clock.awake() < until && !isWithdrawn(one);) await rest(SECOND); }
+  /** What to run. Nothing when nobody waits for it any more, or nobody knows it. */
+  async function jobFor(one: Live): Promise<Job | null> {
+    const { start } = one.row.now;
+    const seconds = secondsOf(start);
+    const own = typed.jobOf(start.mark);
+    if (own) return ownJob(one.run, seconds, own);
+    while (!isWithdrawn(one)) {
+      const work = one.row.now.work ?? await far.work(start.mark);
+      if (work === 'no answer') { await rest(SECOND); continue; }
+      if ('refused' in work) { await letsPass(one); return null; }
+      if (one.row.now.work || await one.row.change({ work })) return theirJob(one.run, seconds, work);
+      await rest(LATER);
+    }
+    return null;
+  }
+
+  async function fetched(one: Live, said: Fetch): Promise<Fetched> {
+    const { mark } = one.row.now.start;
+    const own = typed.jobOf(mark);
+    if (own) {
+      const { picture } = own;
+      const bytes = !picture ? 'stays' : said.what === 'code' ? await bytesOf(await code.bundle(picture, said.has, 'here'))
+        : picture.packages === null ? NONE : await bytesOf(await code.packages({ ...picture, packages: picture.packages }, 'here'));
+      return bytes === 'stays' ? { do: 'leave' } : { do: 'go-on', bytes };
+    }
+    while (!isWithdrawn(one)) {
+      const came = await far.codeDown({ mark, what: said.what, has: said.what === 'code' ? said.has : [] });
+      if (came === 'no answer') { await rest(SECOND); continue; }
+      if (!('refused' in came)) return { do: 'go-on', bytes: came.bytes };
+      await letsPass(one);
+      break;
+    }
+    return { do: 'leave' };
+  }
+
+  /** A job in the person's own folder needs what only its own command has, so that one starts its worker. */
+  const isInFolder = ({ row: { now: { start: { mark } } } }: Live) => typed.jobOf(mark)?.picture === null;
+  /**
+   * The names under which the system has the programs of a run. The worker of such a job bears the mark of the job, and belongs to a run once it has taken it.
+   * While it still waits it is there for the next one.
+   */
+  async function namesOf(one: Live): Promise<readonly Mark[]> {
+    const { run, watched, row: { now: { start: { mark } } } } = one;
+    const isTaken = isInFolder(one) && watched?.progress.given && (watched.began !== null || !await starts.waits(mark));
+    return isTaken ? [run, mark] : [run];
+  }
+  async function stillRuns(one: Live): ReturnType<Opens['runs']> {
+    const all = await Promise.all((await namesOf(one)).map((name) => starts.runs(name)));
+    return (['could not ask', 'frozen', 'yes'] as const).find((how) => all.includes(how)) ?? 'no';
+  }
+  async function endsAll(one: Live): Promise<void> { for (const name of await namesOf(one)) await starts.end(name); }
+  /** The worker that waits in the person's folder. Its command may have started it only just now. */
+  async function waiting(one: Live, cores: number | null): Promise<End | 'nobody' | 'could not ask'> {
+    const { run, row: { now: { start: { mark } } } } = one;
+    // Two runs of one job never stand in one folder, and the end of the first would end the worker of the next.
+    await Promise.all([...taken.values()].filter((other) => other.run !== run && other.row.now.start.mark === mark).map(({ over }) => over.promise));
+    for (const until = clock.awake() + COMES; ;) {
+      const end = await starts.knock(mark, cores);
+      if (end !== 'nobody' || isWithdrawn(one) || clock.awake() >= until) return end;
+      await rest(KNOCKS_AGAIN);
+    }
+  }
+  /** Ends what runs here for nobody: runs that this receiver does not know, and workers whose job is over. */
+  async function sweeps(): Promise<'done' | 'could not ask'> {
+    const all = await starts.all();
+    if (all === 'could not ask') return all;
+    const known = new Set([...taken.keys(), ...typed.open(), ...[...taken.values()].filter(({ row: { now } }) => !now.over).map(({ row: { now } }) => now.start.mark)]);
+    for (const name of all) if (!known.has(name)) await starts.end(name);
+    return 'done';
+  }
+
+  /** A shell has only the number for a program that is not there, so its name comes from what was printed. */
+  async function orLacks(run: Mark, end: RunEnd): Promise<RunEnd> {
+    if (end.how !== 'ran' || end.exit !== NOT_FOUND) return end;
+    const program = (await lastOf(shelf, run, READS)).map(missingIn).find((one) => one !== null);
+    return program ? { how: 'lacks', program, exit: end.exit } : end;
+  }
+
+  /** From the place that is kept until the queue has all of the result. */
+  async function runs(one: Live, before: Watched): Promise<void> {
+    const { run, row: { now: { start } } } = one;
+    const prints = () => { stirs(one); one.news.ring(); typed.prints(run); };
+    const holds: Holds = {
+      // A worker can still hold a lot when it is told to end. It has to get rid of that before it says how its command ended, and nobody keeps it.
+      async output({ from, bytes }) {
+        if (isForRoom(one.watched?.ends)) return 'kept';
+        const isShort = await isFull();
+        const how = await shelf.add(outputOf(run), from, bytes);
+        if (isShort || how === 'no room') cuts(one, 'full-disk');
+        if (how === 'no room') return 'not kept';
+        prints();
+        return 'kept';
+      },
+      async cut(at) {
+        const how = await shelf.cut(outputOf(run), at);
+        return how === 'no room' ? 'not kept' : how === 'lacks' && isForRoom(one.watched?.ends) ? 'kept' : how;
+      },
+      async keep(watched) {
+        const puts = { [row('watched', run)]: writtenWatched(watched) };
+        // Its worker still tidies up and sends, so this is the last moment that shows what the command alone has used.
+        if (watched.over && !one.watched?.over) await measures(one);
+        const begins = one.watched?.began == null && watched.began !== null;
+        if (!(begins ? await moves({ what: 'begun', computer: name, run }, puts) === null : await keeps(puts))) return 'not kept';
+        one.watched = watched;
+        if (begins) { news.ring(); await measuresFromHere(one); void weighs(one); }
+        return 'kept';
+      },
+      async container(number) { const { containers } = one.row.now; return containers.includes(number) || await one.row.change({ containers: [...containers, number] }) ? 'kept' : 'not kept'; },
+      async file({ name: its, length, runs: canRun, bytes }) {
+        const { files } = one.row.now;
+        const old = files.findIndex((file) => file.name === its);
+        const nth = old < 0 ? files.length : old;
+        if (await shelf.put(fileOf(run, nth), bytes) !== 'kept') return 'not kept';
+        return await one.row.change({ files: files.toSpliced(nth, 1, { name: its, length, runs: canRun }) }) ? 'kept' : 'not kept';
+      },
+      fetched: (said) => fetched(one, said),
+      place: async () => ({ do: 'begin', processes: Math.max(1, one.row.now.start.told) }),
+      wish: () => isWithdrawn(one) ? 'withdrawn' : one.cut,
+      thawed() { stirs(one); },
+      notes: (what) => around.notes?.(run, what),
+    };
+    const cores = around.own().cores === null || start.cores === 0 ? null : start.cores;
+    // Once a worker has the job, any other one can pass on to it.
+    const opens: Opens = { open: () => isInFolder(one) && !one.watched?.progress.given ? waiting(one, cores) : starts.open(run, cores), runs: () => stillRuns(one), end: () => endsAll(one) };
+    const job = await jobFor(one);
+    if (before.began !== null && !before.over) void weighs(one);
+    const its = await orLacks(run, endOf(job ? await watch(job, before, holds, opens, clock) : isWithdrawn(one) ? { how: 'ended', why: 'withdrawn' } : { how: 'no-code' }));
+    const end = 'behind' in its ? { ...its, behind: sharing(one) } : its;
+    const files = one.watched?.progress.ended?.files ?? null;
+    const over = { end, used: usedBy(one), printed: await shelf.length(outputOf(run)), files: files === null ? null : typeof files === 'number' ? { count: one.row.now.files.length } : { left: files } };
+    if (end.how === 'no-docker') breaksDocker();
+    // No program shows its containers. A worker that was ended has left them, and they would go on beside the next job.
+    // Any command may have made some, and the settings need not say so. In the folder of the person a worker may not have told of them.
+    if (job?.docker || (end.how !== 'ran' && (job?.copy === null || one.row.now.containers.length > 0))) await clearsOnce();
+    untold.add(run);
+    const [own, { began = null, over: ended = null }] = [typed.jobOf(start.mark), one.watched ?? {}];
+    const learns: Happened | null = own && staysHome(own) && end.how === 'ran' && began !== null
+      ? { what: 'measured', mark: start.mark, run, exit: end.exit, cores: start.cores, told: start.told, seconds: Math.max(0, (ended?.at ?? clock.now()) - began) / SECOND, used: over.used } : null;
+    // Together with the end, so that a receiver that begins again learns from each run once.
+    while (!await (learns ? one.row.change({ over }, async (next) => await moves(learns, { [row('taken', run)]: writtenTaken(next) }) === null) : one.row.change({ over }))) await rest(LATER);
+    prints();
+    one.over.resolve({ files: over.files, brought: one.row.now.files });
+    void clears();
+    if (!isLed()) await tellsLine(one);
+    untold.delete(run);
+  }
+  /** One after the other. Two at once would each take what the other is at for the work of somebody alive. */
+  let clearing: ReturnType<Around['clears']> = Promise.resolve('cleared');
+  const clearsOnce = () => clearing = clearing.then(() => around.clears());
+  let [isClearing, isDue] = [false, false];
+  /** A worker deletes the folder of its run. When it was gone before that, nobody else would before the next job. */
+  async function clears(): Promise<void> {
+    isDue = true;
+    if (isClearing) return;
+    isClearing = true;
+    while (isDue) {
+      isDue = false;
+      while (await clearsOnce() !== 'cleared') await rest(CLEARS_AGAIN);
+    }
+    isClearing = false;
+  }
+  /** Of a client's code nothing stays here once the queue has the result, and neither does what it printed. */
+  async function letsGo({ run, row }: Live): Promise<void> {
+    const { over, up, told_at, work } = row.now;
+    if (!work?.leaves_nothing || !over || !up || told_at === null) return;
+    const isNoted = over.printed === 0 && over.files === null;
+    if (isNoted || await row.change({ over: { ...over, printed: 0, files: null }, files: [] })) await shelf.drop(`runs/${run}`);
+  }
+  /** Not even for a queue that has been silent for a day. A result without its output is none, and so the run counts as lost. */
+  async function letsOldGo(): Promise<void> {
+    const waits = [...taken.values()].filter(({ row: { now: { work, over, told_at } } }) => work?.leaves_nothing && over && told_at === null);
+    if (!waits.length) return;
+    const old = new Set((await shelf.list('runs')).filter(({ changed }) => clock.now() - changed >= DAY - TICK).map(({ name: run }) => run));
+    for (const { run, row } of waits) {
+      const { over } = row.now;
+      if (old.has(run) && over && await row.change({ over: { ...over, end: { how: 'lost' }, printed: 0, files: null }, files: [] })) await shelf.drop(`runs/${run}`);
+    }
+  }
+  /** Runs that are over, and the line here has not heard it yet. */
+  const untold = new Set<Mark>();
+  /** The line here hears how a run ended, and that nothing of it is left. It passes over what it has never given a place. */
+  async function tellsLine({ run, row: { now: { over } } }: Live): Promise<void> {
+    if (!over) return;
+    untold.add(run);
+    await surely({ what: 'over', computer: name, run, end: over.end, used: over.used });
+    untold.delete(run);
+    await surely({ what: 'gone', computer: name, run });
+  }
+
+  /** Brings output and files of a run to the queue. A job that was typed here has them here already. */
+  async function goesUp(one: Live): Promise<void> {
+    const { run } = one;
+    const { mark } = one.row.now.start;
+    /** Whether the queue wants more of it. */
+    async function asked<T extends object | string>(ask: () => Promise<T | No>): Promise<Exclude<T, No> | null> {
+      for (;;) {
+        const said = await ask();
+        if (said === 'no answer') { await rest(SECOND); continue; }
+        if (typeof said !== 'object' || !('refused' in said)) return said as Exclude<T, No>;
+        if (said.refused !== 'not-kept' && said.refused !== 'no-room') return null;
+        if (said.refused === 'no-room') {
+          cuts(one, 'full-queue');
+          const { over } = one.row.now;
+          if (over && isOfFull(over.end)) return null;
+        }
+        await rest(LATER);
+      }
+    }
+    /** What the queue has of a run that was ended for a full disk is all that it gets, when it takes no more. */
+    async function all(): Promise<Partial<NonNullable<TakenRun['over']>>> {
+      if (!queue || typed.jobOf(mark)) { await one.over.promise; return {}; }
+      let at = 0;
+      for (;;) {
+        const { rung } = one.news;
+        const isOver = one.row.now.over !== null;
+        const piece = await shelf.piece(outputOf(run), at);
+        if (piece === 'nothing') { if (isOver) break; await one.news.after(rung); continue; }
+        const said = await asked(() => far.outputUp({ mark, run, from: piece.from, at: piece.at }, piece.bytes));
+        if (!said) break;
+        at = Math.min(said.at, await shelf.length(outputOf(run)));
+      }
+      await one.over.promise;
+      const { over, files } = one.row.now;
+      const isCut = over !== null && isOfFull(over.end);
+      const printed = isCut ? { printed: at } : {};
+      for (const [nth, file] of files.entries()) {
+        const bytes = await shelf.get(fileOf(run, nth));
+        if (bytes !== 'nothing' && !await asked(() => far.fileUp({ mark, run, nth, ...file }, bytes)) && isCut) return { ...printed, files: { left: 'no-room' } };
+      }
+      return printed;
+    }
+    const less = await all();
+    const { over } = one.row.now;
+    while (!await one.row.change({ up: true, over: over && { ...over, ...less }, ...!queue && { told_at: clock.now() } })) await rest(LATER);
+    news.ring();
+  }
+
+  /** Runs that are being kept. */
+  const arrives = new Set<Promise<void>>();
+  /** Kept before anything of it starts. A run that was here once never starts again: whoever asks for it hears again how it ended. */
+  async function takes(start: Start): Promise<void> {
+    const old = taken.get(start.run);
+    if (old) { if (old.row.now.told_at !== null) await old.row.change({ told_at: null }); return; }
+    const before = ran.get(start.run);
+    if (before) {
+      const its: TakenRun = { ...newTaken(start), over: { end: before.end, used: null, printed: 0, files: null }, up: true };
+      if (!await keeps({ [row('taken', start.run)]: writtenTaken(its) }, [row('ran', start.run)])) return;
+      ran.delete(start.run);
+      taken.set(start.run, live(its, null));
+      news.ring();
+      return;
+    }
+    const [its, watched] = [newTaken(start), newRun(clock.now())];
+    if (await moves({ what: 'heard', computer: name, run: start.run }, { [row('taken', start.run)]: writtenTaken(its), [row('watched', start.run)]: writtenWatched(watched) }) !== null) return;
+    const one = live(its, watched);
+    taken.set(start.run, one);
+    void runs(one, watched);
+    void goesUp(one);
+    news.ring();
+  }
+  async function ends(run: Mark): Promise<void> {
+    const one = taken.get(run);
+    if (one && !one.row.now.over && !one.row.now.ends) await one.row.change({ ends: true });
+  }
+
+  const thereOf = (one: Live): There => {
+    const [{ start }, used] = [one.row.now, usedBy(one)];
+    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: used?.core_seconds ?? null, memory_mb: used?.memory_mb ?? null };
+  };
+  /** A run is there until all of its result has gone up, so it cannot be taken for lost before that. */
+  function said(): { readonly there: readonly There[]; readonly ended: readonly Ended[] } {
+    const all = [...taken.values()];
+    return {
+      there: all.filter((one) => !one.row.now.up).map(thereOf),
+      ended: all.flatMap(({ run, row: { now: { up, told_at, over, start, work } } }) => {
+        if (!up || told_at !== null || !over) return [];
+        const own = typed.jobOf(start.mark);
+        const isOwn = own !== undefined;
+        // What came from elsewhere came with its work.
+        return [{ run, end: endFor(over.end, own ? staysHome(own) : work === null), used: over.used, printed: isOwn ? 0 : over.printed, files: isOwn ? null : over.files }];
+      }),
+    };
+  }
+  /** Results that the queue has had, for one that has forgotten them. Of a client's job nothing is left to give, so it has to run again. */
+  const had = (): readonly Had[] => [...taken.values()].flatMap(({ run, row: { now: { start: { mark }, work, over, told_at } } }) =>
+    over && told_at !== null && !work?.leaves_nothing && RESULTS.some((how) => how === over.end.how) ? [{ mark, run }] : []);
+  type Beside = Pick<Facts, 'load_percent' | 'outside_cores' | 'outside_memory_mb' | 'inside_cores' | 'inside_memory_mb' | 'used_cores' | 'used_memory_mb'>;
+  let load: { readonly counted: Counted; readonly beside: Beside } | undefined;
+  const tenths = (cores: number | null) => cores === null ? null : Math.round(cores * 10) / 10;
+  /**
+   * What everything here uses that is no job. The first look has nothing to compare with, so it knows no cores. Two that ask at once get one
+   * answer: the second would measure from the first, and between them lies hardly any time.
+   */
+  let besides: Promise<Beside> | null = null;
+  const besideJobs = (now: Now) => besides ??= measuresBeside(now).finally(() => { besides = null; });
+  async function measuresBeside({ processors, busy, memory_held, inside }: Now): Promise<Beside> {
+    const at = clock.awake();
+    if (load && at - load.counted.at < SHORTEST) return load.beside;
+    let held = 0;
+    for (const one of taken.values()) if (!one.row.now.over) { await measures(one); held += one.held; }
+    const counted = { at, busy, ours, inside: inside && inside.busy };
+    const cores = usedBetween(load?.counted, counted, processors);
+    const outside_memory = Math.max(0, memory_held - held);
+    // For people: each computer of a group shows its own.
+    const shown = (cores.outside ?? 0) - (around.own().group ? cores.inside ?? 0 : 0);
+    const beside = {
+      load_percent: Math.round(shown / processors * 100), outside_cores: tenths(cores.outside), outside_memory_mb: mb(outside_memory),
+      inside_cores: tenths(cores.inside), inside_memory_mb: inside && mb(Math.min(outside_memory, inside.memory_held)),
+      used_cores: tenths(cores.used), used_memory_mb: mb(memory_held),
+    };
+    load = { counted, beside };
+    return beside;
+  }
+  /** Whoever decides hears at once what is new of this computer. */
+  async function tellsFacts(): Promise<void> { news.ring(); if (!isLed()) await saysHere(); }
+  const programs = new Map<Name, { readonly version: Name | null; readonly at: number }>();
+  const wanted = new Set<Name>();
+  const looked = new Set<Name>();
+  /** Whoever decides asks for a program once a job needs it, and hears of it with the facts. */
+  async function looksFor(names: readonly Name[]): Promise<void> {
+    for (const one of names) {
+      wanted.add(one);
+      if (looked.has(one)) continue;
+      looked.add(one);
+      const [old, found] = [programs.get(one), one === KNOWS_VOLUMES ? { version: '0' as Name } : await around.machine.program(one)];
+      looked.delete(one);
+      if (found === 'could not ask') continue;
+      const { version } = found;
+      programs.set(one, { version, at: clock.now() });
+      if (old && old.version === version) continue;
+      await tellsFacts();
+    }
+  }
+  /** Those for which the queue has asked, under the names that it knows. */
+  const askedFor = new Set<Name>();
+  const programsNow = (): Facts['programs'] => [...programs].map(([called, { version }]) => ({ name: called, version }));
+  const began = clock.awake();
+  /** `isBroken`: a job could start no container, and from then on only one that starts counts. */
+  let docker = { works: false, isBroken: [...rows('taken', readTaken).values()].some(({ over }) => over?.end.how === 'no-docker'), at: -Infinity };
+  async function looksForDocker(): Promise<void> {
+    const mayCome = !docker.works && !docker.isBroken && clock.awake() - began < DOCKER_COMES;
+    if (clock.awake() - docker.at < (mayCome ? TICK : DOCKER_AGAIN)) return;
+    docker = { ...docker, at: clock.awake() };
+    const { isBroken } = docker;
+    const trial = around.chance.key().slice(0, 20);
+    const works = isBroken ? isMark(trial) && await around.docker.starts(trial) === 'yes' : await around.docker.answers();
+    // Meanwhile a job may have found that it is broken.
+    if (docker.isBroken !== isBroken || works === docker.works) return;
+    docker = { ...docker, works, isBroken: isBroken && !works };
+    await tellsFacts();
+  }
+  const breaksDocker = () => { docker = { works: false, isBroken: true, at: clock.awake() }; };
+  let facts: Facts = { ...NOTHING_KNOWN, gpu_unsure: true, ...around.own() };
+  /** Whether it can take a job at all. As long as it cannot, it asks each time, because a person may have brought what was missing. */
+  let ready = { is: true, at: -Infinity };
+  async function toolsNow(): Promise<boolean> {
+    const at = clock.awake();
+    if (!ready.is || at - ready.at >= LOOKS_AGAIN) { const how = await starts.ready(); if (how !== 'could not ask') ready = { is: how === 'yes', at }; }
+    return ready.is;
+  }
+  /** When the system does not answer, what it said last still holds. */
+  async function factsNow(): Promise<Facts> {
+    const [now, tools] = [await around.machine.now(), await toolsNow()];
+    const own = { ...around.own(), tools, ...!tools && { cores: 0 } };
+    if (now === 'could not ask') return { ...facts, ...own, programs: programsNow(), docker: docker.works };
+    const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
+    facts = {
+      ...facts, ...own, programs: programsNow(), docker: docker.works, processors, memory_short, memory_spent, battery, hot, ...gpu === 'could not ask' ? { gpu_unsure: true } : { gpu, gpu_unsure: false }, memory_mb: mb(now.memory), memory_free_mb: mb(now.memory_free),
+      disk_free_mb: now.disk_free === null ? null : mb(now.disk_free), ...await besideJobs(now),
+    };
+    return facts;
+  }
+  /** The queue hears only of programs that it has named itself. It asks for others when a job from here needs them that never leaves. */
+  const factsFor = (its: Facts): Facts => ({
+    ...its, areas: its.areas && its.areas.map((one) => around.only_here().includes(one) ? markOf(one) : one),
+    programs: [...askedFor].flatMap((one) => { const has = programs.get(unnamed.get(one) ?? one); return has ? [{ name: one, version: has.version !== null && isUnnamed(one) ? 'some' as Name : has.version }] : []; }),
+  });
+  /** The line here hears how this computer is. `unheard` too: also of runs whose end the queue has not heard. */
+  async function saysHere(unheard = false): Promise<void> {
+    const facts = await factsNow();
+    // Whatever the line knows already and is not in this list is lost for it, so nothing may come between the list and the line.
+    while (arrives.size) await Promise.all(arrives);
+    const there = [...taken.values()].filter(({ run, row: { now: { over, told_at } } }) => !over || untold.has(run) || (unheard && told_at === null)).map(thereOf);
+    await moves({ what: 'said', computer: name, facts, there, open: typed.open(), highest: 0, knows: [], changes: null, had: null });
+  }
+  /** The queue says nothing any more. What it has given to this computer goes on, and nothing of it is given out again. */
+  async function goesAlone(): Promise<void> {
+    await saysHere(true);
+    if (await moves({ what: 'silent' }) !== null) return;
+    again();
+    for (const one of taken.values()) if (one.row.now.told_at === null) await tellsLine(one);
+  }
+  /** Lets go of runs and jobs that are over for a day, but for a line about each. */
+  async function forgets(): Promise<void> {
+    const at = clock.now();
+    // The queue that would have confirmed it may be left by now.
+    const heardAt = ({ watched, row: { now: { told_at } } }: Live) => told_at ?? (queue ? null : watched?.over?.at ?? null);
+    const runs = [...taken.values()].filter((one) => one.row.now.over && one.row.now.up && at - (heardAt(one) ?? at) > DAY);
+    const stays = new Set([...taken.values()].filter((one) => !runs.includes(one)).map((one) => one.row.now.start.mark));
+    const jobs = [...typed.past()].filter(([mark]) => !stays.has(mark));
+    const old = ([['left', left], ['ran', ran]] as const).flatMap(([kind, all]) => [...all].filter(([, one]) => at - one.at > LEFT_STAYS).map(([of]) => [kind, all, of] as const));
+    const ends = queue ? runs.flatMap(({ run, row: { now: { over } } }) => over ? [[run, { at, end: over.end }] as const] : []) : [];
+    const lines = jobs.flatMap(([mark, its]) => its ? [[mark, its] as const] : []);
+    const puts = Object.fromEntries([...lines.map(([mark, its]) => [row('left', mark), writtenLeft(its)] as const), ...ends.map(([run, its]) => [row('ran', run), writtenRan(its)] as const)]);
+    const drops = [...jobs.map(([mark]) => row('typed', mark)), ...runs.flatMap(({ run }) => [row('taken', run), row('watched', run)]), ...old.map(([kind, , of]) => row(kind, of))];
+    if (drops.length && !await keeps(puts, drops)) return;
+    for (const [, all, of] of old) all.delete(of);
+    for (const [mark] of jobs) typed.forgets(mark);
+    for (const { run } of runs) taken.delete(run);
+    for (const [mark, its] of lines) left.set(mark, its);
+    for (const [run, its] of ends) ran.set(run, its);
+  }
+  /** Lets go of all output that nobody can ask for any more. */
+  async function empties(): Promise<void> {
+    const at = clock.now();
+    const isNeeded = (run: string) => isMark(run) && (taken.has(run) || typed.needs(run) || line.state.jobs.some(({ run: now, before, over }) => now?.run === run || before.some((one) => one.run === run) || (over !== null && 'run' in over && over.run === run)));
+    for (const { name: run, changed } of await shelf.list('runs')) if (!isNeeded(run) && at - changed > DAY - TIDY) await shelf.drop(`runs/${run}`);
+  }
+  let tidied = Number(line.beside.get('tidied') ?? NaN);
+  async function tidies(): Promise<void> {
+    const at = tidied = clock.now();
+    await disk.tidy(around.results, at - RESULTS_STAY);
+    // Never beside a start that is just heard, or a run could be forgotten and taken at once.
+    await (said_ = said_?.then(forgets));
+    await empties();
+    await code.tidy(typed.pictures());
+    await line.keep({ puts: new Map([['tidied', `${at}`]]) });
+    await around.tidiesCopies().catch(around.faults);
+  }
+  let [inside, isEnding, busy, asked] = [0, false, clock.awake(), 0];
+  /** Jobs that somebody hands in at this moment, and what they wait for while it is asked whether this computer may leave its queue. */
+  let [handing, leaving]: [number, Promise<unknown> | null] = [0, null];
+  /** Whoever comes while it goes hears nothing, and asks the next one. */
+  const answers = <Given extends unknown[], T>(does: (...given: Given) => Promise<T>) => async (...given: Given): Promise<T> => {
+    if (isEnding) return new Promise<never>(() => {});
+    inside += 1;
+    try { return await does(...given); } finally { inside -= 1; }
+  };
+  const tidiesNow = answers(tidies);
+  const isTidy = () => clock.now() >= tidied && clock.now() - tidied < TIDY;
+  /** The jobs that were typed here or run here and are not over. `untold`: also those of which the queue has not heard all, if this receiver asks one. */
+  const jobsHere = (untold = false) => new Set([...typed.open(), ...[...taken.values()].flatMap(({ row: { now: { start: { mark }, over, up, told_at } } }) => !over || (untold && (!up || (queue && told_at === null))) ? [mark] : [])]).size;
+  // What a silent queue has not heard is kept, and the next receiver tells it, if it still asks one.
+  const isBusy = () => inside > 0 || jobsHere(!queue || isLed() || !around.anew?.()) > 0
+    || (!queue && line.state.jobs.some(({ over, asks }) => !over || !written.has(asks.mark)));
+  function goes(): void {
+    if (isBusy()) { busy = clock.awake(); return; }
+    const why = around.anew?.() ? 'new-settings' : around.leaves && (asked > 0 || (!queue && guarding.now().how === null && clock.awake() - busy >= IDLE)) ? 'idle' : null;
+    if (why) { isEnding = true; stopped.resolve(why); }
+  }
+  async function handsIn(job: HandIn): ReturnType<typeof typed.answers.handIn> {
+    await leaving;
+    if (isEnding) return new Promise<never>(() => {});
+    handing += 1;
+    try { return await typed.answers.handIn(job); } finally { handing -= 1; }
+  }
+  let refused_since: number | null = null;
+  /** The queue has let go of this computer, or has another key for it. What it gave to others comes home no more, and whoever waits for that would wait for ever. */
+  function givesUp(): void {
+    if (isLed()) refused_since = null;
+    if (far.trouble() !== 'key-refused') return;
+    refused_since ??= clock.awake();
+    if (clock.awake() - refused_since < MENDS_WITHIN) return;
+    const { jobs, queue: its } = line.state;
+    typed.givesUp((mark) => jobs.some(({ asks, run }) => asks.mark === mark && !run) && !!its?.jobs.some((one) => one.mark === mark && one.on !== null));
+  }
+  async function ticks(): Promise<never> {
+    for (;;) {
+      if (!isLed()) await saysHere();
+      else if (far.silentFor() >= SILENT_AFTER) await goesAlone();
+      // One that could not be kept is told once more.
+      if (line.standing(name).some((tell) => tell.tell === 'start' && !taken.has(tell.run))) again();
+      void looksFor([...wanted].filter((one) => clock.now() - (programs.get(one)?.at ?? -Infinity) >= LOOKS_AGAIN));
+      if (!queue) await writes();
+      if (!isTidy()) void tidiesNow();
+      void looksForDocker();
+      givesUp();
+      await letsOldGo();
+      // A command may have started a worker for a job that was over by then.
+      void sweeps();
+      goes();
+      await rest(TICK);
+    }
+  }
+  /** Before the queue hears of this computer again, or it could give out what a person has just forbidden. Whether it can be asked for more. */
+  async function tellsOrdered(): Promise<boolean> {
+    for (let [first] = ordered; first; [first] = ordered) {
+      const how = await asksQueue(first);
+      if (how === 'no answer') return false;
+      // A queue that has lost its state knows this computer again once it has looked.
+      if (!isDone(how) && (how.refused === 'not-kept' || (how.refused === 'unknown-computer' && !isLed()))) return true;
+      const told = first;
+      ordered = ordered.filter((one) => one !== told);
+      if (!await (ordered.length ? keeps({ ordered: writtenOrdered(ordered) }) : keeps({}, ['ordered']))) return true;
+    }
+    return true;
+  }
+  /** Always asks the queue what holds now, and begins again as soon as it has something new to say itself. */
+  async function looks(): Promise<never> {
+    // An answer can come at the same moment as the news, and is passed over then.
+    let isTaken = true;
+    for (;;) {
+      const { rung } = news;
+      if (!await tellsOrdered()) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
+      const known = unnamed.size;
+      const facts = factsFor(await factsNow());
+      const mine = said();
+      const { state } = line;
+      if (unnamed.size > known) { await keepsUnnamed(); continue; }
+      const answer = far.look({ facts, ...mine, open: openOf(state), ...rememberedOf(state, had), knows: state.queue?.beside.map(({ run }) => run) ?? [], meanwhile: meanwhileOf(state).map((one) => ({ ...one, asks: askedOfQueue(one.asks) })) }, isTaken);
+      const heard = await Promise.race([answer, news.after(rung).then(() => 'news' as const)]);
+      if (heard === 'news') { isTaken = false; continue; }
+      if (heard !== 'no answer' && 'refused' in heard && heard.refused === 'not-there') {
+        // The queue has lost some of a result that was up already.
+        for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ up: false })) void rest(LATER).then(() => goesUp(one)); }
+      }
+      if (heard === 'no answer' || 'refused' in heard) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
+      for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ told_at: clock.now() })) void letsGo(one); }
+      const wasLed = isLed();
+      for (const tell of heard.tells) if (tell.tell === 'look-for') for (const one of tell.programs) askedFor.add(one);
+      const { tells } = named(heard, unnamed);
+      await moves({ what: 'told', ...heard, tells });
+      isTaken = true;
+      // Nothing says whether the queue asks a second time or still, so each time counts.
+      typed.hears(tells.filter(({ tell }) => tell === 'code'));
+      if (!wasLed) again();
+    }
+  }
+  async function hears(tells: readonly Tell[]): Promise<void> {
+    const mine = mine_(tells);
+    for (const tell of mine) {
+      if (tell.tell === 'start') { const comes = takes(tell); arrives.add(comes); await comes.finally(() => arrives.delete(comes)); }
+      if (tell.tell === 'end') await ends(tell.run);
+      if (tell.tell === 'look-for') void looksFor(tell.programs);
+    }
+    typed.hears(mine);
+  }
+
+  const moment = (): Moment => ({ now: clock.now(), awake: line.state.awake, key: '' });
+  /** Whoever sits here sees and steers all that this line knows. */
+  const SEES: Sees = { self: name, areas: 'all', steers: true };
+  const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false };
+  const formOf = (some: object) => ({ form: new TextEncoder().encode(JSON.stringify(some)) });
+  /** Without a queue the record is kept here. */
+  const written = new Set<Mark>();
+  async function writes(): Promise<void> {
+    for (const job of line.state.jobs) {
+      const { asks: { mark }, over, run } = job;
+      if (!over || written.has(mark) || (run && !run.gone && !run.end)) continue;
+      if (await writeDown(around.record, endedOf(job, moment(), expectedOf(line.state, job)), clock.now()) === 'not kept') return;
+      written.add(mark);
+    }
+  }
+  /** Whether it is about this computer, or about the group for which it stands. A name that both have means the group. */
+  function isOurs(asked: Exclude<Order, Leave>): asked is OutOrIn {
+    const { group } = around.own();
+    return 'of' in asked && (asked.of === null || (asked.of === group?.name ? group.alone === name : asked.of === name));
+  }
+  let turn: Promise<unknown> = Promise.resolve();
+  /**
+   * What this computer may order for itself holds here at once, and the queue hears it as soon as it can. One after the other, so that the
+   * queue hears them as they were typed.
+   */
+  async function orderHere(asked: OutOrIn): Promise<DoneHere | Refusal> {
+    const how = queue && !ordered.length && isLed() ? await Promise.race([asksQueue(asked), rest(ANSWERS_WITHIN).then(() => 'no answer' as const)]) : 'no answer';
+    const here = () => line.state.computers.find((one) => one.name === name);
+    if (how !== 'no answer' && !isDone(how)) {
+      // This line has heard the same end, and it counts here only once too.
+      if (how.refused === 'is-back' && here()?.ended.some(({ as }) => as === asked.as)) await moves(outOrIn(asked, { itself: name }, null));
+      return how;
+    }
+    // While the queue decides, this line may never have heard of its own computer.
+    if (!here()) await saysHere();
+    const its = asked.do === 'out' ? { ...asked, until: endOfOut(asked, clock.now()) } : asked;
+    const isOwed = queue !== null && how === 'no answer';
+    if (isOwed) ordered = orderedAlso(ordered, its);
+    const refused = await moves(outOrIn(its, { itself: name }, null), isOwed ? { ordered: writtenOrdered(ordered) } : {});
+    if (how !== 'no answer') return how;
+    if (refused !== null) { ordered = ordered.filter((one) => one !== its); return { refused: 'not-kept' }; }
+    news.ring();
+    if (asked.do === 'out' && !holdsFor(line.state, { itself: name }, asked.as)) return { refused: 'is-back' };
+    return isOwed ? 'later' : 'done';
+  }
+  /** What a person orders. The queue decides about it, and while it is silent, or when there is none, the line here. */
+  async function order(asked: Order): Promise<DoneHere | Refusal> {
+    const here = asked.do !== 'leave' ? isOurs(asked) && (() => orderHere(asked)) : (asked.of === null || asked.of === name) && leavesQueue;
+    if (here) { const mine = turn.then(here); turn = mine; return mine; }
+    if (isLed()) { const how = await asksQueue(asked); return how === 'no answer' ? { refused: 'connection-ended' } : how; }
+    const happened = asked.do === 'leave' ? null : happens(asked, line.state);
+    const refused = happened ? await moves(happened) : 'unknown-job';
+    if (refused === null) return 'done';
+    if (queue && (refused === 'unknown-job' || refused === 'unknown-computer')) return { refused: 'connection-ended' };
+    return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' ? refused : 'not-kept' };
+  }
+  /** A queue that is silent, or that does not let this computer in, holds nobody. `later`: nobody has told it. */
+  async function leavesQueue(): Promise<DoneHere | Refusal> {
+    const jobs = jobsHere() + handing;
+    if (jobs) return { refused: 'has-jobs', jobs };
+    const asks = asksToLeave();
+    leaving = asks;
+    const how = await asks;
+    // From here on nothing that is typed here may wait for that queue, so only the next receiver answers.
+    if (isDone(how)) { isEnding = true; void around.forgets?.().then(() => stopped.resolve('new-settings')); }
+    leaving = null;
+    return how;
+  }
+  async function asksToLeave(): Promise<DoneHere | Refusal> {
+    const how = isLed() ? await Promise.race([far.order({ do: 'leave', of: null }), rest(ANSWERS_WITHIN).then(() => 'no answer' as const)]) : 'no answer';
+    if (typeof how === 'object' && 'refused' in how && !['other-name', 'too-far-apart'].includes(how.refused)) return how;
+    // A pause was one of the queue, and nobody there could end it any more.
+    const wasOut = line.state.computers.some((one) => one.name === name && one.outs.length > 0);
+    await moves({ what: 'in', of: { itself: name }, as: null, by: null });
+    return how !== 'no answer' && isDone(how) ? how : wasOut ? { whom: [name], later: true } : 'later';
+  }
+  const outOrIn = (asked: OutOrIn, of: Whom, by: Name | null): Happened => asked.do === 'in' ? { what: 'in', of, as: asked.as, by } : { what: 'out', of, by, out: { until: asked.until, because: asked.because, as: asked.as } };
+  function happens(asked: Exclude<Order, Leave>, { jobs }: Line): Happened | null {
+    if ('which' in asked) {
+      const { which } = asked;
+      const mark = 'mark' in which ? which.mark : jobs.find(({ number }) => number === which.number)?.asks.mark;
+      return mark ? { what: asked.do, mark, by: null } : null;
+    }
+    // Of others this line knows nothing, and for its group another one stands.
+    return outOrIn(asked, asked.of ?? name, queue && name);
+  }
+
+  // What still runs is asked first, so that no run is given out twice.
+  const known = rows('watched', readWatched);
+  for (const [run, its] of rows('taken', readTaken)) taken.set(run, live(its, known.get(run) ?? null));
+  while (await sweeps() === 'could not ask') await rest(SECOND);
+  for (const one of taken.values()) {
+    if (!one.row.now.over) void runs(one, one.watched ?? newRun(clock.now()));
+    if (!one.row.now.up) void goesUp(one);
+    void letsGo(one);
+    // It ended, and this program was gone before the line heard of it.
+    if (one.row.now.over && line.state.jobs.some((job) => job.run?.run === one.run && !job.run.gone)) void tellsLine(one);
+  }
+  void clears();
+  // Another queue than the one that was silent hears nothing of it.
+  if (!queue && ordered.length) { ordered = []; await keeps({}, ['ordered']); }
+  said_ = hears(line.standing(name));
+  // Whoever comes in first is told already whether it is there, and a Docker that hangs keeps nobody waiting.
+  await Promise.race([looksForDocker(), rest(SECOND)]);
+  const guarding = guard({
+    heavy: around.heavy, clock, kept: readKept(JSON.parse(line.beside.get('guard') ?? 'null')), keeps: (its) => keeps({ guard: its }), isNamed: around.isNamed,
+    system: queue && around.own().system, says: (noted) => say({ say: 'guard-ended', noted }), fault: (error) => around.faults?.(error),
+  });
+  const door = await openHere(around.here, clock, {
+    handIn: answers(handsIn), follow: answers(typed.answers.follow), order: answers(typed.answers.order),
+    // Money is the queue's alone, so without one nobody here can do anything about it.
+    rent: answers(async (order) => isLed() ? orEnded(await far.rent(order)) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
+    status: answers(async () => {
+      if (isLed()) return withOwn(namedForm(orEnded(await far.status()), unnamed));
+      const { state } = line;
+      return withOwn(formOf(status(standsOf(state, standing(state, name, moment(), DEFAULTS), moment(), DEFAULTS), SEES)));
+    }),
+    guard: answers(async (how) => how && await guarding.turn(how === 'off' ? null : how) !== 'done' ? { refused: 'not-kept' } : { form: new TextEncoder().encode(JSON.stringify(guarding.now())) }),
+    async makeWay(left) {
+      if (!around.leaves) return { refused: 'other' };
+      asked += 1;
+      void left.then(() => { asked -= 1; });
+      return 'done';
+    },
+    report: answers(async (since) => queue ? orEnded(await far.report(since)) : { form: new TextEncoder().encode((await report(around.record, SEES, since)).map((one) => `${JSON.stringify(one)}\n`).join('')) }),
+  });
+  if (door === 'could not ask') { await line.close(); return door; }
+  void ticks();
+  if (queue) void looks();
+  // Without its folder nobody finds it, and no job that is open there ever ends.
+  if (around.leaves) void untilGone(around.here, clock).then(() => stopped.resolve('folder gone'));
+  const why = await stopped.promise;
+  // Another receiver may have hung its door at that place since.
+  if (why !== 'folder gone') door();
+  await line.close();
+  return why;
+}
+const orEnded = <T extends object>(said: T | 'no answer'): T | { readonly refused: 'connection-ended' } => said === 'no answer' ? { refused: 'connection-ended' } : said;

@@ -1,0 +1,18 @@
+# Which tests to run, and when
+
+The times were taken with 2 cores of a busy computer. On a calm one they are shorter.
+
+**While you build:** `node test/run.mjs <test file>…` runs only these files, without the types and the law. Most files take a second or two.
+
+**After a change:** `node test/run.mjs` runs the types, the law and only the tests that the change can reach. That takes about 3 s when nothing has changed, 4 to 6 s for a change at the edge of the program, such as an adapter or a sentence, and 15 to 23 s for one in the middle, such as `src/passage/domain` or `src/line/domain`.
+
+**Before you hand over:**
+
+- `node test/run.mjs --all` runs every test anew, with the types and the law, in 22 to 33 s.
+- When you touched Git, Docker, programs, the worker or the installer: `node test/real.mjs` runs the real sides that the change can reach.
+
+**At a landing or a release,** each once: `node test/run.mjs --landing`, which adds the whole law, and `node test/real.mjs --all`, in about 80 s. One person reads the change. Then it runs on one computer, and on the others when it works there.
+
+**No more than that.** Nobody plants faults, and nobody repeats long runs of random days.
+
+Whole runs go through the queue: `lease cpu --system linux -- <command>`. With `--again` it measures anew; without it the queue gives back the result that it has for the same code.

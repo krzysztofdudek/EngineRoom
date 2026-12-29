@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, rm, stat, truncate } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { inventedRecord } from '../../../sim/ports/telling/record.ts';
+import { recordIn } from '../../../src/telling/adapters/record/files.ts';
+import { inOrder } from '../../../src/telling/domain/stands.ts';
+import type { Record } from '../../../src/telling/ports/record.ts';
+import { at } from '../../driver/alice.ts';
+import { AT_HOME, ended } from '../../driver/ended.ts';
+
+/** `tears` leaves only a part of the last line. */
+type Open = { readonly record: Record; tears(): Promise<void> };
+
+function contract(side: string, open: (t: TestContext) => Promise<Open>) {
+  const jobs = async (record: Record, since = 0) => (await record.since(since)).map(({ job }) => job).sort();
+  test(`${side} telling/record: gives back what it kept, whole`, async (t) => {
+    const { record } = await open(t);
+    assert.deepEqual(await record.since(0), []);
+    for (const one of [ended(412, '10:04:31'), AT_HOME]) assert.equal(await record.add(one), 'kept');
+    assert.deepEqual((await record.since(0)).toSorted((a, b) => inOrder(a.job, b.job)), [ended(412, '10:04:31'), AT_HOME]);
+  });
+  test(`${side} telling/record: a job that comes twice counts once, as it came last`, async (t) => {
+    const { record } = await open(t);
+    for (const exit of [1, 0]) await record.add(ended(412, '10:04:31', { exit }));
+    assert.deepEqual((await record.since(0)).map(({ known }) => known?.exit), [0]);
+  });
+  test(`${side} telling/record: gives those since a moment, that one included`, async (t) => {
+    const { record } = await open(t);
+    for (const one of [ended(1, '10:04:31'), ended(2, '10:04:32'), ended(3, '10:04:33')]) await record.add(one);
+    assert.deepEqual(await jobs(record, at('10:04:32')), [2, 3]);
+  });
+  test(`${side} telling/record: a torn line is no line, and the next one does not run into it`, async (t) => {
+    const { record, tears } = await open(t);
+    for (const one of [ended(1, '10:04:31'), ended(2, '10:04:32')]) await record.add(one);
+    await tears();
+    assert.deepEqual(await jobs(record), [1]);
+    await record.add(ended(3, '10:04:33'));
+    assert.deepEqual(await jobs(record), [1, 3]);
+  });
+  test(`${side} telling/record: forgets whole days, and never the day of the moment`, async (t) => {
+    const { record } = await open(t);
+    const old = { ...ended(1, '10:00:00'), endedAt: at('10:00:00') - 86_400_000 };
+    for (const one of [old, ended(2, '00:00:00')]) await record.add(one);
+    await record.forget(at('23:59:00'));
+    assert.deepEqual(await jobs(record), [2]);
+  });
+}
+contract('simulated', async () => { const record = inventedRecord(); return { record, async tears() { record.tears(); } }; });
+contract('real', async (t) => {
+  const place = await mkdtemp(join(tmpdir(), 'record-'));
+  t.after(() => rm(place, { recursive: true, force: true }));
+  return {
+    record: recordIn(join(place, 'record')),
+    async tears() {
+      const file = join(place, 'record', (await readdir(join(place, 'record'))).at(-1) ?? '');
+      const { size } = await stat(file);
+      await truncate(file, size - 40);
+    },
+  };
+});

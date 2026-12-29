@@ -1,0 +1,74 @@
+// Why one computer does not take a job, in a few words behind its name.
+import type { Bar } from '../../line/offers.ts';
+import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
+import type { Reason } from '../../talk/offers.ts';
+import { called, gigabytes, joined, many, sinceTime } from './pieces.ts';
+
+const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
+export const ONLY_OWN = 'takes only its own jobs';
+const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
+  chip: 'has another processor', memory: 'has too little memory', docker: 'has no Docker that works', gpu: 'has no graphics card for jobs',
+  'may-not-go': 'may not get this code', 'no-jobs': 'runs no jobs', 'no-tools': NO_TOOLS,
+  'lost-twice': 'has lost this job twice', 'not-prepared': 'could not prepare the copy', 'takes-no-others': 'runs only what was typed on it',
+  'rented-in-vain': 'was the second rented computer that came for this job and could not run it',
+  'over-the-limit': 'would cost more for this job than the limit for rented computers allows',
+  'old-version': 'has an older Engine Room', 'on-battery': 'is on battery', hot: 'is too hot', 'short-disk': 'has too little free disk',
+  'just-back': 'was away and takes new jobs again two minutes after it came back',
+  'group-waits': 'shares its processor with a silent computer', 'one-at-a-time': 'runs one job at a time', 'gpu-busy': 'has another job on its graphics card',
+  'enough-of-others': 'has enough jobs from elsewhere', 'enough-copies': 'has enough jobs of this project', 'copy-in-use': 'has too little free disk for a second copy of this folder, and another job has the first',
+  'only-landings': 'takes only landings now', 'others-can': 'takes a job only when no other computer can', 'went-silent': 'went silent twice with this job, so another computer is first', 'needs-quiet': 'cannot run this job beside what runs there', 'kept-for-another': 'is kept for a job that waits longer',
+  'looks-for-program': 'still looks whether it has a program', 'looks-for-card': 'still looks whether it has a graphics card', 'code-on-its-way': 'waits for the code, which is not in the queue yet',
+  'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
+};
+const GB = 1024;
+/** The bare code of a reason, as the status holds it. */
+export type Bare = { readonly on: string | null; readonly why: Reason['why'] };
+function because(reason: Reason, now: number): string {
+  switch (reason.why) {
+    case 'cores': return `has fewer than ${many(reason.needs, 'free core')}`;
+    case 'busy-beside': {
+      const { free, needs, uses, of, spare } = reason;
+      const more = spare === 0 ? '' : ` and ${spare === 1 ? 'one more stays' : `${spare} more stay`} free for it`;
+      return `has ${needs === 1 ? 'no free core' : `${free || 'none'} of the ${needs} free cores that this job needs`}, because work outside the queue uses ${uses} of its ${of}${more}`;
+    }
+    case 'short-memory': {
+      const { free_mb: free, needs_mb: needs } = reason;
+      return free === null || needs === null || free >= needs ? SHORT_MEMORY : `has ${free < GB ? 'less than 1' : Math.floor(free / GB)} GB of free memory and this job needs ${Math.ceil(needs / GB)}`;
+    }
+    case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
+    case 'system': return `has ${called(reason.has)}`;
+    case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
+    case 'silent': return `is silent${sinceTime(reason.since, now)}`;
+    case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
+    case 'lacks': return reason.program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${reason.program}${reason.least === null ? '' : ` ${reason.least} or newer`}${reason.has === null ? '' : ` (it has ${reason.has})`}`;
+    case 'no-tools': return `${NO_TOOLS} ("xcode-select --install" there brings them)`;
+    case 'other': return NOT_NOW;
+    default: return BARS[reason.why];
+  }
+}
+/** The same without the numbers. */
+export function barely({ why, program }: Bare & { readonly program: string | null }): string {
+  switch (why) {
+    case 'cores': return 'has too few free cores';
+    case 'busy-beside': return 'has too few free cores beside work outside the queue';
+    case 'short-memory': return SHORT_MEMORY;
+    case 'system': return 'has another system';
+    case 'out': return 'is out of the queue';
+    case 'silent': return 'is silent';
+    case 'lacks': return program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${program ?? 'a program'}`;
+    case 'only-own-jobs': return ONLY_OWN;
+    case 'other': return NOT_NOW;
+    // The form of the status comes from the queue, and a newer one may name what this version does not know.
+    default: return Object.hasOwn(BARS, why) ? BARS[why] : NOT_NOW;
+  }
+}
+export const name = (on: string | null): string => on ?? 'this computer';
+export const reasons = (all: readonly Reason[], now: number): string => joined(all.map((one) => `${name(one.on)} ${because(one, now)}`));
+
+/** A computer that this job was never meant for is no news beside one that will take it. */
+const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs'];
+/** What stands in the way beside too few free cores, which has a sentence of its own. When nothing is left to wait for, all of it. */
+export function beside<T extends Bare>(all: readonly T[]): readonly T[] {
+  const news = all.filter(({ why }) => why !== 'cores' && !NEVER_MEANT.includes(why));
+  return news.length || all.some(({ why }) => why === 'cores') ? news : all;
+}

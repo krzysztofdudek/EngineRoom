@@ -1,0 +1,196 @@
+// A job as the command hands it in, and as much of it as another computer may hear.
+import { fault } from '../../shared/domain/fault.ts';
+import { readMeasured, type Handed, type Measured, type Program, type System } from '../../line/offers.ts';
+import {
+  isAddress, isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isSum, isVariable, isWholePath,
+  type Address, type CommandWord, type CommitNumber, type FileName, type FolderName, type Mark, type Name, type Sum, type Variable, type WholePath,
+} from '../../shared/domain/texts.ts';
+import { amount, count, either, fieldsOf, listOf, oneOf, orNull, orUnsaid, record, text, yesOrNo, type Read } from './fields.ts';
+
+/** `home`: this code never leaves the computer where the command was typed. */
+export type MayGo = 'home' | { readonly computers: readonly Name[]; readonly rented: boolean };
+export type Word = CommandWord | { readonly before?: CommandWord; readonly brought: FileName };
+/** The part of a job of the passage that is the same on every computer. */
+export type JobPart = {
+  readonly prepare: { readonly text: CommandWord; readonly again_for: readonly FileName[] } | null; readonly keep: readonly FileName[];
+  readonly command: readonly Word[]; readonly folder: FolderName | WholePath; readonly variables: readonly Variable[];
+  readonly docker: boolean; readonly bring: readonly FileName[];
+};
+/** What `code` has found out, but for what only the command says. Whatever `code` gives out as `Found` fits in here. */
+export type Found = {
+  readonly project: Name; readonly repository: Address | null; readonly area: Name | null;
+  /** Nothing when an earlier version typed it, which does not say so. */
+  readonly in_repository: boolean | null;
+  /** Of a client's code nothing stays on another computer. */
+  readonly of_client: boolean;
+  readonly may_go: MayGo; readonly seen_outside: 'nothing' | 'counts' | 'all'; readonly runs: 'copy' | 'asked' | 'card';
+  readonly system: System;
+  readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
+  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
+  readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
+  readonly remember: boolean; readonly gap: number | null; readonly rent: 'no' | 'default' | 'large';
+  readonly same: Mark; readonly copy: Mark | null;
+  readonly job: JobPart;
+};
+/** Which code it was, for the line that says so. */
+export type Was = {
+  readonly commit: CommitNumber | null; readonly branch: FolderName | null; readonly changed: number; readonly at: number; readonly tree: CommitNumber;
+  readonly along: readonly { readonly name: FileName; readonly number: CommitNumber }[];
+};
+/** The picture by its numbers. Its code goes by itself, as `code-up`. */
+export type Picture = Was & Code & {
+  readonly mark: Mark; readonly packages: Sum | null;
+  /** The one that counts. That of `Found` holds only for a job without a picture. */
+  readonly may_go: MayGo; readonly exactly: Mark;
+};
+
+/** What was typed beside the command and says nothing about its code. */
+export type Typed = {
+  readonly resource: 'cpu' | 'gpu'; readonly title: Name | null; readonly what: Name | null;
+  readonly landing: boolean; readonly short: boolean; readonly alone: boolean; readonly again: boolean; readonly now: boolean; readonly pair: Name | null;
+  /** For the folder of the person: the command has found that this cannot be a job. */
+  readonly no_job: boolean;
+  /** The same for all that one agent types, or nothing when the command cannot tell. */
+  readonly agent: Mark | null;
+};
+/** From the command to its receiver. The folder and the text of the command go no further. */
+export type HandIn = {
+  /** Made by the command and never changed. The same one twice is the same job. */
+  readonly mark: Mark;
+  readonly typed: Typed & {
+    readonly folder: WholePath;
+    /** All of it in one text, for the person at this computer, or nothing when it looks as if it held a password. */
+    readonly whole: CommandWord | null;
+    /** The id of the agent's session that typed it. It stays on this computer. */
+    readonly session: Name | null;
+  };
+  readonly found: Found;
+  /** Nothing for a job in the folder of the person. */
+  readonly picture: Picture | null;
+};
+
+/** The numbers of the code, as the passage has them. */
+export type Code = {
+  readonly store: Mark; readonly work: CommitNumber; readonly head: CommitNumber; readonly brought: CommitNumber | null;
+  readonly branches: readonly { readonly name: FolderName; readonly commit: CommitNumber }[];
+};
+/** What the computer that runs it has to know beside its `start`. Its folder is one below the copy. */
+export type Work = { readonly job: JobPart; readonly copy: Mark | null; readonly packages: Sum | null; readonly code: Code; /** Of a client's code nothing stays there. */ readonly leaves_nothing: boolean };
+/**
+ * From a receiver to the queue. `folder` of `asks` is always `null`. `work` is `null` for a job that runs only where it was typed.
+ * Of one that stays at home `asks` has nothing but numbers, and on the wire there is no field for more. `in_repository` is the one of
+ * `Found`, and says nothing of what the command took along.
+ */
+export type HandUp = { readonly asks: Handed; readonly work: Work | null; readonly in_repository: boolean | null };
+
+const name = text(isName), mark = text(isMark), commit = text(isCommitNumber), file = text(isFileName), folder = text(isFolderName), word = text(isCommandWord);
+const minutes = orNull(amount);
+const mayGo = either(oneOf('home'), record<Exclude<MayGo, 'home'>>({ computers: listOf(name), rented: yesOrNo }));
+const system = oneOf('any', 'linux', 'macos'), resource = oneOf('cpu', 'gpu'), runs = oneOf('copy', 'asked', 'card');
+
+/** Whoever does not say whose the code is may have a client's. */
+const ofClient: Read<boolean> = (some) => some === undefined ? true : yesOrNo(some);
+
+const readWord: Read<Word> = (some) => {
+  const plain = word(some);
+  if (plain !== undefined) return plain;
+  const said = fieldsOf(some);
+  const brought = file(said?.brought);
+  if (brought === undefined) return undefined;
+  if (said?.before === undefined) return { brought };
+  const before = word(said.before);
+  return before === undefined ? undefined : { before, brought };
+};
+/** A job on a copy has a folder below it, and one in the folder of the person a whole path. The path stays here. */
+const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => record<JobPart>({
+  prepare: orNull(record<NonNullable<JobPart['prepare']>>({ text: word, again_for: listOf(file) })), keep: listOf(file),
+  command: (some) => { const words = listOf(readWord)(some); return words?.length ? words : undefined; },
+  folder: where, variables: listOf(text(isVariable)), docker: yesOrNo, bring: listOf(file),
+});
+const FOUND = {
+  project: name, repository: orNull(text(isAddress)), in_repository: orUnsaid(yesOrNo), area: orNull(name), of_client: ofClient, may_go: mayGo, seen_outside: oneOf('nothing', 'counts', 'all'), runs, system,
+  needs: record<Found['needs']>({ programs: listOf(record<Program>({ name, least: orNull(name) })), arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }),
+  limits: record<Found['limits']>({ minutes, quiet_minutes: minutes }), kind: record<Found['kind']>({ command: orNull(word), name: orNull(name) }),
+  remember: yesOrNo, gap: orNull(count), rent: oneOf('no', 'default', 'large'), same: mark, copy: orNull(mark),
+} as const;
+const WAS = { commit: orNull(commit), branch: orNull(folder), changed: count, at: amount, tree: commit, along: listOf(record<Was['along'][number]>({ name: file, number: commit })) } as const;
+export const readWas = record<Was>(WAS);
+const CODE = { store: mark, work: commit, head: commit, brought: orNull(commit), branches: listOf(record<Code['branches'][number]>({ name: folder, commit })) } as const;
+export const readPicture = record<Picture>({
+  ...WAS, ...CODE, mark, packages: orNull(text(isSum)), may_go: mayGo, exactly: mark,
+});
+const TYPED = { resource, title: orNull(name), what: orNull(name), landing: yesOrNo, short: yesOrNo, alone: yesOrNo, again: yesOrNo, now: yesOrNo, pair: orNull(name), no_job: yesOrNo, agent: orNull(mark) } as const;
+export const readWork = record<Work>({ job: jobIn(folder), copy: orNull(mark), packages: orNull(text(isSum)), code: record<Code>(CODE), leaves_nothing: ofClient });
+
+/** Only a job on a copy has a picture, and only its folder lies below one. */
+export const readHandIn: Read<HandIn> = (some) => {
+  const job = record<HandIn>({
+    mark, typed: record<HandIn['typed']>({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }),
+    found: record<Found>({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), picture: orNull(readPicture),
+  })(some);
+  if (!job) return undefined;
+  const onCopy = job.found.runs === 'copy';
+  return onCopy === (job.picture !== null) && onCopy === !job.found.job.folder.startsWith('/') ? job : undefined;
+};
+
+/** Whether anything of a job may be known elsewhere. The picture decides when there is one, because a password is found only in it. */
+export const staysHome = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): boolean => found.may_go === 'home' || picture?.may_go === 'home';
+
+const wordOf = (one: Word) => typeof one === 'string' ? one : `${one.before ?? ''}${one.brought}`;
+/** A job as the line of this computer takes it. */
+export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
+  const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture } = job;
+  const { project, area, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
+  const command = word(found.job.command.map(wordOf).join(' ')) ?? null;
+  return {
+    mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, ...typed, tree: picture?.tree ?? null, area, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
+    runs: found.runs, system: found.system, needs, limits, rent, gap, same, exactly: remember && picture ? picture.exactly : null, measured,
+  };
+}
+
+/** Of a job that stays at home these are all the fields there are. */
+const NUMBERS = {
+  mark, typed_on: name, typed_at: amount, gpu: yesOrNo, runs, system,
+  needs: record<Omit<Handed['needs'], 'programs'>>({ arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }), limits: record<Handed['limits']>({ minutes, quiet_minutes: minutes }),
+  landing: yesOrNo, short: yesOrNo, alone: yesOrNo, again: yesOrNo, now: yesOrNo, no_job: yesOrNo,
+  measured: orNull(readMeasured),
+} as const;
+const NAMES = {
+  project: orNull(name), command: orNull(word), title: orNull(name), what: orNull(name), tree: orNull(commit), area: orNull(name), client: ofClient, may_go: awayOnly(mayGo),
+  seen_outside: oneOf('nothing', 'counts', 'all'), needs: FOUND.needs, rent: FOUND.rent, gap: FOUND.gap, same: orNull(mark), exactly: orNull(mark), pair: orNull(name), agent: orNull(mark),
+} as const;
+const UNNAMED = { project: null, command: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
+function awayOnly(read: Read<MayGo>): Read<Exclude<MayGo, 'home'>> { return (some) => { const may = read(some); return may === 'home' ? undefined : may; }; }
+
+type Alone = Omit<Handed, keyof typeof UNNAMED | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
+const readAlone = record<Alone>(NUMBERS);
+const readNamed = record<Omit<Handed, 'folder'>>({ ...NUMBERS, ...NAMES });
+
+/** As it goes over the wire: a job that stays at home is one that has no names. */
+export type OnWire = { readonly home: Alone } | { readonly asks: Omit<Handed, 'folder'>; readonly work: Work | null; readonly in_repository: boolean | null };
+export function writeHandUp({ asks, work, in_repository }: HandUp): OnWire {
+  const home = asks.may_go === 'home' ? readAlone(asks) : undefined;
+  if (home) return { home };
+  const away = asks.may_go === 'home' ? undefined : readNamed(asks), its = work && readWork(work);
+  if (!away || its === undefined) throw fault('a job was handed on that is none');
+  return { asks: away, work: its, in_repository };
+}
+export const readHandUp: Read<HandUp> = (some) => {
+  const said = fieldsOf(some);
+  if (said?.home !== undefined) {
+    const home = readAlone(said.home);
+    return home && { asks: { ...home, ...UNNAMED, needs: { ...home.needs, programs: [] } }, work: null, in_repository: null };
+  }
+  const asks = readNamed(said?.asks), work = orNull(readWork)(said?.work), in_repository = orUnsaid(yesOrNo)(said?.in_repository);
+  return asks && work !== undefined && in_repository !== undefined && (asks.runs === 'copy') === (work !== null) ? { asks: { ...asks, folder: null }, work, in_repository } : undefined;
+};
+
+/** What the queue may know of a job: never its folder, and of one that stays at home only numbers. */
+export const askedOfQueue = (asks: Handed): Handed => asks.may_go === 'home' ? { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } } : { ...asks, folder: null };
+/** What the queue hears of a job that was handed in here. */
+export function forQueue(job: HandIn, asks: Handed): HandUp {
+  const { found, picture } = job;
+  if (staysHome(job) || !picture) return { asks: askedOfQueue(asks), work: null, in_repository: null };
+  const { store, work, head, brought, branches, packages } = picture;
+  return { asks: askedOfQueue(asks), work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client }, in_repository: found.in_repository };
+}

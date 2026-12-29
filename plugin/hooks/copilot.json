@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "exec": "bash",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/engine-room.sh",
+          "copilot",
+          "start"
+        ],
+        "timeoutSec": 10
+      }
+    ],
+    "subagentStart": [
+      {
+        "type": "command",
+        "exec": "bash",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/engine-room.sh",
+          "copilot",
+          "child"
+        ],
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

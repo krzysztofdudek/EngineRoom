@@ -1,0 +1,33 @@
+#!/bin/bash
+# Never run this on a computer of your own: it changes the settings of its SSH server.
+# What a new rented computer runs once, as its ordinary user: it brings Engine Room and starts the receiver, which asks the queue
+# behind an address of this computer itself. The queue opens the way there from its own side.
+# Run without the variables it makes the picture of such a computer: all is there, and nothing starts.
+set -euo pipefail
+umask 077
+
+FROM='https://github.com/krzysztofdudek/EngineRoom/releases/latest/download'
+its="$HOME/.oma/engine-room/config"
+
+# When the network breaks, the SSH server here has to see it as soon as the queue does: the way that is gone holds the address
+# where the next one is to answer. A way that is open already keeps what it began with, so this comes first.
+printf 'ClientAliveInterval 5\nClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/00-engine-room.conf >/dev/null
+sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
+
+if [ -n "${ENGINE_ROOM_KEY:-}" ]; then
+  mkdir -p "$its"
+  # Each two letters are one byte of the key.
+  printf "$(sed 's/../\\x&/g' <<<"$ENGINE_ROOM_KEY")" >"$its/key"
+  printf '{ "form": 1, "name": "%s", "cores": %s, "server": { "address": "%s", "key_file": "%s" } }\n' "$ENGINE_ROOM_NAME" "$(nproc)" "$ENGINE_ROOM_QUEUE" "$its/key" >"$its/computer.json"
+  unset ENGINE_ROOM_KEY
+fi
+
+# The receiver is a service of this account, and nobody signs in here for long.
+sudo loginctl enable-linger "$(id -un)"
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+for _ in $(seq 60); do
+  if systemctl --user show-environment >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+umask 022
+curl -fsSL --retry 5 --retry-all-errors "$FROM/install" | sh
