@@ -14,7 +14,7 @@ import { readTells } from '../../../src/talk/domain/said.ts';
 import { spoken } from '../../../src/talk/domain/spoken.ts';
 import { readOver as readKept } from '../../../src/line/domain/reads.ts';
 import { readOver, readReason, readRefusal, readState } from '../../../src/talk/domain/told.ts';
-import { asksOf, COMPUTER_DEFAULTS as DEFAULTS, forQueue, readComputer, staysHome, type ComputerSettings } from '../../../src/talk/offers.ts';
+import { asksOf, COMPUTER_DEFAULTS as DEFAULTS, forQueue, knownFrom, readComputer, staysHome, type ComputerSettings } from '../../../src/talk/offers.ts';
 
 const HOME = given(isWholePath, '/home/alice');
 const read = (file: object | string, before?: ComputerSettings) => {
@@ -76,6 +76,15 @@ test('a wrong entry among the programs of the person is reported and keeps the o
     assert.deepEqual([settings, wrong], [{ ...DEFAULTS, cores: 6, own_programs: [right] }, [{ field: 'own_programs', why: 'wrong-value' }]], JSON.stringify(no));
   }
   assert.deepEqual(read({ own_programs: right }, before), { settings: before, wrong: [{ field: 'own_programs', why: 'wrong-value' }] }, 'no list at all keeps what held before');
+});
+
+test('a program of the person that would take more memory than the computer has is reported and does not count', () => {
+  const [fits, all, more] = [{ program: 'cutter', memory_gb: 4 }, { program: 'image-model', memory_gb: 32 }, { program: 'image-model', memory_gb: 33 }];
+  const text = JSON.stringify({ own_programs: [fits, all, more] });
+  // The system keeps some of 32 GB for itself and names less.
+  const said = knownFrom({ text }, HOME, 31.3 * 2 ** 30);
+  assert.deepEqual([said.settings.own_programs, said.faults], [[fits, all], [{ field: 'own_programs', why: 'wrong-value' }]]);
+  assert.deepEqual(knownFrom({ text }, HOME, 64 * 2 ** 30).faults, []);
 });
 
 test('the address of the queue', () => {

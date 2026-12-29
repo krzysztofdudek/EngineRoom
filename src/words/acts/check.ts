@@ -7,7 +7,7 @@ import type { Check } from '../forms/check.ts';
 import type { Installed } from '../ports/installed.ts';
 import type { Fault } from '../../talk/offers.ts';
 
-export type ToCheck = { readonly home: WholePath; readonly installed: Installed; readonly settings: SettingsFile; readonly keys: KeyFiles; readonly receiver: Peek; readonly queue: ToOwnQueue };
+export type ToCheck = { readonly home: WholePath; readonly memory: number; readonly installed: Installed; readonly settings: SettingsFile; readonly keys: KeyFiles; readonly receiver: Peek; readonly queue: ToOwnQueue };
 /** `faults` and `number`, that of the receiver's program, are for the lines that a person reads. */
 export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null };
 
@@ -22,8 +22,8 @@ async function computers(keys: KeyFiles, folder: WholePath): Promise<NonNullable
   return all.toSorted((a, b) => a.name < b.name ? -1 : 1);
 }
 
-export async function checked({ home, installed, settings, keys, receiver, queue }: ToCheck): Promise<Checked> {
-  const { settings: its, faults } = knownFrom(await settings.read(), home);
+export async function checked({ home, memory, installed, settings, keys, receiver, queue }: ToCheck): Promise<Checked> {
+  const { settings: its, faults } = knownFrom(await settings.read(), home, memory);
   const laid = await installed.laid();
   const kept = await installed.keepsQueue();
   const { server } = its;

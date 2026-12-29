@@ -181,7 +181,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
       shelf: livedBy(life, shelf), disk: livedBy(life, { ...disk.disk, read: async () => inventedBytes(1, script.code) }),
       notes: (run: Mark, what: Noted) => note(`${run} ${what}`),
     };
-    const runs = lies ? receiverAt({ name, system: 'linux', arm: false, home: given(isWholePath, '/home/alice'), temporary: [] }, {
+    const runs = lies ? receiverAt({ name, system: 'linux', arm: false, home: given(isWholePath, '/home/alice'), temporary: [], memory: 32 * 2 ** 30 }, {
       ...parts, settings: livedBy(life, inventedSettings(lies)), wire: () => wireOf(life, wire),
       folder: livedBy(life, { ...folderOn(personOf()), bundle: async () => ({ file: code, bytes: script.code }), drop: async () => {} }), cards: (secrets) => cardsIn({ ...personOf(), get files() { return new Map(cards.map((text, nth) => [`/areas/${nth}.json`, { text }])); } }, { areas: ['/areas'], projects: '/projects', secrets }),
     }) : receiver({

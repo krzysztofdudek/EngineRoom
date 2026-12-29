@@ -17,11 +17,13 @@ export type Ports = {
 export type Place = {
   readonly folder: WholePath; readonly home: WholePath; readonly temporary: readonly WholePath[]; readonly name: Name; readonly system: 'linux' | 'macos';
   readonly variables: Readonly<Record<string, string>>;
+  /** All that this computer has, in bytes. */
+  readonly memory: number;
 };
 
 export async function command(words: readonly string[], place: Place, { terminal, runs, result, clock, chance, folder, cards, receiver, queue, settings, installed, keys }: Ports): Promise<number> {
-  const { home, temporary, system } = place;
-  const { settings: its, faults, unsure } = knownFrom(await settings.read(), home);
+  const { home, temporary, system, memory } = place;
+  const { settings: its, faults, unsure } = knownFrom(await settings.read(), home, memory);
   // Whoever cannot read which queue there is must not think that there is none.
   const several = unsure !== null || its.server !== null;
   const gives_cores = its.cores !== 0;
@@ -36,7 +38,7 @@ export async function command(words: readonly string[], place: Place, { terminal
     mine: { name: several ? name : null, lone: !several, system, key: key_file && typedPath(key_file, home) }, faults,
     code: codeOf({ folder, cards: mine, clock, chance, here: { name, system, several, gives_cores, home, temporary } }),
     receiver: toReceiver(receiver, clock), seesEnded: seesEnded(receiver, clock), queue: toOwnQueue(queue, clock),
-    check: () => checked({ home, installed, settings, keys, receiver: peeksAt(receiver, clock), queue: toOwnQueue(queue, clock) }),
+    check: () => checked({ home, memory, installed, settings, keys, receiver: peeksAt(receiver, clock), queue: toOwnQueue(queue, clock) }),
     async forgetsQueue() {
       const said = await settings.read();
       if (said === 'absent') return 'kept';

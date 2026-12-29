@@ -705,7 +705,7 @@ lease: red results in the output above may come from this end, not from the code
 [143]
 ```
 
-On a Mac the command ends with 143 and without these lines, because nobody can write into its output there. The plugin tells the agent instead: Claude Code and Copilot let it run something after each command that failed, and it asks this computer whether the guard has just ended something of that session. The agent then hears the same two lines beside the failure, once, and within a minute of the end. It hears nothing when the guard is off, when the lines stand in the output already, and when `lease` does not answer within two seconds. What another session ran is never named.
+On a Mac the command ends with 143 and without these lines, because nobody can write into its output there. The plugin tells the agent instead: Claude Code and Copilot let it run something after each command that failed, and it asks this computer whether the guard has just ended something of that session. The agent then hears the same two lines beside the failure, once, and within a minute of the end. It hears nothing when the guard is off, when the lines stand in the output already, and when `lease` does not answer within two seconds. What another session ran is never named. When one agent has started another, what the inner one ran is told to the inner one alone, and to nobody when that one does not name its session.
 
 Codex has no such event: its only one after a command comes after every command, and that would slow each of them down. There, without the plugin, and for a command in the background of Claude Code, `lease guard` prints the same lines.
 
@@ -798,9 +798,9 @@ When the queue does not answer, such an order holds at once on the computer wher
 
 | Field | What it means |
 |---|---|
-| `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
+| `"last": true` | It gets a job only when no other computer that is in the queue and switched on could run it. A busy computer is not a missing one: the job waits for it, also while its memory is kept for a program of the person. Neither is one that takes no job just now for a reason that passes by itself: its disk is short, it runs on battery, it is too hot, it has just come back, or it is out with a known end (`lease out --for`, or a pause of a program: one such pause ends after three hours at the latest, and the program can begin another). So a job typed on Heron waits for Anvil while the disk of Anvil is full, and says so. One that is silent, has left, is out without an end or can never run the job is missing, and so is one of the first kind for a job that was typed on the last computer itself. |
 | `"of_others": 2` | At most so many jobs that were typed elsewhere run here at once. 0 means none. |
-| `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). An entry that is wrong does not count, and `lease status` says so; the others do. |
+| `"own_programs": [{ "program": "image-model", "memory_gb": 27 }]` | While this program of yours runs outside of a job, so much memory is kept for it (part 3). An entry that is wrong, also one with more memory than this computer has, does not count, and `lease status` says so; the others do. |
 
 `lease share --cores 2 --last` writes the first one for Kettle.
 

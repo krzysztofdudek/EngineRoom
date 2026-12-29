@@ -46,7 +46,7 @@ export async function typesAtHome(line: readonly string[], { person, folder, com
   for (const key of keys) screen.types(key);
   let lies = computer;
   const queue = keeps ? await keeps(world) : inventedDoorway({ clock: world }).command;
-  const all = command(line, { folder: path(folder), home: path(HOME), temporary: [path('/tmp')], name: nameOf('heron'), system: 'linux', variables }, {
+  const all = command(line, { folder: path(folder), home: path(HOME), temporary: [path('/tmp')], name: nameOf('heron'), system: 'linux', variables, memory: 32 * 2 ** 30 }, {
     terminal: screen, runs, result, clock, chance: keysFrom(chanceOf(7)), folder: folderOn(person), settings: inventedSettings(() => lies, (text) => { lies = text; }), receiver: doorway.command, queue, installed: inventedInstalled(), keys: inventedKeys(new Map()),
     cards: (secrets) => cardsIn(person, { areas: [`${HOME}/.oma/areas`, `${HOME}/.config/areas`], projects: `${HOME}/.oma/engine-room/config/projects`, secrets }),
   });

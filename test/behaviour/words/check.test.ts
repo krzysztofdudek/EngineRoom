@@ -24,7 +24,7 @@ const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
 function look({ laid = WHOLE, settings = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
   const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new Uint8Array() }, order: async () => 'nobody' };
   return checked({
-    home: HOME, installed: inventedInstalled(laid), settings: { read: async () => settings === 'absent' ? settings : { text: settings }, write: async () => assert.fail('a check changes nothing') },
+    home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: { read: async () => settings === 'absent' ? settings : { text: settings }, write: async () => assert.fail('a check changes nothing') },
     keys: { one: async () => key === 'right' ? KEY : key, all: async () => keys, drop: async () => assert.fail('a check changes nothing') }, receiver: async () => peeked, queue: own,
   });
 }
@@ -37,6 +37,7 @@ test('one laptop alone without services is whole, with a receiver and without on
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);
   assert.deepEqual(await wrong({ laid: { laid: 'incomplete' }, settings: '{"cores":"many"}' }), ['program-incomplete', 'settings-wrong cores']);
+  assert.deepEqual(await wrong({ settings: '{"own_programs":[{"program":"image-model","memory_gb":64}]}' }), ['settings-wrong own_programs']);
   assert.deepEqual(await wrong({ settings: ASKS, laid: { ...WHOLE, receiver: 'stopped' }, key: 'open-to-others' }), ['receiver-service-stopped', 'key-open-to-others', 'receiver-silent']);
   assert.deepEqual(await wrong({ settings: ASKS, peeked: { number: 7, trouble: 'key-refused', queue: 'silent' }, laid: { ...WHOLE, receiver: 'runs', runs: new Map([[7, nameOf('0.9.0')]]) } }), ['receiver-other-version', 'key-refused']);
   assert.deepEqual(await wrong({ settings: ASKS, peeked: { number: 7, trouble: null, queue: 'silent' }, laid: { ...WHOLE, receiver: 'runs' } }), ['queue-silent']);

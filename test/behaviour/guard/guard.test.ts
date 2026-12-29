@@ -210,6 +210,18 @@ test('what could not be said into the output is told to its session, once and wi
   await passes(its.clock, 70_000);
   assert.deepEqual([told('s1'), its.it.now().noted.length], [[], 3], 'too late for the command that has failed now');
 });
+test('what an agent ran that another agent has started is told to that one alone', async () => {
+  const both = { sessions: ['outer', 'inner'] };
+  const its = await beside([
+    one(12, 11, 'zsh -c text', { sessions: ['outer'] }), one(13, 12, 'codex exec text', { sessions: ['outer'] }), one(14, 13, 'zsh -c text', both), one(15, 14, 'npm test', { ...HEAVY, ...both }),
+    one(22, 11, 'claude -p text', { hidden: true, sessions: [] }), one(23, 22, 'make test', { ...HEAVY, sessions: ['s2'] }),
+    one(32, 11, 'zsh -c text', { sessions: ['outer'] }), one(33, 32, 'opencode run text', { hidden: true, sessions: [] }), one(34, 33, 'pytest', { ...HEAVY, sessions: ['outer'] }),
+  ], { hears: false });
+  await passes(its.clock, 5_000);
+  const told = (session: string) => its.it.unsaid(session).map(({ words }) => words.join(' '));
+  assert.equal(its.it.now().noted.length, 3);
+  assert.deepEqual([told('outer'), told('inner'), told('s2')], [[], ['npm test'], ['make test']], 'an agent that names no session is no reason to tell the one above it');
+});
 test('nothing is told twice, nor by a guard that ends nothing any more', async () => {
   const heard = await beside([one(12, 11, 'npm test', { ...HEAVY, sessions: ['s1'] })]);
   await passes(heard.clock, 5_000);

@@ -1,7 +1,8 @@
 // The plugin: its one script with the Bash of this computer, in an empty home, and the files that lead the three programs to it. The
 // programs themselves are not started here.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -72,6 +73,25 @@ test('real plugin: after a failed command nothing is said by a lease that knows 
   }
   const real = computer(t, { lease: COMMAND, joined: true });
   for (const host of HOSTS) assert.equal(real(host, 'failed'), '', 'no receiver is there, and none is started');
+});
+
+test('real plugin: a program that never ends what it hands over holds nobody up, and one that hands over much is read', { skip: NOT_REAL }, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'plugin-'));
+  t.after(() => rmSync(home, { recursive: true }));
+  mkdirSync(join(home, '.local/bin'), { recursive: true });
+  const runs = async (lease: string, given: string, ends: boolean) => {
+    writeFileSync(join(home, '.local/bin/lease'), `#!/bin/sh\n${lease}\n`, { mode: 0o755 });
+    const hook = spawn('bash', [resolve('plugin/hooks/engine-room.sh'), 'claude', 'failed'], { env: { PATH: '/usr/bin:/bin', HOME: home }, stdio: ['pipe', 'pipe', 'inherit'], timeout: LIMIT / 2, killSignal: 'SIGKILL' });
+    const broken: string[] = [];
+    hook.stdin.on('error', (error: NodeJS.ErrnoException) => broken.push(error.code ?? ''));
+    hook.stdout.resume();
+    if (ends) hook.stdin.end(given); else hook.stdin.write(given);
+    const [exit] = await once(hook, 'close');
+    return { exit, broken };
+  };
+  for (const lease of ['cat >/dev/null; echo "{}"', 'echo "{}"', 'exit 1']) assert.equal((await runs(lease, GIVEN, false)).exit, 0, `it had to be ended: ${lease}`);
+  const much = 'x'.repeat(1_000_000);
+  for (const lease of ['cat >/dev/null; echo "{}"', 'echo "{}"', 'exec tail -f /dev/null']) assert.deepEqual((await runs(lease, much, true)).broken, [], lease);
 });
 
 test('real plugin: a command that is not there or hangs is told only where Engine Room was laid, and is ended', { skip: NOT_REAL }, (t) => {

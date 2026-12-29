@@ -49,6 +49,12 @@ test('without the setting nobody asks for the programs, and with it the receiver
   await passes(both, 60_000);
   assert.ok(guarded.looks.made - before <= 13, `${guarded.looks.made - before} lists in a minute`);
 });
+test('a program that would take more memory than this computer has keeps nothing', async () => {
+  const [clock, looked] = [inventedClock(), counted([RUNS])];
+  const anvil = computerIn(networkless, clock, ANVIL, { facts: COMPUTES, script: SCRIPT, lies: () => file({ own_programs: [{ program: 'image-model', memory_gb: 33 }] }), machine, heavy: looked.heavy });
+  const over = await passing(clock, anvil.types(typed('a1')).over);
+  assert.deepEqual([typeof over === 'object' && 'how' in over && over.how, looked.looks.made], ['ran', 0]);
+});
 test('the queue hears how much is kept, and never for which program', async () => {
   const facts: string[] = [];
   const { clock, place, anvil } = await two({ anvil: { lies: () => file({ ...NAMED, server: { address: 'kettle.example.com:4600' } }), machine, heavy: counted([RUNS]).heavy } });

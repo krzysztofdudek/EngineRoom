@@ -1,6 +1,6 @@
 // `lease`, as it is typed on this computer.
 import { realpath } from 'node:fs/promises';
-import { homedir, hostname, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { command, type Place } from '../apps/command.ts';
 import { cardsOn } from '../code/adapters/cards/disk.ts';
@@ -40,7 +40,7 @@ const receiver = { ...await startsReceiver(fileURLToPath(new URL('receiver.ts', 
 const [doors, fresh] = [`${home}/.oma/engine-room/data/doors`, () => realChance.key().slice(0, 12)];
 const code = await command(process.argv.slice(2), {
   folder: folder() as WholePath, home, temporary: [...new Set(await Promise.all(['/tmp', tmpdir()].map(real)))],
-  name: (hostname().split('.')[0] || 'this computer') as Place['name'], system: onMac ? 'macos' : 'linux', variables: own,
+  name: (hostname().split('.')[0] || 'this computer') as Place['name'], system: onMac ? 'macos' : 'linux', variables: own, memory: totalmem(),
 }, {
   terminal: terminalOn({ out: process.stdout, err: process.stderr }, process, () => process.stdin), runs: runsInPlace, result: resultOnDisk, clock: clockThatRests(), chance: realChance,
   folder: foldersOf(`${home}/.oma/engine-room/cache` as WholePath, { PATH: own.PATH ?? '/usr/bin:/bin', HOME: home, ...own.XDG_CONFIG_HOME && { XDG_CONFIG_HOME: own.XDG_CONFIG_HOME } }),

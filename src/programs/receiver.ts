@@ -1,7 +1,7 @@
 // The receiver of this computer. A service keeps it, or the first command that finds none starts it with the word `until-idle`. It
 // says on its output why it ends.
 import { realpath } from 'node:fs/promises';
-import { arch, homedir, hostname, tmpdir } from 'node:os';
+import { arch, homedir, hostname, tmpdir, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { clearing, receiverAt, tidying, type Place } from '../apps/receiver.ts';
 import { cardsOn } from '../code/adapters/cards/disk.ts';
@@ -62,7 +62,7 @@ const system = onMac ? {
 // The workers live on, and the next receiver takes them up.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => ends('closed', 0));
 const why = await receiverAt({
-  name: (hostname().split('.')[0] || 'this computer') as Place['name'], system: onMac ? 'macos' : 'linux', arm: arch() === 'arm64', home,
+  name: (hostname().split('.')[0] || 'this computer') as Place['name'], system: onMac ? 'macos' : 'linux', arm: arch() === 'arm64', home, memory: totalmem(),
   temporary: [...new Set(await Promise.all(['/tmp', tmpdir()].map(real)))],
 }, {
   clock, chance: realChance, disk: realDisk, shelf: shelfIn(`${state}/output`), keeper: sqliteKeeper(`${state}/line` as WholePath),

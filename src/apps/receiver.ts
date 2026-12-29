@@ -124,6 +124,8 @@ type Live = {
 /** What the system says of this computer. */
 export type Place = {
   readonly name: Name; readonly system: 'linux' | 'macos'; readonly arm: boolean; readonly home: WholePath; readonly temporary: readonly WholePath[];
+  /** All that this computer has, in bytes. */
+  readonly memory: number;
 };
 export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults'> & {
   readonly chance: Chance; readonly folder: OfCode['folder']; readonly settings: SettingsFile;
@@ -134,10 +136,10 @@ export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shel
 };
 
 /** The receiver of a computer that says itself, in its files, what it is. */
-export async function receiverAt({ name: called, system, arm, home, temporary }: Place, { chance, folder, settings, cards, wire, ...ports }: Ports): Promise<Stopped> {
+export async function receiverAt({ name: called, system, arm, home, temporary, memory }: Place, { chance, folder, settings, cards, wire, ...ports }: Ports): Promise<Stopped> {
   const { clock, here, keeper } = ports;
   const rest = (ms: number) => new Promise<void>((resolve) => { clock.ring(ms, resolve); });
-  const looks = async (before?: ComputerSettings) => knownFrom(await settings.read(), home, before);
+  const looks = async (before?: ComputerSettings) => knownFrom(await settings.read(), home, memory, before);
   let now = await looks();
   if (now.unsure) {
     // Whoever has the line goes on with what the file said before, and keeps its door.

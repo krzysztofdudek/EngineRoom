@@ -8,7 +8,7 @@ import test from 'node:test';
 const NUMBERS: readonly (readonly [string, string])[] = [
   ['1.0.0', '4c443535c671cd0a'],
   ['1.0.1', 'ed8d1115e6597916'],
-  ['1.1.0', '88ea25dcca3a4343'],
+  ['1.1.0', 'd65143baf87198c5'],
 ];
 
 test('the plugin has a new number when a file of it is another, and only then', () => {

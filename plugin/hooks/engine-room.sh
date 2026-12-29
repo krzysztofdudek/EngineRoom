@@ -5,8 +5,19 @@
 exec 2>/dev/null
 host=$1 moment=$2
 program=$(command -v lease) || program=$HOME/.local/bin/lease
-# What the host says of a failed command goes on to lease. It is read to its end whoever wants it, or the host writes into nothing.
-if [ "$moment" = failed ]; then trap 'cat >/dev/null' EXIT; else exec </dev/null; fi
+# What the host says of a failed command goes on to lease. What lease leaves of it is read too, or the host writes into nothing. A
+# host that never ends it is let go after the same two seconds, or a moment later when lease has used them all.
+drains() {
+  local reader tries=0
+  cat <&0 >/dev/null &
+  reader=$!
+  while kill -0 "$reader"; do
+    if [ "$SECONDS" -ge 2 ] && [ "$tries" -ge 4 ]; then kill "$reader"; wait "$reader"; return; fi
+    tries=$((tries + 1))
+    sleep 0.05
+  done
+}
+if [ "$moment" = failed ]; then trap drains EXIT; else exec </dev/null; fi
 
 case "$host $moment" in
   'copilot failed') opens='lease: ' closes='' ;;

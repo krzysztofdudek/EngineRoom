@@ -41,8 +41,8 @@ function whereIn(some: unknown): Pick<Server, 'host' | 'port'> | undefined {
   return host !== undefined && Number(port) <= 65_535 ? { host, port: Number(port) } : undefined;
 }
 
-/** `written` is `absent` when there is no file, and then all defaults hold. `before` is what held until now. */
-export function readComputer(written: string | 'absent', home: WholePath, before: Settings = DEFAULTS): Computer {
+/** `written` is `absent` when there is no file, and then all defaults hold. `before` is what held until now, and `memory` what this computer has, in bytes. */
+export function readComputer(written: string | 'absent', home: WholePath, before: Settings = DEFAULTS, memory: number | null = null): Computer {
   if (written === 'absent') return { settings: DEFAULTS, wrong: [] };
   const said = fieldsOf(parsed(written));
   if (!said) return 'wrong-file';
@@ -59,8 +59,10 @@ export function readComputer(written: string | 'absent', home: WholePath, before
     wrong.push({ field: key as Name, why: 'wrong-value' });
     return before[key];
   }
+  // The system keeps some of the memory for itself, so of 32 GB it names less.
+  const most = memory === null ? Infinity : Math.ceil(memory / 2 ** 30);
   const ownProgram = record<OwnProgram>({
-    program: (some) => typeof some === 'string' && some.includes('/') ? path(some) : name(some), memory_gb: (some) => count(some) || undefined,
+    program: (some) => typeof some === 'string' && some.includes('/') ? path(some) : name(some), memory_gb(some) { const gb = count(some); return gb && gb <= most ? gb : undefined; },
   });
   /** Each entry is judged by itself, and a wrong one takes none of the others with it. */
   const entriesOf: Read<readonly OwnProgram[]> = (some) => {
@@ -89,8 +91,8 @@ export function readComputer(written: string | 'absent', home: WholePath, before
   return { settings: { ...settings, server: before.server }, wrong: [...wrong, { field: 'server' as Name, why: 'not-private' }] };
 }
 /** What holds after somebody has looked at the file. When all of it is wrong, everything from before does. */
-export function knownFrom(said: { readonly text: string } | 'absent' | 'could not ask', home: WholePath, before: Settings = DEFAULTS): Known {
-  const computer = said === 'could not ask' ? 'unread-file' : readComputer(said === 'absent' ? said : said.text, home, before);
+export function knownFrom(said: { readonly text: string } | 'absent' | 'could not ask', home: WholePath, memory: number, before: Settings = DEFAULTS): Known {
+  const computer = said === 'could not ask' ? 'unread-file' : readComputer(said === 'absent' ? said : said.text, home, before, memory);
   if (typeof computer === 'string') { const fault = { field: null, why: computer } as const; return { settings: before, faults: [fault], unsure: fault }; }
   const { settings, wrong } = computer;
   // A field that nobody knows can be `server` with a letter too few.
