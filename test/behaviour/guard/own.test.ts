@@ -28,6 +28,11 @@ test('a program counts by the file that it runs, with its children, and a job ne
     ['a part of its name', [one(10, 1, '/opt/bin/image-models')], {}, []],
     ['a job', [one(10, 1, '/opt/bin/image-model', { job: true })], {}, []],
     ['below a job, and it hides its environment', [one(9, 1, '/usr/bin/node', { job: true }), one(10, 9, '/opt/bin/image-model', { hidden: true })], {}, []],
+    ['a worker started it, and it hides its environment', [one(9, 1, '/engine/node /engine/src/programs/worker.ts'), one(10, 9, '/opt/bin/image-model', { hidden: true })], {}, []],
+    ['a hidden shell below `lease` started it', [one(8, 1, '/engine/node /engine/src/programs/command.ts cpu'), one(9, 8, '/bin/sh -c text', { hidden: true }), one(10, 9, '/opt/bin/image-model', { hidden: true })], {}, []],
+    ['below a job that it has handed in, what hides its environment is of that job', [RUN, one(11, 10, '/engine/node /engine/src/programs/command.ts cpu'), one(12, 11, '/bin/sh -c text', { hidden: true })], { 10: 2, 11: 1, 12: 9 }, [['image-model', 24, 3]]],
+    ['the person started it, and it hides its environment', [one(9, 1, '/usr/bin/node'), one(10, 9, '/opt/bin/image-model', { hidden: true })], {}, [['image-model', 27, 0]]],
+    ['nothing above it is left, and it hides its environment', [one(10, 1, '/opt/bin/image-model', { hidden: true })], {}, [['image-model', 27, 0]]],
     ['a job that it has handed in itself', [RUN, one(11, 10, '/usr/bin/node', { job: true })], { 10: 2, 11: 9 }, [['image-model', 25, 2]]],
   ];
   for (const [what, programs, holds, out] of TABLE) assert.deepEqual(await takes(programs, holds), out, what);

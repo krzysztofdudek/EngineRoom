@@ -66,7 +66,7 @@ job 2  npm run firing  waits for 46 s, until job 1 ends
 [0]
 ```
 
-That is all of it: on one laptop one heavy thing runs at a time.
+That is all of it: on one laptop one heavy thing runs at a time. A job with a title has that in front: `job 1  "Kiln log" npm test  runs for 48 s`.
 
 ### What a job can do
 
@@ -378,6 +378,8 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
 ```
 
 Each word in `with` has to be one whole argument of the program, in any order. An argument that is a path also fits by the name of its file, so `main.py` fits `/srv/studio/main.py`, but neither `main.pyc` nor `--log=/srv/main.py`. So `python3.12 -B main.py --port 3941` counts, and `python3.12 lib/cli.py serve` beside it does not. A program whose arguments the system does not show never fits an entry with `with`. When a program fits two entries, the one with more memory counts. Engine Room 0.7.0 passes over `with` without a word and counts every program with that file, so update a computer before you write it there.
+
+On a Mac a program that shows its variables to nobody, and that has outlived the job which started it, counts as one of yours too.
 
 While one runs under your account outside of a job, the queue keeps for it what it does not hold yet: the memory named here less what it and its children hold. Computers that share a processor share the memory too, so it is kept on all of them. From the next look, a few seconds later, no job starts there that does not fit beside it. When it leaves nothing, no job starts at all, also none whose memory nobody knows. Jobs that run go on. The job that waits says why:
 

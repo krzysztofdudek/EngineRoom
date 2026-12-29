@@ -22,8 +22,9 @@ const placeOf = ({ number, project }: Runs | Waits, own: OwnJobs) => {
   if (mine) return ` ${mine.folder}${shown === null ? '' : ` "${shown}"`}`;
   return project === null ? '' : ` ${project}`;
 };
+const titleOf = ({ number, title }: Runs | Waits, own: OwnJobs) => title ?? own.get(String(number))?.title ?? null;
 const job = (one: Runs | Waits, own: OwnJobs, now: number) => {
-  const title = one.title ?? own.get(String(one.number))?.title ?? null;
+  const title = titleOf(one, own);
   return `job ${one.number} of ${one.typed_on}${title === null ? '' : ` "${title}"`}${placeOf(one, own)} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`;
 };
 const others = (jobs: number) => jobs === 1 ? 'one job of another computer' : `${jobs} jobs of other computers`;
@@ -133,7 +134,11 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
   const rows = [
     ...running.map((one) => ({ one, how: `${one.state === 'starts' ? 'starts' : 'runs'} for ${long((now - Date.parse(one.since)) / 1000)}` })),
     ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${until(one, running)}` })),
-  ].map(({ one, how }) => { const mine = own.get(String(one.number)); return [`job ${one.number}`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.title ?? one.project ?? '', how] as const; });
+  ].map(({ one, how }) => {
+    const [mine, title] = [own.get(String(one.number)), titleOf(one, own)];
+    const what = [title === null ? null : `"${title}"`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.project];
+    return [`job ${one.number}`, what.filter((its) => its !== null).join(' '), how] as const;
+  });
   const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
   return rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`);
 }

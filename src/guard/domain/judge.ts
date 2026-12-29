@@ -28,6 +28,17 @@ function among(all: readonly Seen[]): Among {
   const kinds = new Map(all.map((one) => [one, one.job ? 'ours' : kindOf(one.words)] as const));
   return { children: Map.groupBy(all, ({ parent }) => parent), kind: (one) => kinds.get(one) ?? 'other' };
 }
+/**
+ * What those above a program, the nearest first, say of one that hides its environment. The mark of a job goes on to whatever a program of it
+ * starts, so the nearest one that shows its environment speaks for those below it. A worker carries no mark itself. `null`: nobody says it.
+ */
+export function sayWhetherOfJob(up: readonly Seen[]): boolean | null {
+  for (const one of up) {
+    if (one.job || kindOf(one.words) === 'ours') return true;
+    if (!one.hidden) return false;
+  }
+  return null;
+}
 /** What stands below a program, without the jobs, the agents, what stays behind for later, and all that is theirs. */
 function below(top: Seen, { children, kind }: Among): { readonly all: readonly Seen[]; readonly hasJob: boolean; readonly isInJob: boolean } {
   const [all, met]: [Seen[], Set<number>] = [[], new Set([top.number])];
@@ -57,8 +68,6 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
   }
   /** Below another agent, what this one and everything above it name is the session of that other one. With none above it, what it names is its own. */
   const ofOthers = (up: readonly Seen[]): ReadonlySet<string> => new Set(up.slice(1).some((one) => them.kind(one) === 'agent') ? up.flatMap(({ sessions }) => sessions ?? []) : []);
-  /** The mark of a job goes on to whatever a program of it starts, so the nearest one that shows its environment speaks for those below it. A worker carries no mark itself. */
-  const isOfNoJob = (up: readonly Seen[]): boolean => { const first = up.find((one) => !one.hidden || them.kind(one) === 'ours'); return first !== undefined && them.kind(first) !== 'ours'; };
   function stands(top: Seen, kind: Kind, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): Stands {
     const { all, hasJob, isInJob } = below(top, them);
     const [mine, was] = [[top, ...all], trees.find((one) => isSame(one, top))];
@@ -78,7 +87,7 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
   for (const one of seen) {
     if (them.kind(one) !== 'agent') continue;
     const up = upFrom(one);
-    for (const next of them.children.get(one.number) ?? []) looks(next, false, isOfNoJob(up), [], ofOthers(up));
+    for (const next of them.children.get(one.number) ?? []) looks(next, false, sayWhetherOfJob(up) === false, [], ofOthers(up));
   }
   return out;
 }

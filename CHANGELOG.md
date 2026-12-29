@@ -4,11 +4,12 @@
 
 ### Changed
 
-- `lease status` now shows the title of every job on the computer where it was typed. Before, a job of which the queue hears only numbers stood there with its folder and its command, and without the name that `--as`, `LEASE_WHO` or `who` gave it. The queue and other computers still do not hear that name. In `lease status --json` each entry of `own` has the new field `title`.
+- `lease status` now shows the title of every job on the computer where it was typed. Before, a computer without a queue showed only the command, and a job of which the queue hears only numbers stood there with its folder and its command, and without the name that `--as`, `LEASE_WHO` or `who` gave it. The queue and other computers still do not hear that name. In `lease status --json` each entry of `own` has the new field `title`.
 
 ### Fixed
 
 - On a Mac, `lease guard` left a test run alone when only programs of macOS itself worked in it, such as `bash test.sh` with a loop in the script. It now ends such a run too, after the same minute of processor time. The plugin cannot tell the agent about this end, so `lease guard` has the lines.
+- On a Mac, a program named in `own_programs` that a job had started could count as your own, and then memory was kept for it. That happened when the program shows its variables to nobody. It now counts as part of the job.
 
 ## 0.7.1 (2026-12-29)
 

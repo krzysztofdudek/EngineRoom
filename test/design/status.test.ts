@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { LONE, nameOf, onDay, types } from '../../sim/things/typing.ts';
 import { given } from '../../sim/worlds/one-job.ts';
-import { isCommandWord, isWholePath } from '../../src/shared/domain/texts.ts';
+import { isCommandWord, isWholePath, type Name } from '../../src/shared/domain/texts.ts';
 import { COULD_NOT } from '../../src/telling/domain/codes.ts';
 
 const saved = JSON.parse(readFileSync(new URL('../saved/telling/status/1.json', import.meta.url), 'utf8'));
@@ -39,10 +39,13 @@ test('design: part 1, a laptop alone', async () => {
   const at = (time: string) => new Date(onDay(time)).toISOString();
   const nameless = { title: null, project: null };
   const form = { ...saved, groups: [{ ...saved.groups[0], runs: [{ ...run, ...nameless, number: 1, since: at('16:20:12') }] }], waiting: [{ ...saved.waiting[0], ...nameless, number: 2, since: at('16:20:14') }] };
-  const own = (number: string, state: 'runs' | 'waits', whole: string | null) => ({ number: nameOf(number), state, whole: whole === null ? null : given(isCommandWord, whole), folder: given(isWholePath, '/Users/bob/kiln-log'), run: null, session: null, title: null });
+  const own = (number: string, state: 'runs' | 'waits', whole: string | null) => ({ number: nameOf(number), state, whole: whole === null ? null : given(isCommandWord, whole), folder: given(isWholePath, '/Users/bob/kiln-log'), run: null, session: null, title: null as Name | null });
   const typed = (some: object, typedHere = [own('1', 'runs', 'npm test'), own('2', 'waits', 'npm run firing')]) => types(['status'], { form: JSON.stringify(some), time: '16:21', mine: LONE, typedHere }).then(({ screen }) => screen.out);
   assert.equal(await typed(form), 'job 1  npm test        runs for 48 s\njob 2  npm run firing  waits for 46 s, until job 1 ends\n');
   assert.match(await typed(form, [own('1', 'runs', null)]), /^job 1 {2}\/Users\/bob\/kiln-log {2}runs for 48 s\n/, 'a command with a password in it is not shown');
+  const named = (some: ReturnType<typeof own>) => ({ ...some, title: nameOf('Kiln log') });
+  assert.equal(await typed(form, [named(own('1', 'runs', 'npm test')), own('2', 'waits', 'npm run firing')]), 'job 1  "Kiln log" npm test  runs for 48 s\njob 2  npm run firing       waits for 46 s, until job 1 ends\n');
+  assert.match(await typed(form, [named(own('1', 'runs', null))]), /^job 1 {2}"Kiln log" \/Users\/bob\/kiln-log {2}runs for 48 s\n/);
   assert.equal(await typed({ ...form, groups: [], waiting: [] }, []), 'nothing runs, and nothing waits\n');
 });
 

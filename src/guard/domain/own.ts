@@ -1,6 +1,6 @@
 // Which programs of the person run outside of a job, and what they will still take of the memory.
 import type { Name, WholePath } from '../../shared/domain/texts.ts';
-import type { Seen } from './judge.ts';
+import { sayWhetherOfJob, type Seen } from './judge.ts';
 
 /** By the name of its file or its whole path. `with`: each of them is one whole argument of it, in any order. */
 export type OwnProgram = { readonly program: Name | WholePath; readonly with: readonly Name[]; readonly memory: number };
@@ -21,8 +21,7 @@ export function runsOf(seen: readonly Seen[], owns: readonly OwnProgram[], fileO
     for (let next = byNumber.get(one.parent); next && next !== one && !all.includes(next); next = byNumber.get(next.parent)) all.push(next);
     return all;
   }
-  /** One that hides its environment is of a job when the nearest above it that shows its own is. */
-  const isOfJob = (one: Seen) => one.job || (one.hidden === true && above(one).find(({ hidden }) => !hidden)?.job === true);
+  const isOfJob = (one: Seen) => one.job || (one.hidden === true && sayWhetherOfJob(above(one)) === true);
   const entries = new Map<Seen, OwnProgram>();
   for (const one of seen) {
     const file = fileOf(one);
