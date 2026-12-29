@@ -24,6 +24,18 @@
         ],
         "timeoutSec": 10
       }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "exec": "bash",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/engine-room.sh",
+          "copilot",
+          "failed"
+        ],
+        "timeoutSec": 10
+      }
     ]
   }
 }

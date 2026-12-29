@@ -137,12 +137,13 @@ export async function appendTo(path: string): Promise<Appends> {
 }
 
 /** Adds a text to what another program has open for its output. One that nobody reads, or that is full, takes nothing, and nobody waits for it. */
-export async function sayInto(path: string, text: string): Promise<void> {
+export async function sayInto(path: string, text: string): Promise<boolean> {
   let file: Awaited<ReturnType<typeof open>> | undefined;
   try {
     file = await open(path, constants.O_WRONLY | constants.O_APPEND | constants.O_NONBLOCK | constants.O_NOCTTY);
     await file.write(text);
-  } catch { /* It is told in another place too. */ } finally { await file?.close(); }
+    return true;
+  } catch { /* It is told in another place too. */ return false; } finally { await file?.close(); }
 }
 
 /** When something was changed last that stands there, and nothing when nothing does. */

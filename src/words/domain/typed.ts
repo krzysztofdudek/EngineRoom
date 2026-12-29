@@ -1,6 +1,7 @@
 // Reads what a person or an agent typed after `lease`. Nothing is asked here, and nothing is guessed: what does not fit is said.
 import { secretInWords } from '../../code/offers.ts';
 import type { GuardOrder } from '../../talk/offers.ts';
+import { SESSIONS } from '../../shared/domain/sessions.ts';
 import { rentTyped, type RentTyped } from './rent.ts';
 import { isCommandWord, isName, isWholePath, type CommandWord, type Name, type WholePath } from '../../shared/domain/texts.ts';
 
@@ -22,7 +23,8 @@ export const LATER = ['key', 'share', 'join'] as const;
 export type Later = (typeof LATER)[number];
 /** The programs in which agents work. `null` is one that this version does not know. */
 export const HOSTS = ['claude', 'codex', 'copilot'] as const;
-const MOMENTS = ['start', 'child'] as const;
+/** `failed`: a command of the agent has just ended red. Codex tells no hook that alone. */
+const MOMENTS = ['start', 'child', 'failed'] as const;
 export type Moment = (typeof MOMENTS)[number];
 export type Host = { readonly name: (typeof HOSTS)[number]; readonly moment: Moment };
 export type Typed =
@@ -36,7 +38,7 @@ export type Typed =
   /** `of`: a silent computer that somebody at the queue lets go of, and nothing for this one. */
   | { readonly do: 'leave'; readonly of: Name | null }
   | { readonly do: 'help'; readonly about: 'all' | 'agents' | 'trust' | 'fault' }
-  /** The start of a session, or of an agent that another one has started. Nobody is told off here: a session never stops for this. */
+  /** The start of a session, or of an agent that another one has started, or a command that failed. Nobody is told off here: a session never stops for this. */
   | { readonly do: 'hook'; readonly host: Host | null }
   | { readonly do: 'report'; readonly days: number; readonly project: Name | null }
   /** One line for each job that has ended since that moment. */
@@ -150,7 +152,7 @@ export function typed(words: readonly string[]): Typed {
     if (second === undefined) return { do: 'help', about: 'all' };
     return isOf(second, ['agents', 'trust', 'fault']) && !more.length ? { do: 'help', about: second } : wrong({ why: 'usage', of: 'help' });
   }
-  if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) ? { name: more[0], moment: second } : null };
+  if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) && !(more[0] === 'codex' && second === 'failed') ? { name: more[0], moment: second } : null };
   if (isOf(first, ['status', 'check'])) return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
   if (isOf(first, ['wait', 'cancel', 'first'])) {
     if (!isNumber(second)) return wrong({ why: 'number', of: first });
@@ -185,8 +187,6 @@ function from(folder: string, name: string): string {
  * which has its place already. `result` is the file in which somebody wants to read how it ended.
  */
 export type Own = { readonly title: Name | null; readonly tied: boolean; readonly inside: boolean; readonly result: WholePath | null; /** What the program of an agent calls its session. It never leaves this command. */ readonly session: string | null };
-/** How each program in which agents work names a session to the commands that it starts. */
-const SESSIONS = ['CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'COPILOT_AGENT_SESSION_ID'] as const;
 export const ownOf = ({ LEASE_WHO: who = '', LEASE_TIED: tied, LEASE_RUN: run = '', LEASE_RESULT: result = '', ...rest }: Readonly<Record<string, string | undefined>>, folder: WholePath): Own => {
   const file = from(folder, result);
   return { title: isName(who) ? who : null, tied: tied === 'yes', inside: run !== '', result: result !== '' && isWholePath(file) ? file : null, session: SESSIONS.map((one) => rest[one]).find(Boolean) ?? null };

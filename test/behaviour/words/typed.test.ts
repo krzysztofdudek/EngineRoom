@@ -70,5 +70,5 @@ test('a computer is taken out and put back, by a person or by a program that say
 test('the moments of a session, and none that somebody else may have one day', () => {
   assert.deepEqual(at('hook start claude'), { do: 'hook', host: { name: 'claude', moment: 'start' } });
   assert.deepEqual(at('hook child copilot'), { do: 'hook', host: { name: 'copilot', moment: 'child' } });
-  for (const line of ['hook', 'hook start', 'hook end claude', 'hook start other']) assert.deepEqual(at(line), { do: 'hook', host: null }, line);
+  for (const line of ['hook', 'hook start', 'hook end claude', 'hook start other', 'hook failed codex', 'hook failed other']) assert.deepEqual(at(line), { do: 'hook', host: null }, line);
 });

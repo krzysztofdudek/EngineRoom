@@ -1,5 +1,5 @@
 # Says what macOS knows of the programs of this account, and ends one of them, for the guard beside it. One line of JSON for each it hears:
-#   {"what": "look"}                                        everybody, with the time that each has used, in milliseconds
+#   {"what": "look", sessions}                              everybody, with the time that each has used, in milliseconds, and the values of the variables with these names
 #   {"what": "end", number, start, words, "how": "force"}   looks once more whose the number is, in the same breath in which it ends it
 # The numbers of what it asks are those of sys/proc_info.h, sys/resource.h and sys/sysctl.h. Texts are bytes, so they go out as Latin-1.
 import ctypes, json, os, struct, sys
@@ -22,7 +22,7 @@ def words(p):
     count, rest = struct.unpack_from('<i', raw)[0], raw[4:]
     said = rest[max(rest.find(b'\0'), 0):].lstrip(b'\0').split(b'\0')
     return [one.decode('latin-1') for one in said[:count]], said[count:]
-def look():
+def look(sessions):
     size = lib.proc_listpids(1, 0, None, 0) + 4096
     b = (ctypes.c_int * (size // 4))()
     out = []
@@ -36,7 +36,8 @@ def look():
         (said, variables), at9 = words(p), ask(p, 9, 2352)
         out.append(dict(number=p, start=at, parent=parent, words=said or [], folder=at9[152:1176].split(b'\0')[0].decode('latin-1') if at9 else '', own=ms(used[2] + used[3]), gone=ms(used[12] + used[13]),
             job=said is None or any(one.startswith(b'LEASE_RUN=') and len(one) > 10 for one in variables),
-            hidden=not any(b'=' in one for one in variables)))
+            hidden=not any(b'=' in one for one in variables),
+            sessions=[one[len(name) + 1:].decode('latin-1') for name in sessions for one in variables if one.startswith(name.encode() + b'=')]))
     return out
 def end(number, start_, words_, how):
     if number > 1 and start(number) == start_ and (words(number)[0] or []) == words_:
@@ -44,4 +45,4 @@ def end(number, start_, words_, how):
         except OSError: pass
 for order in sys.stdin:
     said = json.loads(order)
-    print(json.dumps(look() if said['what'] == 'look' else end(said['number'], said['start'], said['words'], said['how'])), flush=True)
+    print(json.dumps(look(said['sessions']) if said['what'] == 'look' else end(said['number'], said['start'], said['words'], said['how'])), flush=True)

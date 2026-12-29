@@ -18,6 +18,8 @@ export const QUESTIONS = {
   /** Asks how renting stands, after the order when there is one. */
   rent: record<{ readonly order: RentOrder | null }>({ order: orNull(readRentOrder) }),
   guard: record<{ readonly how: GuardOrder }>({ how: readGuardOrder }),
+  /** A command of this session has failed: whether the guard has just ended it. A receiver that does not know the word closes the door. */
+  'guard-ended': record<{ readonly session: Name }>({ session: text(isName) }),
   status: record<{ readonly form: number }>({ form: count }),
   report: record<{ readonly since: number }>({ since: amount }),
   /** The receiver of the service asks the one that has the line. The connection stays until that one is gone. */

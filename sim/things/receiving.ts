@@ -200,6 +200,8 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
       const over = (command ? toReceiver(doorIn(command), clockIn(command)) : toReceiver(doorway.command, port)).handIn(job, heard.hears);
       return { ...heard, over: over.then((its) => { const [ran, loses] = [typeof its === 'object' && 'how' in its && its.how === 'ran', suffers === 'loss']; const odd = [...loses ? [] : oddIn(its, isDisturbed ? [] : heard.said), ...strayIn(heard.said, (run) => everywhere.get(run)?.printed, ran && !loses)]; if (odd.length) throw new Error(`a job of ${name} that ran says what no good one does: ${odd.join(', ')}`); return its; }) };
     },
+    /** The same door for whoever only looks. */
+    door: doorway.command,
     command: toReceiver(doorway.command, port),
     folderGoes: doorway.folderGoes,
     /** Somebody lays the service, or starts it again. `again`: the system does that too whenever its receiver ends. */

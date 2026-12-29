@@ -645,7 +645,7 @@ export async function queue({ wire, here, computer, keys, keys_in, code, ...arou
   if (opened === 'could not ask') { await held.close(); return opened; }
   open = opened;
   const no = async () => ({ refused: 'may-not-steer' } as const);
-  const door = await openHere(here, clock, { handIn: no, follow: no, order: (order) => order.do === 'leave' ? held.answers.order(self(), order) : no(), status: no, report: no, guard: no, makeWay: no, rent: (order) => held.answers.rent(self(), order) })
+  const door = await openHere(here, clock, { handIn: no, follow: no, order: (order) => order.do === 'leave' ? held.answers.order(self(), order) : no(), status: no, report: no, guard: no, guardEnded: no, makeWay: no, rent: (order) => held.answers.rent(self(), order) })
     .catch(() => { /* A full disk can keep it shut, and the queue does all its other work without it. */ return 'could not ask' as const; });
   const over = Promise.withResolvers<'another-holder'>();
   let calm = () => {};

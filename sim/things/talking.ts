@@ -86,7 +86,7 @@ export function playing(clock: Clock, play: Play, disk: Remembered, number: Name
     status: async () => ({ form: encoded('{"form":1}'), own: number ? disk.jobs.map(({ typed: { whole, folder, session } }) => ({ number, state: 'runs' as const, whole, folder, run: null, session })) : [], trouble: null, waits_to_change: false }),
     report: async (since) => ({ form: encoded(`{"form":1,"since":${since}}`) }),
     guard: async () => ({ form: encoded('{"form":1}') }),
-    makeWay: async () => ({ refused: 'other' }),
+    guardEnded: async () => ({ refused: 'other' }), makeWay: async () => ({ refused: 'other' }),
   };
 }
 

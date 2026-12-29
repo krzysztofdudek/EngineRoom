@@ -5,12 +5,12 @@ import { readKept } from '../../guard/offers.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { isDone, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
+import { isDone, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { ASKS_FOR, ends, hears, NOTHING, SAYS_WHY_AFTER, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
 import type { Speaks } from '../domain/speaks.ts';
-import { enveloped } from '../domain/envelope.ts';
+import { enveloped, failedIn } from '../domain/envelope.ts';
 import { rentOrder, type RentTyped } from '../domain/rent.ts';
 import { reportOf } from '../domain/report.ts';
 import { ranHere, REFUSED_RESULT, resultOf, type Result } from '../domain/result.ts';
@@ -27,6 +27,7 @@ import { writtenCheck } from '../forms/check.ts';
 
 export type Parts = {
   readonly terminal: Terminal; readonly speaks: Speaks; readonly clock: Clock; readonly chance: Chance; readonly runs: Runs; readonly result: ResultFile; readonly code: Code; readonly receiver: ToReceiver;
+  /** Asks the receiver that is there, and starts none. */ readonly seesEnded: SeesEnded;
   /** The queue that is kept on this computer, for when `computer.json` names none. */ readonly queue: ToOwnQueue;
   /** Looks at the installation, and starts nothing. */ check(): Promise<Checked>;
   /** Has `computer.json` name no queue any more. */ forgetsQueue(): Promise<'kept' | 'could not ask'>;
@@ -102,7 +103,11 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       return checked.form.whole ? DONE : NOT_DONE;
     }
     case 'help': await shown.answer(what.about === 'agents' ? await forAgents('agents', parts) : what.about === 'trust' || what.about === 'fault' ? { say: what.about } : { say: 'help', lone: mine.lone }); return DONE;
-    case 'hook': await shown.form(new TextEncoder().encode(what.host ? enveloped(what.host, speaks.say(await forAgents('session', parts))) : '{}')); return DONE;
+    case 'hook': {
+      const text = !what.host ? '' : what.host.moment === 'failed' ? await endedOf(parts) : speaks.say(await forAgents('session', parts));
+      await shown.form(new TextEncoder().encode(what.host && text ? enveloped(what.host, text) : '{}'));
+      return DONE;
+    }
     case 'rent': return rent(what.rent, shown, parts);
     case 'guard': return guard(what.how, shown, parts);
     case 'later': await shown.lines([{ say: 'later', word: what.word }]); return REFUSED;
@@ -152,6 +157,14 @@ async function forAgents(say: 'agents' | 'session', { receiver, clock, mine: { l
   if (lone) return { say, lone, silent: false };
   const came = await Promise.race([receiver.status(), new Promise<'late'>((resolve) => { clock.ring(TOLD_WITHIN, () => resolve('late')); })]);
   return { say, lone, silent: typeof came === 'string' || 'refused' in came };
+}
+/** What the guard has just ended of the session that the hook names, in the words that go into the output of a command elsewhere. */
+async function endedOf({ terminal, speaks, clock, seesEnded }: Parts): Promise<string> {
+  const late = new Promise<null>((resolve) => { clock.ring(TOLD_WITHIN, () => resolve(null)); });
+  const session = await Promise.race([late, terminal.given().then(failedIn)]);
+  const form = session && await Promise.race([late, seesEnded(session)]);
+  const { noted = [] } = form ? readKept(JSON.parse(new TextDecoder().decode(form))) ?? {} : {};
+  return noted.map((one) => speaks.say({ say: 'guard-ended', noted: one }).trim()).join('\n');
 }
 /** A program that types this does not wait for the queue, so neither does this command. */
 const ANSWERS_WITHIN = 5_000;

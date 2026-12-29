@@ -24,3 +24,21 @@ test('it takes on, off and --only-says, and nothing else', async () => {
   for (const words of ['guard off --only-says', 'guard maybe', 'guard on --now']) assert.deepEqual(await says(words), { shown: 'lease: lease guard [on [--only-says]|off]. Nothing ran\n', exit: 2 }, words);
   assert.match((await says('guard off', 'no answer')).shown, /does not answer/);
 });
+
+const FAILED = { claude: '{"session_id":"s1","hook_event_name":"PostToolUseFailure","tool_name":"Bash","error":"Exit code 143"}', copilot: '{"sessionId":"s1","toolName":"bash","error":"143"}' };
+const ended = JSON.stringify({ form: 1, how: 'on', noted: [ENDED] });
+test('design: part 8, after a failed command its session hears the words that stand in the output elsewhere', async () => {
+  const text = `lease: this command was ended (npm test). It used 60 seconds of processor time outside the queue, which is all a test run, a build or a check may use there. Hand it in, from the root of the repository:  lease cpu -- npm test
+lease: red results in the output above may come from this end, not from the code, and what the command had changed for a while may still lie in the folder: look at git status. One test file at a time runs freely`;
+  const claude = await types(['hook', 'failed', 'claude'], { given: FAILED.claude, ended });
+  assert.deepEqual([JSON.parse(claude.screen.out), claude.sessions, claude.exit], [{ hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: text } }, ['s1'], 0]);
+  const copilot = await types(['hook', 'failed', 'copilot'], { given: FAILED.copilot, ended });
+  assert.deepEqual([copilot.screen.out, copilot.sessions], [`${text}\n`, ['s1']]);
+});
+test('a failed command of which the guard knows nothing is no news, and nobody waits for it longer than a second', async () => {
+  const quiet = async (evening: Parameters<typeof types>[1], host = 'claude') => { const { screen, sessions, took, exit } = await types(['hook', 'failed', host], evening); assert.deepEqual([screen.shown, exit], ['{}\n', 0]); return { asked: sessions.length, took }; };
+  for (const evening of [{ given: FAILED.claude }, { given: FAILED.claude, ended: '{"form":2}' }, { given: FAILED.claude, ended: JSON.stringify({ form: 1, how: 'on', noted: [] }) }]) assert.deepEqual(await quiet(evening), { asked: 1, took: 0 });
+  for (const given of ['', 'null', '{', FAILED.claude.replace('Bash', 'Edit'), FAILED.claude.replace('session_id', 'other')]) assert.deepEqual(await quiet({ given, ended }), { asked: 0, took: 0 }, given);
+  assert.deepEqual(await quiet({ given: FAILED.claude, ended }, 'codex'), { asked: 0, took: 0 });
+  assert.deepEqual(await quiet({ given: FAILED.claude, ended: 'never' }), { asked: 1, took: 1_000 });
+});

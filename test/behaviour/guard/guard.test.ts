@@ -12,10 +12,10 @@ const FOLDER = '/home/alice/tidebook';
 const CLAUDE = 10;
 const one = (number: number, parent: number, words: string, more: Partial<Seen> = {}): Seen => ({ number, start: number * 100, parent, words: words.split(' '), folder: FOLDER, own: 0, gone: 0, job: false, ...more });
 /** An agent with a shell in which something runs. The guard has looked before that began. */
-async function beside(programs: readonly Seen[], { how = 'on', named = [], stays, full = false, first = false, agent = 'claude', breaks = 0 }: { how?: How; named?: readonly string[]; stays?: (one: Seen) => boolean; full?: boolean; first?: boolean; agent?: string; breaks?: number } = {}) {
+async function beside(programs: readonly Seen[], { how = 'on', named = [], stays, full = false, first = false, agent = 'claude', breaks = 0, hears = true }: { hears?: boolean; how?: How; named?: readonly string[]; stays?: (one: Seen) => boolean; full?: boolean; first?: boolean; agent?: string; breaks?: number } = {}) {
   const clock = inventedClock();
   const all = [one(CLAUDE, 1, agent), one(11, CLAUDE, '/bin/zsh -c text', { apart: true })];
-  const { heavy, said, asked, forced } = inventedHeavy(all, stays);
+  const { heavy, said, asked, forced } = inventedHeavy(all, stays, hears);
   if (first) all.push(...programs);
   const [asks, rows, faults]: [string[], Kept[], unknown[]] = [[], [], []];
   const it = guard({
@@ -196,5 +196,28 @@ test('the options that Node hands to each file of tests do not make its run a wa
     const its = await beside(run(words));
     await passes(its.clock, 30_000);
     assert.deepEqual(its.asked, asked, words);
+  }
+});
+
+test('what could not be said into the output is told to its session, once and within a minute', async () => {
+  const its = await beside([one(12, 11, 'npm test', { ...HEAVY, sessions: ['s1'] }), one(13, 11, 'sh -c text', { sessions: ['s2'] }), one(14, 13, 'make test', { ...HEAVY, hidden: true })], { hears: false });
+  await passes(its.clock, 5_000);
+  const told = (session: string) => its.it.unsaid(session).map(({ words }) => words.join(' '));
+  assert.deepEqual([told('s3'), told('s1'), told('s1')], [[], ['npm test'], []]);
+  await passes(its.clock, 50_000);
+  assert.deepEqual(told('s2'), ['make test'], 'the shell around it has shown the session');
+  its.all.push(one(15, 11, 'npm test', { ...HEAVY, sessions: ['s1'] }));
+  await passes(its.clock, 70_000);
+  assert.deepEqual([told('s1'), its.it.now().noted.length], [[], 3], 'too late for the command that has failed now');
+});
+test('nothing is told twice, nor by a guard that ends nothing any more', async () => {
+  const heard = await beside([one(12, 11, 'npm test', { ...HEAVY, sessions: ['s1'] })]);
+  await passes(heard.clock, 5_000);
+  assert.deepEqual([heard.said.length, heard.it.unsaid('s1')], [1, []], 'it stands in the output');
+  for (const how of [null, 'only-says'] as const) {
+    const its = await beside([one(12, 11, 'npm test', { ...HEAVY, sessions: ['s1'] })], { hears: false });
+    await passes(its.clock, 5_000);
+    await its.it.turn(how);
+    assert.deepEqual([its.asked, its.it.unsaid('s1')], [[12], []]);
   }
 });

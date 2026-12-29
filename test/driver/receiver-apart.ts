@@ -11,5 +11,5 @@ const here = hereIn({ folder, endOf, began: beganHere, own: process.pid });
 if (how === 'hangs') await here.hang(() => {});
 else await openHere(here, realClock, {
   handIn: async () => ({ number: null }), follow: async () => ({ refused: 'unknown-job' }), order: async () => 'done', rent: async () => ({ refused: 'may-not-steer' }), guard: async () => ({ refused: 'other' }),
-  status: async () => ({ form: new TextEncoder().encode(String(process.pid)), own: [], trouble: null, waits_to_change: false }), report: async () => ({ refused: 'other' }), makeWay: async () => ({ refused: 'other' }),
+  status: async () => ({ form: new TextEncoder().encode(String(process.pid)), own: [], trouble: null, waits_to_change: false }), report: async () => ({ refused: 'other' }), guardEnded: async () => ({ refused: 'other' }), makeWay: async () => ({ refused: 'other' }),
 });

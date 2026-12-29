@@ -3,7 +3,7 @@ import { codeOf, type Around } from '../code/offers.ts';
 import type { Name, WholePath } from '../shared/domain/texts.ts';
 import type { Chance } from '../shared/ports/chance.ts';
 import type { Clock } from '../shared/ports/clock.ts';
-import { knownFrom, peeksAt, toOwnQueue, toReceiver, withoutQueue, type Here, type KeyFiles, type SettingsFile } from '../talk/offers.ts';
+import { knownFrom, peeksAt, seesEnded, toOwnQueue, toReceiver, withoutQueue, type Here, type KeyFiles, type SettingsFile } from '../talk/offers.ts';
 import { checked, heldLines, lease, ownOf, say, showing, typedPath, type Installed, type ResultFile, type Runs, type Terminal } from '../words/offers.ts';
 
 export type Ports = {
@@ -35,7 +35,7 @@ export async function command(words: readonly string[], place: Place, { terminal
     terminal, runs, result, clock, chance, speaks: { say, showing, heldLines }, folder: place.folder, own, agent: own.session === null ? null : folder.sum(`agent ${own.session}`),
     mine: { name: several ? name : null, lone: !several, system, key: key_file && typedPath(key_file, home) }, faults,
     code: codeOf({ folder, cards: mine, clock, chance, here: { name, system, several, gives_cores, home, temporary } }),
-    receiver: toReceiver(receiver, clock), queue: toOwnQueue(queue, clock),
+    receiver: toReceiver(receiver, clock), seesEnded: seesEnded(receiver, clock), queue: toOwnQueue(queue, clock),
     check: () => checked({ home, installed, settings, keys, receiver: peeksAt(receiver, clock), queue: toOwnQueue(queue, clock) }),
     async forgetsQueue() {
       const said = await settings.read();

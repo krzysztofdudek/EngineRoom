@@ -31,7 +31,8 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
 const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.what === 'over' || value?.how === 'did-not-run' ? { ...value, stays: null } : value?.why === 'cores' ? { ...value, tuned: null } : value);
 
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
-  const kept = talkOf(way, form)[side];
+  // The question after a failed command came with 0.7.0, and its example beside the others.
+  const kept = [...talkOf(way, form)[side], ...way === 'here' ? talkOf(way, '1.a failed command')[side] : []];
   const { reads, largest } = sides[side];
   assert.deepEqual([...new Set(kept.map(({ word }) => word))].sort(), [...reads.keys()].sort());
   for (const message of kept) {

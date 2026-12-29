@@ -1,7 +1,7 @@
 {
   "name": "engine-room",
-  "version": "1.0.1",
-  "description": "Tells an agent at the start of a session that heavy commands take turns through the command lease, and how to hand one in. It says nothing on a computer without Engine Room.",
+  "version": "1.1.0",
+  "description": "Tells an agent at the start of a session that heavy commands take turns through the command lease, and how to hand one in, and after a command that the guard has ended, why. It says nothing on a computer without Engine Room.",
   "author": {
     "name": "Engine Room"
   },

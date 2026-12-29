@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+### Before you upgrade
+
+- The plugin for your agents has a new version, 1.1.0. Codex keeps the one before until you type `codex plugin add engine-room@engine-room-marketplace` and trust its hooks once more. The installer says so when that is needed.
+
+### Added
+
+- On a Mac, an agent in Claude Code or GitHub Copilot CLI now hears that `lease guard` has ended its command, why, and what to type in its place. Before, it saw only the exit code 143. This needs the new plugin. Codex cannot run a hook only after a failed command, so there `lease guard` still has these lines.
+
 ## 0.6.1 (2026-12-29)
 
 ### Added

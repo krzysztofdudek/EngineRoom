@@ -244,7 +244,7 @@ An agent hears the short form of this without being asked, at the start of each 
 Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. The rest: lease help agents
 ```
 
-With one computer only the first command is `lease cpu -- <command>`. The plugin lies on the computer with the program, and an update brings its newest files. Where no `lease` answers and there is no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.
+With one computer only the first command is `lease cpu -- <command>`. The plugin also tells an agent why its command was ended (part 8). It lies on the computer with the program, and an update brings its newest files. Where no `lease` answers and there is no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.
 
 ### Which code was it?
 
@@ -685,7 +685,9 @@ lease: red results in the output above may come from this end, not from the code
 [143]
 ```
 
-On a Mac the command only ends with 143, because nobody can write into its output there. `lease guard` prints the same lines.
+On a Mac the command ends with 143 and without these lines, because nobody can write into its output there. The plugin tells the agent instead: Claude Code and Copilot let it run something after each command that failed, and it asks this computer whether the guard has just ended something of that session. The agent then hears the same two lines beside the failure, once, and within a minute of the end. It hears nothing when the guard is off, when the lines stand in the output already, and when `lease` does not answer within two seconds. What another session ran is never named.
+
+Codex has no such event: its only one after a command comes after every command, and that would slow each of them down. There, without the plugin, and for a command in the background of Claude Code, `lease guard` prints the same lines.
 
 Other heavy work of an agent is not ended, and the guard says nothing about it.
 

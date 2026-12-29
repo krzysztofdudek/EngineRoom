@@ -21,6 +21,18 @@
           }
         ]
       }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/engine-room.sh\" claude failed",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

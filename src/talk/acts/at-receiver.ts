@@ -28,6 +28,8 @@ export type AtReceiver = {
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** Says how the guard of this computer stands, after the order when there is one. */
   guard(how: GuardOrder): Promise<{ readonly form: Uint8Array } | Refusal>;
+  /** What the guard has just ended of this session and could not say there, in the form of `guard`. Only the first who asks hears it. */
+  guardEnded(session: Name): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** `own` are the jobs typed here that have a number and no end yet. `trouble`: why the queue does not let this computer in, when that is known. `waits_to_change`: a person has changed what makes it another computer, and that counts once nothing waits or runs here. */
   status(): Promise<{ readonly form: Uint8Array; readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean } | Refusal>;
   report(since: number): Promise<{ readonly form: Uint8Array } | Refusal>;
@@ -84,6 +86,13 @@ export async function openHere(here: Here, clock: Clock, answers: AtReceiver): P
         const said = QUESTIONS.guard(heard.json);
         if (!said) break;
         const came = await answers.guard(said.how);
+        if ('refused' in came) await refuse(end, came); else await last(end, 'form', {}, came.form);
+        return;
+      }
+      case 'guard-ended': {
+        const said = QUESTIONS['guard-ended'](heard.json);
+        if (!said) break;
+        const came = await answers.guardEnded(said.session);
         if ('refused' in came) await refuse(end, came); else await last(end, 'form', {}, came.form);
         return;
       }

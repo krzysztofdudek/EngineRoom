@@ -57,6 +57,17 @@ export function terminalOn(streams: { readonly out: Stream; readonly err: Stream
       await write('err', new TextEncoder().encode('\n'));
       return typed;
     },
+    async given() {
+      const keys = keyboard();
+      if (!keys || keys.isTTY) return '';
+      const [text, over] = [new TextDecoder(), Promise.withResolvers<void>()];
+      let all = '';
+      keys.on('data', (bytes) => { all += text.decode(bytes, { stream: true }); });
+      keys.on('end', over.resolve);
+      keys.resume();
+      await over.promise;
+      return all;
+    },
     cut(what) {
       const all = CUTS.map((signal) => [signal, () => what(signal)] as const);
       for (const [signal, then] of all) signals.on(signal, then);

@@ -25,6 +25,7 @@ function contract(side: string, starts: (job: boolean) => Promise<There>, skip: 
     t.after(it.close);
     const one = await find(it);
     assert.deepEqual([one.words, one.folder, one.parent, one.job], [it.words, FOLDER, process.pid, false]);
+    assert.deepEqual(one.sessions, ['s1']);
     assert.ok(one.own >= 140 && one.own < 60_000 && one.gone >= 140 && one.gone < 60_000, JSON.stringify([one.own, one.gone]));
   });
   test(`${side} guard/heavy: knows a program of a job`, { skip }, async (t) => {
@@ -39,17 +40,17 @@ function contract(side: string, starts: (job: boolean) => Promise<There>, skip: 
     await it.heavy.end({ ...one, start: one.start + 1 }, 'force');
     await it.heavy.end({ ...one, words: [...one.words, 'more'] }, 'force');
     assert.deepEqual((await find(it)).start, one.start);
-    await it.heavy.says(one, 'lease: ended\n');
+    const isSaid = await it.heavy.says(one, 'lease: ended\n');
     await it.heavy.end(one, 'ask');
     await it.over;
-    assert.equal(it.heard(), IS_MAC && side === 'real' ? '' : 'lease: ended\n');
+    assert.deepEqual([it.heard(), isSaid], IS_MAC && side === 'real' ? ['', false] : ['lease: ended\n', true]);
     await it.heavy.end(one, 'force');
   });
 }
 
 contract('simulated', async (job) => {
   const words = ['node', 'works.js'];
-  const { heavy, said } = inventedHeavy([{ number: 7, start: 1, parent: process.pid, words, folder: FOLDER, own: 150, gone: 150, job }]);
+  const { heavy, said } = inventedHeavy([{ number: 7, start: 1, parent: process.pid, words, folder: FOLDER, own: 150, gone: 150, job, sessions: ['s1'] }]);
   return { heavy, number: 7, words, over: Promise.resolve(), heard: () => said.join(''), close() {} };
 });
 contract('real', async (job) => {
@@ -57,7 +58,7 @@ contract('real', async (job) => {
   // An agent has the output of its commands go into a file. Nobody can write into a socket from outside.
   const [own, given_] = [mkdtempSync(join(tmpdir(), 'person-')), words.slice(1)];
   const errors = openSync(join(own, 'errors'), 'a');
-  const child: ChildProcess = spawn(process.execPath, given_, { cwd: FOLDER, stdio: ['pipe', 'pipe', errors], env: { PATH: process.env.PATH, ...job && { LEASE_RUN: 'r1' } } });
+  const child: ChildProcess = spawn(process.execPath, given_, { cwd: FOLDER, stdio: ['pipe', 'pipe', errors], env: { PATH: process.env.PATH, CLAUDE_CODE_SESSION_ID: 's1', ...job && { LEASE_RUN: 'r1' } } });
   closeSync(errors);
   await once(child.stdout as NonNullable<ChildProcess['stdout']>, 'data');
   return { heavy: IS_MAC ? heavyOnMac(realClock) : heavyOnLinux(), number: child.pid as number, words, over: once(child, 'close'), heard: () => readFileSync(join(own, 'errors'), 'utf8'), close: () => { child.kill('SIGKILL'); rmSync(own, { recursive: true, force: true }); } };

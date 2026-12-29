@@ -1,7 +1,7 @@
 // The command's end and the receiver's end of `here`.
 export { toReceiver, type Hears, type Kept as KeptHere, type Printed, type ToReceiver, type Unsure } from './acts/to-receiver.ts';
 export { toOwnQueue, type ToOwnQueue } from './acts/to-own-queue.ts';
-export { peeksAt, type Peek, type Peeked } from './acts/peek.ts';
+export { peeksAt, seesEnded, type Peek, type Peeked, type SeesEnded } from './acts/peek.ts';
 export { openHere, type AtReceiver, type Says } from './acts/at-receiver.ts';
 export { makesWay } from './acts/make-way.ts';
 export type { Here, Holder } from './ports/here.ts';

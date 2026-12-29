@@ -18,16 +18,24 @@ export type Parts = {
   /** For the log: something in the guard itself has failed. */
   fault(error: unknown): void;
 };
-export type Guard = { now(): Kept; turn(how: How | null): Promise<'done' | 'not kept'> };
+export type Guard = {
+  now(): Kept;
+  /** What it has ended of this session in the last minute, and could not say into the output. It is given out once. */
+  unsaid(session: string): readonly Noted[];
+  turn(how: How | null): Promise<'done' | 'not kept'>;
+};
 
 const [LOOKS_EVERY, LOOKS_AT_END] = [5_000, 250];
 const NOTED_MOST = 20;
+/** The programs of a run have half a minute to put something back, and whoever has typed it hears of its end only then. */
+const UNSAID_FOR = 60_000;
 
 /** Looks at the programs of this account while it is on, and ends a run that an agent has started beside the queue. */
 export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault }: Parts): Guard {
   let now: Kept = kept ?? { form: FORM, how: null, noted: [] };
   let [goes, hasFailed] = [false, false];
   let endings: readonly Ending[] = [];
+  let unsaid: readonly { readonly at: number; readonly sessions: readonly string[]; readonly noted: Noted }[] = [];
   const signals = () => now.how === 'on';
   const rest = (ms: number) => new Promise<void>((resolve) => { clock.ring(ms, resolve); });
   let turn: Promise<unknown> = Promise.resolve();
@@ -51,7 +59,7 @@ export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault 
       if (!named.has(askedOf(top))) named.set(askedOf(top), isWholePath(top.folder) && await isNamed(top.folder, wordsOf(top.words)));
       return kind === 'run' || named.get(askedOf(top)) === true;
     }
-    async function ends({ top, below, tree }: Stands): Promise<boolean> {
+    async function ends({ top, below, tree, sessions }: Stands): Promise<boolean> {
       if (now.how === null) return false;
       const [typed, ended] = [typedAs(top), now.how === 'on'];
       const noted: Noted = {
@@ -61,7 +69,7 @@ export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault 
       if (!await puts((its) => ({ ...its, noted: [...its.noted, noted].slice(-NOTED_MOST) }))) return false;
       if (!ended) return true;
       const all = [top, ...below];
-      if (signals()) await heavy.says(top, says(noted));
+      if (signals() && !await heavy.says(top, says(noted))) unsaid = [...unsaid, { at: clock.awake(), sessions, noted }];
       for (const one of all) if (signals()) await heavy.end(one, 'ask');
       if (signals()) endings = [...endings, { at: clock.awake(), asked: all }];
       return true;
@@ -107,9 +115,14 @@ export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault 
   begins();
   return {
     now: () => now,
+    unsaid(session) {
+      const fresh = unsaid.filter(({ at }) => clock.awake() - at < UNSAID_FOR);
+      unsaid = fresh.filter(({ sessions }) => !sessions.includes(session));
+      return fresh.filter(({ sessions }) => sessions.includes(session)).map(({ noted }) => noted);
+    },
     async turn(how) {
       if (!await puts((its) => ({ ...its, how }))) return 'not kept';
-      if (how !== 'on') endings = [];
+      if (how !== 'on') [endings, unsaid] = [[], []];
       begins();
       return 'done';
     },

@@ -10,11 +10,15 @@ import { enveloped } from '../../../src/words/domain/envelope.ts';
 import { say } from '../../../src/words/offers.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 
-const [HOSTS, MOMENTS] = [['claude', 'codex', 'copilot'], ['start', 'child']] as const;
+const [HOSTS, MOMENTS] = [['claude', 'codex', 'copilot'], ['start', 'child', 'failed']] as const;
+const SESSION = ['start', 'child'] as const;
 type Host = typeof HOSTS[number];
 const LIMIT = 10_000;
 const COMMAND = `exec '${process.execPath}' '${resolve('src/programs/command.ts')}' "$@"`;
 const WORDS = say({ say: 'session', lone: true, silent: false });
+
+/** What a program hands to the hook of a failed command. */
+const GIVEN = '{"session_id":"s1","tool_name":"Bash","error":"Exit code 143"}';
 
 /** A home with a program `lease` that is this text of a shell, or with none. */
 function computer(t: TestContext, { lease, joined = false }: { readonly lease?: string; readonly joined?: boolean }) {
@@ -29,12 +33,12 @@ function computer(t: TestContext, { lease, joined = false }: { readonly lease?: 
     writeFileSync(join(home, '.oma/engine-room/config/computer.json'), '{}');
   }
   const before = readdirSync(home, { recursive: true }).sort();
-  return (host: Host = 'claude', moment: typeof MOMENTS[number] = 'start'): string => {
+  return (host: Host = 'claude', moment: typeof MOMENTS[number] = 'start', exit = 0): string => {
     // Whatever the script starts holds the fourth channel too, and this does not come back before all of it has ended.
     const { status, stdout, stderr, error } = spawnSync('bash', [resolve('plugin/hooks/engine-room.sh'), host, moment], {
-      env: { PATH: '/usr/bin:/bin', HOME: home }, encoding: 'utf8', timeout: LIMIT, stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+      env: { PATH: '/usr/bin:/bin', HOME: home }, encoding: 'utf8', timeout: LIMIT, input: moment === 'failed' ? GIVEN : '', stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
     });
-    assert.deepEqual([error, status, stderr], [undefined, 0, ''], 'no session is stopped, and nothing is left running');
+    assert.deepEqual([error, status, stderr], [undefined, exit, ''], 'no session is stopped, and nothing is left running');
     assert.deepEqual(readdirSync(home, { recursive: true }).sort(), before, 'nothing is written');
     return stdout;
   };
@@ -42,7 +46,7 @@ function computer(t: TestContext, { lease, joined = false }: { readonly lease?: 
 
 test('real plugin: each program gets the words of the command in its own envelope', { skip: NOT_REAL }, (t) => {
   const says = computer(t, { lease: COMMAND });
-  for (const host of HOSTS) for (const moment of MOMENTS) assert.equal(says(host, moment), `${enveloped({ name: host, moment }, WORDS)}\n`);
+  for (const host of HOSTS) for (const moment of SESSION) assert.equal(says(host, moment), `${enveloped({ name: host, moment }, WORDS)}\n`);
 });
 
 test('real plugin: a computer without Engine Room, and an answer that is none, say nothing', { skip: NOT_REAL }, (t) => {
@@ -52,6 +56,22 @@ test('real plugin: a computer without Engine Room, and an answer that is none, s
   for (const lease of answers) assert.equal(computer(t, { lease, joined: true })(), '', lease);
   const long = enveloped({ name: 'claude', moment: 'start' }, 'x'.repeat(100_000));
   assert.equal(computer(t, { lease: `cat <<'END'\n${long}\nEND`, joined: true })(), '', 'the right envelope, and far too much in it');
+});
+
+test('real plugin: a failed command is handed to lease with what the program has said of it, and each program gets the answer as it reads it', { skip: NOT_REAL }, (t) => {
+  const text = 'lease: this command was ended (npm test).  lease cpu -- npm test\nlease: look at git status';
+  const answers = (host: 'claude' | 'copilot', given = GIVEN) => `[ "$1 $2 $3 $(cat)" = 'hook failed ${host} ${given}' ] && cat <<'END'\n${enveloped({ name: host, moment: 'failed' }, text)}\nEND`;
+  const claude = computer(t, { lease: answers('claude') })('claude', 'failed');
+  assert.deepEqual(JSON.parse(claude), { hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: text } });
+  assert.equal(computer(t, { lease: answers('copilot') })('copilot', 'failed', 2), `${text}\n`, 'with 2 Copilot shows its agent what the hook has printed');
+});
+test('real plugin: after a failed command nothing is said by a lease that knows nothing of it, is an older one, hangs, or is not there', { skip: NOT_REAL }, (t) => {
+  for (const lease of ['echo "{}"', 'echo "lease: wrong" >&2; exit 2', 'exec yes', 'exec tail -f /dev/null', undefined]) {
+    const says = computer(t, { ...lease !== undefined && { lease }, joined: true });
+    for (const host of ['claude', 'copilot'] as const) assert.equal(says(host, 'failed'), '', `${host}: ${lease}`);
+  }
+  const real = computer(t, { lease: COMMAND, joined: true });
+  for (const host of HOSTS) assert.equal(real(host, 'failed'), '', 'no receiver is there, and none is started');
 });
 
 test('real plugin: a command that is not there or hangs is told only where Engine Room was laid, and is ended', { skip: NOT_REAL }, (t) => {
@@ -75,7 +95,7 @@ test('real plugin: each program finds its hooks, and the plugin has one name and
   const manifests = HOSTS.map((host) => {
     const [manifest, path] = FILES[host];
     const { hooks } = file<{ hooks: Readonly<Record<string, readonly Hook[]>> }>(`plugin/${path}`);
-    assert.deepEqual(Object.keys(hooks), host === 'copilot' ? ['sessionStart', 'subagentStart'] : ['SessionStart', 'SubagentStart']);
+    assert.deepEqual(Object.keys(hooks), { claude: ['SessionStart', 'SubagentStart', 'PostToolUseFailure'], codex: ['SessionStart', 'SubagentStart'], copilot: ['sessionStart', 'subagentStart', 'postToolUseFailure'] }[host]);
     for (const [n, [hook]] of Object.values(hooks).entries()) assert.match(hook?.args?.join(' ') ?? hook?.hooks?.[0]?.command ?? '', new RegExp(`PLUGIN_ROOT\\}/hooks/engine-room\\.sh"? ${host} ${MOMENTS[n]}$`));
     const { hooks: named, ...same } = file<{ hooks?: string; name: string }>(`plugin/${manifest}`);
     assert.equal(named?.replace('./', ''), host === 'claude' ? undefined : path, 'Claude Code takes hooks/hooks.json by itself, and a second time when it is named');

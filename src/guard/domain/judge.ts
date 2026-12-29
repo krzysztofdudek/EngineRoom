@@ -2,8 +2,8 @@ import { kindOf, wordsOf, type Kind } from './kind.ts';
 
 /** One program, as the system knows it. Its number can be given to another one later, so the moment of its start belongs to it. */
 export type Program = { readonly number: number; readonly start: number };
-/** `own`: the processor time that it has used, in milliseconds. `gone`: that of its children which have ended. `job`: it is of a job, or of a command inside one. `apart`: it has a session of its own. `hidden`: the system does not show its environment, so `job` says nothing. */
-export type Seen = Program & { readonly parent: number; readonly words: readonly string[]; readonly folder: string; readonly own: number; readonly gone: number; readonly job: boolean; readonly apart?: boolean; readonly hidden?: boolean };
+/** `own`: the processor time that it has used, in milliseconds. `gone`: that of its children which have ended. `job`: it is of a job, or of a command inside one. `apart`: it has a session of its own. `hidden`: the system does not show its environment, so `job` says nothing. `sessions`: what the agents above it call their sessions, as its environment names them. */
+export type Seen = Program & { readonly parent: number; readonly words: readonly string[]; readonly folder: string; readonly own: number; readonly gone: number; readonly job: boolean; readonly apart?: boolean; readonly hidden?: boolean; readonly sessions?: readonly string[] };
 
 /** So much processor time a test run, a build or a check may use beside the queue. */
 export const MOST = 60_000;
@@ -16,8 +16,8 @@ export const [ENDS_WITHIN, PUTS_BACK_WITHIN] = [5_000, 30_000];
  * the program: a job that ends adds its own time there, and that does not count. `told`: it was ended, or noted.
  */
 export type Tree = Program & { readonly before: number; readonly used: number; readonly jobs: ReadonlyMap<number, number> | null; readonly told: boolean };
-/** `shows`: a program above it or in it has shown that it is of no job. */
-export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean };
+/** `shows`: a program above it or in it has shown that it is of no job. `sessions`: those that a program above it or in it names. */
+export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean; readonly sessions: readonly string[] };
 
 export const isSame = (a: Program, b: Program): boolean => a.number === b.number && a.start === b.start;
 const NO_WAY_IN: readonly Kind[] = ['agent', 'ours', 'git', 'daemon', 'watches', 'one-file'];
@@ -46,23 +46,23 @@ function below(top: Seen, { children, kind }: Among): { readonly all: readonly S
 export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst: boolean): readonly Stands[] {
   const them = among(seen);
   const [out, met]: [Stands[], Set<number>] = [[], new Set()];
-  function stands(top: Seen, kind: Kind, shows: boolean): Stands {
+  function stands(top: Seen, kind: Kind, shows: boolean, sessions: readonly string[]): Stands {
     const { all, hasJob } = below(top, them);
     const [mine, was] = [[top, ...all], trees.find((one) => isSame(one, top))];
     const jobs = was?.jobs ?? (hasJob ? new Map(mine.map(({ number, gone }) => [number, gone])) : null);
     const now = mine.reduce((sum, { number, own, gone }) => sum + own + (jobs ? jobs.get(number) ?? 0 : gone), 0);
     const before = was?.before ?? (isFirst ? now : 0);
     const tree = { number: top.number, start: top.start, before, used: Math.max(was?.used ?? 0, now - before), jobs, told: was?.told ?? false };
-    return { tree, top, below: all, kind, watches: all.some((one) => them.kind(one) === 'watches'), shows: shows || mine.some((one) => !one.hidden) };
+    return { tree, top, below: all, kind, watches: all.some((one) => them.kind(one) === 'watches'), shows: shows || mine.some((one) => !one.hidden), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])] };
   }
-  function looks(one: Seen, shows: boolean): void {
+  function looks(one: Seen, shows: boolean, sessions: readonly string[]): void {
     const kind = them.kind(one);
     if (met.has(one.number) || NO_WAY_IN.includes(kind)) return;
     met.add(one.number);
-    out.push(stands(one, kind, shows));
-    if (kind === 'passes') for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden);
+    out.push(stands(one, kind, shows, sessions));
+    if (kind === 'passes') for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden, [...sessions, ...one.sessions ?? []]);
   }
-  for (const one of seen) if (them.kind(one) === 'agent') for (const next of them.children.get(one.number) ?? []) looks(next, false);
+  for (const one of seen) if (them.kind(one) === 'agent') for (const next of them.children.get(one.number) ?? []) looks(next, false, []);
   return out;
 }
 

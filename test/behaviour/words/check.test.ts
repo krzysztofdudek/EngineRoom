@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { settled } from '../../../sim/pace.ts';
 import { inventedDoorway } from '../../../sim/ports/talk/here.ts';
+import { clockOf } from '../../../sim/ports/shared/clock.ts';
 import { inventedInstalled, type Laid } from '../../../sim/ports/words/installed.ts';
 import { inventedClock } from '../../../sim/things/clock.ts';
 import { nameOf, types } from '../../../sim/things/typing.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isWholePath } from '../../../src/shared/domain/texts.ts';
-import { openHere, peeksAt, type KeyFiles, type Peeked, type ToOwnQueue } from '../../../src/talk/offers.ts';
+import { openHere, peeksAt, seesEnded, type KeyFiles, type Peeked, type ToOwnQueue } from '../../../src/talk/offers.ts';
 import { checked, type Checked } from '../../../src/words/offers.ts';
 import saved from '../../saved/words/check/1.json' with { type: 'json' };
 
@@ -60,6 +61,12 @@ test('a check prints one line for each thing with what to do, or the form, and e
   const typo = await types(['check', '--yaml']);
   assert.deepEqual([typo.exit, typo.screen.shown], [2, 'lease: lease check [--json]. Nothing ran\n']);
 });
+test('a receiver of before that does not know what is asked after a failed command closes the door, and that is no news', async () => {
+  const world = inventedClock();
+  const doorway = inventedDoorway({ clock: world, starts: () => assert.fail('nobody is started') });
+  await doorway.receiver(doorway.next()).hang((end) => end.close());
+  assert.equal(await seesEnded(doorway.command, clockOf(world))(nameOf('s1')), null);
+});
 test('a receiver that is there is asked how it stands and whether its queue answers, and where none is, nobody is started', async () => {
   const world = inventedClock();
   const clock = { now: world.now, awake: world.now, ring: (after: number, what: () => void) => world.ring(world.now() + after, what) };
@@ -75,7 +82,7 @@ test('a receiver that is there is asked how it stands and whether its queue answ
   let queue = true;
   const no = async () => assert.fail('a check only asks');
   await openHere(doorway.receiver(holder), clock, {
-    handIn: no, follow: no, order: no, rent: no, guard: no, makeWay: no,
+    handIn: no, follow: no, order: no, rent: no, guard: no, guardEnded: no, makeWay: no,
     status: async () => ({ form: new Uint8Array(), own: [], trouble: null, waits_to_change: false }),
     report: async () => queue ? { form: new Uint8Array() } : { refused: 'connection-ended' },
   });

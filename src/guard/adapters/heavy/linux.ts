@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { sayInto } from '../../../careful/files.ts';
+import { SESSIONS } from '../../../shared/domain/sessions.ts';
 import type { Seen } from '../../domain/judge.ts';
 import type { Heavy } from '../../ports/heavy.ts';
 
@@ -16,7 +17,7 @@ const read = (number: number, what: string) => told(() => readFileSync(`/proc/${
 /** Texts are bytes for the system, and any byte is a sign in Latin-1. */
 const texts = (all: string) => Buffer.from(all, 'latin1').toString().split('\0').slice(0, -1);
 
-type Shown = Pick<Seen, 'start' | 'words' | 'folder' | 'job'>;
+type Shown = Pick<Seen, 'start' | 'words' | 'folder' | 'job' | 'sessions'>;
 /** `before`: what was read of it at the last look. While its start and its words are the same, only its time is new. */
 function seen(number: number, before?: Shown): Seen | null {
   const stat = read(number, 'stat');
@@ -30,9 +31,11 @@ function seen(number: number, before?: Shown): Seen | null {
   if (before?.start === now.start && words !== 'gone' && words !== 'could not ask' && before.words.join('\0') === texts(words).join('\0')) return { ...before, ...now };
   const [variables, folder] = [read(number, 'environ'), told(() => readlinkSync(`/proc/${number}/cwd`))];
   const isShown = ![words, variables, folder].some((one) => one === 'gone' || one === 'could not ask');
+  const its = isShown ? texts(variables) : [];
   return {
     ...now, words: isShown ? texts(words) : [], folder: isShown ? folder : '',
-    job: !isShown || texts(variables).some((one) => one.startsWith('LEASE_RUN=') && one !== 'LEASE_RUN='),
+    job: !isShown || its.some((one) => one.startsWith('LEASE_RUN=') && one !== 'LEASE_RUN='),
+    sessions: SESSIONS.flatMap((name) => its.filter((one) => one.startsWith(`${name}=`)).map((one) => one.slice(name.length + 1))),
   };
 }
 

@@ -69,6 +69,16 @@ contract('real', () => {
     async shuts(stream) { await new Promise((resolve) => { streams[stream].once('close', resolve).destroy(new Error('EPIPE')); }); },
   };
 });
+test('real terminal: what another program hands over is read to its end, and a person who sits there is not waited for', async () => {
+  const streams = { out: new PassThrough(), err: new PassThrough() };
+  const input = keyboard();
+  const came = terminalOn(streams, new EventEmitter(), () => input).given();
+  for (const piece of [Buffer.from('{"a":"\u2192').subarray(0, 7), Buffer.from('\u2192').subarray(1), '"}']) input.write(piece);
+  input.end();
+  assert.equal(await came, '{"a":"\u2192"}');
+  assert.equal(await terminalOn(streams, new EventEmitter(), () => Object.assign(keyboard(), { isTTY: true })).given(), '');
+  assert.equal(await terminalOn(streams, new EventEmitter()).given(), '');
+});
 test('real terminal: a slow reader holds the program back', async () => {
   const held: (() => void)[] = [];
   const slow = new Writable({ write(_piece, _how, done) { held.push(done); } });

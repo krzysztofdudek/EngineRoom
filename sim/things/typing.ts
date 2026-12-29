@@ -60,6 +60,8 @@ export type Evening = {
   readonly keepsSettings?: boolean;
   /** What a person types when they are asked for something. */
   readonly keys?: readonly string[];
+  /** What another program hands over on the input, and what the receiver then says that the guard has ended. */
+  readonly given?: string; readonly ended?: string;
   /** Gets the moments since which somebody asked for a report. */
   readonly reports?: number[];
   /** The marks of the files in the folder, one for each time that somebody asks. The last one stays. */
@@ -75,6 +77,8 @@ export type Typed = {
   readonly exit: number; readonly screen: Screen; readonly handed: readonly HandIn[]; readonly asked: readonly Which[]; readonly orders: readonly Order[];
   /** Behind how many orders this computer forgot its queue, for each time. */
   readonly forgot: readonly number[];
+  /** The sessions for which somebody asked what the guard has ended. */
+  readonly sessions: readonly string[];
   /** What was asked about rented computers. */
   readonly rents: readonly (RentOrder | null)[];
   /** Milliseconds from the first letter to the end. */
@@ -99,6 +103,8 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   const clock: Clock = { now: () => onDay(time) + world.now(), awake: world.now, ring: (after, what) => world.ring(world.now() + after, what) };
   const screen = inventedTerminal();
   for (const line of evening.keys ?? []) screen.types(line);
+  screen.gives(evening.given ?? '');
+  const sessions: string[] = [];
   const [handed, asked, orders, words]: [HandIn[], Which[], Order[], (readonly string[])[]] = [[], [], [], []];
   const rents: (RentOrder | null)[] = [];
   const forgot: number[] = [];
@@ -135,7 +141,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   const queue: ToOwnQueue = { async rent(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.rent(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },
     async order(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.order(what); return came === 'no answer' ? { refused: 'connection-ended' } : typeof came === 'object' && !('refused' in came || 'unsure' in came) ? 'done' : came === 'later' ? 'done' : came; } };
   const [runs, result] = [inventedRuns(() => evening.does), inventedResults((folder) => folder !== '/nowhere')];
-  const all = lease(line, { terminal: screen, runs, result, speaks: { say, showing, heldLines }, clock, chance: keysFrom(chanceOf(7)), code: evening.real?.code ?? code, receiver, queue, check: evening.checked ?? (async () => ({ form: { version: nameOf('1.0.0'), receiver_version: null, whole: true, wrong: [], computers: null }, faults: [], number: null })), forgetsQueue: async () => { forgot.push(orders.length); return evening.keepsSettings ? 'could not ask' : 'kept'; }, mine, faults, folder: given(isWholePath, evening.real?.folder ?? '/Users/alice/tidebook'), own, agent });
+  const all = lease(line, { terminal: screen, runs, result, speaks: { say, showing, heldLines }, clock, chance: keysFrom(chanceOf(7)), seesEnded: async (session) => { sessions.push(session); return evening.ended === 'never' ? new Promise<never>(() => {}) : evening.ended === undefined ? null : new TextEncoder().encode(evening.ended); }, code: evening.real?.code ?? code, receiver, queue, check: evening.checked ?? (async () => ({ form: { version: nameOf('1.0.0'), receiver_version: null, whole: true, wrong: [], computers: null }, faults: [], number: null })), forgetsQueue: async () => { forgot.push(orders.length); return evening.keepsSettings ? 'could not ask' : 'kept'; }, mine, faults, folder: given(isWholePath, evening.real?.folder ?? '/Users/alice/tidebook'), own, agent });
   let exit: number | undefined;
   let took = 0;
   const thrown: unknown[] = [];
@@ -143,7 +149,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   for (;;) {
     await settled();
     if (thrown.length) throw thrown[0];
-    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, rents, took, words, ran: runs.started, places: runs.runs, results: result.lies, dropped };
+    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, results: result.lies, dropped };
     if (!world.next()) throw new Error(`nothing goes on any more\n${screen.shown}`);
   }
 }
