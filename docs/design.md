@@ -94,7 +94,13 @@ Engine Room 1.0.0 is here instead of 1.1.0. Jobs went on meanwhile.
 [0]
 ```
 
-That is how somebody goes back to an older version. The sum of what arrives is checked as always. The installer ends with 3 when it changed nothing and the same typed later may do it: a job of this computer is not over (`--remove`), the source does not answer, it answers with 5xx or 429, the transfer breaks off, or the sum of the archive is wrong. Every other failure ends with 1.
+That is how somebody goes back to an older version. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
+
+```
+The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in /home/carol/.oma/engine-room/data/receiver.log
+```
+
+The sum of what arrives is checked as always. The installer ends with 3 when it changed nothing and the same typed later may do it: a job of this computer is not over (`--remove`), the source does not answer, it answers with 5xx or 429, the transfer breaks off, or the sum of the archive is wrong. Every other failure ends with 1.
 
 ### Is it whole?
 

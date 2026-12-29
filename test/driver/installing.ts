@@ -25,22 +25,40 @@ begins() {
   [ -e "$root/$version/src/slow" ] || echo '{"answers":[]}' >>"$state/queue.log"
 }
 `;
-const SYSTEMCTL = `#!/bin/sh${QUEUE_BEGINS}
-[ "$*" != '--user restart engine-room.queue.service' ] || begins
+/**
+ * The receiver begins under a new number, and hangs its door. With `late` in `$HOME/receiver` the door hangs only at the third look,
+ * and with `never` not at all.
+ */
+const RECEIVER_BEGINS = `
+receives() {
+  number=$(($(cat "$HOME/number" 2>/dev/null || echo 100) + 1))
+  echo "$number" >"$HOME/number"
+  mkdir -p "$state"
+  rm -f "$state/here"
+  printf '{"number":%s}\\n' "$number" >"$state/here.json"
+  case "$(cat "$HOME/receiver" 2>/dev/null)" in late) echo 2 >"$HOME/hangs-after" ;; never) ;; *) : >"$state/here" ;; esac
+}
+`;
+const SYSTEMCTL = `#!/bin/sh${QUEUE_BEGINS}${RECEIVER_BEGINS}
+case "$*" in
+  '--user restart engine-room.queue.service') begins ;;
+  '--user restart engine-room.receiver.service') receives ;;
+  '--user show -p MainPID --value engine-room.receiver.service') cat "$HOME/number" ;;
+esac
 `;
 /**
  * launchd takes no service twice, and knows none that has gone. With a number in `$HOME/goes-after` it says of each service that it is still
  * at it, and the service has gone after so many looks; with `ever` it never goes.
  */
-const LAUNCHCTL = `#!/bin/sh${QUEUE_BEGINS}
+const LAUNCHCTL = `#!/bin/sh${QUEUE_BEGINS}${RECEIVER_BEGINS}
 name=$(basename "\${3:-\$2}" .plist)
 case "$1 $2" in
   'print gui/'*/*)
     looks=$(cat "$HOME/going/$name" 2>/dev/null)
     case "$looks" in '' | ever) ;; 0) rm "$HOME/going/$name" "$HOME/taken/$name" ;; *) echo $((looks - 1)) >"$HOME/going/$name" ;; esac
     [ -e "$HOME/taken/$name" ] || exit 113
-    printf '\\tpid = 1\\n' ;;
-  bootstrap*) [ ! -e "$HOME/taken/$name" ] || exit 5; mkdir -p "$HOME/taken"; : >"$HOME/taken/$name"; [ "$name" != engine-room.queue ] || begins ;;
+    printf '\\tpid = %s\\n' "$([ "$name" = engine-room.receiver ] && cat "$HOME/number" || echo 1)" ;;
+  bootstrap*) [ ! -e "$HOME/taken/$name" ] || exit 5; mkdir -p "$HOME/taken"; : >"$HOME/taken/$name"; case "$name" in engine-room.queue) begins ;; engine-room.receiver) receives ;; esac ;;
   bootout*) [ -e "$HOME/taken/$name" ] || exit 3
     if [ -e "$HOME/goes-after" ]; then mkdir -p "$HOME/going"; cp "$HOME/goes-after" "$HOME/going/$name"; echo 'Boot-out failed: 36: Operation now in progress' >&2; exit 36; fi
     rm "$HOME/taken/$name" ;;
@@ -52,8 +70,13 @@ const OF_A_MAC = {
   sw_vers: 'cat "$HOME/macos"',
   'xcode-select': '[ ! -e "$HOME/no-tools" ]',
 };
-/** The installer looks once a second whether the queue is ready. What stands in \`$HOME/then\` happens at the first look. */
+/** The installer looks once a second whether the queue is ready, and the receiver. What stands in \`$HOME/then\` happens at the first look. */
 const SLEEP = `#!/bin/sh
+echo "$1" >>"$HOME/slept"
+if [ -f "$HOME/hangs-after" ]; then
+  looks=$(cat "$HOME/hangs-after")
+  if [ "$looks" -gt 0 ]; then echo $((looks - 1)) >"$HOME/hangs-after"; else rm "$HOME/hangs-after"; : >"$HOME/.oma/engine-room/data/here"; fi
+fi
 [ -f "$HOME/then" ] || exit 0
 how=$(cat "$HOME/then")
 rm "$HOME/then"

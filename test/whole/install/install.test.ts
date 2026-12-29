@@ -232,6 +232,30 @@ about('a newer queue goes on with the state, and one that is not ready in time g
   assert.deepEqual([current(at), at.state()], ['1.1.0', [...OLD, 'kept by 1.1.0', 'kept by 1.1.0']]);
 });
 
+about('the installation is over when the receiver of the service has its door open, and says so when that does not come', async (at) => {
+  const DOOR = '.oma/engine-room/data/here';
+  const NOT_YET = `The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in ${at.path('.oma/engine-room/data/receiver.log')}`;
+  const looks = () => at.has('slept') ? at.says('slept').trim().split('\n').length : 0;
+  at.put(COMPUTER, ASKS);
+  at.offers('1.0.0');
+  at.put('receiver', 'late');
+  const late = await at.types();
+  assert.deepEqual([late.exit, at.has(DOOR), looks(), late.out.includes('was not ready')], [0, true, 3, false], late.out);
+  // The door and the number of the one before lie there until the new one takes them away.
+  at.offers('1.1.0');
+  at.put('receiver', 'never');
+  const never = await at.types();
+  assert.deepEqual([never.exit, looks() - 3 >= 50, never.out.includes(NOT_YET), current(at)], [0, true, true, '1.1.0'], never.out);
+  assert.match(never.out, /^Engine Room 1\.1\.0 is here instead of 1\.0\.0\. Jobs went on meanwhile\.$/m, 'the version is there all the same');
+  const before = looks();
+  assert.doesNotMatch((await at.types()).out, /not ready/, 'nothing was started, so nobody waits');
+  assert.equal(looks(), before);
+  at.takes('receiver');
+  at.offers('1.2.0');
+  assert.doesNotMatch((await at.types()).out, /not ready/);
+  assert.equal(looks(), before, 'one that is there at once costs no time');
+});
+
 about('a computer.json that does not say which queue is named, and nothing is laid down on a guess', async (at) => {
   at.offers('1.0.0');
   const refuses = async (says: string) => {

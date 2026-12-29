@@ -14,6 +14,10 @@
 
 - When the queue refuses the code of a job, the command says so while the job waits, once, and gives the reason. Before, it only named the computer that it waited for, and the refusal came to light when the job could not run. The computer that keeps the queue needs 0.7.0 for this.
 
+### Fixed
+
+- On a computer in a queue, `lease check` typed right after an installation could report that the program that runs the jobs does not answer. The installer now waits until that program is ready. After a minute without it, the installer says so, names the log, and ends with 0.
+
 ## 0.6.1 (2026-12-29)
 
 ### Added

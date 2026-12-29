@@ -15,6 +15,7 @@ RECEIVER='engine-room.receiver'
 QUEUE='engine-room.queue'
 WORKER='engine-room.worker'
 READY_SECONDS=120
+COMES_SECONDS=60
 STATE_FILES='line line-journal line-wal line-shm'
 
 say() { printf '%s\n' "$*"; }
@@ -249,11 +250,27 @@ lingers() {
 
 # A receiver that a command has started keeps the one of the service from its line, and stays with its version. The next command
 # starts another.
+holder() { sed -n 's/.*"number":\([0-9]*\).*/\1/p' "$state/here.json" 2>/dev/null || true; }
 end_lone() {
-  number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p' "$state/here.json" 2>/dev/null) || true
+  number=$(holder)
   [ -n "$number" ] || return 0
   [ "$number" != "$(number_of "$RECEIVER")" ] || return 0
   if programs | grep -qx "$number receiver"; then kill "$number" 2>/dev/null || true; fi
+}
+
+# It takes the door of the one before away, writes its own number, and only then hangs its door. So a number alone is not enough.
+is_there() {
+  number=$(holder)
+  [ -n "$number" ] && [ -e "$state/here" ] && [ "$number" = "$(number_of "$RECEIVER")" ]
+}
+# Its jobs are safe without it, and the system starts it again and again. So the installation is whole also when it does not come in time.
+awaits_receiver() {
+  left=$COMES_SECONDS
+  until is_there; do
+    left=$((left - 1))
+    [ "$left" -gt 0 ] || { comes_not=yes; return 0; }
+    sleep 1
+  done
 }
 
 # It writes this line when it holds the state and its door hangs.
@@ -348,12 +365,13 @@ installs() {
   fi
   if [ -n "$asks" ]; then
     service "$RECEIVER" 'runs the jobs of this computer' receiver.log receiver
-    if [ "$old" != "$version" ] || ! runs "$RECEIVER"; then end_lone; begins "$RECEIVER"; fi
+    if [ "$old" != "$version" ] || ! runs "$RECEIVER"; then end_lone; begins "$RECEIVER"; begun=yes; fi
   elif [ "$old" != "$version" ]; then end_lone; fi
   if is_on "$RECEIVER" || is_on "$QUEUE"; then lingers; fi
   tidies
   lays_plugin
   [ -e "$command" ] || [ -L "$command" ] || { mkdir -p "$HOME/.local/bin" && ln -s "$root/lease" "$command"; }
+  [ -z "$begun" ] || awaits_receiver
   drops_new
   # Whoever reads only the first line ends it here, and all is done.
   trap - EXIT PIPE
@@ -370,6 +388,7 @@ tells() {
   elif [ "$old" = "$version" ]; then say "Engine Room $version is here already$newest."
   elif is_on "$QUEUE"; then say "Engine Room $version is here instead of $old, and the queue runs it since $(date +%H:%M). Jobs went on meanwhile."
   else say "Engine Room $version is here instead of $old. Jobs went on meanwhile."; fi
+  [ -z "$comes_not" ] || say "The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in $state/receiver.log"
   names
   [ -z "$old" ] || return 0
   case ":$PATH:" in
@@ -556,7 +575,7 @@ removes() {
 }
 
 main() {
-  door= with_jobs= nothing_rented= held= stays_not= chosen=
+  door= with_jobs= nothing_rented= held= stays_not= begun= comes_not= chosen=
   places
   if [ "${1-}" = --remove ]; then
     for one in "$@"; do
