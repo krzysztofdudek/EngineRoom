@@ -45,7 +45,7 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   const renting: Around['renting'] = (key) => {
     const lets = async <T>(does: () => Promise<T>) => await key() === SERVICE_KEY ? does() : 'refuses-key';
     const { offer, ...its } = service.renting;
-    return { offer, rent: (one) => lets(() => its.rent(one)), list: () => lets(its.list), end: (called) => lets(() => its.end(called)), spent: () => lets(its.spent) };
+    return { offer, begins_from: its.begins_from, rent: (one) => lets(() => its.rent(one)), list: () => lets(its.list), end: (called) => lets(() => its.end(called)), spent: () => lets(its.spent) };
   };
   const around = (): Around => ({ renting, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: () => true, drops: async () => 'gone' } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */

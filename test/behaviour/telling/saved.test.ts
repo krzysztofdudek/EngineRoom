@@ -29,6 +29,13 @@ test('how renting stands is written as its first number wrote it', () => {
   const { wanted, hours_month, each, ...first } = rented;
   assert.deepEqual({ ...rest, rented: first }, JSON.parse(savedOf('telling/rented', 1)), 'and what came later stands beside the old fields');
 });
+test('why no other computer comes goes along only while a job waits for one, and renting is on', () => {
+  const { rented } = STANDS;
+  assert.ok(rented);
+  const said = (its: Partial<typeof rented>, more: Partial<typeof rented.more>) => statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, ...its, more: { ...rented.more, ...more } } })).rented?.no_more;
+  assert.deepEqual(said({}, { isAwaited: true }), { why_not: 'money-set-aside', aside: 1.2, next_cost: 0.63, must_go: 2, goes_on_at: null, stopped: null, stopped_at: null });
+  assert.deepEqual([said({}, {}), said({ on: false }, { isAwaited: true }), said({}, { isAwaited: true, whyNot: null })], [undefined, undefined, undefined]);
+});
 test('a refusal is written as its example says', () => {
   for (const refused of REFUSED) assert.deepEqual(refusalForm(refused), statusOf(`Refused, ${refused}`));
 });

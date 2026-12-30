@@ -103,6 +103,8 @@ export async function desk({ limits = LIMITS, tuning = {}, bills_at = null, from
         await own.tick();
       }
     },
+    /** A person has every empty one go at once, and lets three come again. */
+    async clears() { await both.rent.order({ do: 'size', most: 0 }); await own.goes(20, 'Anvil'); await both.rent.order({ do: 'size', most: 3 }); },
     async withdraws(mark: string) { await both.holding.move({ what: 'cancel', mark: mark as Mark, by: null }); },
     /** The program of the queue is gone and comes again. `anew`: with nothing of its state. */
     async restarts(anew = false) { shelf.vanishes(); if (anew) shelf.puts(new Map()); both = await opens(); },

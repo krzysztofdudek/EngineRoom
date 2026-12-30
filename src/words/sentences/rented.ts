@@ -19,7 +19,8 @@ export const spentLine = ({ on, spent_today, limit_day, spent_month, limit_month
 export const runLines = (runs: readonly Run[], now: number): readonly string[] =>
   runs.map((one) => `${one.on}${one.project === null ? '' : ` (${one.project})`}: runs: job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`);
 
-function untilGone({ must_go: must, computers }: Rented): string {
+type WhyNoMore = NonNullable<NonNullable<Status['rented']>['no_more']> & Pick<Rented, 'spent_today' | 'limit_day' | 'spent_month' | 'limit_month' | 'computers' | 'wanted'>;
+function untilGone({ must_go: must, computers }: WhyNoMore): string {
   if (must === null) return 'now';
   if (computers === 1) return 'until the one that is there has ended';
   if (must === computers && computers === 2) return 'until both have ended';
@@ -35,7 +36,7 @@ const usedUp = (left: number, cost: number, when: string) =>
 const tries = (at: string | null) => at === null ? '' : `, and the next try is at ${clock(Date.parse(at))}`;
 
 /** What keeps the next computer away. */
-function why(rented: Rented, now: number): readonly string[] {
+function why(rented: WhyNoMore, now: number): readonly string[] {
   const { why_not, aside, next_cost, goes_on_at, computers, stopped, stopped_at } = rented;
   switch (why_not) {
     case null: return [];
@@ -46,7 +47,8 @@ function why(rented: Rented, now: number): readonly string[] {
       return [stopped === 'refuses-key' ? `${since}: the renting service refuses the key. Somebody has to look at the account there, or give another key with: ${SET_ONE}`
         : `${since}: five computers in a row did not come up, or could run nothing. One is tried every half hour, and at once after: lease rent on`];
     }
-    case 'pause': return [`a rented computer did not come up, or could run nothing${tries(goes_on_at)}`];
+    // The queue has one code for both.
+    case 'pause': return [`nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more within the minute or the hour${tries(goes_on_at)}`];
     case 'starts-of-the-day': return [`the renting service starts no more computers today without more money${tries(goes_on_at)}`];
     case 'over-the-limit': {
       const [day, month] = [rented.limit_day ?? 0, rented.limit_month ?? 0];
@@ -59,6 +61,11 @@ function why(rented: Rented, now: number): readonly string[] {
     case 'money-of-the-month': return [usedUp((rented.limit_month ?? 0) - rented.spent_month, next_cost, 'this month'), ...goesOn(goes_on_at, now)];
     default: return ['nothing more is rented now'];
   }
+}
+/** The line of the money in `lease status`, once. That renting has stopped stands there as something unusual. */
+export function rentedLine(rented: NonNullable<Status['rented']>, now: number): string {
+  const { no_more, computers = 0 } = rented;
+  return [spentLine(rented), ...no_more && no_more.why_not !== 'stopped' ? why({ ...rented, ...no_more, computers }, now) : []].join(DOT);
 }
 const ends = ({ money_ends, money_of }: Rented, now: number): readonly string[] => money_ends === null ? []
   : [`at the rate of the last hour renting ends for ${money_of === 'month' ? 'this month' : 'today'} at about ${clock(Date.parse(money_ends))}${dayAfter(money_ends, now)}`];

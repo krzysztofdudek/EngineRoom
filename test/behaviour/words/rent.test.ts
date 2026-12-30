@@ -92,7 +92,7 @@ test('each reason why nothing more is rented has its words', async () => {
   assert.equal(await says({ why_not: 'most-at-once', must_go: 1, computers: 3 }), 'no more are rented at once, so nothing more is rented until one of the three has ended');
   assert.equal(await says({ why_not: 'most-at-once', must_go: 2, computers: 2 }), 'no more are rented at once, so nothing more is rented until both have ended');
   assert.equal(await says({ why_not: 'most-at-once', must_go: 1, computers: 1 }), 'no more are rented at once, so nothing more is rented until the one that is there has ended');
-  assert.equal(await says({ why_not: 'pause', goes_on_at: at('14:20') }), 'a rented computer did not come up, or could run nothing, and the next try is at 14:20');
+  assert.equal(await says({ why_not: 'pause', goes_on_at: at('14:20') }), 'nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more within the minute or the hour, and the next try is at 14:20');
   assert.equal(await says({ why_not: 'starts-of-the-day', goes_on_at: at('15:10') }), 'the renting service starts no more computers today without more money, and the next try is at 15:10');
   assert.equal(await says({ why_not: 'over-the-limit', next_cost: 6.6, limit_day: 6 }), 'nothing is rented for the next job: it may cost $6.60, and the limit of a whole day is $6.00. Set a higher one with: lease rent limit <day> <month>');
   assert.match(await says({ why_not: 'over-the-limit', next_cost: 41, limit_day: 50 }), / it may cost \$41\.00, and the limit of a whole month is \$40\.00\. /);

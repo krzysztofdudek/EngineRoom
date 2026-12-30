@@ -1,8 +1,8 @@
 // The renting service as its public pages describe it: JSON over HTTPS, with one key.
 import { readFile } from 'node:fs/promises';
-import { flag, list, orNull, shape, text } from '../../../line/offers.ts';
-import { isMark, type Mark } from '../../../shared/domain/texts.ts';
-import type { NotDone, Offer } from '../../domain/state.ts';
+import { count, either, flag, list, one, orNull, shape, text } from '../../../line/offers.ts';
+import { isMark, isName, type Mark } from '../../../shared/domain/texts.ts';
+import type { NoStarts, NotDone, Offer } from '../../domain/state.ts';
 import type { Clock } from '../../../shared/ports/clock.ts';
 import type { Renting } from '../../ports/renting.ts';
 import { THERE } from './ssh.ts';
@@ -40,11 +40,27 @@ export type Asks = (where: string, how: How) => Promise<{ readonly status: numbe
 const any = (some: unknown): some is string => typeof some === 'string';
 const dollars = (some: unknown): number | undefined => typeof some === 'number' && Number.isFinite(some) && some >= 0 ? some : undefined;
 const moment = (some: unknown): number | undefined => { const at = typeof some === 'string' ? Date.parse(some) : NaN; return Number.isNaN(at) ? undefined : at; };
+/** A number is seconds since 1970, or milliseconds when it would lie thousands of years ahead. */
+const inSeconds = (some: unknown): number | undefined => typeof some === 'number' && Number.isFinite(some) && some > 0 ? some < 1e11 ? some * 1000 : some : undefined;
 const labelled = shape<{ labels: { [LABEL]: Mark } }>({ labels: shape({ [LABEL]: text(isMark) }) });
 const listed = shape<{ id: string; state: string; archiveAfter: number | null }>({ id: text(any), state: text(any), archiveAfter: orNull(moment) });
 const readPage = shape<{ sandboxes: readonly unknown[]; pageInfo: { hasMore: boolean; nextCursor: string | null } }>({ sandboxes: list((some) => some), pageInfo: shape({ hasMore: flag, nextCursor: orNull(text(any)) }) });
 const readMade = shape<{ sandbox: { id: string; state: string } }>({ sandbox: shape({ id: text(any), state: text(any) }) });
 const readLimits = shape<{ canStart: boolean; nextStartDollars: number | null }>({ canStart: flag, nextStartDollars: orNull(dollars) });
+/** What its pages do not list, or list as nothing, may come in any form, and what cannot be read is as if it had said nothing. */
+const orElse = <T>(read: (some: unknown) => T | undefined) => (some: unknown): T | null => read(some) ?? null;
+const WINDOWS = ['day', 'hour', 'minute'] as const;
+const left = orElse(shape({ remaining: count }));
+const readStarts = shape({
+  starts: orElse(shape<Readonly<Record<typeof WINDOWS[number], { readonly remaining: number } | null>>>({ day: left, hour: left, minute: left })),
+  startWindowFull: orElse(shape({ window: orElse(one(...WINDOWS)), freesAt: orElse(either(moment, inSeconds)) })),
+});
+/** The longest window that is full holds for the longest time. */
+function noStartsIn(json: unknown): NoStarts | 'no-starts' {
+  const { starts = null, startWindowFull: its = null } = readStarts(json) ?? {};
+  const [full, frees_at] = [its?.window ?? WINDOWS.find((window) => starts?.[window]?.remaining === 0) ?? null, its?.freesAt ?? null];
+  return full === null && frees_at === null ? 'no-starts' : { full, frees_at };
+}
 const readPeriod = shape<{ planIncluded: { periodEnd: number | null } | null }>({ planIncluded: orNull(shape({ periodEnd: orNull(moment) })) });
 const readUsage = shape<{ groups: readonly { value: string | null; dollars: number }[] }>({ groups: list(shape({ value: orNull(text(any)), dollars })) });
 /** The words go to a program, so none of them may look like an option of it. */
@@ -71,10 +87,11 @@ function monthBefore(ends_at: number): number {
 
 /**
  * `key` is asked before each word, so another key counts at once. `starts_from` is asked before each renting: a kept picture of
- * a computer on which Engine Room is there already, or nothing.
+ * a computer on which Engine Room is there already, or nothing. Then it is the newest release, of which `release` is the best guess:
+ * the one that keeps the queue.
  */
-export function rentingAt({ place = PLACE, key, clock, starts_from, ways, asks = fetch }: {
-  readonly place?: string; readonly key: () => Promise<string | null>; readonly clock: Clock; readonly starts_from: () => Promise<Picture>;
+export function rentingAt({ place = PLACE, key, clock, starts_from, release = 'public', ways, asks = fetch }: {
+  readonly place?: string; readonly key: () => Promise<string | null>; readonly clock: Clock; readonly starts_from: () => Promise<Picture>; readonly release?: string;
   /** How a way is opened, and the key that has to be let in for it. */
   readonly ways: { readonly opens: Opens; key(): Promise<string | 'could not ask'> };
   readonly asks?: Asks;
@@ -152,6 +169,12 @@ export function rentingAt({ place = PLACE, key, clock, starts_from, ways, asks =
 
   return {
     offer: OFFER,
+    async begins_from() {
+      const from = await starts_from();
+      if (from === 'wrong' || from === 'could not ask') return 'could not ask';
+      const called = from === null ? `release ${release}` : `picture ${from}`;
+      return isName(called) ? called : 'could not ask';
+    },
     async rent({ called, size, goes_at, comes_as }) {
       if (!comes_as) {
         // The service lets one that has stopped have more time and answers with its state.
@@ -169,10 +192,11 @@ export function rentingAt({ place = PLACE, key, clock, starts_from, ways, asks =
       // Above the starts that are paid for, the service takes money for each more, and that money is in no sum of the queue.
       const limits = await says('GET', '/limits');
       if (limits === 'refuses-key') return limits;
-      const allowed = limits !== 'could not ask' && isRight(limits) ? readLimits(limits.json) : undefined;
       // Nothing was asked for yet, so there is none.
+      if (limits === 'could not ask') return 'no-room';
+      const allowed = isRight(limits) ? readLimits(limits.json) : undefined;
       if (!allowed) return 'no-room';
-      if (!allowed.canStart || allowed.nextStartDollars !== 0) return 'no-starts';
+      if (!allowed.canStart || allowed.nextStartDollars !== 0) return noStartsIn(limits.json);
       const answer = await says('POST', '/sandboxes', {
         limit: RENTS_MS, headers: { 'idempotency-key': called },
         body: {
@@ -218,7 +242,8 @@ export function rentingAt({ place = PLACE, key, clock, starts_from, ways, asks =
       const usage = isRight(answer) ? readUsage(answer.json) : undefined;
       if (!usage) return 'could not ask';
       const sum = usage.groups.reduce((all, one) => one.value === null ? all : all + one.dollars, 0);
-      return { spent: Math.ceil(Number((sum * 1_000_000).toFixed(3))), ends_at };
+      const starts_left = readStarts(limits.json)?.starts?.day?.remaining;
+      return { spent: Math.ceil(Number((sum * 1_000_000).toFixed(3))), ends_at, ...starts_left !== undefined && { starts_left } };
     },
   };
 }

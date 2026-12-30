@@ -25,12 +25,16 @@ export type Computer = {
   readonly phase: Phase;
   /** Since when it runs nothing. */
   readonly idle_since: number | null;
+  /** Since when it runs nothing although jobs wait that it could take. */
+  readonly passed_since: number | null;
   /** Before this moment nobody asks the service about it once more. */
   readonly again_at: number;
   /** A job has begun there. */
   readonly ran: boolean;
   /** So many lists in a row did not name it. Nothing once somebody has seen it. */
   readonly unseen: number | null;
+  /** What it began from: a kept picture, or a release. */
+  readonly from: Name | null;
 };
 /** One that is gone, for the sums. */
 export type Went = Spell & { readonly called: Mark; /** An older version has not kept it. */ readonly name?: Name | null };
@@ -55,7 +59,7 @@ export type State = {
   readonly stopped: Stopped | null;
   /** So many in a row did not come up, or went without having run anything. */
   readonly failed: number;
-  /** Nothing is asked for before this moment, and whether it is because the service allows no more starts. */
+  /** Nothing is asked for before this moment, and whether it is because the service allows no more starts today. */
   readonly pause: { readonly until: number; readonly starts: boolean } | null;
   readonly too_large: readonly { readonly project: Name; readonly command: CommandWord; readonly at: number }[];
   /** When the service said that this account can rent no large one. It is asked again on the next day, and after the next limit. */
@@ -64,11 +68,15 @@ export type State = {
   readonly in_vain: readonly { readonly job: Mark; readonly times: number; readonly on: Name; readonly at: number }[];
   /** How many minutes the last ones of each project needed until the first job began there. */
   readonly took: readonly { readonly project: Name; readonly minutes: number }[];
+  /** How many starts the service still allows within 24 hours, as it said last. */
+  readonly starts_left: number | null;
+  /** Programs that a rented computer lacked, and what that one had begun from. */
+  readonly lacks: readonly { readonly program: Name; readonly from: Name; readonly at: number }[];
   /** Since when what was kept before cannot be read, and how many lists in a row have named nothing that is left of it. */
   readonly unread: { readonly since: number; readonly lists: number } | null;
 };
 export const NOTHING_RENTED: State = {
-  on: false, until: null, limits: null, wanted: null, computers: [], went: [], listed_at: null, billed: null, stopped: null, failed: 0, pause: null, too_large: [], no_large_at: null, in_vain: [], took: [], grown: null, unread: null,
+  on: false, until: null, limits: null, wanted: null, computers: [], went: [], listed_at: null, billed: null, stopped: null, failed: 0, pause: null, too_large: [], no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null,
 };
 
 /** How readily it rents. The file of the tuning holds only what differs. */
@@ -101,16 +109,18 @@ export type Order =
   | { readonly do: 'size'; readonly most: number };
 /** Why the service did not do it. `could not ask`: nobody knows whether it did. */
 export type NotDone = 'refuses-key' | 'no-starts' | 'no-room' | 'could not ask';
+/** The service begins no more computers in this window, and `frees_at` is when it does again. Each is nothing when it does not say it. */
+export type NoStarts = { readonly full: 'minute' | 'hour' | 'day' | null; readonly frees_at: number | null };
 export type Listed = { readonly called: Mark; readonly goes_at: number };
 export type Happened =
-  | { readonly what: 'time'; readonly sees: Sees; /** For the name of a new one. */ readonly mark: Mark }
+  | { readonly what: 'time'; readonly sees: Sees; /** For the name of a new one. */ readonly mark: Mark; /** What a new one would begin from. Nothing when that is not known. */ readonly from: Name | null }
   | { readonly what: 'ordered'; readonly order: Order }
-  | { readonly what: 'rented'; readonly called: Mark; readonly how: 'done' | 'not-there' | 'no-large' | NotDone }
-  | { readonly what: 'longer'; readonly called: Mark; readonly goes_at: number; readonly how: 'done' | 'not-there' | 'no-large' | NotDone }
+  | { readonly what: 'rented'; readonly called: Mark; readonly how: 'done' | 'not-there' | 'no-large' | NoStarts | NotDone }
+  | { readonly what: 'longer'; readonly called: Mark; readonly goes_at: number; readonly how: 'done' | 'not-there' | 'no-large' | NoStarts | NotDone }
   | { readonly what: 'ended'; readonly called: Mark; readonly how: 'done' | 'not-there' | NotDone }
   /** `asked_at`: what came after it cannot be in the list. */
   | { readonly what: 'listed'; readonly asked_at: number; readonly all: readonly Listed[] | NotDone }
-  | { readonly what: 'spent'; readonly said: { readonly spent: Millionths; readonly ends_at: number | null } | NotDone };
+  | { readonly what: 'spent'; readonly said: { readonly spent: Millionths; readonly ends_at: number | null; readonly starts_left?: number } | NotDone };
 /** What is to be said to the service after the state is kept. */
 export type Does =
   | { readonly do: 'rent'; readonly one: Computer }

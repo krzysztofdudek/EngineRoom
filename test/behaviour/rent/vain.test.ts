@@ -13,7 +13,7 @@ type Hands = Parameters<Awaited<ReturnType<typeof desk>>['hands']>[1];
 
 test('for a job that no rented computer can take two are rented, and no third one', async () => {
   const cases: readonly (readonly [string, Hands, Partial<Facts>])[] = [
-    ['a program that is not there', { needs: { ...NEEDS, programs: [{ name: 'pandoc' as never, least: null }] } }, { programs: [{ name: 'pandoc' as never, version: null }] }],
+    ['a program that is too old there', { needs: { ...NEEDS, programs: [{ name: 'pandoc' as never, least: '3' as never }] } }, { programs: [{ name: 'pandoc' as never, version: '2.9' as never }] }],
     ['Docker, and it cannot be used there', { needs: { ...NEEDS, docker: true } }, { docker: false }],
     ['the disk there is short', {}, { disk_free_mb: 1000 }],
     ['the release there is too old', {}, { understands: false }],
@@ -74,6 +74,7 @@ test('nothing has failed when the job was withdrawn before its computer came, an
   await queue.withdraws('a');
   await queue.lives(300);
   assert.deepEqual([queue.service.boxes.length, queue.state.failed, queue.state.pause], [1, 0, null]);
+  await queue.clears();
   await queue.hands('b', { needs: { ...NEEDS, docker: true } });
   await queue.lives(3 * 3600, { docker: false });
   assert.equal(queue.service.boxes.length, 3);
@@ -114,13 +115,13 @@ test('a computer whose Docker comes up after its first word waits two minutes fo
 });
 
 test('one that has run something, or that lacks more than Docker, does not stand there for that', async () => {
-  const cases = [[{ needs: { ...NEEDS, docker: true, programs: [{ name: 'pandoc' as never, least: null }] } }, false], [{ needs: { ...NEEDS, docker: true } }, true]] as const;
+  const cases = [[{ needs: { ...NEEDS, docker: true, programs: [{ name: 'pandoc' as never, least: '3' as never }] } }, false], [{ needs: { ...NEEDS, docker: true } }, true]] as const;
   for (const [some, ran] of cases) {
     const queue = await desk({ limits: MUCH });
     await queue.isFull();
     if (ran) await queue.hands('first');
     await queue.hands('a', some);
-    const its = { docker: false, programs: [{ name: 'pandoc' as never, version: null }] };
+    const its = { docker: false, programs: [{ name: 'pandoc' as never, version: '2.9' as never }] };
     await queue.lives(180, its);
     if (ran) { await queue.starts('first'); await queue.lives(10, its); await queue.ends('first'); }
     const from = queue.now();
@@ -146,6 +147,7 @@ test('a job that was withdrawn while its copy was prepared, or whose preparing f
     }
     assert.deepEqual([queue.state.failed, queue.state.stopped?.why], how === 'lost' ? [5, 'does-not-start'] : [0, undefined], how);
     if (how === 'lost') continue;
+    await queue.clears();
     await queue.hands('docker', { needs: { ...NEEDS, docker: true } });
     await queue.lives(400, { docker: false });
     assert.ok(queue.state.failed > 0, 'and it excuses no other one of the same name');

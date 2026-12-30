@@ -34,6 +34,16 @@ test('design: part 14, several computers', async () => {
   assert.equal(screen.err, '');
   assert.equal(screen.out, SHOWN);
 });
+test('design: part 14, why no other rented computer comes is said once, in the words of lease rent, and no program hears of it', async () => {
+  const no_more = { why_not: 'starts-of-the-day', aside: 0, next_cost: 0.63, must_go: null, goes_on_at: new Date(onDay('16:40')).toISOString(), stopped: null, stopped_at: null };
+  const shows = async (its: object, ...flags: string[]) => (await types(['status', ...flags], { form: JSON.stringify({ ...saved, rented: { ...saved.rented, runs: [], ...its }, unusual: [] }), time: '14:10' })).screen.out;
+  const line = async (its: object) => (await shows(its)).split('\n').filter((one) => one.includes('rented: '));
+  const front = 'rented: on \u00b7 today $4.65 of $6.00, this month $21.40 of $40.00';
+  assert.deepEqual(await line({ no_more }), [`${front} \u00b7 the renting service starts no more computers today without more money, and the next try is at 16:40`]);
+  assert.deepEqual(await line({ computers: 3, no_more: { ...no_more, why_not: 'most-at-once', must_go: 1 } }), [`${front} \u00b7 no more are rented at once, so nothing more is rented until one of the three has ended`]);
+  assert.deepEqual([await line({ no_more: { ...no_more, why_not: 'stopped', stopped: 'refuses-key' } }), await line({})], [[front], [front]], 'that renting has stopped is told as something unusual');
+  assert.equal('no_more' in (JSON.parse(await shows({ no_more }, '--json')) as { rented: object }).rented, false);
+});
 test('design: part 1, a laptop alone', async () => {
   const run = saved.groups[0].runs[0];
   const at = (time: string) => new Date(onDay(time)).toISOString();

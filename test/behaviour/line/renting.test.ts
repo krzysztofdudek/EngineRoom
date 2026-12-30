@@ -5,7 +5,7 @@ import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { DEFAULTS, atRented, freeName, toRent, type Rented, type Rents } from '../../../src/line/offers.ts';
 
 const SIZES = { default: { cores: 4, memory_mb: 7168 }, large: { cores: 8, memory_mb: 16_384 } };
-const RENTS: Rents = { sizes: SIZES, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
+const RENTS: Rents = { sizes: SIZES, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
 const paysFor = (now: number, ever = now) => { const of = (minutes: number) => ({ default: minutes, large: minutes }); return { now: of(now), day: of(ever), month: of(ever), ever: of(ever) }; };
 const PAYS = paysFor(60);
 const NOW = 1_000_000_000;
@@ -33,7 +33,7 @@ test('each job that waits says whether it may go to a rented computer, and what 
   assert.deepEqual(Object.fromEntries([...said].filter(([mark]) => mark !== 'busy').map(([mark, one]) => [mark, one.not]).sort()), {
     code: 'code-on-its-way', home: 'card-says-no', large: null, mac: 'needs-a-mac', no: 'project-says-no', own: 'own-folder', plain: null, quiet: 'needs-quiet', wide: 'too-large',
   });
-  assert.deepEqual(said.get('large'), { mark: 'large', number: queue.job('large').number, project: 'brook/large', area: null, size: 'large', waits_seconds: 90, expected_seconds: 30, minutes: 30, cores: 2, small: true, others_can: true, not: null });
+  assert.deepEqual(said.get('large'), { mark: 'large', number: queue.job('large').number, project: 'brook/large', area: null, size: 'large', waits_seconds: 90, expected_seconds: 30, minutes: 30, cores: 2, small: true, others_can: true, programs: [], not: null });
   queue.move({ what: 'out', of: called('Anvil'), out: { until: null, as: null, because: null }, by: null });
   assert.equal(seen().find(({ mark }) => mark === 'large')?.others_can, false);
 
@@ -270,7 +270,7 @@ test('whoever rents hears what each of its computers does', () => {
   queue.says('Rented 1', { cores: 4 });
   queue.hands('b', LONG);
   queue.hands('other', { ...LONG, project: 'brook/harbour' });
-  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, soon: 4, begun_at: null, spared_at: null, lasts_ms: 0, waits: ['b'], looks_for_docker: false, no_docker: [] }, 'b could go there if it stayed');
+  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, soon: 4, begun_at: null, spared_at: null, failed_at: null, programs: [], lasts_ms: 0, waits: ['b'], looks_for_docker: false, no_docker: [] }, 'b could go there if it stayed');
   assert.equal(freeName(queue.state, [called('Rented 2')]), 'Rented 3');
 });
 

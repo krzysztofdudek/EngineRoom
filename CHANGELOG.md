@@ -10,6 +10,10 @@
 ### Fixed
 
 - A job on a rented computer that had just come from a kept picture could lose its files or its way to Docker in the middle of its work, for example with `Cannot connect to the Docker daemon`. The renting service swaps the disk under such a computer soon after it has started. Engine Room is now installed there only after that, so no job runs before it. A picture made with an earlier version has to be made anew with `rented/picture`.
+- The renting service allows only so many starts of computers a day, and Engine Room could use them up long before the money, because a rented computer went as soon as its project had no job waiting. Now it stays for 15 minutes, and for 30 when fewer than 50 starts of the last 24 hours are left. That time is paid, and counts in the limits of the day and the month. An empty computer goes at once when its place or its money is what keeps a job from another one, and after `lease rent off`.
+- After any refused start Engine Room rented nothing for half an hour and said that no more computers come today, also when only the starts of the minute or the hour were used up. Now it goes on at the moment that the renting service names, and speaks of today only when the starts of 24 hours are used up.
+- A job that names a program which rented computers lack brought two of them in vain, and so did each further job with the same program. Now none comes for any job that names it, once one rented computer has said that it lacks it, and the job says so. That holds until another picture is named in `rented-from`, a rented computer has the program, or 24 hours have passed.
+- `lease status` did not say why a job waited while no more computers were rented. Now its line `rented` says why, and when it goes on, as `lease rent` does.
 
 ## 0.7.5 (2026-12-30)
 

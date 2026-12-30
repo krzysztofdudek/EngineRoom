@@ -2,8 +2,8 @@
 import type { HeldTo, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNotMore, type WhyWaiting } from '../domain/codes.ts';
-import type { Currency, Job, JobNumber, System, WrongValue } from '../domain/stands.ts';
+import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
+import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
 import type { SeenRuns, SeenStands } from '../domain/status.ts';
 
 export const FORM = 1;
@@ -51,6 +51,13 @@ type RentedForm = {
   readonly currency: Currency; readonly ends_at: Instant | null; readonly why_not_more: WhyNotMore | null; readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number };
   /** How many at once are wanted, how many are there, and their hours in the month of the bill. Older queues do not say it. */
   readonly wanted?: number; readonly computers?: number; readonly hours_month?: number;
+  /** Why no other one comes for a job that waits, for the sentence of `lease status` alone: `--json` leaves it out. Older queues do not say it. */
+  readonly no_more?: NoMore;
+};
+/** The same fields as those of `lease rent`. */
+export type NoMore = {
+  readonly why_not: WhyNothingRented | null; readonly aside: number; readonly next_cost: number; readonly must_go: number | null; readonly goes_on_at: Instant | null;
+  readonly stopped: WhyStopped | null; readonly stopped_at: Instant | null;
 };
 type UnusualForm = {
   readonly what: What; readonly computer: Name | null; readonly since: Instant; readonly ends: Ends; readonly who: null; readonly why: null;
@@ -75,6 +82,9 @@ export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((o
   cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, ...common(one),
 }));
 
+export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>
+  ({ why_not: whyNot, aside, next_cost: nextCost, must_go: mustGo, goes_on_at: orNull(goesOnAt), stopped, stopped_at: orNull(stoppedAt) });
+
 export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
@@ -93,6 +103,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       on: rented.on, works: rented.works, spent_today: rented.spentToday, limit_day: rented.limitDay, spent_month: rented.spentMonth, limit_month: rented.limitMonth, currency: rented.currency,
       ends_at: orNull(rented.endsAt), why_not_more: rented.whyNotMore, runs: runs(rented.runs), hidden: { jobs: rented.hidden },
       wanted: rented.more.wanted, computers: rented.more.there.length, hours_month: rented.more.hoursMonth,
+      ...rented.on && rented.more.isAwaited && rented.more.whyNot && { no_more: noMore(rented.more) },
     },
     unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
     wrong_tuning: wrongTuning.map(({ path, why, holds }) => ({ path, why, holds })),

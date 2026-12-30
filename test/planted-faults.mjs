@@ -93,7 +93,7 @@ const [LIFE, SILENT, KEEPS_LINE, CHOOSING, ORDER, LAST, SAME, WHOSE_LINE, TUNED,
 const [STEP, FOLLOW, GIVE, BAR, VIEW, NEXT, FATE, TELLS] = ['step', 'follow', 'give', 'bars', 'view', 'order', 'life', 'tell'].map((name) => `src/line/domain/${name}.ts`);
 const [RENTS, BILL, RENT_STANDS, LINE_RENTS] = ['src/rent/domain/step.ts', 'src/rent/domain/bill.ts', 'src/rent/domain/stands.ts', 'src/line/domain/rents.ts'];
 const [WAYS, BY_SSH, SERVICE] = ['ways', 'ssh', 'service'].map((name) => `src/rent/adapters/renting/${name}.ts`);
-const [RENTING, MONEY, VAIN, BORDER, RENT_DAYS] = ['renting', 'limits', 'vain', 'border', 'worlds'].map((name) => `test/behaviour/rent/${name}.test.ts`);
+const [RENTING, MONEY, VAIN, BORDER, RENT_DAYS, STAYS] = ['renting', 'limits', 'vain', 'border', 'worlds', 'stays'].map((name) => `test/behaviour/rent/${name}.test.ts`);
 const [RENT_IN_LINE, QUEUE_RENTS, RENT_WORDS, RENT_SIDES] = ['test/behaviour/line/renting.test.ts', 'test/behaviour/queue/rents.test.ts', 'test/behaviour/words/rent.test.ts', 'test/contracts/rent/renting.test.ts'];
 const [RENTED_STANDS, TOLD_RENT] = ['test/behaviour/rent/stands.test.ts', 'test/behaviour/telling/rented.test.ts'];
 const [BEGINS, BEGUN] = ['rented/begin', 'test/whole/install/rented.test.ts'];
@@ -1631,8 +1631,8 @@ export const FAULTS = [
   { what: 'one after another is rented though none comes up', at: RENTS, swap: ['const isOver = count >= FAILED_MOST;', 'const isOver = false;'], tests: [RENTING] },
   { what: 'one that never spoke is kept', at: RENTS, swap: ['if (now - one.asked_at >= COMES_UP_MS) return failed(end(), now);', ''], tests: [RENTING] },
   { what: 'one that fell silent is kept until its time is over', at: RENTS, swap: ['if (!at?.speaks) return lost(end(), one, at, now);', 'if (!at?.speaks) return state;'], tests: [RENTING] },
-  { what: 'one that nobody needs any more stays', at: RENTS, swap: ['if (!mayTake || (one.idle_since', 'if ((one.idle_since'], tests: [RENTING] },
-  { what: 'one that stands empty beside a job that waits for it stays', at: RENTS, swap: ['|| (one.idle_since !== null && now - one.idle_since >= IDLE_MS)', ''], tests: [RENTING] },
+  { what: 'one that nobody needs any more stays', at: RENTS, swap: ["if (now >= staysUntil(state, since)) return put({ phase: 'empties' });", ''], tests: [RENTING, STAYS] },
+  { what: 'one that stands empty beside a job that waits for it stays', at: RENTS, swap: ['if (mayTake && (one.passed_since === null || now - one.passed_since < IDLE_MS)) return', 'if (mayTake) return'], tests: [RENTING] },
   { what: 'a job is given to one that goes with the same look', at: RENTS, swap: ["return lost(inVain(put({ phase: 'empties' }), one, sees, now), one, at, now);", 'return end();'], tests: [RENTING] },
   { what: 'after a lost state renting goes on without knowing what is there', at: RENTS, swap: ["if (listed_at === null || billed === null) return 'unknown-money';", ''], tests: [RENTING] },
   { what: 'more are there at once than the tuning allows', at: RENTS, swap: ["if (computers.length >= mostOf(state, tuning)) return 'most-at-once';", ''], tests: [RENTING] },
@@ -1643,7 +1643,7 @@ export const FAULTS = [
   { what: 'one that the service has forgotten costs nothing any more', at: RENTS, swap: ["happened.how === 'not-there' ? state : gone(state, one, now)", 'gone(state, one, now)'], tests: [RENTING, MONEY] },
   { what: 'an old sum of the service makes the month cheaper', at: RENTS, swap: ['isSame ? Math.max(billed.spent, said.spent) : said.spent', 'said.spent'], tests: [MONEY] },
   { what: 'the sum of the last month counts in the next one', at: RENTS, swap: ['const isSame = billed !== null && isSameEnd(billed.ends_at, said.ends_at) &&', 'const isSame = billed !== null ||'], tests: [MONEY] },
-  { what: 'a run gets more time and nobody asks whether it can be paid', at: RENTS, swap: ['return noMoneyFor(mine, now, to, one.per_minute) ? state : only', 'return only'], tests: [MONEY] },
+  { what: 'a run gets more time and nobody asks whether it can be paid', at: RENTS, swap: ['return noMoneyFor(mine, now, to, one.per_minute) === null;', 'return true;'], tests: [MONEY] },
   { what: 'what is set aside for others does not count', at: BILL, swap: ["if (spent + aside + cost > limit) why = 'money-set-aside';", ''], tests: [MONEY] },
   { what: 'one that runs over midnight has to fit in one day only', at: BILL, swap: ['for (const at of [from, to - 1])', 'for (const at of [from])'], tests: [MONEY] },
   { what: 'the lower of the two sums of a month counts', at: BILL, swap: ['spent: Math.max(own, told)', 'spent: isMonth && told ? Math.min(own, told) : Math.max(own, told)'], tests: [MONEY] },
@@ -1753,7 +1753,7 @@ export const FAULTS = [
   { what: 'more red names than a variable holds', at: 'src/talk/domain/red.ts', swap: [' || holds > HOLDS', ''], tests: [VALUES] },
   { what: 'for a job that no rented computer can take one after another is rented', at: RENTS, swap: ['const IN_VAIN_MOST = 2;', 'const IN_VAIN_MOST = 200;'], tests: [VAIN, RENT_DAYS] },
   { what: 'one that says a word and runs nothing has not failed', at: RENTS, swap: ["return lost(inVain(put({ phase: 'empties' }), one, sees, now), one, at, now);", "return inVain(put({ phase: 'empties' }), one, sees, now);"], tests: [VAIN] },
-  { what: 'a computer that spoke ends the row of those that failed', at: RENTS, swap: ["return put({ phase: 'up', idle_since: now, unseen: null });", "return { ...put({ phase: 'up', idle_since: now, unseen: null }), failed: 0, stopped: null };"], tests: [VAIN, RENTING] },
+  { what: 'a computer that spoke ends the row of those that failed', at: RENTS, swap: ["return put({ phase: 'up', idle_since: now, passed_since: now, unseen: null });", "return { ...put({ phase: 'up', idle_since: now, passed_since: now, unseen: null }), failed: 0, stopped: null };"], tests: [VAIN, RENTING] },
   { what: 'a run that begins on a rented computer does not let renting go on', at: RENTS, swap: ["failed: 0, stopped: state.stopped?.why === 'does-not-start' ? null : state.stopped,", ''], tests: [VAIN, RENTING] },
   { what: 'while one is tried after five that failed another one is rented', at: RENTS, swap: ['|| computers.some(({ ran }) => !ran)))', '))'], tests: [VAIN, RENTING] },
   { what: 'a second one is rented as soon as the first one speaks', at: RENTS, swap: ['const isNew = isComing(one) || (!one.ran && !at?.runs);', 'const isNew = isComing(one);'], tests: [VAIN] },
@@ -1814,7 +1814,7 @@ export const FAULTS = [
   { what: 'lease rent is silent about a job that no day can pay', at: RENT_STANDS, swap: ["!paid && next && (stands === null || MONEY.includes(stands)) ? 'over-the-limit' : stands", 'stands'], tests: [MONEY] },
   { what: 'a job that no day can pay hides that renting is off', at: RENT_STANDS, swap: ['(stands === null || MONEY.includes(stands))', 'true'], tests: [MONEY] },
   { what: 'a job that waits does not say that no day can pay it', at: LINE_RENTS, swap: ["[{ on: freeName(line, []), why: 'over-the-limit' }]", '[]'], tests: [MONEY] },
-  { what: 'a job that may go to no rented computer speaks of the limit', at: LINE_RENTS, swap: ['!rents?.pays || neverRented(view, job) || isComing', '!rents?.pays || isComing'], tests: [MONEY, RENT_IN_LINE] },
+  { what: 'a job that may go to no rented computer speaks of the limit', at: LINE_RENTS, swap: ['if (!rents?.pays || neverRented(view, job)) return [];', 'if (!rents?.pays) return [];'], tests: [MONEY, RENT_IN_LINE] },
   { what: 'while the service pauses a computer steps back for a rented one', at: BILL, swap: ['stopped === null && now >= (pause?.until ?? 0)', 'stopped === null'], tests: [RENTING] },
   { what: 'what cannot be read is taken for nothing', at: HOLDS_RENT, swap: ['unread: lay === undefined ? null :', 'unread: lay !== null ? null :'], tests: [QUEUE_RENTS] },
   { what: 'off --now says that all is gone though nobody knows', at: QUEUE, swap: ["if (sees.steers && unread && (order ? order.do === 'off' : !limits)) return no('rent-unknown');", ''], tests: [QUEUE_RENTS] },

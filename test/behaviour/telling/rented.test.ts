@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NOTHING_RENTED, rentedNow, TUNING, type State } from '../../../src/rent/offers.ts';
 import type { Mark, Name } from '../../../src/shared/domain/texts.ts';
-import { notRentedOf, unusualIn } from '../../../src/telling/domain/rented.ts';
+import { moneyOf, notRentedOf, unusualIn } from '../../../src/telling/domain/rented.ts';
 import { AFTERNOON, desk } from '../../driver/renting.ts';
 
 const [MINUTE, NOW] = [60_000, AFTERNOON];
@@ -42,4 +42,11 @@ test('a reason that has a code of the status stands there, any other one beside 
   };
   assert.deepEqual(said({}, 'project-says-no', 'card-says-no', 'code-on-its-way', null), [['project-says-no', null], [null, 'card-says-no'], [null, null], [null, null]]);
   assert.deepEqual([said({ on: false }, 'project-says-no'), said({ wanted: 0 }, 'project-says-no')], [[null], [null]]);
+});
+
+test('that a job waits for a rented computer is known only of one that such a computer would take', async () => {
+  const queue = await desk();
+  const now = rentedNow({ ...NOTHING_RENTED, limits: { day: 1, month: 1 } }, { listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 1' as Name }, { now: NOW, offer, tuning: TUNING }, 20);
+  const awaited = (...nots: readonly (string | null)[]) => moneyOf(queue.line, { now, areas: [], jobs: nots.map((not) => ({ not })) as unknown as Parameters<typeof notRentedOf>[0]['jobs'] })?.more.isAwaited;
+  assert.deepEqual([awaited(), awaited('project-says-no', 'lacks-there'), awaited('project-says-no', null)], [false, false, true]);
 });

@@ -10,5 +10,5 @@ export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, ST
 export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, newLine, standing, step } from './domain/step.ts';
 export { mayRunOn } from './domain/view.ts';
 export { DEFAULTS, isAlmostFull, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
-export { count, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
+export { count, either, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
 export { read as readTuning } from './forms/tuning.ts';

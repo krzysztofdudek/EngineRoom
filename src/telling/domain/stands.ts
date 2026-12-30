@@ -62,6 +62,8 @@ export type MoreMoney = {
   /** What keeps the next computer away, what it may cost, and how many have to go before it comes. */
   readonly whyNot: WhyNothingRented | null; readonly nextCost: number; readonly mustGo: number | null; readonly goesOnAt: number | null;
   readonly stopped: WhyStopped | null; readonly stoppedAt: number | null;
+  /** A job waits for which one could be rented. */
+  readonly isAwaited: boolean;
   readonly there: readonly Name[];
   readonly wanted: number; readonly hoursMonth: number; readonly each: readonly RentedComputer[];
 };

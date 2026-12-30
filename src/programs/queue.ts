@@ -1,6 +1,8 @@
 // Keeps the queue on this computer. It says on its output where its door hangs, and at its end why it ends, each as a line of JSON.
 import { realpath } from 'node:fs/promises';
 import { homedir, hostname, tmpdir } from 'node:os';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { queue, startsWith } from '../apps/queue.ts';
 import { cardsOn } from '../code/adapters/cards/disk.ts';
 import { foldersOf } from '../code/adapters/folder/git.ts';
@@ -30,6 +32,8 @@ let closes = () => {};
 const ends = (why: string, exit: number): never => { closes(); says({ ends: why.replaceAll(' ', '-') }); process.exit(exit); };
 
 const home = await real(homedir());
+/** The folder of a version is named by its number. */
+const program = fileURLToPath(new URL('../..', import.meta.url));
 const starts = startsWith(process.argv.slice(2), home, hostname());
 if (typeof starts === 'string') ends(starts, 2);
 else {
@@ -46,7 +50,7 @@ else {
   const ways = waysBySsh({ at: `${folder}/ways`, door: { host, port } });
   closes = ways.close;
   const held = store === 'no git' ? store : await queue({
-    renting: (key) => rentingAt({ key, clock, starts_from: pictureIn(`${home}/.oma/engine-room/config/rented-from`), ways }),
+    renting: (key) => rentingAt({ key, clock, starts_from: pictureIn(`${home}/.oma/engine-room/config/rented-from`), release: basename(program), ways }),
     tuning: settingsAt(tuning), computer: settingsAt(computer), keys: keyFiles, keys_in, clock, chance: realChance, keeper: sqliteKeeper(line), shelf: shelfIn(`${folder}/shelf`), store, code, record: recordIn(`${folder}/record`),
     here: hereIn({ folder, endOf, began: process.platform === 'darwin' ? beganOnMac : beganOnLinux, own: process.pid }),
     wire: keyedWire({ host, port, endOf, chance: realChance, hangs: (at) => says({ hangs: at }) }),

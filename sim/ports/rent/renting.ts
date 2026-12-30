@@ -1,5 +1,5 @@
 // The renting service, invented. It keeps its own count of what everything really costs, whatever it tells.
-import type { Listed, NotDone, Offer, Renting } from '../../../src/rent/offers.ts';
+import type { Listed, NoStarts, NotDone, Offer, Renting } from '../../../src/rent/offers.ts';
 import type { Mark, Name } from '../../../src/shared/domain/texts.ts';
 
 export const OFFER: Offer = { currency: 'USD', sizes: { default: { cores: 4, memory_mb: 7168, per_minute: 30_000 }, large: { cores: 8, memory_mb: 16_384, per_minute: 60_000 } } };
@@ -27,7 +27,7 @@ export function invented({ now, fate = () => 'done', waits = async () => {}, bil
   const find = (called: Mark) => boxes.find((one) => one.called === called);
   const forgotten = new Set<Mark>();
   /** What the account may rent. */
-  const plan = { large: true };
+  const plan = { large: true, /** What a new one begins from. */ from: 'picture one' as Name | 'could not ask', /** What it says of its starts, when it says anything. */ starts: null as null | { readonly left?: number; readonly full?: NoStarts } };
   const said: string[] = [];
   /** From now on it hears nothing. */
   let deaf = false;
@@ -44,10 +44,12 @@ export function invented({ now, fate = () => 'done', waits = async () => {}, bil
   }
   const renting: Renting = {
     offer: OFFER,
-    rent: ({ called, size, goes_at, comes_as }) => speaks<'done' | 'not-there' | 'no-large'>(comes_as ? 'rent' : 'longer', () => {
+    begins_from: async () => plan.from,
+    rent: ({ called, size, goes_at, comes_as }) => speaks<'done' | 'not-there' | 'no-large' | NoStarts>(comes_as ? 'rent' : 'longer', () => {
       const one = find(called);
       if (one) { if (!isThere(one)) return 'not-there'; one.goes_at = Math.max(one.goes_at, goes_at); return 'done'; }
       if (!comes_as) return 'not-there';
+      if (plan.starts?.full) return plan.starts.full;
       if (size === 'large' && !plan.large) return 'no-large';
       boxes.push({ called, size, from: now(), goes_at, ended: null, comes_as });
       return 'done';
@@ -63,7 +65,7 @@ export function invented({ now, fate = () => 'done', waits = async () => {}, bil
       const at = now() - old();
       const bills_at = typeof bills === 'function' ? bills() : bills;
       const isAfter = bills_at !== null && at >= bills_at;
-      return { spent: Math.floor(boxes.reduce((sum, one) => sum + costs(one, at) - (isAfter ? costs(one, bills_at) : 0), 0) * price()), ends_at: isAfter ? bills_at + MONTH_MS : bills_at };
+      return { spent: Math.floor(boxes.reduce((sum, one) => sum + costs(one, at) - (isAfter ? costs(one, bills_at) : 0), 0) * price()), ends_at: isAfter ? bills_at + MONTH_MS : bills_at, ...plan.starts?.left !== undefined && { starts_left: plan.starts.left } };
     }),
   };
   return {

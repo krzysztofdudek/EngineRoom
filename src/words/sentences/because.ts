@@ -24,7 +24,7 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair' | 'needs-quiet
 const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
   'needs-a-mac': 'it needs a Mac', 'project-says-no': 'the lease.json of its project does not name this command with "rent"', 'too-large': 'it needs more memory than one has',
   'card-says-no': 'the card of its area does not allow it', 'own-folder': 'it runs in its own folder', gpu: 'it needs a graphics card', 'needs-quiet': 'it was typed with --alone or --pair',
-  'lacks-there': 'a program was missing there', 'not-prepared-there': 'its copy could not be prepared there', 'lost-there': 'two runs there ended without a result',
+  'lacks-there': 'a program that it needs is missing there', 'not-prepared-there': 'its copy could not be prepared there', 'lost-there': 'two runs there ended without a result',
   'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
 };
 /** Why a job goes to no rented computer. A queue that is newer may say what this version does not know. */
