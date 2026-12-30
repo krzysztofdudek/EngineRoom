@@ -16,6 +16,8 @@ const MINUTE_MS = 60_000;
 /** So long a job may hold a computer that another one waits for, before that is unusual. */
 const HOLDS_LONG_MS = 20 * MINUTE_MS;
 const MB = 1_024;
+/** A system that spoke so short a time ago is there, and one that has spoken again for so long has not only just woken. */
+const [SPEAKS_MS, AWAKE_MS] = [MINUTE_MS, 2 * MINUTE_MS];
 
 const on = (settings: Settings, name: Name) => ({ ...settings.everywhere, ...settings.some.get(name) });
 const isHere = ({ run }: Of): boolean => run !== null && !run.gone;
@@ -80,9 +82,12 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
         gpu: !one.facts.gpu ? null : line.jobs.some((job) => job.asks.gpu && isHere(job) && all.some(({ name }) => name === job.run?.on)) ? 'works' : 'free',
       };
     });
+    // What one that is not there said last holds nobody back. When none is there, it is all that anybody knows.
+    const there = all.filter((_, at) => computers[at]?.since === null);
+    const speak = there.length ? there : all;
     return {
       name, cores: Math.min(...all.map(({ facts }) => facts.group?.cores ?? Infinity), all.reduce((sum, one) => sum + coresOf(one, settings), 0)),
-      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), computers,
+      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), computers,
     };
   });
 }
@@ -132,9 +137,19 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
-  const silent = groups.filter(({ cores }) => cores > 0).flatMap(({ computers }) => computers).filter(({ state }) => state === 'silent')
+  const silent = groups.filter(({ cores }) => cores > 0).flatMap(({ computers }) => computers).filter(({ name, state }) => state === 'silent' && mustBeOn(line, name, now))
     .map(({ name, since }): Unusual => ({ what: 'computer-silent', computer: name, since: since ?? now.now }));
   return [...silent, ...heldWithoutNeed(line, now)];
+}
+/**
+ * A silent computer is mostly off, asleep or without network, and that is nobody's fault. Only when a system inside it speaks it has to
+ * be on, so its receiver has fallen. Both may just have woken, and the one inside was sooner, so that one has to be back for a while.
+ */
+function mustBeOn({ computers }: Line, name: Name, now: Moment): boolean {
+  const its = computers.find((one) => one.name === name);
+  const others = computers.filter((one) => one !== its && one.facts.group !== null && one.facts.group.name === its?.facts.group?.name);
+  if (!its || !others.every(({ facts }) => (facts.memory_mb ?? 0) < (its.facts.memory_mb ?? 0))) return false;
+  return others.some(({ heard, back, facts }) => !facts.asleep && heard !== null && now.awake - heard < SPEAKS_MS && now.awake - (back ?? -Infinity) >= AWAKE_MS);
 }
 /** A job that others could take holds a computer, and one that can run nowhere else waits for it, both for long. */
 function heldWithoutNeed(line: Line, now: Moment): readonly Unusual[] {

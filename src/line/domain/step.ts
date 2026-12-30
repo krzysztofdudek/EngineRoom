@@ -297,6 +297,7 @@ function passed(line: Line, filled: Name | null, now: Moment, settings: Settings
   // The queue knows how all computers are, and this line does not. It judges no run while the queue answers.
   if (isLed(next)) return next;
   next = foundAgain(next, now, settings);
+  next = withoutAbsent(next, now, settings);
   const view = viewOf(next, now, settings);
   for (const { asks: { mark } } of next.jobs.filter(isUnderWay)) {
     const job = jobOf(next, mark);
@@ -325,6 +326,18 @@ function fitted(line: Line, on: Name | null, now: Moment, settings: Settings): L
     // As if it had no place yet: what stands in its way then has come since.
     const why = lacksRoom(viewOf(withJob(next, { ...job, run: null }), now, settings), { ...job, run: null }, computer)?.why;
     if (why === 'cores' || why === 'one-at-a-time' || why === 'needs-quiet' || why === 'gpu-busy' || why === 'short-memory') next = putBack(next, job, { how: 'not-taken' }, now);
+  }
+  return next;
+}
+/** Whoever waits for the run of a job whose code lies only on a silent computer, and has the code itself, goes on in its place. The others wait with the first of them. */
+function withoutAbsent(line: Line, now: Moment, settings: Settings): Line {
+  const view = viewOf(line, now, settings);
+  let next = line;
+  for (const job of line.jobs) {
+    if (!isWaiting(job) || job.code_here || !line.computers.some((one) => one.name === job.asks.typed_on && isSilent(view, one))) continue;
+    const those = line.jobs.filter((one) => one.over === null && one.with === job.asks.mark);
+    const first = those.find((one) => one.code_here);
+    if (first) for (const one of those) next = withJob(next, { ...one, with: one === first ? null : first.asks.mark });
   }
   return next;
 }

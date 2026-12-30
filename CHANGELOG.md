@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.3
+
+### Changed
+
+- A computer that is only away is no longer `unusual` in `lease status`. Its own line and its `state` and `since` in `--json` still say that it is silent and since when. `computer-silent` stands under `unusual` only when a virtual machine on that computer still answers, because then the computer is on and its Engine Room has stopped. The computer that keeps the queue needs 0.8.3 for this.
+- A job that only a silent computer could run now says that it starts by itself when that one is back, and how to withdraw it.
+
+### Fixed
+
+- When a virtual machine was switched off, the computer around it did not get back all that the machine had held. Its cores stayed taken until the limits of its jobs, and memory, quiet for `--alone` and the graphics card for as long as it was away. When it was the one that the group names as `alone`, no job started on the others until somebody typed `lease out`. Now all of it is free as soon as the machine counts as silent, after a minute. The computer that keeps the queue needs 0.8.3 for this.
+- A landing waited for as long as a computer was away on which another landing of the same project ran with `--here`. A job could also wait for the same job of a computer that went away before its code had arrived.
+- With `orb` or `orbctl` under `programs` in `lease.json`, Engine Room ran that command to ask for its version, which can start OrbStack. Now it only looks whether the command is there, so an entry with a version, such as `orb>=1`, fits no computer.
+
 ## 0.8.2 (2026-12-30)
 
 ### Fixed

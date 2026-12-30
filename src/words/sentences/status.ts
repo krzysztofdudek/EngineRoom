@@ -121,7 +121,7 @@ function moneyEnds(rented: Status['rented']): string {
 function unusual({ what: code, computer, since }: Status['unusual'][number], rented: Status['rented'], now: number): string {
   const [on, from] = [computer ?? 'a computer of another area', sinceTime(Date.parse(since), now)];
   switch (code) {
-    case 'computer-silent': return `unusual: ${on} is silent${from}: asleep, off or without network`;
+    case 'computer-silent': return `unusual: ${on} is silent${from}. When it is on, look there with lease check`;
     case 'held-without-need': return `unusual: ${on} is held${from} by a job that other computers could take, and a job that can run nowhere else waits for it`;
     case 'money-ends': return moneyEnds(rented);
     case 'renting-stopped': return `unusual: nothing is rented${from}. Somebody has to look at the account of the renting service`;

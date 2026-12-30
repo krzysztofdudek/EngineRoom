@@ -151,15 +151,6 @@
   ],
   "waiting_hidden": 0,
   "rented": null,
-  "unusual": [
-    {
-      "what": "computer-silent",
-      "computer": "Gable",
-      "since": "2027-04-14T12:07:30Z",
-      "ends": "by-itself",
-      "who": null,
-      "why": null
-    }
-  ],
+  "unusual": [],
   "wrong_tuning": []
 }

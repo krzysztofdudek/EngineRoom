@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -124,7 +124,8 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   if (guest && shared.some(({ hot }) => hot)) return bar(computer, 'hot');
   if (view.line.queue?.silent && facts.group && facts.group.alone !== name) return { on: name, why: 'group-waits', head: null };
   const alone = groupHead(view.line, computer);
-  if (alone && alone !== computer && alone.outs.length === 0 && isSilent(view, alone)) return { on: name, why: 'group-waits', head: alone.name };
+  // One that is away works on nothing that the computer around it does not see.
+  if (alone && alone !== computer && alone.outs.length === 0 && isSilent(view, alone) && !isAway(view, alone)) return { on: name, why: 'group-waits', head: alone.name };
   return null;
 }
 /** Nothing that ends or comes back would open it. */
@@ -132,8 +133,8 @@ export function isClosedForGood(view: View, job: Job, computer: Computer): boole
   const reason = closed(view, job, computer);
   return reason !== null && isNever(reason);
 }
-/** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts. */
-const lately = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS)).map(({ facts }) => facts);
+/** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts, unless it is away. */
+const lately = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS && !isAway(view, one))).map(({ facts }) => facts);
 /** Whether it is there for the job, whatever it runs now. Whoever waits for another one, or steps back for it, asks this and nothing else. */
 function isThere(view: View, job: Job, computer: Computer): boolean {
   if (isStuck(view, job) && !isTypedOn(job, computer)) return false;
@@ -264,7 +265,7 @@ export function without(view: View, runs: ReadonlySet<Run>): View {
  * keeps it waiting. One that should be over long ago can end at any moment, but it lets nobody in again when it only fills itself.
  */
 export function startsWithin(view: View, job: Job, computer: Computer, late = ({ run }: Held) => run.fills ? 0 : view.settings.fillSeconds): number {
-  const ends = besides(view.line, computer).flatMap(({ name }) => heldOn(view, name))
+  const ends = besides(view.line, computer).flatMap((one) => stillOn(view, one))
     .map((one) => ({ run: one.run, seconds: remaining(view, one) ?? late(one) })).sort((a, b) => a.seconds - b.seconds);
   const over = new Set<Run>();
   const from = job.asks.alone ? evened(view) : view;
@@ -313,7 +314,7 @@ function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
   // With fewer cores than it takes it runs longer. Reckoned without that, each one would put off the end and let the next one in.
   const seconds = alone ? usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on)) : usual;
   return !takesLast(view, job, on.name, kept) && seconds <= within
-    && ((alone && within > view.settings.fillSeconds) || besides(view.line, computer).some(({ name }) => heldOn(view, name).some(({ run }) => !run.fills)));
+    && ((alone && within > view.settings.fillSeconds) || besides(view.line, computer).some((one) => stillOn(view, one).some(({ run }) => !run.fills)));
 }
 /**
  * Whether a job on another computer of the group takes only what the kept one cannot use anyway: the cores and the memory are not those
@@ -369,9 +370,9 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const count = held.length + strangersOn(view, computer).length;
   const group = besides(view.line, computer);
   const isAlone = isEmpty(view, computer);
-  const [quiet] = group.flatMap((one) => heldOn(view, one.name).filter(({ job: { asks: other } }) => other.alone && wantsQuietOn(view.line, other, one.name, computer)));
-  const isQuiet = quiet !== undefined || stillBeside(view).some(({ alone }) => alone) || group.some((one) => strangerWantsQuietOn(one, computer) && strangersOn(view, one).some(({ alone }) => alone));
-  const hasCard = () => stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => heldOn(view, one.name).some((other) => other.job.asks.gpu) || strangersOn(view, one).some(({ gpu }) => gpu));
+  const [quiet] = group.flatMap((one) => stillOn(view, one).filter(({ job: { asks: other } }) => other.alone && wantsQuietOn(view.line, other, one.name, computer)));
+  const isQuiet = quiet !== undefined || stillBeside(view).some(({ alone }) => alone) || group.some((one) => strangerWantsQuietOn(one, computer) && strangersStillOn(view, one).some(({ alone }) => alone));
+  const hasCard = () => stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => stillOn(view, one).some((other) => other.job.asks.gpu) || strangersStillOn(view, one).some(({ gpu }) => gpu));
   const unknown = unheard(job, computer);
   if (unknown) return unknown;
   if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return { on: name, why: 'needs-quiet', alone: quiet ? aloneOf(quiet.job, quiet.run.on, quiet.run.begun_at ?? quiet.run.given_at) : null };
@@ -379,7 +380,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   if (asks.gpu && hasCard()) return bar(computer, 'gpu-busy');
   const short = lacksMemory(view, job, computer);
   if (short) return short;
-  const calm = its.calmMinutes > 0 && group.some(({ short_since }) => short_since !== null && view.now.awake - short_since < its.calmMinutes * 60_000);
+  const calm = its.calmMinutes > 0 && group.some((one) => one.short_since !== null && view.now.awake - one.short_since < its.calmMinutes * 60_000 && !isAway(view, one));
   if ((calm && !isAlone) || (count > 0 && !limitOf(view.settings, computer))) return bar(computer, 'one-at-a-time');
   const full = fullFor(view, job, computer);
   if (full) return bar(computer, full);
@@ -420,7 +421,7 @@ function heldToCores(view: View, computer: Computer, needs: number): number | nu
 }
 const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({
   on: computer.name, why: 'cores', free, needs, tuned,
-  holds: besides(view.line, computer).flatMap((one) => heldOn(view, one.name).map((held) => ({ ...held, takes: takenBy(one, held) }))).map(({ job, run, takes }) => ({
+  holds: besides(view.line, computer).flatMap((one) => stillOn(view, one).map((held) => ({ ...held, takes: takenBy(one, held) }))).map(({ job, run, takes }) => ({
     number: job.number, project: job.asks.project, cores: takes, usual_seconds: usualSeconds(view.line, job.asks),
     runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
   })),

@@ -19,6 +19,8 @@ function versionIn(text: string): string {
 const placesOf = (name: string, path: string): readonly string[] =>
   name.includes('/') ? [] : path.split(':').filter((folder) => folder.startsWith('/')).map((folder) => `${folder}/${name}`);
 
+/** The commands of OrbStack take their words for ones that a virtual machine is to run, and start it for that. So only their file is looked at. */
+const WAKES = ['orb', 'orbctl'];
 /** `own`: the variables with which a job looks for its programs. */
 export const programsFor = (own: { readonly PATH: string; readonly HOME: string }): Machine['program'] => async (name) => {
   if (name.startsWith('/')) {
@@ -29,6 +31,7 @@ export const programsFor = (own: { readonly PATH: string; readonly HOME: string 
     const is = await isProgram(place);
     if (is === 'could not ask') return is;
     if (!is || isEmpty(place)) continue;
+    if (WAKES.includes(name)) return { version: '0' as Name };
     const { out, bad } = await start(place, ['--version'], SAYS_WITHIN, own);
     const version = versionIn(out.trim() || bad);
     return { version: isName(version) ? version : '0' as Name };

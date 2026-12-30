@@ -52,6 +52,11 @@ const RENTS: Readonly<Record<NonNullable<Waits['renting']>, string>> = {
   'most-at-once': ' Nothing more is rented until a rented computer has ended.', 'money-set-aside': ' Nothing more is rented until a rented computer has ended.',
   'money-of-the-day': ' Nothing more is rented today.', 'money-of-the-month': ' Nothing more is rented this month.',
 };
+/** Nobody knows when a silent computer comes back, so whoever waits hears what they can do. */
+function comesBack(number: Name, all: readonly Reason[]): string {
+  const silent = all.filter(({ why }) => why === 'silent').map(({ on }) => name(on));
+  return silent.length ? `. It starts by itself when ${listed(silent, 'or')} is back, also after days, and lease cancel ${number} withdraws it` : '';
+}
 export function waitsFor({ number, system, reasons: all, renting, never_rented, now }: Of<'waits-for'>): string {
   const never = neverRented(never_rented, all);
   const [taken, rents] = [all.filter(isCores), renting !== null ? RENTS[renting] : never === null ? '' : ` ${never.charAt(0).toUpperCase()}${never.slice(1)}.`];
@@ -69,7 +74,7 @@ export function waitsFor({ number, system, reasons: all, renting, never_rented, 
   }
   // Only a rented one is left, and nobody should take the silence until it is there for a hang.
   if (renting !== null) return `lease: job ${number} waits for a rented computer.${rents}${all.length ? ` No other one can run it now: ${reasons(all, now)}.` : ''} ${ENDS}`;
-  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}${rents && `.${rents} ${ENDS}`}`;
+  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}${comesBack(number, all)}${rents && `.${rents} ${ENDS}`}`;
 }
 
 const ASKS = 'this command keeps asking';

@@ -41,7 +41,8 @@ test('at the queue somebody lets go of a silent computer, and never of one that 
   const queue = await desk({ self: KETTLE });
   assert.deepEqual(await queue.asks.order(KETTLE, leave(ANVIL)), { refused: 'still-there' });
   await falls(queue, ANVIL);
-  assert.deepEqual((await queue.status(KETTLE)).unusual.map(({ what, computer }) => [what, computer]), [['computer-silent', ANVIL]]);
+  const { groups, unusual } = await queue.status(KETTLE);
+  assert.deepEqual([groups.flatMap(({ computers }) => computers).find((one) => one.name === ANVIL)?.state, unusual], ['silent', []]);
   assert.equal(await queue.asks.order(KETTLE, leave(ANVIL)), 'done');
   assert.deepEqual([await shown(queue), (await queue.status(KETTLE)).unusual], [[], []]);
 });

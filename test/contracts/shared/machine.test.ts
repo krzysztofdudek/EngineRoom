@@ -87,6 +87,16 @@ test('real shared/machine: a Mac has a graphics card for jobs when its own list 
   const [first, listed, second] = [await machine.now(), await printed('/usr/sbin/ioreg', '-r', '-d', '1', '-c', 'IOAccelerator'), await machine.now()];
   assert.deepEqual([first, second].map((now) => now !== 'could not ask' && now.gpu), Array(2).fill(listed.includes('+-o ')));
 });
+test('real shared/machine: a command that would start a virtual machine is there when its file is, and nobody starts it to ask', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'person-'));
+  t.after(() => rm(root, { recursive: true }));
+  for (const one of ['orb', 'orbctl']) {
+    assert.deepEqual(await machineOn(root, { PATH: root, HOME: root }).program(given(isName, one)), { version: null }, one);
+    await writeFile(join(root, one), `#!/bin/sh\necho began >'${root}/began'\necho 3.1\n`, { mode: 0o755 });
+    assert.deepEqual(await machineOn(root, { PATH: root, HOME: root }).program(given(isName, one)), { version: '0' }, one);
+  }
+  assert.equal(existsSync(join(root, 'began')), false);
+});
 test('real shared/machine: a card on which programs can calculate counts once this account may use it, and one that only draws never', { skip: process.getuid?.() === 0 && 'an administrator may use everything' }, async (t) => {
   const devices = await mkdtemp(join(tmpdir(), 'person-'));
   t.after(() => rm(devices, { recursive: true }));

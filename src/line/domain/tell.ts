@@ -6,7 +6,7 @@ import type { Job } from './job.ts';
 import type { Tell } from './line.ts';
 import { inOrder } from './order.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
-import { fewerOf, heldOn, limitsOf, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
+import { fewerOf, heldOn, isAway, limitsOf, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
 
@@ -28,7 +28,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       if (run.ends || job.run !== run) {
         if (run.end === null || run.end.how === 'silent' || run.end.how === 'not-taken') say(`end ${run.run}`, () => ({ tell: 'end', to, run: run.run, why: run.ends ?? 'not-counting' }));
       // Before all have spoken nobody knows whether there is still room for it.
-      } else if (!run.heard && !run.end && line.listens === null && (!head || head === computer || head.outs.length > 0 || head.knows.includes(run.run))) {
+      } else if (!run.heard && !run.end && line.listens === null && (!head || head === computer || head.outs.length > 0 || isAway(view, head) || head.knows.includes(run.run))) {
         say(`start ${run.run}`, () => ({
           tell: 'start', to, mark: job.asks.mark, run: run.run, number: job.number, cores: run.cores, told: run.told, given_at: run.given_at, alone: job.asks.alone, gpu: job.asks.gpu,
           ...limitsOf(settings, job.asks, run),

@@ -51,7 +51,7 @@ const SAID: Readonly<Record<Exclude<CouldNot, 'cores'>, string>> = {
 test('each code has its words: at once when only somebody can change it, else after a minute', async () => {
   for (const why of COULD_NOT) {
     if (why === 'cores') continue;
-    const line = `lease: job 418 waits: no computer can run it now: Heron ${SAID[why]}`;
+    const line = `lease: job 418 waits: no computer can run it now: Heron ${SAID[why]}${why === 'silent' ? '. It starts by itself when Heron is back, also after days, and lease cancel 418 withdraws it' : ''}`;
     const passes = BARS.busy.some((one) => one === why);
     assert.equal(await saysAfter(1_000, reasonOf(why)), passes ? undefined : line, why);
     assert.equal(await saysAfter(61_000, reasonOf(why)), line, why);

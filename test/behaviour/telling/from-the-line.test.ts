@@ -104,10 +104,20 @@ test('a job that a computer began by itself keeps its name', () => {
   assert.equal(stands(line([computer('Heron')], [job('Heron-1', {}, { run: run('r1', 'Heron', 60) })])).runs[0]?.number, 'Heron-1');
 });
 
-test('unusual: a computer that is silent, but for one that gives no cores', () => {
+test('unusual: a computer that is silent while a system inside it speaks, and none that may simply be off', () => {
   const old = { heard: ago(300).line, heard_at: ago(300).wall };
-  const some = line([computer('Anvil'), computer('Heron', {}, old), computer('Kettle', { cores: 0 }, old), computer('Mill', { asleep: true }, old)]);
-  assert.deepEqual(stands(some).unusual, [{ what: 'computer-silent', computer: 'Heron', since: ago(300).wall }]);
+  const [group, small] = [{ name: name('Desk'), cores: 8, alone: name('Heron') }, { memory_mb: 8_000 }];
+  const unusual = (...all: readonly Computer[]) => stands(line(all)).unusual;
+  const silent = [{ what: 'computer-silent', computer: 'Heron', since: ago(300).wall }];
+  const its = computer('Heron', { group }, old);
+  assert.deepEqual(unusual(computer('Anvil'), computer('Heron', {}, old), computer('Kettle', { cores: 0 }, old), computer('Mill', { asleep: true }, old)), []);
+  assert.deepEqual(unusual(its, computer('Mill', { group, ...small })), silent);
+  assert.deepEqual(unusual(its, computer('Mill', { group, ...small }, { back: ago(121).line })), silent);
+  assert.deepEqual(unusual(its, computer('Mill', { group, ...small }, { back: ago(119).line })), [], 'both may just have woken');
+  assert.deepEqual(unusual(its, computer('Mill', { group, ...small }, old)), []);
+  assert.deepEqual(unusual(its, computer('Mill', { group, ...small, asleep: true })), []);
+  assert.deepEqual(unusual(computer('Heron', { group }), computer('Mill', { group, ...small }, old)), [], 'a machine is switched off while the computer around it goes on');
+  assert.deepEqual(unusual(its, computer('Mill', { group })), [], 'nobody knows which one is around the other');
 });
 test('unusual: a job that others could take holds the one computer that another job needs, both for 20 minutes', () => {
   const holds = (seconds: number, asks = {}) => job('702', asks, { run: run('r1', 'Heron', seconds) });

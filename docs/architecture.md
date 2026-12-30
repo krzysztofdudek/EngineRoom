@@ -140,11 +140,13 @@ On a laptop alone a command can also come while the receiver is ending. The rece
 
 ### Computers that share one processor
 
-A Mac and the virtual machines on it have one processor. What each computer says of itself (part 10) names the group, how many cores all its jobs get together, and the one member that works while the queue is silent. Where two members name different numbers, the smaller one holds. Memory, disk and battery are the same for all of them too, so a shortage that one reports counts for each.
+A Mac and the virtual machines on it have one processor. What each computer says of itself (part 10) names the group, how many cores all its jobs get together, and the one member that works while the queue is silent. Where two members name different numbers, the smaller one holds. Memory, disk and battery are the same for all of them too, so a shortage that one reports counts for each, unless that one is away.
 
 - **The queue is silent:** the named member goes on with its own line, and the others wait. It leaves free what others of the group ran when the silence began, until the limits of those jobs have passed.
 - **The queue is back:** the end of a job that a computer ran alone stays in its line until the queue has heard it, 90 days at most. So the queue gives no such job out again.
-- **Only the named member is silent:** it may be working on its own, so the queue gives nothing to the group until it answers or somebody takes it out.
+- **A member is away** (`isAway`): it is silent, and the member around it answers, which is the one that says `inside_memory_mb` and has more memory than each of the others. That one measures all systems inside it, so the line need not guess: the silent one holds nothing, and what it still uses is work beside the queue. Then the last look at the systems inside counts where it is lower than the average.
+- **Only the named member is silent, and not away:** it may be working on its own, so the queue gives nothing to the group until it answers or somebody takes it out.
+- **Any other silent member** keeps the places of its runs until their limits have passed, counted from its last word, also when a new holder has never heard it (`stillOn`).
 
 ### Which run counts
 
@@ -492,7 +494,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file. The brake for memory has a `tell` and a form of its own (`memory`) and writes into the same file, at each change and once for each hour.
 
-**What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`.
+**What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`. A silent computer is on it only when it has to be on (`mustBeOn`, design 14).
 
 **The codes that another program reads** stand in `src/telling/domain/codes.ts` and are closed for each number of the form (`codes-are-closed`). What fits none of them is `null`.
 

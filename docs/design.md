@@ -921,6 +921,22 @@ lease: job 431 ran on Anvil
 
 A computer counts as silent after a minute. The job starts again on the same copy of the code, on another computer when one can run it. When none can, it waits until Heron is back, however often Heron sleeps. For its first two minutes awake Heron gets no new job, because a closed laptop often wakes only for a moment. What it was running goes on, and a job that somebody types on Heron then starts at once.
 
+**A computer may be away for as long as its owner likes,** a virtual machine for days or a laptop over a holiday. Nobody has to take it out with `lease out`, and when it is back it gets jobs again without `lease in`. While it is away nothing waits for it that another computer can do, and none is kept free for it. A job that only this one can run keeps its place, and says so:
+
+```
+lease: job 712 waits: no computer can run it now: Heron is silent since 22:24, and Anvil lacks pandoc. It starts by itself when Heron is back, also after days, and lease cancel 712 withdraws it
+```
+
+What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else meanwhile.
+
+**Engine Room wakes no computer and no virtual machine.** The computers ask the queue, and the queue calls none of them; only to a rented one it opens a connection. So a machine that is switched off stays off:
+
+- On a Mac Engine Room never asks Docker, not even whether it is there, because OrbStack, Docker Desktop and others start at such a question. It knows without looking that no job has Docker there (part 1). What systems inside the Mac use it reads from the list of programs that macOS keeps.
+- Git is only asked for what lies on the computer. An address of a remote is read and never called, also when it leads to such a machine.
+- To learn the version of a program that `programs` names, it runs that program with `--version`. `docker --version` does not call Docker. `orb` and `orbctl` would start a machine to run that, so of them it only looks whether the file is there, and an entry with a version, such as `orb>=1`, fits no computer.
+
+What a job itself starts, such as its own `docker` or `ssh` on a Mac, is not held back.
+
 It is another matter when a computer comes back with a new receiver, after a crash or a restart: the job may have been the reason. One that a computer has lost twice in that way does not go there again.
 
 ## 11. The queue does not answer
@@ -948,6 +964,8 @@ lease: the queue answers again
 ```
 lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs of this processor meanwhile. This command keeps asking
 ```
+
+**While the queue answers, any of them may be away,** also the one that is named as `alone`. When a virtual machine falls silent and the Mac around it answers, what the machine held is free for the others at once: its cores, its memory, its quiet and its graphics card. Nothing that it said last holds them back. Should it still run, cut off from the network, the Mac sees what it uses, and that counts as work outside the queue. When it is back, it gets only what is free by then. The other way round, when the Mac is silent and a machine on it answers, the machine cannot see what the Mac does. Then what the Mac ran keeps its place until the limits of those jobs, and when the Mac is the one that is named, the others wait for it. While the queue is silent, only the named one runs jobs, also when it is away.
 
 **One that waits.** Job 462 needs Linux, and Heron has none. Its command goes on like this:
 
@@ -1354,9 +1372,11 @@ A line with `unusual` is for what cannot wait for a report. This one comes when 
 
 ```
 unusual: Heron is held for 24 min by job 702 of brook/harbour, which other computers could take; job 705 of brook/tidebook can run nowhere else and waits for 21 min
-unusual: Heron is silent since 11:21: asleep, off or without network
+unusual: Heron is silent since 11:21. When it is on, look there with lease check
 unusual: nothing is rented since 11:40: the renting service refuses the key. Somebody has to look at the account there
 ```
+
+**A computer that is only away is not unusual.** Its own line says so, `Heron cpu: silent since 11:21`, and in `--json` its `state` is `silent` or `asleep`, with `since`. From outside nobody can tell a computer that is off from one whose Engine Room has stopped, with one exception: a virtual machine speaks, for at least two minutes, and the computer around it, with the most memory of the group, is silent. That one has to be on, so only this is unusual. On any other computer `lease check`, typed there, says that its receiver does not run.
 
 The jobs of Osprey Ferries and of Till are only counted, as their cards say under `seen_outside`. The same minute on Gable:
 
@@ -1491,7 +1511,7 @@ These are all codes of this form:
 | `not_rented` | `needs-a-mac`, `project-says-no` (its settings do not name it for that), `too-large` |
 | `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it) |
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
-| `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
+| `what`, in `unusual` (part 14) | `computer-silent` (only one that has to be on, part 14; that any other is away says its `state`), `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
 **Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
