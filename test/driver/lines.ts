@@ -16,7 +16,7 @@ export const FACTS: Facts = {
   memory_mb: 32_000, memory_free_mb: 9_200, disk_free_mb: 210_000, load_percent: 71,
 };
 export const computer = (called: string, facts: Partial<Facts> = {}, more: Partial<Computer> = {}): Computer =>
-  ({ name: name(called), facts: { ...FACTS, ...facts }, heard: ago(2).line, heard_at: ago(2).wall, back: null, there: [], short_from: null, short_since: null, no_card_since: null, old_since: null, outs: [], ended: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, ...more });
+  ({ name: name(called), facts: { ...FACTS, ...facts }, heard: ago(2).line, heard_at: ago(2).wall, back: null, there: [], short_from: null, short_since: null, no_card_since: null, old_since: null, outs: [], ended: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, on_card: [], ...more });
 export const ASKS: Handed = {
   mark: mark('m1'), typed_on: name('Heron'), typed_at: ago(600).wall, gpu: false, project: name('brook/tidebook'), command: null, title: name('Tides page'), what: null, folder: null, tree: TREE,
   area: name('Own work'), client: false, may_go: { computers: [name('Anvil'), name('Heron')], rented: false }, seen_outside: 'counts', runs: 'copy', system: 'any',

@@ -334,7 +334,7 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 
 **Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. While cores come free for it, a job that is over before then may still start.
 
-**Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on.
+**Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on. A job on the graphics card waits for no cores, but those that it uses, on the same average, are not given to other jobs while it runs.
 
 Heron has 10 cores and gives 6 of them to jobs. Alice may use 3 herself, and jobs still get all 6. Then she cuts a film that takes 8, and an agent hands in the Mac app:
 

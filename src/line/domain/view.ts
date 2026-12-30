@@ -70,10 +70,13 @@ export const strangersOn = (view: View, computer: Computer) => {
   const known = heldOn(view, computer.name);
   return computer.there.filter(({ run }) => !known.some((one) => one.run.run === run));
 };
+const onCard = (computer: Computer, name: Run['run']) => Math.round(computer.on_card.find(({ run }) => run === name)?.cores ?? 0);
+/** Cores that a run takes from the others there. One on the graphics card is given none, so what it uses counts. */
+export const takenBy = (computer: Computer, { job, run }: Held) => job.asks.gpu ? onCard(computer, run.run) : run.cores;
 const usedOn = (view: View, computer: Computer) => {
   let cores = 0;
-  for (const held of heldOn(view, computer.name)) if (!held.job.asks.gpu && mayBeThere(view, computer, held)) cores += held.run.cores;
-  for (const stranger of strangersOn(view, computer)) cores += stranger.cores;
+  for (const held of heldOn(view, computer.name)) if (mayBeThere(view, computer, held)) cores += takenBy(computer, held);
+  for (const stranger of strangersOn(view, computer)) cores += Math.max(stranger.cores, onCard(computer, stranger.run));
   return cores;
 };
 /** Whoever has waited for so long goes first, and takes what it can get. */

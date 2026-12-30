@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { days, type Beside } from '../../../sim/worlds/queue-days.ts';
-import { measuredFrom, memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
+import { freeOn, measuredFrom, memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
 import type { Fresh } from '../../../src/shared/domain/texts.ts';
 import type { Facts, Reason } from '../../../src/line/offers.ts';
 
@@ -367,4 +367,71 @@ test('on days of a Mac with one machine in the queue and one outside it, jobs ru
     assert.deepEqual([day.wrong, day.ended.never ?? 0, day.beside], [[], 0, plain.beside], `seed ${seed}`);
     assert.ok(Math.abs(waited(day) - waited(plain)) <= 0.15 * waited(plain) + 20, `seed ${seed}: ${waited(day)} and ${waited(plain)} seconds`);
   }
+});
+
+/** A job on the card of Anvil that uses so many cores, as its computers say it every ten seconds. */
+function withCard(first: Readonly<Record<string, Its>>) {
+  const queue = hand(EXACT);
+  let used = 0;
+  const say = (all: Readonly<Record<string, Its>> = first) => {
+    for (const [name, its] of Object.entries(all)) queue.says(name, { processors: 10, gpu: true, ...its }, queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard && !run.gone ? [queue.there(asks.mark, asks.gpu ? { core_seconds: used } : {})] : []));
+  };
+  queue.begins(...Object.keys(first));
+  say();
+  queue.hands('card', { gpu: true, typed_on: 'Anvil', may_go: ['Anvil'], command: 'speak' });
+  queue.starts('card');
+  say();
+  return Object.assign(queue, {
+    goes(minutes: number, cores: number, all = first) { for (let at = 0; at < minutes * 6; at += 1) { queue.pass(10); used += cores * 10; say(all); } },
+    reason(mark: string, on = 'Anvil') {
+      const said = queue.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === mark);
+      return said?.tell === 'waits' ? said.reasons.find((one) => one.on === on) : undefined;
+    },
+  });
+}
+
+test('the cores that a job on the graphics card uses are given to no other job while it runs', () => {
+  const queue = withCard({ Anvil: { cores: 10, outside_cores: 0 } });
+  queue.goes(30, 1.6);
+  queue.hands('a', takes(8)); queue.starts('a');
+  queue.hands('b', takes(1));
+  assert.deepEqual([queue.runOf('a').cores, queue.runOf('card').cores], [8, 0]);
+  const why = queue.reason('b');
+  assert.deepEqual(why?.why === 'cores' && [why.free, why.holds.map(({ cores }) => cores)], [0, [2, 8]]);
+  queue.goes(30, 6);
+  assert.equal(queue.stands('Anvil').some(({ tell }) => tell === 'end'), false, 'nothing is ended for it');
+  queue.ends('card');
+  assert.equal(queue.on('b'), 'Anvil', 'they come back at once');
+});
+
+test('a short peak of a job on the graphics card changes nothing, also when it has just begun', () => {
+  const queue = withCard({ Anvil: { cores: 10, outside_cores: 0 } });
+  queue.goes(1 / 6, 8);
+  queue.hands('a', takes(10));
+  assert.equal(queue.on('a'), 'Anvil');
+});
+
+test('a job for the graphics card waits for no cores and gets the same number beside others', () => {
+  const queue = place({ Anvil: { cores: 8, gpu: true, outside_cores: 0 } });
+  queue.hands('a', takes(8)); queue.starts('a');
+  queue.hands('card', { gpu: true, typed_on: 'Anvil', may_go: ['Anvil'] });
+  const { cores, wants } = queue.runOf('card');
+  assert.deepEqual([queue.on('card'), cores, wants], ['Anvil', 0, 0]);
+});
+
+test('on computers with one processor what a job on the graphics card uses counts once, also while its computer is silent', () => {
+  const group = { group: { name: called('Desk'), cores: 10, alone: called('Heron') }, cores: 10 };
+  const mac: Its = { ...group, system: 'macos', outside_cores: 3, inside_cores: 3, used_cores: 3 };
+  const queue = withCard({ Heron: mac, Anvil: { ...group, outside_cores: 0, used_cores: 3 } });
+  const { on: computer, run } = queue.runOf('card');
+  queue.goes(40, 3);
+  const free = () => {
+    const view = viewOf(queue.state, { now: queue.awake, awake: queue.awake, key: '' as Fresh }, EXACT);
+    return view.line.computers.filter(({ name }) => name === 'Heron').map((one) => [freeOn(view, one), usesOf(view, one).uses]);
+  };
+  assert.deepEqual(free(), [[7, 0]]);
+  queue.goes(4, 3, { Heron: mac });
+  assert.deepEqual(free(), [[7, 0]], 'Anvil is silent');
+  queue.move({ what: 'gone', computer, run });
+  assert.deepEqual(free(), [[7, 3]], 'without the job only the Mac sees it');
 });

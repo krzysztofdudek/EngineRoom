@@ -89,11 +89,18 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   const { outsideMinutes } = on(settings, name);
   const average = (before: number | null | undefined, measured: number | null) => averaged(before ?? null, measured, now.awake - (old?.heard ?? now.awake), outsideMinutes);
   const use = (of: 'outside' | 'inside' | 'used'): Use => ({ cores: average(old?.[of].cores, facts[`${of}_cores`]), memory_mb: average(old?.[of].memory_mb, facts[`${of}_memory_mb`]) });
+  // From nothing on: what a run needs to begin is a peak too.
+  const onCard = ({ run, core_seconds }: There) => {
+    const [cores, passed] = [old?.on_card.find((one) => one.run === run)?.cores, now.awake - (old?.heard ?? now.awake)];
+    if (cores === undefined || core_seconds === null || passed <= 0) return { run, cores: cores ?? 0 };
+    const more = core_seconds - (old?.there.find((one) => one.run === run)?.core_seconds ?? 0);
+    return { run, cores: Math.min(facts.processors, average(cores, Math.max(0, more) * 1000 / passed) ?? 0) };
+  };
   const short_from = !facts.memory_short ? null : wasAway ? now.awake : old?.short_from ?? now.awake;
   const wasShort = facts.memory_spent || (short_from !== null && now.awake - short_from >= SHORT_MS);
   const computer: Computer = {
     name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
-    outside: use('outside'), inside: use('inside'), used: use('used'),
+    outside: use('outside'), inside: use('inside'), used: use('used'), on_card: there.filter(({ gpu }) => gpu).map(onCard),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
     short_from, short_since: wasShort ? now.awake : old?.short_since ?? null, no_card_since: facts.gpu || facts.gpu_unsure ? null : wasAway ? now.awake : old?.no_card_since ?? now.awake, old_since: facts.understands ? null : old?.old_since ?? now.awake,
   };

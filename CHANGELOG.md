@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.8
+
+### Fixed
+
+- A job on the graphics card counted with no cores, also when it kept one or two of them busy all the time, so the queue gave these cores to other jobs a second time. Now the cores that such a job uses, on average over a few minutes, are not given to other jobs while it runs, also on computers that share the processor. The job itself still waits for no cores.
+
 ## 0.7.7 (2026-12-30)
 
 ### Fixed

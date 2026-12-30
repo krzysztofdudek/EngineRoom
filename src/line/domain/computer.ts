@@ -96,6 +96,8 @@ export type Computer = {
   readonly there: readonly There[];
   /** As in `Facts`: what is no job, how much of that whole systems inside it are, and all together. */
   readonly outside: Use; readonly inside: Use; readonly used: Use;
+  /** Cores that each run on its graphics card uses, on the same average. Such a run is given none, and what it uses is not in `outside`. */
+  readonly on_card: readonly { readonly run: Mark; readonly cores: number }[];
   /** Since when each of its words has said that its memory is short, in the time of the line. */
   readonly short_from: number | null;
   /** When it was last short for so long, or so much, that nothing may begin beside a job for a while. */

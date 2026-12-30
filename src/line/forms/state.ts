@@ -92,7 +92,7 @@ export function read(first: unknown, rows: { readonly jobs: readonly unknown[]; 
   return {
     line: {
       holder: head.holder, of: head.of, count: head.count, counted: 0, changes: head.changes ?? 0, knew: 0, had: [], awake: head.awake, listens: null, expects: [], known: known.all,
-      computers: computers.all.map((one) => ({ ...one, ended: one.ended ?? [], heard: null, back: null, there: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, short_from: null, short_since: null, no_card_since: null, old_since: null })),
+      computers: computers.all.map((one) => ({ ...one, ended: one.ended ?? [], heard: null, back: null, there: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, on_card: [], short_from: null, short_since: null, no_card_since: null, old_since: null })),
       jobs: head.jobs.flatMap((mark) => named.get(mark) ?? []), queue: head.queue && { silent: head.queue.silent, beside: head.queue.beside, changes: head.queue.changes, highest: head.queue.highest ?? 0, orders: [], jobs: head.queue.jobs.map((one) => ({ ...one, said: [] })) },
     },
     wrong: jobs.wrong + computers.wrong + known.wrong,

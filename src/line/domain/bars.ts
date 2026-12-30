@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -401,8 +401,8 @@ function heldToCores(view: View, computer: Computer, needs: number): number | nu
 }
 const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({
   on: computer.name, why: 'cores', free, needs, tuned,
-  holds: besides(view.line, computer).flatMap(({ name }) => heldOn(view, name)).map(({ job, run }) => ({
-    number: job.number, project: job.asks.project, cores: run.cores, usual_seconds: usualSeconds(view.line, job.asks),
+  holds: besides(view.line, computer).flatMap((one) => heldOn(view, one.name).map((held) => ({ ...held, takes: takenBy(one, held) }))).map(({ job, run, takes }) => ({
+    number: job.number, project: job.asks.project, cores: takes, usual_seconds: usualSeconds(view.line, job.asks),
     runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
   })),
 });
