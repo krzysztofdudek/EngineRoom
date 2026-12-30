@@ -345,7 +345,7 @@ lease: job 614 waits: no computer can run it now. It needs macOS: Heron has 1 of
 The job starts by itself when there is room. That may be on fewer cores than it usually uses:
 
 - **Half of them are enough,** when your own work leaves no more than that.
-- **After half an hour the job has the next turn** on that computer, and starts as soon as half of its cores are free. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
+- **After half an hour the job has the next turn** on that computer, and starts as soon as half of its cores are free. When your own work leaves less than half of them even without any other job there, the computer is not kept empty for it: the others go on until the hour is over. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
 
 The command says so when the job begins:
 
@@ -817,11 +817,11 @@ lease: job 498 waits: no computer can run it now: Anvil runs job 495 of brook/ha
 
 **What a job with `--alone` costs the others** has a limit. For half an hour it only takes a computer that nobody else wants. After that, and as a landing at once, it has the next turn:
 
-- **What runs there comes to its end,** also on the other computers of the group that owe it quiet. Meanwhile others still begin when they are usually over before that. A command that never ran begins when even its limit of minutes is over before that.
+- **What runs there comes to its end,** also on the other computers of the group that owe it quiet. Meanwhile others still begin when they are usually over before that, and one that gets fewer cores than it uses is reckoned with the longer time that it needs then. A command that never ran begins when even its limit of minutes is over before that.
 - **A run that takes longer than usual** counts for as long again as it is late, and one that nobody knows for as long as it runs already, up to its limit and half an hour at most.
 - **Nothing begins any more** when all that is in the way is expected to end within two minutes, except what is over sooner. So the computer stands empty for two minutes at most when everything takes its usual time. When a job that was let in meanwhile takes longer than usual, nobody follows it, until its limit at the latest.
-- **With the usual limit of 30 minutes the job begins an hour after that at the latest,** 90 minutes after it was typed, when none that waits longer goes before it. Then it has the computer for itself for as long as it runs.
-- **Work outside the queue, and memory that no job holds, keep no computer empty.** Nobody knows when they end, so the others go on. The job waits and says what for: `Anvil has 2 of the 4 free cores that this job needs, because work outside the queue uses 6 of its 10`. After an hour any number of cores is enough for it, as for every job (part 3). Without the memory it does not begin.
+- **With the usual limit of 30 minutes the job begins an hour after it is first in line at the latest,** when nothing outside the queue is in its way and what runs there has all of its cores. A run with fewer cores has a longer limit (part 3), and the job may wait for so much longer. No later job can put that off. Landings, and whatever has waited longer, go before it. Then it has the computer for itself for as long as it runs.
+- **Work outside the queue, and memory that no job holds, keep no computer empty.** Nobody knows when they end, so the others go on. What counts is their average over a few minutes, not one look. The job waits and says what for: `Anvil has 2 of the 4 free cores that this job needs, because work outside the queue uses 6 of its 10`. After an hour any number of cores is enough for it, as for every job (part 3). Without the memory it does not begin.
 
 The two minutes are `fillSeconds` in the tuning, and the half hour is `agedMinutes`. Two halves of a pair (`--pair`) still run on the same computer. When both have waited for so long, the second follows the first at once.
 

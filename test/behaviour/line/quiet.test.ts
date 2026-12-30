@@ -12,11 +12,11 @@ const ITS: Readonly<Record<string, Partial<Facts>>> = { Anvil: { group: DESK, co
 
 function place(more: Partial<Facts> = {}) {
   const queue = hand();
-  let anvil = more;
+  let [anvil, gable]: Partial<Facts>[] = [more, {}];
   /** When each run is really over. */
   const ends = new Map<string, number>();
   const runs = (name: string) => queue.state.jobs.filter(({ run }) => run?.on === name && !run.gone);
-  const says = () => { for (const [name, its] of Object.entries(ITS)) queue.says(name, { ...its, ...name === 'Anvil' && anvil }, runs(name).map(({ asks }) => queue.there(asks.mark))); };
+  const says = () => { for (const [name, its] of Object.entries(ITS)) queue.says(name, { ...its, ...name === 'Anvil' ? anvil : name === 'Gable' ? gable : {} }, runs(name).map(({ asks }) => queue.there(asks.mark))); };
   const goes = () => { for (const { asks: { mark }, run } of queue.state.jobs) if (run && run.begun === null && !run.gone) { queue.starts(mark); ends.set(mark, queue.awake + (really.get(mark) ?? 0) * 1000); } };
   const really = new Map<string, number>();
   queue.begins(...Object.keys(ITS));
@@ -29,7 +29,9 @@ function place(more: Partial<Facts> = {}) {
       goes();
       return queue.on(mark);
     },
-    now(its: Partial<Facts>) { anvil = its; says(); },
+    now(its: Partial<Facts>, others: Partial<Facts> = {}) { [anvil, gable] = [its, others]; says(); },
+    /** From its beginning on it takes so many seconds. */
+    takes(mark: string, seconds: number) { ends.set(mark, (queue.runOf(mark).begun ?? queue.awake) + seconds * 1000); },
     /** Half a minute after the other. In each `each` is called, and how many of them passed with nothing on the processor is given back. */
     waits(minutes: number, each: (half: number) => void = () => {}) {
       let empty = 0;
@@ -125,4 +127,42 @@ test('a job that wants quiet on any of two computers comes to its turn although 
   queue.types('quiet', 'Anvil', 4, 60, { alone: true, may_go: ['Anvil', 'Gable'] });
   queue.waits(60, (half) => { for (const on of ['Anvil', 'Gable']) if (half % 2 === 0) queue.types(`${on} ${half}`, on, 2, 180, { takes: 300 + half * 67 % 400 }); });
   assert.equal(queue.job('quiet').over?.how, 'ran');
+});
+
+test('others that get fewer cores than they use, and so take longer, do not put off a job that wants quiet for as long as they come', () => {
+  const queue = place();
+  queue.now({}, { cores: 10, processors: 12 });
+  /** Whatever begins on fewer cores takes so many times as long. */
+  const seen = new Set<string>();
+  const slows = () => { for (const { asks: { mark }, run } of queue.state.jobs) if (run && !run.gone && run.cores < run.wants && !seen.has(mark)) { seen.add(mark); queue.takes(mark, 600 * run.wants / run.cores); } };
+  queue.types('before', 'Gable', 5, 2_400);
+  for (let nth = 0; nth < 45; nth += 1) queue.types(`w${nth}`, 'Gable', 10, 600);
+  queue.waits(45, slows);
+  assert.equal(seen.size, 2, 'two run beside each other, each on half of its cores');
+  queue.types('quiet', 'Gable', 4, 60, { alone: true, landing: true });
+  let from = 0;
+  queue.waits(90, (half) => { slows(); if (queue.on('quiet')) from ||= half / 2; });
+  assert.ok(from > 0 && from <= 20, `after ${from} minutes`);
+});
+
+test('a wide job that has waited keeps no computer empty on which work outside the queue leaves it too few cores, and begins after its hour', () => {
+  const queue = place({ outside_cores: 6 });
+  queue.types('before', 'Anvil', 2, 180);
+  assert.equal(queue.types('wide', 'Anvil', 8, 60), null);
+  const empty = queue.waits(58, line(queue));
+  assert.ok(empty <= 1, `${empty} minutes empty while others waited`);
+  assert.equal(queue.on('wide'), null);
+  queue.waits(12, line(queue, 'm'));
+  assert.equal(queue.job('wide').over?.how, 'ran');
+});
+
+test('memory that others hold in every other minute only does not keep a job that wants quiet from its turn', () => {
+  const queue = place();
+  const free = (is: boolean) => queue.now(is ? { memory_free_mb: 28_000, outside_memory_mb: 4_000 } : { memory_free_mb: 4_000, outside_memory_mb: 28_000 });
+  queue.types('before', 'Anvil', 2, 180);
+  queue.types('quiet', 'Anvil', 4, 60, { alone: true, memory_mb: 8_000 });
+  let from = 0;
+  const empty = queue.waits(90, (half) => { free(half % 4 < 2); line(queue)(half); if (queue.on('quiet')) from ||= half / 2; });
+  assert.ok(from >= 29 && from <= 45, `after ${from} minutes`);
+  assert.ok(empty <= 2, `${empty} minutes empty`);
 });

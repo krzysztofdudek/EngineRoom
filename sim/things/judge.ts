@@ -17,7 +17,7 @@ export type Judged = {
   /** Seconds in which jobs and somebody's own work together wanted more memory than a computer has. */
   readonly full: number;
   /** Seconds that each job waited until it began. */
-  readonly waits: readonly { readonly system: Handed['system']; readonly seconds: number }[];
+  readonly waits: readonly { readonly system: Handed['system']; readonly alone: boolean; readonly seconds: number }[];
 };
 type Seen = { readonly name: string; readonly programs: readonly { readonly mark: Mark; readonly run: Mark; readonly cores: number; readonly needs: number; readonly holds: number }[]; readonly beside: number; /** MB that this work holds. */ readonly memory: number; readonly isThere: boolean; readonly isAlone: boolean; /** Nothing keeps jobs away from it for a while. */ readonly isOpen: boolean };
 type Its = Partial<Facts> & { readonly cores: number };
@@ -66,7 +66,7 @@ export function judge(computers: Readonly<Record<string, Its>>) {
       starts.set(run, now);
       const job = jobs.get(mark);
       if (!job) { say(`${name} began ${mark}, which nobody has typed`); return; }
-      if (job.runs === 0) waits.push({ system: job.asks.system, seconds: (now - job.at) / 1000 });
+      if (job.runs === 0) waits.push({ system: job.asks.system, alone: job.asks.alone, seconds: (now - job.at) / 1000 });
       job.runs += 1;
       if (!fits(job.asks, name)) say(`${name} began ${mark}, which may not run there`);
       if (job.asks.runs !== 'copy' && job.runs > 1) say(`${mark} began a second time in the folder of a person`);

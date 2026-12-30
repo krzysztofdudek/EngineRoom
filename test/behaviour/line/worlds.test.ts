@@ -46,6 +46,15 @@ test('while somebody works beside the queue no computer stands empty for a job t
   }
 });
 
+test('on days with more work than cores, where many run on fewer than they use, a job that wants quiet comes to its turn', async () => {
+  for (const seed of [1, 2]) {
+    const day = await days({ seed, jobs: 90, hours: 2, mishaps: NO, quiet: 12, longer: 3, computers: { Anvil: { cores: 7, processors: 12 } } });
+    const quiet = day.waits.filter(({ alone }) => alone).map(({ seconds }) => seconds / 60);
+    assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
+    assert.ok(quiet.length > 0 && Math.max(...quiet) <= 80, `seed ${seed}: ${quiet.join(', ')} minutes`);
+  }
+});
+
 test('the same day comes out the same', async () => {
   const mishaps = { queueVanishes: 133, vanishes: 600, cuts: 400 };
   const [one, other] = [await days({ seed: 3, jobs: 40, hours: 1, mishaps }), await days({ seed: 3, jobs: 40, hours: 1, mishaps })];

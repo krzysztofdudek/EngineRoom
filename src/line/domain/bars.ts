@@ -214,14 +214,18 @@ const remaining = (view: View, { job, run }: Held) => {
 /** Of the reasons that something else is over soon, those for which it is worth to keep a computer. */
 const KEEPS = ['cores', 'needs-quiet', 'one-at-a-time'];
 export function keeps(view: View, job: Job, computer: Computer, reason: Reason | null): boolean {
-  if (job.asks.alone) return reason !== null && (KEEPS.includes(reason.why) || reason.why === 'busy-beside' || reason.why === 'short-memory') && onceEmpty(view, job, computer) === null;
+  // An empty one is judged as it is now, so nothing that only seems to pass keeps it empty.
+  if (job.asks.alone) return reason !== null && !isEmpty(view, computer) && (KEEPS.includes(reason.why) || reason.why === 'busy-beside' || reason.why === 'short-memory') && onceEmpty(view, job, computer) === null;
   if (reason?.why === 'short-memory') return jobsHoldMemory(view, job, computer);
-  // One that has waited for long begins beside anything else than jobs as soon as these are over.
-  return reason !== null && (KEEPS.includes(reason.why) || (reason.why === 'busy-beside' && isAged(view, job)));
+  if (reason === null || !(KEEPS.includes(reason.why) || (reason.why === 'busy-beside' && isAged(view, job)))) return false;
+  // One that has waited for long begins beside anything else than jobs as soon as these are over, but only when that leaves it enough cores.
+  return !isAged(view, job) || onceEmpty(view, job, computer)?.why !== 'busy-beside';
 }
+/** The same line with the average of the memory that others than jobs hold, where it is known, in place of the last look at what is free. */
+const evened = (view: View): View => ({ ...view, line: { ...view.line, computers: view.line.computers.map((one) => one.outside.memory_mb === null ? one : { ...one, facts: { ...one.facts, memory_free_mb: null } }) } });
 /** What would still keep a job waiting there when every run on that processor were over. */
 function onceEmpty(view: View, job: Job, computer: Computer): Reason | null {
-  const then = without(view, runsOn(view, besides(view.line, computer)));
+  const then = without(evened(view), runsOn(view, besides(view.line, computer)));
   return busy(then, job, then.line.computers.find(({ name }) => name === computer.name) ?? computer);
 }
 /** `within`: seconds until so much is over there that nothing which jobs hold keeps it waiting. */
@@ -244,9 +248,10 @@ export function startsWithin(view: View, job: Job, computer: Computer, late = ({
   const ends = besides(view.line, computer).flatMap(({ name }) => heldOn(view, name))
     .map((one) => ({ run: one.run, seconds: remaining(view, one) ?? late(one) })).sort((a, b) => a.seconds - b.seconds);
   const over = new Set<Run>();
+  const from = job.asks.alone ? evened(view) : view;
   for (const { run, seconds } of ends) {
     over.add(run);
-    const then = without(view, over);
+    const then = without(from, over);
     const there = then.line.computers.find(({ name }) => name === computer.name) ?? computer;
     const reason = busy(then, job, there);
     if (job.asks.alone ? reason === null : !keeps(then, job, there, reason)) return seconds;
@@ -283,10 +288,12 @@ const takesLast = (view: View, job: Job, there: Name, { job: first, computer }: 
  * Whether a shorter job may use cores that an older one waits for: only when it is over before enough of them come free. One that wants
  * quiet waits for all of them, so there one of which nobody knows how long it takes may go in too when its limit is over by then.
  */
-function mayFill(view: View, job: Job, there: Name, kept: Kept) {
+function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
   const { computer, within, job: { asks: { alone } } } = kept;
-  const seconds = usualSeconds(view.line, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, there) * 60 : Infinity);
-  return !takesLast(view, job, there, kept) && seconds <= within
+  const usual = usualSeconds(view.line, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
+  // With fewer cores than it takes it runs longer. Reckoned without that, each one would put off the end and let the next one in.
+  const seconds = alone ? usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on)) : usual;
+  return !takesLast(view, job, on.name, kept) && seconds <= within
     && ((alone && within > view.settings.fillSeconds) || besides(view.line, computer).some(({ name }) => heldOn(view, name).some(({ run }) => !run.fills)));
 }
 /**
@@ -373,7 +380,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
       return cores(view, computer, needs, free, most === null ? null : { jobs: null, cores: most });
     }
   }
-  const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, name, one));
+  const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, computer, one));
   const first = up.find((one) => one.job.asks.alone);
   if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null };
   // Last, so that nothing else stands in the way of a job that only waits for this.
