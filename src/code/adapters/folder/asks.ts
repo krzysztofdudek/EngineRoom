@@ -17,7 +17,8 @@ const APART = fileURLToPath(new URL('apart.ts', import.meta.url));
 async function* asked(asks: Asks, printed: AsyncIterable<Uint8Array>): AsyncGenerator<Told | { readonly whole: boolean }> {
   // What is secret goes to its input, because everybody can read the words with which a program was started.
   async function* input() { yield new TextEncoder().encode(`${JSON.stringify(asks)}\n`); yield* printed; }
-  for await (const line of tells(process.execPath, [APART], LOOK_MOST, input())) yield typeof line === 'string' ? JSON.parse(line) as Told : line;
+  // With what this program was started with, so that Node finds there too what it has made of these files before.
+  for await (const line of tells(process.execPath, [...process.execArgv, APART], LOOK_MOST, input())) yield typeof line === 'string' ? JSON.parse(line) as Told : line;
 }
 
 export async function looksApart(printed: Printed, forbidden: Forbidden, passed: (through: readonly CommitNumber[]) => Promise<void>): Promise<Seen | null> {

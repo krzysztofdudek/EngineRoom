@@ -189,8 +189,14 @@ writes() {
     say '#!/bin/sh'
     say "exec '$root/start' command \"\$@\""
   } >"$root/lease.new"
+  # Node makes the program out of its files at each start, and that costs more than all the rest of a short command. Here it keeps what it
+  # has made, each under what stands in the file, so nothing of another version is ever taken. Without room it makes it anew.
   # A program with a part gone cannot say so itself: it ends before its first line, with a trace.
   {
+    say 'try {'
+    say "  require('node:fs').mkdirSync('$cache', { recursive: true, mode: 0o700 });"
+    say "  require('node:module').enableCompileCache('$cache/compiled');"
+    say '} catch { /* It starts all the same, only slower. */ }'
     say 'process.on("uncaughtException", (error) => {'
     say '  const gone = ["ERR_MODULE_NOT_FOUND", "ERR_INVALID_TYPESCRIPT_SYNTAX"].includes(error.code) || /does not provide an export named/.test(error.message);'
     say '  if (!gone) console.error(error);'
@@ -369,6 +375,7 @@ installs() {
   elif [ "$old" != "$version" ]; then end_lone; fi
   if is_on "$RECEIVER" || is_on "$QUEUE"; then lingers; fi
   tidies
+  [ "$old" = "$version" ] || rm -rf "${cache:?}/compiled"
   lays_plugin
   [ -e "$command" ] || [ -L "$command" ] || { mkdir -p "$HOME/.local/bin" && ln -s "$root/lease" "$command"; }
   [ -z "$begun" ] || awaits_receiver
@@ -446,7 +453,7 @@ ends() { for one in $(numbers "$1"); do kill "$one" 2>/dev/null || true; done; }
 
 # Another program may keep its own in these folders too, so each piece is named here. Whatever stands beside them stays.
 its_own() {
-  for one in "$root" "$state/line" "$state"/line[.-]* "$state/here" "$state/here.json" "$state/doors" "$state/output" "$state/record" "$state/queue" "$state/receiver.log" "$state/workers.log" "$state/queue.log" "$cache/code" "$cache/heavy" "$cache/jobs"; do
+  for one in "$root" "$state/line" "$state"/line[.-]* "$state/here" "$state/here.json" "$state/doors" "$state/output" "$state/record" "$state/queue" "$state/receiver.log" "$state/workers.log" "$state/queue.log" "$cache/code" "$cache/heavy" "$cache/jobs" "$cache/compiled"; do
     if [ -e "$one" ] || [ -L "$one" ]; then say "$one"; fi
   done
 }

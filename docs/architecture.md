@@ -377,6 +377,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
 | `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. | the receiver |
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
+| `~/.oma/engine-room/cache/compiled/` | what Node has made of the files of the program, so that a command starts quickly, until the next version | the command |
 | `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
 | `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10) and `keys/`, a file for each computer and program that may ask it | the person, `lease join`, `lease share`, `lease key`, whoever tunes |
 | `~/.oma/engine-room/program/` | the program, a folder for each version; `current`; `start` and `lease`, which start what `current` names; `before` (part 7) | the installer |

@@ -1,7 +1,7 @@
 // The first command, typed for real in a home of its own. Architecture 7.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, cpSync, mkdirSync, readlinkSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, readdirSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import test, { type TestContext } from 'node:test';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { endOf } from '../../../src/passage/adapters/end/wire.ts';
@@ -178,6 +178,45 @@ about('a command whose program has a part gone says so in one sentence, and ends
     assert.deepEqual([status, stdout], [1, ''], stderr);
     assert.match(stderr, /^Engine Room: it cannot start, because a part of it is missing or damaged \(.*line\/offers\.ts.*\)\. Type the first command of the installation again[^\n]*\n$/);
   }
+});
+
+about('what Node has made of the program is kept for the next start, goes with the version, and is missed by nobody', async (at) => {
+  const MADE = '.oma/engine-room/cache/compiled';
+  const made = () => at.has(MADE) ? readdirSync(at.path(MADE), { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).length : 0;
+  // The run of the tests has a place of its own for this, and Node would take that one.
+  const { NODE_COMPILE_CACHE: _, ...env } = process.env;
+  const starts = () => new Promise<string>((resolve) => { execFile(at.path('.local/bin/lease'), ['status'], { env }, (_error, out) => resolve(out.trim())); });
+  at.offers('1.0.0');
+  await at.types();
+  assert.equal(made(), 0);
+  assert.equal(await starts(), '1.0.0 status');
+  assert.ok(made() > 0, 'the first start keeps it');
+  assert.equal(statSync(at.path('.oma/engine-room/cache')).mode & 0o777, 0o700);
+  const before = made();
+  assert.equal(await starts(), '1.0.0 status');
+  assert.equal(made(), before, 'and the second finds it');
+  at.put(at.version('1.0.0/src/programs/command.ts'), "const said: string = 'mended';\nconsole.log(said);\n");
+  assert.equal(await starts(), 'mended', 'a file with other words is read anew');
+
+  at.takes(MADE);
+  const all = await Promise.all(Array.from({ length: 4 }, starts));
+  assert.deepEqual(all, Array.from({ length: 4 }, () => 'mended'), 'several at once');
+  at.takes(MADE);
+  at.put(MADE, 'no folder');
+  assert.equal(await starts(), 'mended', 'where nothing can be kept it starts as before');
+  at.takes('.oma/engine-room/cache');
+  at.put('.oma/engine-room/cache', 'no folder either');
+  assert.equal(await starts(), 'mended');
+  at.takes('.oma/engine-room/cache');
+
+  assert.equal(await starts(), 'mended');
+  assert.ok(made() > 0);
+  at.offers('1.1.0');
+  await at.types();
+  assert.equal(made(), 0, 'that of the version before is gone');
+  assert.equal(await starts(), '1.1.0 status');
+  assert.equal((await at.types(['--remove'])).exit, 0);
+  assert.deepEqual(['.oma'].filter(at.has), []);
 });
 
 about('one that breaks off leaves what was there', async (at) => {
