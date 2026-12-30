@@ -815,6 +815,16 @@ lease: this job wanted quiet, but jobs of another area ran on the same processor
 lease: job 498 waits: no computer can run it now: Anvil runs job 495 of brook/harbour alone since 14:03
 ```
 
+**What a job with `--alone` costs the others** has a limit. For half an hour it only takes a computer that nobody else wants. After that, and as a landing at once, it has the next turn:
+
+- **What runs there comes to its end,** also on the other computers of the group that owe it quiet. Meanwhile others still begin when they are usually over before that. A command that never ran begins when even its limit of minutes is over before that.
+- **A run that takes longer than usual** counts for as long again as it is late, and one that nobody knows for as long as it runs already, up to its limit and half an hour at most.
+- **Nothing begins any more** when all that is in the way is expected to end within two minutes, except what is over sooner. So the computer stands empty for two minutes at most when everything takes its usual time. When a job that was let in meanwhile takes longer than usual, nobody follows it, until its limit at the latest.
+- **With the usual limit of 30 minutes the job begins an hour after that at the latest,** 90 minutes after it was typed, when none that waits longer goes before it. Then it has the computer for itself for as long as it runs.
+- **Work outside the queue, and memory that no job holds, keep no computer empty.** Nobody knows when they end, so the others go on. The job waits and says what for: `Anvil has 2 of the 4 free cores that this job needs, because work outside the queue uses 6 of its 10`. After an hour any number of cores is enough for it, as for every job (part 3). Without the memory it does not begin.
+
+The two minutes are `fillSeconds` in the tuning, and the half hour is `agedMinutes`. Two halves of a pair (`--pair`) still run on the same computer. When both have waited for so long, the second follows the first at once.
+
 When the computer is only kept for that job, because it has waited for long, the line says `Anvil is kept for job 495 of brook/harbour, which wants nothing beside it`. A computer that shares its processor with the one of that job says where it is: `Anvil shares its processor with Skiff, which runs job 495 of brook/harbour alone since 14:03`, or `with another computer` when the reader may not see that one. Of a job that the reader may not see it says `a job of another computer`, and since when it runs.
 
 When the queue does not answer, an order of `lease out` or `lease in` holds at once on the computer where it was typed, and the queue hears it when it is back: a pause with what is left of its time, and its end too. A program may type the end of its pause so soon that it arrives before the beginning. Then that pause does not begin, and `lease out` says so and ends with 1.

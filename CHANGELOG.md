@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5
+
+### Fixed
+
+- A computer could stand empty for half an hour for a job with `--alone` that could not begin there, because work outside the queue left it too few cores, while other jobs waited. Now a computer is kept for such a job only when nothing but jobs is in its way. Until these are over, others still begin when they end sooner, also when one that runs takes longer than usual. When everything takes its usual time, the computer is closed to the others for two minutes at most.
+- A job with `--alone` that waits for memory or cores which work outside the queue holds now says so, also while other jobs run there. Before, it said only that it wants quiet.
+
 ## 0.7.4 (2026-12-30)
 
 ### Fixed

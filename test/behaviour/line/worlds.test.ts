@@ -39,6 +39,13 @@ test('a job that only the last computer can ever run never waits while that one 
   }
 });
 
+test('while somebody works beside the queue no computer stands empty for a job that wants quiet and has too few cores there', async () => {
+  for (const seed of [1, 2]) {
+    const day = await days({ seed, jobs: 100, hours: 4, mishaps: NO, quiet: 4, computers: { Anvil: { cores: 8, processors: 8 } }, beside: [{ on: 'Anvil', from: 4_500, to: 40_000, cores: 5, memory_mb: 0 }] });
+    assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
+  }
+});
+
 test('the same day comes out the same', async () => {
   const mishaps = { queueVanishes: 133, vanishes: 600, cuts: 400 };
   const [one, other] = [await days({ seed: 3, jobs: 40, hours: 1, mishaps }), await days({ seed: 3, jobs: 40, hours: 1, mishaps })];

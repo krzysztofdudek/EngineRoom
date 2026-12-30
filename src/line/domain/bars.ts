@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, expectedSeconds, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -211,9 +211,15 @@ const remaining = (view: View, { job, run }: Held) => {
 /** Of the reasons that something else is over soon, those for which it is worth to keep a computer. */
 const KEEPS = ['cores', 'needs-quiet', 'one-at-a-time'];
 export function keeps(view: View, job: Job, computer: Computer, reason: Reason | null): boolean {
+  if (job.asks.alone) return reason !== null && (KEEPS.includes(reason.why) || reason.why === 'busy-beside' || reason.why === 'short-memory') && onceEmpty(view, job, computer) === null;
   if (reason?.why === 'short-memory') return jobsHoldMemory(view, job, computer);
   // One that has waited for long begins beside anything else than jobs as soon as these are over.
   return reason !== null && (KEEPS.includes(reason.why) || (reason.why === 'busy-beside' && isAged(view, job)));
+}
+/** What would still keep a job waiting there when every run on that processor were over. */
+function onceEmpty(view: View, job: Job, computer: Computer): Reason | null {
+  const then = without(view, runsOn(view, besides(view.line, computer)));
+  return busy(then, job, then.line.computers.find(({ name }) => name === computer.name) ?? computer);
 }
 /** `within`: seconds until so much is over there that nothing which jobs hold keeps it waiting. */
 export type Kept = { readonly job: Job; readonly computer: Computer; readonly within: number };
@@ -231,18 +237,34 @@ export function without(view: View, runs: ReadonlySet<Run>): View {
  * When a job for which this computer is kept can start there, in seconds: runs end one after the other, until nothing that they hold
  * keeps it waiting. One that should be over long ago can end at any moment, but it lets nobody in again when it only fills itself.
  */
-export function startsWithin(view: View, job: Job, computer: Computer): number {
+export function startsWithin(view: View, job: Job, computer: Computer, late = ({ run }: Held) => run.fills ? 0 : view.settings.fillSeconds): number {
   const ends = besides(view.line, computer).flatMap(({ name }) => heldOn(view, name))
-    .map((one) => ({ run: one.run, seconds: remaining(view, one) ?? (one.run.fills ? 0 : view.settings.fillSeconds) })).sort((a, b) => a.seconds - b.seconds);
+    .map((one) => ({ run: one.run, seconds: remaining(view, one) ?? late(one) })).sort((a, b) => a.seconds - b.seconds);
   const over = new Set<Run>();
   for (const { run, seconds } of ends) {
     over.add(run);
     const then = without(view, over);
     const there = then.line.computers.find(({ name }) => name === computer.name) ?? computer;
-    if (!keeps(then, job, there, busy(then, job, there))) return seconds;
+    const reason = busy(then, job, there);
+    if (job.asks.alone ? reason === null : !keeps(then, job, there, reason)) return seconds;
   }
   // Something else holds it too, and nobody knows for how long.
   return Math.min(ends.at(-1)?.seconds ?? 0, view.settings.fillSeconds);
+}
+/**
+ * How long others may go on beside what keeps a job waiting that wants quiet, in seconds. A run that is late counts for as long again as
+ * it is late, and one of which nobody knows how long it takes for as long as it runs already, but neither for longer than its limit
+ * leaves it or than `agedMinutes`. One that was let in and is late counts no more, or late ones would let each other in for ever.
+ */
+export function openWithin(view: View, job: Job, computer: Computer): number {
+  const { settings, now } = view;
+  return startsWithin(view, job, computer, ({ job: { asks }, run }) => {
+    const usual = usualSeconds(view.line, asks);
+    const runs = (now.awake - (run.begun ?? run.given)) / 1000;
+    const left = Math.min(limitsOf(settings, asks, run).minutes * 60 - runs, settings.agedMinutes * 60);
+    if (run.fills) return usual === null ? Math.max(0, left) : 0;
+    return Math.max(settings.fillSeconds, Math.min(left, runs - (usual ?? 0) * slowed(run)));
+  });
 }
 /** Which limit of the computer is reached for a job, beside its cores. `beside`: a job that would run there too. */
 function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly Job[]): 'enough-of-others' | 'enough-copies' | null {
@@ -254,11 +276,15 @@ function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly J
 /** Whether a job there would take the last place that a limit leaves for the one that waits. */
 const takesLast = (view: View, job: Job, there: Name, { job: first, computer }: Kept) =>
   there === computer.name && fullFor(view, first, computer) === null && fullFor(view, first, computer, job) !== null;
-/** Whether a shorter job may use cores that an older one waits for: only when it is over before enough of them come free. */
+/**
+ * Whether a shorter job may use cores that an older one waits for: only when it is over before enough of them come free. One that wants
+ * quiet waits for all of them, so there one of which nobody knows how long it takes may go in too when its limit is over by then.
+ */
 function mayFill(view: View, job: Job, there: Name, kept: Kept) {
-  const { computer, within } = kept;
-  return !takesLast(view, job, there, kept) && usualSeconds(view.line, job.asks) !== null && expectedSeconds(view, job.asks) <= within
-    && besides(view.line, computer).some(({ name }) => heldOn(view, name).some(({ run }) => !run.fills));
+  const { computer, within, job: { asks: { alone } } } = kept;
+  const seconds = usualSeconds(view.line, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, there) * 60 : Infinity);
+  return !takesLast(view, job, there, kept) && seconds <= within
+    && ((alone && within > view.settings.fillSeconds) || besides(view.line, computer).some(({ name }) => heldOn(view, name).some(({ run }) => !run.fills)));
 }
 /**
  * Whether a job on another computer of the group takes only what the kept one cannot use anyway: the cores and the memory are not those
@@ -371,8 +397,14 @@ const cores = (view: View, computer: Computer, needs: number, free: number, tune
   })),
 });
 
+/** A job that wants quiet waits for more than the end of the jobs there when anything else holds the memory or the cores that it needs. */
+function lasting(view: View, job: Job, computer: Computer, reason: Reason | null): Reason | null {
+  if (reason?.why !== 'needs-quiet' || !job.asks.alone || reason.alone) return reason;
+  const then = onceEmpty(view, job, computer);
+  return then?.why === 'short-memory' || then?.why === 'busy-beside' ? then : reason;
+}
 /** For each computer why it does not take the job now. Those that may ask here and never did are silent. */
 export const reasonsOf = (view: View, job: Job, kept: readonly Kept[] = []): readonly Reason[] => [
-  ...view.line.computers.flatMap((computer) => closed(view, job, computer) ?? busy(view, job, computer, kept) ?? []),
+  ...view.line.computers.flatMap((computer) => closed(view, job, computer) ?? lasting(view, job, computer, busy(view, job, computer, kept)) ?? []),
   ...view.line.expects.map((name): Reason => ({ on: name, why: 'silent', since: null })),
 ];

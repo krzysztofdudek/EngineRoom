@@ -113,7 +113,8 @@ for (const alone of [false, true]) test(`cores are gathered for a wide job that 
   queue.hands('two', cores(1, 9000, { project: 'brook/b' }));
   queue.hands('three', cores(1, 100, { project: 'brook/b' }));
   queue.hands('four', { command: 'four', project: 'brook/c' });
-  assert.deepEqual([queue.on('two'), queue.on('three'), queue.on('four')], [null, 'Anvil', null], 'only what is over before the cores come free');
+  assert.deepEqual([queue.on('two'), queue.on('three'), queue.on('four')], [null, 'Anvil', alone ? 'Anvil' : null], 'only what is over before the cores come free, and before a quiet one also what its limit ends by then');
+  if (alone) queue.ends('four');
   assert.equal(queue.job('two').waited.at(-1)?.why, 'after-other-work');
   assert.equal(queue.runOf('three').fills, true);
   queue.ends('x');

@@ -34,7 +34,7 @@ const BESIDE_MS = 1_200_000;
 export function judge(computers: Readonly<Record<string, Its>>) {
   const wrong: string[] = [];
   const say = (what: string) => { if (wrong.length < 20) wrong.push(what); };
-  const jobs = new Map<Mark, { readonly asks: Handed; readonly at: number; readonly memory: number; over: Over | null; runs: number }>();
+  const jobs = new Map<Mark, { readonly asks: Handed; readonly at: number; readonly memory: number; readonly cores: number; over: Over | null; runs: number }>();
   const waits: Judged['waits'][number][] = [];
   const steadyBeside = new Map<string, { readonly cores: number; readonly from: number }>();
   /** Since when others use so little beside the queue that half of any job fits, for all that share a processor. */
@@ -59,8 +59,8 @@ export function judge(computers: Readonly<Record<string, Its>>) {
   };
 
   return {
-    /** `memory`: how much it will hold, or 0 on a day that is not about that. */
-    typed(asks: Handed, now: number, memory = 0) { jobs.set(asks.mark, { asks, at: now, memory, over: null, runs: 0 }); },
+    /** `memory`: how much it will hold, or 0 on a day that is not about that. `cores`: how many it uses. */
+    typed(asks: Handed, now: number, memory = 0, cores = Infinity) { jobs.set(asks.mark, { asks, at: now, memory, cores, over: null, runs: 0 }); },
     began(name: string, mark: Mark, run: Mark, now: number) {
       began += 1;
       starts.set(run, now);
@@ -132,13 +132,18 @@ export function judge(computers: Readonly<Record<string, Its>>) {
       const steady = all.every(({ name }) => isSteady(name, now));
       const isEmpty = (name: string) => all.every((one) => (one.name !== name && (!computers[name]?.group || computers[one.name]?.group !== computers[name]?.group)) || one.programs.length === 0);
       const isLight = (name: string) => now - (light.get(groupOf(name).join(' ')) ?? now) >= BESIDE_MS || (light.get(groupOf(name).join(' ')) ?? now) === 0;
+      /** Or what they use has been the same for long, and leaves room for this job. One that never ran counts for two cores. */
+      const isRoomFor = (name: string, cores: number) => {
+        const { cores: his, from } = steadyBeside.get(groupOf(name).join(' ')) ?? { cores: 0, from: now };
+        return now - from >= BESIDE_MS && Math.max(2, cores) <= (computers[name]?.processors ?? 12) - his - 1;
+      };
       const idles = new Set<string>();
       const closed = new Set(all.flatMap(({ name, isOpen }) => isOpen ? [] : [name]));
       /** The last one counts only for a job that no other computer could ever run. */
       const isFor = (asks: Handed, name: string) => !closed.has(name) && (!computers[name]?.last || !Object.keys(computers).some((one) => !computers[one]?.last && fits(asks, one)));
       const hasMemory = (name: string, memory: number) => memory === 0 || memoryOf(groupOf(name)) - all.reduce((sum, one) => sum + (groupOf(name).includes(one.name) ? one.memory : 0), 0) >= memory + 2048;
-      if (steady) for (const { asks, memory } of waiting) {
-        const free = Object.keys(computers).find((name) => fits(asks, name) && isFor(asks, name) && isEmpty(name) && isLight(name) && hasMemory(name, memory));
+      if (steady) for (const { asks, memory, cores } of waiting) {
+        const free = Object.keys(computers).find((name) => fits(asks, name) && isFor(asks, name) && isEmpty(name) && (isLight(name) || isRoomFor(name, cores)) && hasMemory(name, memory));
         const behind = asks.landing && landings.has(asks.project) && landings.get(asks.project) !== asks.tree;
         const twin = asks.exactly !== null && [...jobs.values()].some((one) => one.asks !== asks && one.asks.exactly === asks.exactly && runs.has(one.asks.mark));
         if (free && !behind && !twin) idles.add(`${asks.mark}`);

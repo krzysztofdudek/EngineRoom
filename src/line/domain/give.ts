@@ -1,6 +1,6 @@
 // Gives places to those that wait, and says of the others what they wait for.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { busy, closed, holdsUp, isBusy, keeps, leavesIt, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, without, type Kept } from './bars.ts';
+import { busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
@@ -39,7 +39,7 @@ function placed(view: View, job: Job, computer: Computer, run: Mark, fills: bool
 }
 
 export type Given = { readonly view: View; readonly kept: readonly Kept[] };
-/** Gives every place that is free now. A job that waits too long, and a landing, keep a computer until they fit. */
+/** Gives every place that is free now. A job that waits too long, and a landing, keep a computer until they fit. One that wants quiet keeps it only from what would not be over by then. */
 export function give(from: View): Given {
   let view = from;
   const kept: Kept[] = [];
@@ -63,7 +63,7 @@ export function give(from: View): Given {
       const isKept = (one: Computer) => kept.some(({ computer }) => computer.name === one.name) || holdsUp(without(view, runsOn(view, [one])), job, one, kept);
       const [soon] = open.filter((one) => !isKept(one) && keeps(view, job, one, busy(view, job, one, kept))).map((computer) => ({ job, computer, within: startsWithin(view, job, computer) }))
         .sort((a, b) => a.within - b.within || freeOn(view, b.computer) - freeOn(view, a.computer));
-      if (soon) kept.push(soon);
+      if (soon) kept.push(job.asks.alone ? { ...soon, within: openWithin(view, job, soon.computer) } : soon);
     }
   };
   for (const job of order) if (!isPatient(job)) serve(job, () => true);

@@ -20,7 +20,7 @@ export type Mishaps = {
 };
 /** What somebody does on a computer beside the queue, from one second of the day to another. */
 export type Beside = { readonly on: string; readonly from: number; readonly to: number; readonly cores: number; readonly memory_mb: number };
-export type DayAsk = { readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free. */ readonly memory?: boolean };
+export type DayAsk = { readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free. */ readonly memory?: boolean };
 /** `own`: how many words each computer has said of its runs. */
 export type Day = Judged & { readonly journal: readonly string[]; readonly moves: number; readonly own: Readonly<Record<string, number>> };
 
@@ -239,7 +239,7 @@ export async function days(ask: DayAsk): Promise<Day> {
     const same = dice(3) === 0 ? { exactly: `x${kind.toString(36)}${dice(4)}` as Mark } : {};
     const asks = asked(mark, {
       project, command, system, typed_on: where, may_go: dice(12) === 0 ? 'home' : Object.keys(computers), landing: dice(10) === 0, tree: `${dice(9)}`.repeat(40) as never,
-      same: `f${where.toLowerCase()}${kind.toString(36)}` as Mark, alone: dice(40) === 0, runs: dice(25) === 0 ? 'asked' : 'copy', no_job: true, ...same,
+      same: `f${where.toLowerCase()}${kind.toString(36)}` as Mark, alone: dice(ask.quiet ?? 40) === 0, runs: dice(25) === 0 ? 'asked' : 'copy', no_job: true, ...same,
     });
     return { at: dice(hours * 3600) * 1000, asks, seconds: 5 + kind % 400 + dice(60), cores: 1 + kind % 5, memory: ask.memory ? [500, 1500, 3000, 6000, 9000][kind % 7 % 5] ?? 0 : 0, exit: dice(6) === 0 ? 1 : 0, cancel: dice(15) === 0 ? 20_000 + dice(600) * 1000 : null, was: false };
   }).sort((a, b) => a.at - b.at);
@@ -262,7 +262,7 @@ export async function days(ask: DayAsk): Promise<Day> {
       one.was = true;
       nature.set(one.asks.mark, one);
       if (!await at.types(one.asks)) continue;
-      judged.typed(one.asks, now, one.memory);
+      judged.typed(one.asks, now, one.memory, one.cores);
       note(`${one.asks.mark} is typed on ${one.asks.typed_on}`);
       if (one.cancel !== null) cancels.push({ at: now + one.cancel, mark: one.asks.mark, on: one.asks.typed_on });
     }
