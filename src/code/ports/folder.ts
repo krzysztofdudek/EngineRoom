@@ -17,6 +17,11 @@ export type ToTake = {
   readonly mark: Mark; readonly store: Mark; readonly from: Exclude<Where, { readonly kind: 'no-files' }>;
   /** Files that Git ignores and the command names. */
   readonly ignored: readonly FileName[]; readonly along: readonly Along[]; readonly history: readonly FolderName[]; readonly at: number;
+  /**
+   * Waits for the turn that it is given, and gives it on. To bring the whole history of a repository here for the first time is much work, and of several
+   * commands at once only one has to do it. Without this each of them does.
+   */
+  readonly first?: (asks: () => Promise<Turn | 'held'>) => Promise<Turn>;
 };
 export type Taken = {
   readonly work: CommitNumber; readonly head: CommitNumber; readonly brought: CommitNumber | null;

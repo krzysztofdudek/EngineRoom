@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3 (2026-12-30)
+
+### Fixed
+
+- `lease` itself used so much of the processor that the queue could take several commands typed at once for work beside it, and hold their own jobs back. A command now starts in about a fifth of the processor time, several commands in a repository that is new to `lease` copy its history only once, and the look for passwords takes less.
+
 ## 0.7.2 (2026-12-30)
 
 ### Changed

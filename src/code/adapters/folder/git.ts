@@ -240,7 +240,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   }
 
   async function take(what: ToTake): Promise<Taken> {
-    const { mark, store, from, ignored, along, history, at: moment } = what;
+    const { mark, store, from, ignored, along, history, at: moment, first } = what;
     const { own, mine, inside, isShallow, look } = await opens(what);
     const top = from.top;
     const seconds = `@${Math.floor(moment / 1000)} +0000`;
@@ -306,7 +306,10 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     await write(takenAt(store, mark), '', 0o600);
     await touch(takenAt(store, mark), moment);
     // Refs that go into the store name only what lies there whole, so what stands on them can be left out later.
-    said(await gently(['-C', storeOf(store), 'fetch', '-q', '--no-tags', '--no-write-fetch-head', own, ...Object.entries(sends).map(([name, one]) => `+${one}:refs/pictures/${mark}/${name}`)]));
+    const isNew = async () => commit !== null && linesOf(await git(['-C', storeOf(store), 'for-each-ref', '--count=1', 'refs/pictures', 'refs/clean'])).length === 0;
+    const turn = first && await isNew() ? await first(() => lock(`${storeOf(store)}/first`)) : null;
+    // Whoever waited finds the history there, and Git brings only what is missing.
+    try { said(await gently(['-C', storeOf(store), 'fetch', '-q', '--no-tags', '--no-write-fetch-head', own, ...Object.entries(sends).map(([name, one]) => `+${one}:refs/pictures/${mark}/${name}`)])); } finally { turn?.free(); }
     await touch(storeOf(store), moment);
 
     const numbers: { name: FileName; number: CommitNumber }[] = [];

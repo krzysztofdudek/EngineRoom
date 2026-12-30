@@ -16,6 +16,8 @@ const KEYS: readonly (readonly [SecretKind, RegExp])[] = [
   ['token', /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20}/],
 ];
 const SIGN_IN = /\b[a-z][a-z0-9+.-]{1,20}:\/\/([^\s/:@"'<>${}]{1,100}):([^\s/@"'<>${}]{8,200})@([a-z0-9][a-z0-9.-]*)/gi;
+/** What stands in every address with a password. It is quick to look for, and most texts have none. */
+const IN_SIGN_IN = /:\/\/[^\s/:@"'<>${}]{1,100}:[^\s/@"'<>${}]{8,200}@/;
 /** Every page about a database has these. They are none only where the address leads to this computer, or to a name that nobody can have. */
 const KNOWN = /^(?:password|postgres|postgresql|changeme|development)\d{0,3}$/i;
 const NOWHERE = ['localhost', '127.0.0.1', '0.0.0.0', 'example.com', 'example.net', 'example.org'];
@@ -24,15 +26,17 @@ const leadsNowhere = (host: string, isCut: boolean) => NOWHERE.some((one) => one
 const isKnown = ([all, user = '', password = '', host = '']: RegExpExecArray, at: number, text: string) =>
   (password === user || KNOWN.test(password)) && leadsNowhere(host.toLowerCase().replace(/\.$/, ''), at + all.length === text.length);
 const NAMED = /(?:password|passwd|secret|api[_-]?key|auth[_-]?token|access[_-]?token)["']?\s{0,9}[:=]\s{0,9}["']([A-Za-z0-9+/_=.-]{20,400})["']/gi;
+/** The same for these: what stands behind the name. */
+const IN_NAMED = /[:=]\s{0,9}["'][A-Za-z0-9+/_=.-]{20,400}["']/;
 /** Letters of both sizes and some digits. Words, names and paths are not made like that. */
 const isRandom = (value: string) => /[a-z]/.test(value) && /[A-Z]/.test(value) && (value.match(/\d/g)?.length ?? 0) >= 3 && !/[/.]\w+[/.]/.test(value);
 
 /** What a text looks like, and never the text. `values` are those of this computer that may not leave. */
 export function secretIn(text: string, values: readonly string[] = []): SecretKind | null {
   for (const [kind, shape] of KEYS) if (shape.test(text)) return kind;
-  // Most texts hold no address, and the shape is slow to look for.
-  if (text.includes('://')) for (const one of text.matchAll(SIGN_IN)) if (!isKnown(one, one.index, text)) return 'password';
-  for (const [, value] of text.matchAll(NAMED)) if (value !== undefined && isRandom(value)) return 'password';
+  // Both shapes can begin at nearly every letter, so they are slow to look for.
+  if (IN_SIGN_IN.test(text)) for (const one of text.matchAll(SIGN_IN)) if (!isKnown(one, one.index, text)) return 'password';
+  if (IN_NAMED.test(text)) for (const [, value] of text.matchAll(NAMED)) if (value !== undefined && isRandom(value)) return 'password';
   return values.some((value) => value !== '' && text.includes(value)) ? 'value-of-this-computer' : null;
 }
 

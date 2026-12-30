@@ -16,9 +16,11 @@ export async function look(source: Printed, { secrets, words }: Forbidden, passe
   const files = new Map<number, Look>();
   const fresh = (): Look => ({ secret: lookThrough(secrets?.values ?? []), word: lookForWords(words?.all ?? []), begins: [], kind: null, isOfOthers: false });
   let seen = 0;
+  /** A commit on which no other one stands comes again each time. */
+  const told = new Set<CommitNumber>();
   for await (const one of leavingIn(source)) {
     if (one === 'cut') return { what: 'could-not-look' };
-    if ('through' in one) { if (seen >= PASSED_EACH) { seen = 0; await passed(one.through); } continue; }
+    if ('through' in one) { if (seen >= PASSED_EACH) { seen = 0; await passed(one.through.filter((commit) => !told.has(commit))); for (const commit of one.through) told.add(commit); } continue; }
     const file = files.get(one.file) ?? fresh();
     files.set(one.file, file);
     if ('piece' in one) {
@@ -47,7 +49,7 @@ const SAYS_AFTER_MS = 5_000;
 export type Patient = { readonly folder: Pick<Folder, 'look' | 'turn'>; readonly clock: Clock };
 
 /** Waits until nothing else on this computer looks through a project or packs one. `waits` is called when that takes some seconds, and again as long as it lasts. */
-export async function inTurn({ folder, clock }: Patient, waits: () => void): Promise<{ readonly turn: Turn; readonly waited: boolean }> {
+export async function inTurn({ folder, clock }: Pick<Patient, 'clock'> & { readonly folder: Pick<Folder, 'turn'> }, waits: () => void): Promise<{ readonly turn: Turn; readonly waited: boolean }> {
   const since = clock.awake();
   for (let waited = false; ; waited = true) {
     const turn = await folder.turn();

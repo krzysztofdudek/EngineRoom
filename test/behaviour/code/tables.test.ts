@@ -59,11 +59,12 @@ test('a folder on a card means itself and all below it', () => {
 const letters = (count: number) => 'Ab3x'.repeat(count).slice(0, count);
 const [BEGIN, END] = ['-----BEGIN', 'KEY-----'];
 test('passwords are known by their shape, and nothing that only looks a little like one', () => {
-  const found: readonly (readonly [string, string])[] = [
+  const found: readonly (readonly [string, string | null])[] = [
     [`${BEGIN} OPENSSH PRIVATE ${END}\n${letters(64)}`, 'private-key'], [`${BEGIN} PRIVATE ${END}\\n${letters(64)}`, 'private-key'], [`${BEGIN} RSA PRIVATE ${END}\nProc-Type: 4,ENCRYPTED\n\n${letters(64)}`, 'private-key'],
     [`AK${'IA'}${'ABCD1234'.repeat(2)}`, 'token'], [`gi${'thub_pat_'}${letters(60)}`, 'token'], [`sk${'-ant-'}${letters(40)}`, 'token'], [`sk${'_live_'}${letters(24)}`, 'token'], [`xo${'xb-'}${letters(30)}`, 'token'], [`AI${'za'}${letters(35)}`, 'token'],
     [`gl${'pat-'}${letters(20)}`, 'token'], [`np${'m_'}${letters(36)}`, 'token'], [`h${'f_'}${letters(34)}`, 'token'], [`ts${'key-auth-'}${letters(12)}`, 'token'], [`ey${'J'}${letters(20)}.ey${'J'}${letters(20)}.${letters(24)}`, 'token'],
     [`postgres://alice:${letters(12)}@example.com/db`, 'password'], [`"password": "${letters(24)}"`, 'password'], [`api_key = '${letters(24)}'`, 'password'],
+    [`PassWord  :  "${letters(24)}"`, 'password'], [`AUTH-TOKEN="${letters(400)}"`, 'password'], [`REDIS://:x:y REDIS://alice:${letters(8)}@Example.com`, 'password'], [`x://${'u'.repeat(100)}:${letters(200)}@example.com`, null], [`xy://${'u'.repeat(100)}:${letters(200)}@example.com`, 'password'],
   ];
   for (const [text, kind] of found) {
     assert.equal(secretIn(`before ${text} after`), kind, text.slice(0, 20));

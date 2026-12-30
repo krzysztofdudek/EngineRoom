@@ -28,7 +28,7 @@ export async function take(around: Around, found: Found, what: Takes, waits: () 
   const mark = newMark(around);
   const { from, store, ignored, along, settings } = what;
   const at = clock.now();
-  const taken = await folder.take({ mark, store, from, ignored, along, history: settings.history, at });
+  const taken = await folder.take({ mark, store, from, ignored, along, history: settings.history, at, first: async (turn) => (await inTurn({ folder: { turn }, clock }, waits)).turn });
   if (taken === 'no-room') return { refused: taken };
   if (taken === 'could not ask') return { refused: 'could-not-ask', what: 'git' };
   if ('not' in taken) return taken.not === 'cannot-read' ? { refused: taken.not, path: taken.path } : { refused: taken.not, names: taken.names };

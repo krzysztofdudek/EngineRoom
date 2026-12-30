@@ -375,7 +375,8 @@ installs() {
   elif [ "$old" != "$version" ]; then end_lone; fi
   if is_on "$RECEIVER" || is_on "$QUEUE"; then lingers; fi
   tidies
-  [ "$old" = "$version" ] || rm -rf "${cache:?}/compiled"
+  # A command that ends just now may write there, and what stays behind does no harm.
+  [ "$old" = "$version" ] || rm -rf "${cache:?}/compiled" 2>/dev/null || true
   lays_plugin
   [ -e "$command" ] || [ -L "$command" ] || { mkdir -p "$HOME/.local/bin" && ln -s "$root/lease" "$command"; }
   [ -z "$begun" ] || awaits_receiver

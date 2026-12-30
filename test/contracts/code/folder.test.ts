@@ -241,6 +241,8 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     const nothing = { secrets: { values: [], not_secret: [] } };
     assert.deepEqual(await looks([one, two], nothing), [null, [[first]]]);
     assert.deepEqual(await looks([one, two], nothing, true), [{ what: 'could-not-look' }, [[first]]], 'the second may lack something');
+    const third = `${blob(5, large)}${commit(6, 'c3'.repeat(20), 'M 100644 :5 c.ts\n')}`;
+    assert.deepEqual(await looks([one, third, two], nothing), [null, [[first], ['c3'.repeat(20)]]], 'each only once, though nothing stands on the first one yet');
     assert.deepEqual(await looks([one, two.slice(0, -40)], nothing), [{ what: 'could-not-look' }, [[first]]]);
     assert.deepEqual(await looks([one, two], { secrets: { values: ['harbour-'], not_secret: [file('a.ts')] } }), [{ what: 'looks-like-password', lies: 'b.ts', kind: 'value-of-this-computer' }, [[first]]]);
     assert.deepEqual(await looks([one, two], { words: { all: ['harbour'], packed: false } }), [{ what: 'of-others', lies: 'b.ts' }, [[first]]]);
@@ -439,6 +441,25 @@ real('many commands in one folder at once each get their picture, on a store and
     await atOnce(`half${left.length}`);
   }
   assert.deepEqual(await readdir(`${root}/cache/code/${STORE}`), ['store.git']);
+});
+real('of commands that come at once to a repository without a store, one brings its history there and the others wait for it', async (computer) => {
+  await base(computer);
+  const [first, ...others] = [Promise.withResolvers<void>(), 'b1b1b1b1', 'c2c2c2c2'] as const;
+  const held = Promise.withResolvers<void>();
+  /** Holds the turn until the others have asked for theirs. */
+  const one = takes(computer, 'tidebook', { async first(asks) { const turn = await asks(); assert.ok(turn !== 'held'); held.resolve(); await first.promise; return turn; } });
+  await held.promise;
+  const refused: string[] = [];
+  const all = others.map((mark) => takes(computer, 'tidebook', { mark: given(isMark, mark), async first(asks) {
+    assert.equal(await asks(), 'held');
+    if (refused.push(mark) === others.length) first.resolve();
+    await one;
+    for (;;) { const turn = await asks(); if (turn !== 'held') return turn; }
+  } }));
+  for (const got of [await one, ...await Promise.all(all)]) assert.ok(typeof got !== 'string' && !('not' in got), JSON.stringify(got));
+  const got = await takes(computer, 'tidebook', { mark: TWO, first: () => assert.fail('the history is there') });
+  assert.ok(typeof got !== 'string' && !('not' in got));
+  assert.deepEqual(await laid(computer, TWO, got), { 'a.ts': 'a\n' });
 });
 real('a store whose deletion breaks off is gone for the next command, and never half there', async (computer) => {
   await base(computer);
