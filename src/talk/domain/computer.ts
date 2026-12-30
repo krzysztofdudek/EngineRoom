@@ -13,7 +13,7 @@ export type Asks = readonly [WholePath, ...CommandWord[]];
 export type Settings = {
   /** `null`: nobody has said it, so the name that the system gives this computer holds. */
   readonly name: Name | null;
-  /** `null`: this computer asks no queue and has a line of its own. A `server` without an address says the same. */
+  /** `null`: this computer asks no queue and has a line of its own. A `server` without an address says the same, see `namesNone`. */
   readonly server: Server | null;
   /** `null`: nobody has said how many, so one job at a time. */
   readonly cores: number | null;
@@ -82,7 +82,7 @@ export function readComputer(written: string | 'absent', home: WholePath, before
     name: field('name', name),
     server: field('server', (some) => {
       const its = fieldsOf(some);
-      if (its && !Object.hasOwn(its, 'address')) return null;
+      if (its && namesNone(its)) return null;
       const where = whereIn(its?.address);
       const key_file = its?.key_file === undefined ? null : path(its.key_file);
       return where && key_file !== undefined ? { ...where, key_file } : undefined;
@@ -117,7 +117,11 @@ export function lacksAddress(written: string): boolean {
   const said = fieldsOf(parsed(written));
   if (!said || (said.form !== undefined && said.form !== FORM)) return false;
   const server = fieldsOf(said.server);
-  return server !== undefined && !Object.hasOwn(server, 'address');
+  return server !== undefined && namesNone(server);
+}
+/** No `address`, and no field that nobody knows: that one may be the address with a letter too few. */
+function namesNone(server: object): boolean {
+  return Object.keys(server).every((field) => field === 'key_file');
 }
 /** The same file for a computer that asks no queue any more. Nothing when it is no file that anybody can read. */
 export function withoutQueue(written: string): string | undefined {
