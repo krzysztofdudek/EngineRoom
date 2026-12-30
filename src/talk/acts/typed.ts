@@ -33,6 +33,8 @@ export type Around = {
   readonly name: Name; readonly queue: ToQueue; readonly shelf: Shelf; readonly disk: Disk; readonly clock: Clock;
   /** What came back lies in a folder below this one, named by the number of its job. */
   readonly results: WholePath;
+  /** The files of one more job lie there now. */
+  came(): void;
   keep(mark: Mark, typed: Typed): Promise<boolean>;
   /** Puts a job into the line of this computer, and keeps it with that. */
   begins(asks: Handed, typed: Typed): Promise<'kept' | 'not-kept' | 'no-room'>;
@@ -205,6 +207,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     // When something lies there already, it is of this job, and came before this program began.
     const isThere = isWholePath(folder) && await disk.move(coming, folder) !== 'could not ask';
     await disk.drop(coming);
+    if (isThere) around.came();
     if (laid === 'no room' || folder === 'no room') return { left: 'no-room' };
     return isThere && isWholePath(folder) ? { count: laid, folder } : null;
   }

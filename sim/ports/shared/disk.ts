@@ -46,6 +46,11 @@ export function inventedDisk(unpacks = plain, now = () => 0) {
     },
     async drop(at) { for (const name of [...files.keys()]) if (name === at || name.startsWith(`${at}/`)) files.delete(name); return 'done'; },
     async changed(at) { const inside = [...files.keys()].filter((one) => one === at || one.startsWith(`${at}/`)).map((one) => laid.get(one) ?? 0); return inside.length ? Math.max(...inside) : 'nothing'; },
+    async folders(at) {
+      const inside = [...files.keys()].filter((one) => one.startsWith(`${at}/`)).map((one) => ({ one, parts: one.slice(at.length + 1).split('/') })).filter(({ parts }) => parts.length > 1);
+      return [...Map.groupBy(inside, ({ parts }) => parts[0] as string)].map(([name, all]) => ({ name, changed: Math.max(...all.map(({ one }) => laid.get(one) ?? 0)) }));
+    },
+    async takes(at) { return [...files].reduce((sum, [name, { text }]) => name === at || name.startsWith(`${at}/`) ? sum + text.length : sum, 0); },
     async tidy(folder, before) {
       const inside = [...files.keys()].filter((one) => one.startsWith(`${folder}/`));
       for (const all of Map.groupBy(inside, (one) => one.slice(folder.length + 1).split('/')[0]).values()) if (Math.max(...all.map((one) => laid.get(one) ?? 0)) < before) for (const one of all) files.delete(one);

@@ -76,6 +76,8 @@ export type Computer = {
   /** The programs of the account beside the jobs, for the guard. */
   readonly heavy?: Heavy;
   /** What a job does there. */
+  /** What its disk says that a folder takes, for files that are larger than any that a test lays. */
+  folderTakes?(at: string): Promise<number | 'could not ask'>;
   readonly script: Script;
   /** Its way to the queue, and that of a command to its receiver. */
   readonly ways?: Ways; readonly commands?: Ways;
@@ -97,14 +99,14 @@ const RESTART = 2_000;
 /** What the runs of all computers of one queue have done, because a command hears of a run that may be on another one. */
 const ofAll = new WeakMap<Place['net'], Map<Mark, Really>>();
 /** What only looks at something, in whichever port it stands. */
-const LOOKS = new Set(['all', 'answers', 'files', 'free', 'get', 'holds', 'isEmpty', 'length', 'list', 'now', 'piece', 'uses']);
+const LOOKS = new Set(['all', 'answers', 'files', 'folders', 'free', 'get', 'holds', 'isEmpty', 'length', 'list', 'now', 'piece', 'takes', 'uses']);
 /** A program does each of these as one step of its life, and hears nothing of it when it is gone. */
 function livedBy<T extends object>(life: Life, port: T): T {
   return Object.fromEntries(Object.entries(port).map(([name, does]) => [name, typeof does === 'function' ? (...given: unknown[]) => life.step(() => does(...given), LOOKS.has(name)) : does])) as T;
 }
 const wireOf = (life: Life, wire: Wire): Wire => ({ ...wire, async knock() { const end = await life.step(() => wire.knock(), true); return typeof end === 'string' ? end : heldBy(life, end); } });
 
-export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
+export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, folderTakes, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
   const [state, shelf, groups, doors] = [shelfForState(), inventedShelf(clock.now), new Map() as Groups, inventedDoors()];
   const disk = inventedDisk((bytes) => bytes.join(' '), clock.now);
   const record = inventedRecord();
@@ -180,7 +182,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
       chance, leaves, record: livedBy(life, record),
       docker: livedBy(life, { answers: async () => { const { answers, after } = docker(); if (after) await new Promise<void>((done) => { port.ring(after, done); }); return answers; }, starts: async () => { trials.push(clock.now()); return docker().starts ? 'yes' as const : 'no' as const; } }),
       starts: { ...livedBy(life, starts), async knock(job: Mark, cores: number | null) { const end = await life.step(() => starts.knock(job, cores)); if (typeof end === 'string') return end; knocked.push([job, cores]); return heldBy(life, end); }, async open(run: Mark, cores: number | null) { holds.push([run, cores]); const end = await life.step(() => starts.open(run, cores)); return typeof end === 'string' ? end : heldBy(life, end); } },
-      shelf: livedBy(life, shelf), disk: livedBy(life, { ...disk.disk, read: async () => inventedBytes(1, script.code) }),
+      shelf: livedBy(life, shelf), disk: livedBy(life, { ...disk.disk, ...folderTakes && { takes: folderTakes }, read: async () => inventedBytes(1, script.code) }),
       notes: (run: Mark, what: Noted) => note(`${run} ${what}`),
     };
     const runs = lies ? receiverAt({ name, system: 'linux', arm: false, home: given(isWholePath, '/home/alice'), temporary: [], memory: 32 * 2 ** 30 }, {

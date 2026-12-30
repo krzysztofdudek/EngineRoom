@@ -4,7 +4,7 @@ import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code
 import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
-import { handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
+import { fitResults, handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
 import { newBell } from '../shared/domain/bell.ts';
 import { usedBetween, type Counted } from '../shared/domain/used.ts';
 import { rowOf, type Row } from '../shared/domain/row.ts';
@@ -94,7 +94,7 @@ const DOCKER_AGAIN = 60 * SECOND;
 const DOCKER_COMES = 3 * 60 * SECOND;
 /** So often it deletes what is too old. A receiver that a command has started lives for minutes, so the time of the last time is kept. */
 const TIDY = 6 * 3_600 * SECOND;
-const [RESULTS_STAY, LEFT_STAYS] = [3 * DAY, 90 * DAY];
+const LEFT_STAYS = 90 * DAY;
 /** So long the worker of a job in the own folder may take to hang its door: its command may only just be starting it. */
 const COMES = 30 * SECOND;
 const KNOCKS_AGAIN = 200;
@@ -370,7 +370,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** Of a job that stays here the queue hears that a program was missing, and not which. */
   const endFor = (end: RunEnd, isHome: boolean): RunEnd => isHome && end.how === 'lacks' ? { ...end, program: markOf(end.program) } : end;
   const typed = typedHere(rows('typed', readTyped), {
-    left, name, queue: far, shelf, disk, clock, results: around.results, isLed, isFull, order,
+    left, name, queue: far, shelf, disk, clock, results: around.results, came: () => { void fitsNow(); }, isLed, isFull, order,
     silent: () => line.state.queue?.silent ? { runs_on: around.own().group?.alone ?? null, trouble: far.trouble() } : null,
     again,
     measured: (asks) => line.measured(asks, facts, [...taken.values()].filter((one) => !one.row.now.over).map(thereOf)),
@@ -929,10 +929,34 @@ export async function receiver(around: Around): Promise<Stopped> {
     const isNeeded = (run: string) => isMark(run) && (taken.has(run) || typed.needs(run) || line.state.jobs.some(({ run: now, before, over }) => now?.run === run || before.some((one) => one.run === run) || (over !== null && 'run' in over && over.run === run)));
     for (const { name: run, changed } of await shelf.list('runs')) if (!isNeeded(run) && at - changed > DAY - TIDY) await shelf.drop(`runs/${run}`);
   }
+  /** What each result takes, and when it had come as it was measured. A result does not change, so it is measured once. */
+  let weighed = new Map(Object.entries(JSON.parse(line.beside.get('weighed') ?? '{}') as { readonly [name: string]: readonly [number, number] }));
+  async function measuresResults(): Promise<void> {
+    const found = await disk.folders(around.results);
+    if (found === 'could not ask') return;
+    const all = [];
+    const next: typeof weighed = new Map();
+    for (const { name: its, changed } of found) {
+      // A name with a dot holds files that are still on their way.
+      if (its.startsWith('.')) continue;
+      const known = weighed.get(its);
+      const bytes = known?.[0] === changed ? known[1] : await disk.takes(`${around.results}/${its}` as WholePath);
+      if (bytes !== 'could not ask') next.set(its, [changed, bytes]);
+      all.push({ name: its, came: changed, bytes: bytes === 'could not ask' ? null : bytes });
+    }
+    await fitResults(all, clock.now(), async ({ name: its }) => await disk.drop(`${around.results}/${its}` as WholePath) === 'done' && next.delete(its));
+    const isNew = JSON.stringify([...next]) !== JSON.stringify([...weighed]);
+    weighed = next;
+    if (isNew) await keeps({ weighed: Object.fromEntries(next) });
+  }
+  /** One at a time: two at once would each take for what the other has taken already. */
+  let fitting: Promise<void> = Promise.resolve();
+  const fits = () => fitting = fitting.then(measuresResults).catch(around.faults);
   let tidied = Number(line.beside.get('tidied') ?? NaN);
   async function tidies(): Promise<void> {
     const at = tidied = clock.now();
-    await disk.tidy(around.results, at - RESULTS_STAY);
+    await disk.tidy(around.results, at - RESULT_STAYS);
+    await fits();
     // Never beside a start that is just heard, or a run could be forgotten and taken at once.
     await (said_ = said_?.then(forgets));
     await empties();
@@ -950,6 +974,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     try { return await does(...given); } finally { inside -= 1; }
   };
   const tidiesNow = answers(tidies);
+  const fitsNow = answers(fits);
   const isTidy = () => clock.now() >= tidied && clock.now() - tidied < TIDY;
   /** The jobs that were typed here or run here and are not over. `untold`: also those of which the queue has not heard all, if this receiver asks one. */
   const jobsHere = (untold = false) => new Set([...typed.open(), ...[...taken.values()].flatMap(({ row: { now: { start: { mark }, over, up, told_at } } }) => !over || (untold && (!up || (queue && told_at === null))) ? [mark] : [])]).size;

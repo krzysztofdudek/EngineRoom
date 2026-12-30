@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -84,6 +84,18 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
       assert.equal(await finds(at), null, name);
     }
   });
+  test(`${side} shared/disk: names the folders in a folder, with when each was laid into, and what each takes`, async (t) => {
+    const { disk, place, packed, now, ages } = await open(t);
+    const [folder, at] = [given(isWholePath, `${place}/results`), (name: string) => given(isWholePath, `${place}/results/${name}`)];
+    assert.deepEqual([await disk.folders(folder), await disk.takes(at('411'))], [[], 0]);
+    for (const name of ['411/a', '.k4m9/b', 'loose']) assert.equal(await disk.unpack(at(name), { length: 4, runs: false, bytes: part(packed('text')) }), 'there');
+    for (const one of ['411', '.k4m9']) await ages(at(one), now() - 10_000);
+    const found = await disk.folders(folder);
+    if (found === 'could not ask') return assert.fail(found);
+    assert.deepEqual(found.toSorted((one, other) => one.name.localeCompare(other.name)), [{ name: '.k4m9', changed: now() - 10_000 }, { name: '411', changed: now() - 10_000 }]);
+    const takes = await disk.takes(at('411'));
+    assert.ok(typeof takes === 'number' && takes >= 4, `${takes}`);
+  });
   test(`${side} shared/disk: what is older than a moment goes from a folder, whole, and the rest stays`, async (t) => {
     const { disk, place, finds, packed, now, ages } = await open(t);
     const [folder, file] = [given(isWholePath, `${place}/results`), (name: string) => given(isWholePath, `${place}/results/${name}`)];
@@ -98,6 +110,19 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     assert.deepEqual(await Promise.all(names.map(async (name) => await finds(file(name)) !== null)), [false, false, true, false]);
   });
 }
+
+test('real shared/disk: what a folder takes counts what lies deep in it', async (t) => {
+  const place = await mkdtemp(join(tmpdir(), 'disk-'));
+  t.after(() => rm(place, { recursive: true, force: true }));
+  await mkdir(join(place, '411/deep'), { recursive: true });
+  await writeFile(join(place, '411/deep/a'), 'x'.repeat(100_000));
+  const takes = await realDisk.takes(given(isWholePath, `${place}/411`));
+  assert.ok(typeof takes === 'number' && takes >= 100_000, `${takes}`);
+});
+test('real shared/disk: what cannot be measured is said', async () => {
+  assert.equal(await realDisk.takes('/x\0' as never), 'could not ask');
+  assert.equal(await realDisk.folders('/x\0' as never), 'could not ask');
+});
 
 test('real shared/disk: a file that cannot be laid is said, and nothing is thrown', async (t) => {
   const place = await mkdtemp(join(tmpdir(), 'disk-'));

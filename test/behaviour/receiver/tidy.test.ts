@@ -47,6 +47,22 @@ test('output goes after a day, files that came back after three, and the line ab
   await passes(clock, 10_000);
   assert.deepEqual([kindsOf(anvil), saidOf(await asks(world))], [[], 'unknown-job']);
 });
+test('above 3 GB together the oldest files go soon after more have come, and each folder is measured once', async () => {
+  const measured: string[] = [];
+  const folderTakes = async (at: string) => { measured.push(at.slice(RESULTS.length + 1)); return 1.4 * 1024 ** 3; };
+  const { clock, anvil } = alone({ folderTakes });
+  const lies = () => [...new Set([...anvil.disk.keys()].map((at) => at.slice(RESULTS.length + 1).split('/')[0]))].sort();
+  for (const [mark, stays] of [['a1', ['1']], ['a2', ['1', '2']], ['a3', ['2', '3']]] as const) {
+    await passing(clock, anvil.types(typed(mark)).over);
+    await passes(clock, 20_000);
+    assert.deepEqual(lies(), stays, mark);
+    await later(clock, 2 * HOUR);
+  }
+  await later(clock, 7 * HOUR);
+  await passing(clock, anvil.command.status());
+  await passes(clock, 20_000);
+  assert.deepEqual([lies(), measured.toSorted()], [['2', '3'], ['1', '2', '3']]);
+});
 test('a job that is only a line any more is neither run once more nor withdrawn', async () => {
   const world = alone();
   const { clock, anvil } = world;

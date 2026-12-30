@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.7
+
+### Fixed
+
+- The files that jobs brought home had no limit on their size, only on their age, so a day of large builds could fill the disk with gigabytes of them. Now those of all jobs keep to 3 GB together: above that the oldest go first, also before their 3 days are over, but none that came less than an hour ago, nor the newest. Copy a result that you need for longer to another place.
+
 ## 0.7.6 (2026-12-30)
 
 ### Before you upgrade

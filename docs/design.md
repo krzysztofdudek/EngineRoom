@@ -323,7 +323,7 @@ lease: job 418 ran on Anvil
 [0]
 ```
 
-The files are the report that `lease.json` names. They come back after a red run too, and stay for three days. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the files did not come back: together they are larger than 500 MB. The result stands`.
+The files are the report that `lease.json` names. They come back after a red run too, and stay for three days, with at most 3 GB for those of all jobs: above that the oldest go first, but none that came less than an hour ago, nor the newest. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the files did not come back: together they are larger than 500 MB. The result stands`.
 
 When the network was away for a while and something did not come home, the command says so, and the exit code is still the one of the job:
 
@@ -1542,7 +1542,7 @@ What leaves this computer
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
   the output of a job, with the queue                               24 hours
-  files that came back, on your computer                            3 days
+  files that came back, on your computer                            3 days, 3 GB together
   one line about each job: command, tree, exit code, when, where    90 days
   the copy with what was installed in it, where it ran              24 hours after its last job, or less
   packages that came from your folder, where it ran                 a week at most

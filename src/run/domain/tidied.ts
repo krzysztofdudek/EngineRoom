@@ -1,4 +1,4 @@
-// How long a copy stays, how much room all of them may take, and which of them goes for room.
+// How long a copy or a result stays, how much room all of them may take, and which of them goes for room.
 import { isBeside } from './prepared.ts';
 
 const HOUR = 3_600_000;
@@ -14,6 +14,13 @@ export const SHORT_OF_ROOM = 30 * GB;
 export const COPIES_BYTES_MOST = 6 * GB;
 /** So many copies are measured in one tidying at most, because each is walked file by file. */
 export const MEASURED_MOST = 10;
+
+/** The files that a job brought home go this long after they came. */
+export const RESULT_STAYS = 3 * 24 * HOUR;
+/** All of them together. Above it the oldest goes first. */
+export const RESULTS_BYTES_MOST = 3 * GB;
+/** So long after it came a result never goes for room. */
+export const RESULT_STAYS_AT_LEAST = HOUR;
 
 /** How long after its last job this copy stays, with so many bytes free. */
 export const staysFor = (copy: string, all: readonly string[], free: number): number =>
@@ -32,5 +39,21 @@ export async function fit(all: readonly Weighed[], ended: string | null, goes: (
   for (const one of byUse.slice(0, -1)) {
     if (bytes <= COPIES_BYTES_MOST) return;
     if (one.name !== ended && one.bytes !== null && await goes(one)) bytes -= one.bytes;
+  }
+}
+
+/** `bytes` is nothing for one that could not be measured: it does not count, and stays. */
+export type Result = { readonly name: string; readonly came: number; readonly bytes: number | null };
+
+/**
+ * Takes away, one at a time and the oldest first, until the rest fit. The newest one stays, and each that has only just come. `goes`
+ * says whether it went.
+ */
+export async function fitResults(all: readonly Result[], now: number, goes: (one: Result) => Promise<boolean>): Promise<void> {
+  const byAge = all.toSorted((one, other) => one.came - other.came);
+  let bytes = byAge.reduce((sum, one) => sum + (one.bytes ?? 0), 0);
+  for (const one of byAge.slice(0, -1)) {
+    if (bytes <= RESULTS_BYTES_MOST) return;
+    if (one.bytes !== null && now - one.came >= RESULT_STAYS_AT_LEAST && await goes(one)) bytes -= one.bytes;
   }
 }

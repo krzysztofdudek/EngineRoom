@@ -16,6 +16,10 @@ export type Disk = {
   drop(at: WholePath): Promise<'done' | 'could not ask'>;
   /** When it was laid there, or for a folder when something was last laid right into it. */
   changed(at: WholePath): Promise<number | 'nothing'>;
+  /** The folders that lie right in a folder, each with the moment as `changed` gives it. None where there is no folder. */
+  folders(at: WholePath): Promise<readonly { readonly name: string; readonly changed: number }[] | 'could not ask'>;
+  /** The bytes that a folder with all in it takes on the disk. It can take a while. */
+  takes(at: WholePath): Promise<number | 'could not ask'>;
   /** Deletes what was laid into a folder before that moment, by age alone. What the system does not give up stays, and the rest goes. */
   tidy(folder: WholePath, before: number): Promise<'done' | 'could not ask'>;
 };
