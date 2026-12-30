@@ -504,6 +504,24 @@ test('a Docker that stops answering at any moment ends no job without its result
   assert.deepEqual([...ends].sort(), ['not-ready no-docker', 'whole 3']);
 });
 
+test('a job that names Docker begins nothing before its door carries a word, and gives its place back when that does not come in time', async () => {
+  // The door hangs long before the preparation is over, and Docker falls silent in between.
+  const slow: Script = { ...PLAIN, prepares: { ...PLAIN.prepares, rest: 20_000 } };
+  const from = 12_000;
+  const table = [['a moment', slow, 16_000, 'whole', 3, 1], ['a minute', slow, 60_000, 'not-ready', 'no-docker', 0], ['a minute, and nobody has named it', { ...slow, job: { ...JOB, docker: false } }, 60_000, 'whole', 3, 1]] as const;
+  for (const [what, script, lasts, ...expected] of table) {
+    const told = await liveAtWork({ script, docker: { silentFrom: from, silentUntil: from + lasts } });
+    const { progress, really } = told.run;
+    assert.deepEqual([told.result, progress?.notReady?.why ?? progress?.ended?.exit, really.began], expected, `silent for ${what}`);
+  }
+  // Docker answers, and nobody listens at the door: the preparation needs it as much as the command.
+  const shut = await liveAtWork({ docker: { shutUntil: Infinity } });
+  assert.deepEqual([shut.result, shut.run.progress?.notReady, shut.given.length], ['not-ready', { why: 'no-docker' }, 0]);
+  assert.ok(endedAt(shut) < 15_000, `it took ${endedAt(shut)}`);
+  const late = await liveAtWork({ docker: { shutUntil: 7_000 } });
+  whole(late, PLAIN, 'a door that is late');
+});
+
 test('the containers of a copy go with it at the end of any job, and an old copy waits a week for a Docker that is silent', async () => {
   const old = given(isMark, '0ld00000');
   const after = async (docker: 'yes' | 'could not ask', days: number, wants = false) => {

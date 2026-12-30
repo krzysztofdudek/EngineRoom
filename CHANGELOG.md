@@ -10,6 +10,7 @@
 
 - On a Mac, `lease guard` left a test run alone when only programs of macOS itself worked in it, such as `bash test.sh` with a loop in the script. It now ends such a run too, after the same minute of processor time. The plugin cannot tell the agent about this end, so `lease guard` has the lines.
 - On a Mac, a program named in `own_programs` that a job had started could count as your own, and then memory was kept for it. That happened when the program shows its variables to nobody. It now counts as part of the job.
+- A job that names `docker` ended red when its way to Docker did not work at the moment in which it began, with `Cannot connect to the Docker daemon`. It now waits up to about ten seconds for it, and then goes back into the queue. That computer gets no such job until a container has started there again.
 
 ## 0.7.1 (2026-12-29)
 

@@ -35,6 +35,8 @@ const [LETS_GO, LETS_GO_ENDED] = [700, 2_000];
 /** What a shell says of a program that was asked to end. */
 const ASKED_TO_END = 143;
 const LINE_MOST = 2_000;
+/** So long a job that names Docker waits until its door carries a word, and so often it asks. A Docker that hangs holds the last question a few seconds longer. */
+const [CARRIES_MOST, CARRIES_AGAIN] = [10_000, 250];
 
 export async function work(first: { readonly end: End; readonly calls: Calls }, asked: Job, around: Around): Promise<void> {
   // Its copy is of no use to anybody else, and Docker knows a copy by its name.
@@ -150,6 +152,19 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     return 'done';
   };
 
+  /** A program that finds nobody behind its door ends red, and that says nothing of the job. */
+  async function reachesDocker(): Promise<Came> {
+    if (!job.docker || door === undefined) return 'done';
+    const until = clock.awake() + CARRIES_MOST;
+    while (!await docker.carries()) {
+      const told = link.told();
+      if (told) return told;
+      if (clock.awake() >= until) return { why: 'no-docker' };
+      await within(clock, CARRIES_AGAIN, link.tells());
+    }
+    return 'done';
+  }
+
   const DOES: Readonly<Record<Step, () => Promise<Came>>> = {
     async docker() {
       return await docker.starts(job.run) === 'yes' ? 'done' : { why: 'no-docker' };
@@ -167,7 +182,7 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
       // Nothing comes through it before the next step. A copy without a door is not noted, or its end would wait for a Docker that is not there.
       if (job.copy !== null && await copy.mayHaveContainers(job.copy) === 'no-room') return { why: 'no-room' };
       if (await copy.notesDoor(job.run, { copy: job.copy, folder: isInFolder ? job.folder : null }) === 'no-room') return { why: 'no-room' };
-      return 'done';
+      return reachesDocker();
     },
     async code() {
       const { code } = job;
@@ -205,8 +220,10 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     },
     async place() {
       await flush();
+      const reaches = await reachesDocker();
       const told = link.told();
       if (told) return told;
+      if (reaches !== 'done') return reaches;
       const heard = await link.say((calls) => calls.place({ ready: true }));
       if (heard === 'leave' || heard.do === 'leave') return 'leave';
       if (heard.do === 'wait') { await within(clock, AGAIN, link.tells()); return 'wait'; }

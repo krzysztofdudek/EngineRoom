@@ -271,7 +271,7 @@ report 42 1290
 **One job, in its order:**
 
 1. The worker asks. For a job with Docker it starts a small container before anything else.
-2. It fetches, lays the copy, opens the door to Docker where there is one, and prepares the copy. What the preparation printed is reported before `place`.
+2. It fetches, lays the copy, opens the door to Docker where there is one, and prepares the copy. What the preparation printed is reported before `place`. A job that names Docker is prepared and says `place` only when its door has just carried a word to Docker and back. After about ten seconds without one it says `no-docker`.
 3. After `begin` it starts the command. Output goes into a file first and is reported from there. `at` counts all bytes before this piece, whatever their `from`: `out`, `err`, `prepare`, `programs`, or `files` for those that `bring` names and that stay behind.
 4. When the command has ended, the worker says `over`, ends what it left behind, packs the files, says `ended`, sends them and closes. A result is whole when `ended` and that many files are there. When they are too large or the disk is full, `files` says so with its code, none comes, and the result stays. The sentence about it comes from `words`.
 
@@ -494,7 +494,7 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `code/cards` | the cards, and settings outside the repository |
 | `run/copy` | laying, preparing and deleting a copy; packing files |
 | `run/programs` | starting the programs of a job, what they print, their end |
-| `run/docker` | whether a container starts; what a job made there |
+| `run/docker` | whether a container starts; whether the door of a job carries a word; what a job made there |
 | `run/starts` | starting a worker in a group of its own; which runs still have programs, and what those use |
 | `talk/wire` | from computer to computer |
 | `talk/here` | from the command to the receiver; about renting also to the queue of the same account, when `computer.json` names no `server` |

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
-import { chmod, mkdir, rename, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import type { Socket } from 'node:net';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -168,6 +168,14 @@ test('real door: nothing is cleared that Docker has refused to take away, or whe
   heard.length = 0;
   assert.equal(await docker.clear(), 'cleared');
   assert.deepEqual(heard.filter(({ first }) => first.startsWith('DELETE')), []);
+});
+
+test('real door: it carries nothing when nobody listens at its place, although Docker answers', { skip }, async (t) => {
+  const { docker, path, heard } = await hung(t);
+  assert.equal(await docker.carries(), true);
+  assert.deepEqual(heard.map(({ first }) => first), ['GET /_ping HTTP/1.1'], 'it costs one question');
+  await rm(path);
+  assert.deepEqual([await docker.carries(), await docker.answers()], [false, true]);
 });
 
 test('real door: a link in the place of a copy gives nobody the files behind it', { skip }, async (t) => {

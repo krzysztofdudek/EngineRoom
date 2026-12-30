@@ -6,6 +6,7 @@ import type { System } from '../../things/system.ts';
 /** What one worker has of the Docker of its account. A computer without one says `no`. */
 export function dockerOf({ system: { dock }, shelf, starts }: { system: Pick<System, 'dock'>; shelf: Shelf; starts: 'yes' | 'no' | 'could not ask' }): Docker {
   let mine: string | undefined;
+  let hangs = false;
   const isOver = (job: string) => ![...shelf.runs.keys()].some((run) => run === job);
   const says = () => starts === 'yes' && !dock.silent;
   return {
@@ -15,10 +16,13 @@ export function dockerOf({ system: { dock }, shelf, starts }: { system: Pick<Sys
       if (said?.DOCKER_HOST?.startsWith('tcp:')) return 'no door';
       if (!says()) return 'could not ask';
       mine = run;
+      hangs = true;
       dock.opens(run, folders, shares, made, isOver, folders.copy === null || said !== undefined);
       return { path: folders.copy === null || folders.copy.startsWith('/srv/jobs/runs/') ? `/srv/jobs/runs/${run}/docker` : `${folders.copy}.docker` };
     },
+    carries: async () => hangs && says(),
     async clear() {
+      hangs = false;
       if (!says()) return 'could not ask';
       if (mine !== undefined) dock.clears(mine, isOver);
       return 'cleared';

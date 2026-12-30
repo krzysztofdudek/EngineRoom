@@ -29,8 +29,8 @@ export type AskAtWork = Omit<Ask, 'workers'> & {
   readonly noRoom?: (write: number) => boolean;
   /** How many bytes of output wait in its memory. */
   readonly holds?: number;
-  /** One with `silentFrom` answers until this moment, and nobody after it. */
-  readonly docker?: 'yes' | 'no' | 'could not ask' | { readonly silentFrom: number };
+  /** One with `silentFrom` answers until this moment, and nobody after it, or nobody until `silentUntil`. With `shutUntil` it answers, and the door of a job carries nothing until then. */
+  readonly docker?: 'yes' | 'no' | 'could not ask' | { readonly silentFrom: number; readonly silentUntil?: number } | { readonly shutUntil: number };
   /** Somebody who says nothing comes to the door of each run just before a receiver does. */
   readonly crowded?: boolean;
   /** Between these two moments the system does not say which programs run. */
@@ -100,8 +100,9 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
     const isFirst = !system;
     const mine = system ??= inventedSystem(around.clock);
     if (isFirst && old) mine.dock.adds(OF_AN_OLD_COPY, { job: '', develops: true, project: `/srv/jobs/copies/${old}`, runs: false });
-    const silentFrom = typeof ask.docker === 'object' ? ask.docker.silentFrom : Infinity;
+    const { silentFrom = Infinity, silentUntil = undefined, shutUntil = 0 }: { readonly silentFrom?: number; readonly silentUntil?: number; readonly shutUntil?: number } = typeof ask.docker === 'object' ? ask.docker : {};
     if (silentFrom <= around.clock.now()) mine.dock.silent = true; else if (silentFrom < Infinity) around.clock.ring(silentFrom, () => { mine.dock.silent = true; });
+    if (silentUntil !== undefined) around.clock.ring(silentUntil, () => { mine.dock.silent = false; });
     let run: Mark | undefined;
     life.atEnd(() => {
       // The system ends a group of its own with its first program. Whoever shares one is left alone.
@@ -229,7 +230,7 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
       }, ['where', 'stop']),
       programs: steps(life, heard),
       docker: steps(life, {
-        ...docker, clear: async () => hangs === 'clear' ? NEVER : docker.clear(),
+        ...docker, carries: async () => around.clock.now() >= shutUntil && docker.carries(), clear: async () => hangs === 'clear' ? NEVER : docker.clear(),
         async door(...all) {
           const hung = await docker.door(...all);
           if (hung === 'no door' && all[1].copy === null) around.really({ from: 'prepare', bytes: new TextEncoder().encode('no-door\n') });

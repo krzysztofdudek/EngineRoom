@@ -22,7 +22,7 @@ function contract(side: string, { none, computer, skip = false, holds = false, h
     assert.deepEqual([await docker.answers(), await docker.starts(RUN)], [false, 'no']);
     assert.equal(await docker.ends({ run: RUN, noted: { copy: '/srv/a', folder: null, tmp: '/tmp/j-1', began: 0 }, isTaken: false }), NONE);
     assert.equal(await docker.door(RUN, { copy: '/srv/a', folder: null, tmp: '/tmp/j-1' }, NOTHING, () => assert.fail('nothing was made')), NONE);
-    assert.deepEqual([await docker.clear(), await docker.takeBack('/srv/a'), await docker.forget('/srv/a')], [NONE, NONE, NONE]);
+    assert.deepEqual([await docker.carries(), await docker.clear(), await docker.takeBack('/srv/a'), await docker.forget('/srv/a')], [false, NONE, NONE, NONE]);
   });
 
   test(`${side} run/docker: a small container starts, and nothing of it stays`, { skip }, async (t) => {
@@ -31,6 +31,19 @@ function contract(side: string, { none, computer, skip = false, holds = false, h
     assert.deepEqual([await job.docker.answers(), await job.docker.starts(RUN)], [true, 'yes']);
     assert.deepEqual(await at.others.sees(), []);
     assert.equal(await job.docker.clear(), 'cleared', 'a job without a door has made nothing');
+  });
+
+  test(`${side} run/docker: a door carries a word to Docker and back from its opening to its end, and only while Docker answers`, { skip }, async (t) => {
+    const at = await computer(t);
+    const [one, other] = [await at.job('a1', { copy: 'c1' }), await at.job('b2', { folder: at.folder('project') })];
+    assert.equal(await one.docker.carries(), false, 'no door hangs yet');
+    await one.opens();
+    await other.opens();
+    assert.deepEqual([await one.docker.carries(), await other.docker.carries()], [true, true]);
+    assert.equal(await one.docker.clear(), 'cleared');
+    assert.deepEqual([await one.docker.carries(), await other.docker.carries()], [false, true], 'Docker is there, and the door of the first one is not');
+    await at.silent();
+    assert.equal(await other.docker.carries(), false);
   });
 
   test(`${side} run/docker: a job sees and touches only what it has made, and all of that goes with it`, { skip }, async (t) => {

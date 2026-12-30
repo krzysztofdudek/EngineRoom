@@ -5,6 +5,7 @@ export const noDocker: Docker = {
   answers: async () => false,
   starts: async () => 'no',
   door: async () => 'could not ask',
+  carries: async () => false,
   clear: async () => 'cleared',
   ends: async () => 'done',
   takeBack: async () => 'could not ask',

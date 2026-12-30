@@ -101,6 +101,8 @@ export function dockerOn(home: string, clock: Clock, own: Variables): Docker {
   /** One that was not there may be there now. */
   const engine = () => known ??= socketOf(own, false).then(({ socket }) => { if (socket !== null) return engineAt(socket, clock); known = undefined; return null; });
   let door: Door | undefined;
+  /** Knocks at the door of this job from its side, as its programs do. */
+  let through: Engine | undefined;
   let mine: Omit<Mine, 'made' | 'there'> | undefined;
   /** The small containers of this worker carry it too. */
   let labels: Labels = {};
@@ -267,8 +269,10 @@ export function dockerOn(home: string, clock: Clock, own: Variables): Docker {
       door = await hangs({ engine: from, path, run, runs, folders: { copy, folder, tmp }, ground, boxes, ...beside, place: placeOf, shares, onlyNotes: mayGoWithout, made });
       if (!door) return none;
       mine = { run, runs, copy, folder, tmp, began, ...kept };
+      through = engineAt(path, clock);
       return { path };
     },
+    carries: () => isUp(through ?? null),
     async clear() {
       const from = await engine();
       if (!from) return COULD_NOT;

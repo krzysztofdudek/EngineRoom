@@ -27,6 +27,8 @@ export type Docker = {
    * name stays then, and what takes the place of a container that was there before. In the folder of the person every network stays too.
    */
   door(run: Mark, folders: Folders, shares: Shares, made: (number: ContainerNumber) => void, said?: Variables): Promise<{ readonly path: string } | 'could not ask' | 'no door'>;
+  /** Whether a word goes through the door of this job to Docker and back at this moment. Without a door it does not. */
+  carries(): Promise<boolean>;
   /**
    * Closes the door, and removes the containers, networks and volumes that the job has made, also past the door when they hold a
    * folder of the job, but for the volumes that stay. What earlier jobs on this copy have left goes too. In doubt a thing stays. A development container of a copy
