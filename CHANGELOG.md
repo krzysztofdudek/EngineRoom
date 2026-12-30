@@ -2,9 +2,14 @@
 
 ## 0.7.6
 
+### Before you upgrade
+
+- Going back from 0.7.6 to an older version is safe only when `lease status` shows no job that runs or waits. The older version cannot read files that are still on their way back, and their job would never end.
+
 ### Fixed
 
 - A folder of 5,000 files that a job on another computer brought back took about six minutes on its way, because each file travelled by itself. Small files now travel together, and such a folder takes about as long as its size needs. The computer that runs the job, the one that keeps the queue and the one where you typed the command all need 0.7.6 for this. An older one among them still sends or takes one file at a time.
+- A job that brought back a file `a.new` before a file `a` lost `a.new`, and its result did not say so. Now both come back. A file that cannot be written where it comes home is reported as missing.
 
 ## 0.7.5 (2026-12-30)
 

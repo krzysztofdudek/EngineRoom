@@ -94,7 +94,7 @@ Engine Room 1.0.0 is here instead of 1.1.0. Jobs went on meanwhile.
 [0]
 ```
 
-That is how somebody goes back to an older version. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
+That is how somebody goes back to an older version. From 0.7.6 to one before it, go back only when `lease status` shows no job that runs or waits: the older version cannot read files that are still on their way home, and their job would never end. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
 
 ```
 The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in /home/carol/.oma/engine-room/data/receiver.log

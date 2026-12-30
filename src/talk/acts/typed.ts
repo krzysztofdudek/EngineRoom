@@ -196,21 +196,39 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const own = around.own(run);
     const came = own ? (await own.over).brought.map((file, nth) => ({ ...file, nth })) : await brings.files(one, run, files.count);
     if (came === 'no room') return { left: 'no-room' };
-    const folder = came.length ? await folderFor(one, run, number) : '';
-    if (folder === 'no room') return { left: 'no-room' };
+    // Below a name of its own until all are there: no name of a file can be in the way, and what a crash has left is laid anew.
+    const coming = `${around.results}/.${one.mark}`;
+    if (!came.length || !isWholePath(coming)) return null;
+    await disk.drop(coming);
+    const laid = await lays(run, came, coming);
+    const folder = laid === 'no room' ? laid : laid > 0 ? await folderFor(one, run, number) : '';
+    // When something lies there already, it is of this job, and came before this program began.
+    const isThere = isWholePath(folder) && await disk.move(coming, folder) !== 'could not ask';
+    await disk.drop(coming);
+    if (laid === 'no room' || folder === 'no room') return { left: 'no-room' };
+    return isThere && isWholePath(folder) ? { count: laid, folder } : null;
+  }
+  /** Says how many of them lie there now. Where two names are the same for the disk, only one does. */
+  async function lays(run: Mark, came: readonly (Brought & { readonly nth: number })[], below: WholePath): Promise<number | 'no room'> {
     const homes = homesOf(came.map((file) => file.name));
+    async function lay(file: (typeof came)[number]): Promise<Awaited<ReturnType<Disk['unpack']>>> {
+      const at = `${below}/${homes.get(file.name)}`;
+      if (!homes.has(file.name) || !isWholePath(at)) return 'other';
+      try {
+        const bytes = await fileOn(shelf, run, file.nth, file.lies);
+        return bytes === 'nothing' ? 'other' : await disk.unpack(at, { ...file, bytes });
+      } catch {
+        // Whatever kept this one away, the result says that a file is missing, and all others are laid.
+        return 'could not ask';
+      }
+    }
     let count = 0;
     for (let from = 0; from < came.length; from += LAID_AT_ONCE) {
-      const laid = await Promise.all(came.slice(from, from + LAID_AT_ONCE).map(async (file) => {
-        const at = `${folder}/${homes.get(file.name)}`;
-        const bytes = homes.has(file.name) && isWholePath(at) ? await fileOn(shelf, run, file.nth, file.lies) : 'nothing';
-        return bytes === 'nothing' || !isWholePath(at) ? 'other' : disk.unpack(at, { ...file, bytes });
-      }));
-      if (laid.includes('no room')) return { left: 'no-room' };
-      // What lies there already is of this job, and came before this program began.
-      count += laid.filter((how) => how !== 'other').length;
+      const laid = await Promise.all(came.slice(from, from + LAID_AT_ONCE).map(lay));
+      if (laid.includes('no room')) return 'no room';
+      count += laid.filter((how) => how === 'there').length;
     }
-    return count > 0 && isWholePath(folder) ? { count, folder } : null;
+    return count;
   }
 
   async function over(one: Live, its: Over | 'not-for-here', result: Mark | null): Promise<void> {

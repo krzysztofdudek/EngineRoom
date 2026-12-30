@@ -63,3 +63,23 @@ test('files that are lost at the queue are missing, and all others come', async 
   const lost = await brought({ harms: async ({ place }, run) => { for (const name of place.shelf.names()) if (name.startsWith(`runs/${run}/files/1-`)) await place.shelf.drop(name); } });
   assert.deepEqual([lost.home, lost.over.lacks], [[{ nth: 0, isRight: true }], 'files']);
 });
+
+test('files that cannot be laid are missing, and the receiver goes on', async () => {
+  const world = await two({ script: MANY, heron: { suffers: 'loss' } });
+  const { clock, heron } = world;
+  const puts = heron.disk.set.bind(heron.disk);
+  heron.disk.set = (at, file) => { if (/\/(3|17)\.html$/.test(at)) throw new Error('the disk is broken'); return puts(at, file); };
+  const over = await passing(clock, heron.types(typed('j1')).over);
+  assert.ok(typeof over === 'object' && 'what' in over && over.files && 'folder' in over.files, JSON.stringify(over));
+  assert.deepEqual([over.how, over.lacks, over.files.count], ['ran', 'files', MADE.length - 2]);
+  assert.ok([...heron.disk.keys()].every((at) => at.startsWith(`${over.files && 'folder' in over.files ? over.files.folder : ''}/`)), 'nothing lies beside the result');
+});
+test('a run that goes from the queue while its files are on their way ends nobody', async () => {
+  let isGone = false;
+  const all = await brought({ harms: async ({ place }, run) => {
+    const get = place.shelf.get;
+    place.shelf.get = async (name, part) => { const bytes = await get(name, part); if (!isGone && part) { isGone = true; await place.shelf.drop(`runs/${run}/files`); } return bytes; };
+  } });
+  assert.deepEqual([isGone, all.over.how, all.over.lacks], [true, 'ran', 'files']);
+  assert.equal(typeof await passing(all.world.clock, all.world.heron.types(typed('j2')).over), 'object');
+});

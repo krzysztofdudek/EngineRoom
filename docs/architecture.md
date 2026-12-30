@@ -379,7 +379,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/data/here`, `here.json`, `doors/` | the door at which commands ask; who stands behind it; the doors of workers that are just starting, and of those that wait in the person's own folder | the receiver, a worker that waits |
 | `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, 90 days | the receiver |
 | `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
-| `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. | the receiver |
+| `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. Until all of them are there, they lie in a folder beside it, `.` and the mark of the job, and come to their place in one move. | the receiver |
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
 | `~/.oma/engine-room/cache/compiled/` | what Node has made of the files of the program, so that a command starts quickly, until the next version | the command |
 | `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
@@ -633,7 +633,7 @@ The simulator cannot show these. Each needs a real computer with that system bef
 - **Days of work,** and a restart in the middle. Nothing of a job is left that is not told in part 6, and no program of the person was ended.
 - **A receiver and a queue that begin by themselves,** on Linux before anybody signs in.
 - **A newer queue that is not ready,** and the way back to the one before.
-- **The way back to the version before, while jobs run and wait.** The older one reads what the newer one wrote. Nobody lays back an older copy of the state, because its jobs would run a second time.
+- **The way back to the version before, while jobs run and wait.** The older one reads what the newer one wrote. From 0.7.6 to an older one this does not hold for files that lie together on the shelf: the older one does not find them, the queue waits for them, and the job never ends. So that way is only for when no job runs and none waits for its result. Nobody lays back an older copy of the state, because its jobs would run a second time.
 - **A Mac:** its graphics card, sleep and a closed lid, Rosetta, a test that opens a window, an update of macOS. A worker started by launchd, whose errors go to a log and not into the passage. What a job gave to launchd. The keychain, which `--here` reaches and no other job.
 - **SQLite under a Mac that sleeps in the middle of a move.**
 - **Computers that share a processor, while the queue is silent.**

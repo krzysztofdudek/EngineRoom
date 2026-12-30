@@ -30,7 +30,7 @@ export function inventedShelf(now: () => number): Shelves {
       const { at, size } = part ?? { at: 0, size: one.bytes.length };
       if (at + size > one.bytes.length) return 'nothing';
       const bytes = one.bytes.subarray(at, at + size);
-      return { size: bytes.length, async *pieces() { if (bytes.length) yield bytes; } };
+      return { size: bytes.length, async *pieces() { if (!things.has(name)) yield 'gone'; else if (bytes.length) yield bytes; } };
     },
     async add(name, from: From, bytes) {
       const pieces = printed(name);

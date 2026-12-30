@@ -12,7 +12,7 @@ export type Piece = { readonly from: From; readonly at: number; readonly bytes: 
 export type Shelf = {
   /** Lays one thing there, whole or not at all, in place of what was there. `gone`: the bytes broke off. */
   put(name: string, bytes: Bytes): Promise<'kept' | 'gone' | 'no room'>;
-  /** All of a thing, or only a part of it. `nothing` also when it is shorter than that. */
+  /** All of a thing, or only a part of it. `nothing` also when it is shorter than that. When it is taken away before it is read, it ends with `gone`. */
   get(name: string, part?: { readonly at: number; readonly size: number }): Promise<Bytes | 'nothing'>;
   /** Adds one piece to an output, whole or not at all, and says how many bytes of output are there. */
   add(name: string, from: From, bytes: Uint8Array): Promise<{ readonly at: number } | 'no room'>;

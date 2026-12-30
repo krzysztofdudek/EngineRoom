@@ -33,6 +33,18 @@ export function inventedDisk(unpacks = plain, now = () => 0) {
       laid.set(at, now());
       return 'there';
     },
+    async move(from, to) {
+      if (!await disk.isEmpty(to)) return 'taken';
+      for (const [name, one] of [...files]) if (name.startsWith(`${from}/`)) {
+        const at = `${to}${name.slice(from.length)}`;
+        files.set(at, one);
+        laid.set(at, laid.get(name) ?? 0);
+        files.delete(name);
+        laid.delete(name);
+      }
+      return 'done';
+    },
+    async drop(at) { for (const name of [...files.keys()]) if (name === at || name.startsWith(`${at}/`)) files.delete(name); return 'done'; },
     async changed(at) { const inside = [...files.keys()].filter((one) => one === at || one.startsWith(`${at}/`)).map((one) => laid.get(one) ?? 0); return inside.length ? Math.max(...inside) : 'nothing'; },
     async tidy(folder, before) {
       const inside = [...files.keys()].filter((one) => one.startsWith(`${folder}/`));
