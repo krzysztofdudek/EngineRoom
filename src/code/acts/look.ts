@@ -48,12 +48,12 @@ const ASKS_AGAIN_MS = 250;
 const SAYS_AFTER_MS = 5_000;
 export type Patient = { readonly folder: Pick<Folder, 'look' | 'turn'>; readonly clock: Clock };
 
-/** Waits until nothing else on this computer looks through a project or packs one. `waits` is called when that takes some seconds, and again as long as it lasts. */
-export async function inTurn({ folder, clock }: Pick<Patient, 'clock'> & { readonly folder: Pick<Folder, 'turn'> }, waits: () => void): Promise<{ readonly turn: Turn; readonly waited: boolean }> {
+/** Waits until nothing else on this computer looks through a project or packs one. `waits` is called when that takes some seconds, and again as long as it lasts, and `begins` when it is over. */
+export async function inTurn({ folder, clock }: Pick<Patient, 'clock'> & { readonly folder: Pick<Folder, 'turn'> }, waits: () => void, begins: () => void = () => {}): Promise<{ readonly turn: Turn; readonly waited: boolean }> {
   const since = clock.awake();
   for (let waited = false; ; waited = true) {
     const turn = await folder.turn();
-    if (turn !== 'held') return { turn, waited };
+    if (turn !== 'held') { begins(); return { turn, waited }; }
     if (clock.awake() - since >= SAYS_AFTER_MS) waits();
     await new Promise<void>((resolve) => { clock.ring(ASKS_AGAIN_MS, resolve); });
   }
@@ -63,7 +63,7 @@ export async function inTurn({ folder, clock }: Pick<Patient, 'clock'> & { reado
  * Looks through what Git prints. What is much goes to a program of its own, one project at a time. `again` prints anew what is left to be
  * looked at: whoever had the turn before may have looked through the same project.
  */
-export async function lookInTurn(around: Patient, printed: Printed, forbidden: Forbidden, { again, waits = () => {}, passed }: { readonly again?: () => Printed; readonly waits?: () => void; readonly passed?: Passed } = {}): Promise<Seen | null> {
+export async function lookInTurn(around: Patient, printed: Printed, forbidden: Forbidden, { again, waits = () => {}, begins, passed }: { readonly again?: () => Printed; readonly waits?: () => void; readonly begins?: () => void; readonly passed?: Passed } = {}): Promise<Seen | null> {
   const come = printed[Symbol.asyncIterator]();
   const first: Uint8Array[] = [];
   const ends = async () => { await come.return?.(); };
@@ -77,7 +77,7 @@ export async function lookInTurn(around: Patient, printed: Printed, forbidden: F
   async function* rest(): AsyncGenerator<Uint8Array | 'could not ask'> {
     try { yield* first.splice(0); for (let next = await come.next(); !next.done; next = await come.next()) yield next.value; } finally { await ends(); }
   }
-  const { turn, waited } = await inTurn(around, waits);
+  const { turn, waited } = await inTurn(around, waits, begins);
   try {
     if (!waited || !again) return await around.folder.look(rest(), forbidden, passed);
     await ends();

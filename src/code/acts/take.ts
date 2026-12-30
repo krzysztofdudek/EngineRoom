@@ -1,6 +1,6 @@
 import { isMark, type CommitNumber, type FileName, type Mark, type Sum, type WholePath } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import type { Found, Picture, Refused, Stays } from '../domain/found.ts';
+import type { Found, Picture, Refused, Stays, Step } from '../domain/found.ts';
 import { isCopy, sharedWith } from '../domain/strangers.ts';
 import { isFileName } from '../../shared/domain/texts.ts';
 import type { Part, Repository, Taken } from '../ports/folder.ts';
@@ -22,13 +22,15 @@ export function newMark({ chance }: Around): Mark {
   return mark;
 }
 
-/** `waits` is called when it waits for another project that is looked through or packed on this computer. */
-export async function take(around: Around, found: Found, what: Takes, waits: () => void): Promise<Picture | Refused> {
+/** `waits` is called when it waits for another project that is looked through or packed on this computer, and `at` with each thing that begins. */
+type Tells = { waits(): void; at(step: Step): void };
+export async function take(around: Around, found: Found, what: Takes, tells: Tells): Promise<Picture | Refused> {
   const { folder, clock, here } = around;
   const mark = newMark(around);
   const { from, store, ignored, along, settings } = what;
   const at = clock.now();
-  const taken = await folder.take({ mark, store, from, ignored, along, history: settings.history, at, first: async (turn) => (await inTurn({ folder: { turn }, clock }, waits)).turn });
+  tells.at('copies');
+  const taken = await folder.take({ mark, store, from, ignored, along, history: settings.history, at, first: async (turn) => (await inTurn({ folder: { turn }, clock }, tells.waits, () => tells.at('copies'))).turn });
   if (taken === 'no-room') return { refused: taken };
   if (taken === 'could not ask') return { refused: 'could-not-ask', what: 'git' };
   if ('not' in taken) return taken.not === 'cannot-read' ? { refused: taken.not, path: taken.path } : { refused: taken.not, names: taken.names };
@@ -38,10 +40,10 @@ export async function take(around: Around, found: Found, what: Takes, waits: () 
     if (typeof now === 'string' || now.text !== what.written) { await folder.drop(store, mark); return { refused: 'still-changes', names: ['lease.json'].filter(isFileName) }; }
   }
 
-  let stays = found.stays ?? await isOfOthers(around, mark, what, taken.commit, waits) ?? await looksLikeSecret(around, store, mark, settings.not_secret, waits);
+  let stays = found.stays ?? await isOfOthers(around, mark, what, taken.commit, tells) ?? await looksLikeSecret(around, store, mark, settings.not_secret, tells);
   let packages: Sum | null = null;
   if (what.packages.length && from.kind === 'repository') {
-    const got = await packed(around, store, from, what.packages, stays, at, waits);
+    const got = await packed(around, store, from, what.packages, stays, at, tells);
     if ('refused' in got) { await folder.drop(store, mark); return got; }
     ({ packages, stays } = got);
   }
@@ -55,15 +57,16 @@ export async function take(around: Around, found: Found, what: Takes, waits: () 
 }
 
 /** The packages of the folder, for a job without settings. What stays goes to no other computer, so nobody has to look through it. */
-async function packed(around: Around, store: Mark, from: Repository, folders: readonly FileName[], stays: Stays | null, at: number, waits: () => void): Promise<{ readonly packages: Sum; readonly stays: Stays | null } | Refused> {
+async function packed(around: Around, store: Mark, from: Repository, folders: readonly FileName[], stays: Stays | null, at: number, tells: Tells): Promise<{ readonly packages: Sum; readonly stays: Stays | null } | Refused> {
   const { folder, cards } = around;
+  tells.at('packs');
   const said = stays ? [] : await cards.values();
-  if (said === 'could not ask') return packed(around, store, from, folders, { why: 'could-not-look' }, at, waits);
+  if (said === 'could not ask') return packed(around, store, from, folders, { why: 'could-not-look' }, at, tells);
   const values = said;
   const rules = folder.sum(JSON.stringify([RULES, values]));
   const known = () => folder.known(store, from, folders, rules, at);
   async function anew() {
-    const { turn, waited } = await inTurn(around, waits);
+    const { turn, waited } = await inTurn(around, tells.waits, () => tells.at('packs'));
     // Whoever had the turn before may have packed the same.
     try { return (waited ? await known() : null) ?? await folder.pack(store, from, folders, rules, values, at); } finally { turn.free(); }
   }
@@ -71,7 +74,7 @@ async function packed(around: Around, store: Mark, from: Repository, folders: re
   if (got === 'still changes') return { refused: 'still-changes', names: folders };
   if (got === 'no-room') return { refused: got };
   if (got === 'could not ask') return { refused: 'could-not-ask', what: 'disk' };
-  if ('found' in got) return packed(around, store, from, folders, { why: 'looks-like-password', file: isFileName(got.found) ? got.found : null, kind: 'value-of-this-computer' }, at, waits);
+  if ('found' in got) return packed(around, store, from, folders, { why: 'looks-like-password', file: isFileName(got.found) ? got.found : null, kind: 'value-of-this-computer' }, at, tells);
   return { packages: got.sum, stays };
 }
 
@@ -80,13 +83,14 @@ const exactly = ({ folder }: Around, { repository, project, system, job }: Found
   folder.sum(JSON.stringify([repository ?? project, tree, numbers.map(({ name, number }): readonly [string, CommitNumber] => [name, number]), branches, system, job, packages]));
 
 /** Looks through all that would leave, the history too. Whatever could not be looked through stays. */
-async function looksLikeSecret(around: Around, store: Mark, mark: Mark, not_secret: Takes['settings']['not_secret'], waits: () => void): Promise<Stays | null> {
+async function looksLikeSecret(around: Around, store: Mark, mark: Mark, not_secret: Takes['settings']['not_secret'], tells: Tells): Promise<Stays | null> {
   const { folder, cards } = around;
+  tells.at('looks');
   const values = await cards.values();
   if (values === 'could not ask') return { why: 'could-not-look' };
   const rules = folder.sum(JSON.stringify([RULES, not_secret, values]));
   const leaving = () => folder.leaving(store, mark, rules);
-  const seen = await lookInTurn(around, leaving(), { secrets: { values, not_secret } }, { again: leaving, waits, passed: (through) => folder.passed(store, rules, through) });
+  const seen = await lookInTurn(around, leaving(), { secrets: { values, not_secret } }, { again: leaving, waits: tells.waits, begins: () => tells.at('looks'), passed: (through) => folder.passed(store, rules, through) });
   if (seen?.what === 'looks-like-password') return { why: 'looks-like-password', file: isFileName(seen.lies) ? seen.lies : null, kind: seen.kind };
   if (seen) return { why: 'could-not-look' };
   await folder.clean(store, mark, rules);
@@ -98,9 +102,10 @@ async function looksLikeSecret(around: Around, store: Mark, mark: Mark, not_secr
  * so where a kept repository does not lie here to be compared with, only work out of a repository goes. `commit` is the last one of the
  * person, which is not in the picture of a clone with a part of the history.
  */
-async function isOfOthers(around: Around, mark: Mark, { from, store, along, cards, area }: Takes, commit: CommitNumber | null, waits: () => void): Promise<Stays | null> {
+async function isOfOthers(around: Around, mark: Mark, { from, store, along, cards, area }: Takes, commit: CommitNumber | null, tells: Tells): Promise<Stays | null> {
   const { folder, here } = around;
   if (cards === 'could not ask') return { why: 'could-not-look' };
+  tells.at('compares');
   const [first] = along;
   const isLoose = from.kind === 'folder';
   const stays = (part: Part, lies: string): Stays => {
@@ -126,7 +131,7 @@ async function isOfOthers(around: Around, mark: Mark, { from, store, along, card
   if (!words?.all.length) return null;
   const rules = folder.sum(JSON.stringify([RULES, words]));
   for (const part of loose) {
-    const seen = await lookInTurn(around, folder.leaving(store, mark, rules, part), { words }, { waits });
+    const seen = await lookInTurn(around, folder.leaving(store, mark, rules, part), { words }, { waits: tells.waits, begins: () => tells.at('looks') });
     if (seen) return seen.what === 'of-others' ? stays(part, seen.lies) : { why: 'could-not-look' };
   }
   if (isLoose) await folder.clean(store, mark, rules);

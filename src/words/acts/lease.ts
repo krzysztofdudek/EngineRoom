@@ -1,5 +1,5 @@
 // The program `lease`: what was typed, what comes of it, and the code with which it ends.
-import { isInContainer, type Asked, type Code, type Found, type Picture, type Refused } from '../../code/offers.ts';
+import { isInContainer, type Asked, type Code, type Found, type Picture, type Refused, type Step } from '../../code/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { readKept } from '../../guard/offers.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
@@ -283,6 +283,24 @@ function asksWho(who: Who, { runs, folder, clock }: Parts): { readonly name: Pro
   return { name: said.then((came) => { calm(); return came === 'could not ask' ? null : whoIn(came.text); }), end };
 }
 
+const MINUTE = 60_000;
+/** Whoever does not wait gives this computer so many minutes until the job is handed in. The first look at a large project takes some. */
+const NOW_WITHIN = 5;
+/** Says after a minute what a command does that has handed nothing in, and again when it does something else a minute later. `over` is what it did when `--now` waits no longer. */
+function watches({ shown, clock, now }: { readonly shown: Show; readonly clock: Clock; readonly now: boolean }) {
+  const over = Promise.withResolvers<{ readonly gave_up: Step }>();
+  let [step, said, minutes]: [Step, Step | null, number] = ['finds', null, 0];
+  let calm = clock.ring(MINUTE, passes);
+  function passes() {
+    minutes += 1;
+    if (now && minutes >= NOW_WITHIN) return over.resolve({ gave_up: step });
+    if (said !== step) void shown.lines([{ say: 'not-handed-in', step, minutes }]);
+    said = step;
+    calm = clock.ring(MINUTE, passes);
+  }
+  return { at(next: Step) { step = next; }, over: over.promise, ends() { calm(); } };
+}
+
 async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>, shown: Show, parts: Parts): Promise<number> {
   const { terminal, code, chance, receiver, mine, folder, own } = parts;
   // Its place is held by the job around it, and it would wait for that one for ever.
@@ -291,37 +309,41 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   // It is asked while the code is looked at, so it seldom holds anybody up.
   const asked = parts.who === null || options.as !== null || own.title !== null ? null : asksWho(parts.who, parts);
   const calm = terminal.cut(early.resolve);
+  const { at, over, ends } = watches({ shown, clock: parts.clock, now: options.now });
   const refuses = async (line: Says) => { await shown.lines([line]); await writes(REFUSED_RESULT, shown, parts); return REFUSED; };
   /** Only whoever tries it as a job knows. The system is known already, so nobody asks for it here. */
   async function isNoJob({ system }: Found): Promise<boolean> {
     const tried = await code.find(folder, command, { ...askedOf(options, resource), system, here: false });
     if ('refused' in tried) return cannotBeJob(tried);
     // Whether a card keeps the same code elsewhere shows only in its files.
-    const picture = await code.picture(tried);
+    const picture = await code.picture(tried, undefined, at);
     if ('refused' in picture) return cannotBeJob(picture);
     await code.drop(picture);
     return isKeptHere(picture);
   }
-  async function made(): Promise<{ found: Found; picture: Picture | null; no_job: boolean; title: Name | null } | Says> {
+  async function made(): Promise<{ stamped: Mark | 'could not ask' | null; found: Found; picture: Picture | null; no_job: boolean; title: Name | null } | Says> {
     const found = await code.find(folder, command, askedOf(options, resource));
     if ('refused' in found) return { say: 'refused', why: found, mine, project: null };
     if (isOwnScript(found) && options.what === null) return { say: 'says-not-what' };
-    const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }])) : null;
+    const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }]), at) : null;
     if (picture && 'refused' in picture) return { say: 'refused', why: picture, mine, project: found.project };
     const no_job = found.runs === 'asked' && (isKeptHere(found) || await isNoJob(found));
-    return { found, picture, no_job, title: options.as ?? own.title ?? await asked?.name ?? null };
+    at('stamps');
+    const stamped = found.runs === 'copy' ? null : await code.stamp(folder);
+    return { stamped, found, picture, no_job, title: options.as ?? own.title ?? await asked?.name ?? null };
   }
-  const come = await Promise.race([made(), early.promise]);
+  const come = await Promise.race([made(), early.promise, over]);
   asked?.end();
   calm();
+  ends();
   if (typeof come === 'string') { await lastWord(shown.lines([{ say: 'cut-early' }]), parts.clock); return CUT[come]; }
+  if ('gave_up' in come) { await shown.lines([{ say: 'not-now-here', step: come.gave_up, minutes: NOW_WITHIN }]); await writes({ ...REFUSED_RESULT, how: 'not-now' }, shown, parts); return NOT_NOW; }
   if ('say' in come) return refuses(come);
-  const { found, picture, no_job, title } = come;
+  const { stamped, found, picture, no_job, title } = come;
   const mark = newMark(chance);
   const { landing, short, alone, again, now, pair, what } = options;
   const { stays: _here, settings: _where, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
-  const stamped = found.runs === 'copy' ? null : await code.stamp(folder);
   const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image };
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,

@@ -12,6 +12,7 @@ import { isCommitNumber, isFileName, isFolderName, isMark, isWholePath, type Com
 import { hostOf, withHost } from '../../domain/address.ts';
 import type { Note } from '../../domain/found.ts';
 import { ALIKE_FROM } from '../../domain/strangers.ts';
+import { isIn } from '../../domain/folders.ts';
 import { folderOf, nameOf } from '../../domain/paths.ts';
 import type { Lying } from '../../domain/whose.ts';
 import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Where } from '../../ports/folder.ts';
@@ -129,7 +130,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     const one = await repositoryAt(outer);
     if (one === 'could not ask') return one;
     if (typeof one === 'string') return [];
-    const further = await around(one.top);
+    // A repository can say that its files lie in another folder, also in the one from which this began. The way goes on upwards all the same.
+    const further = await around(isIn(outer, one.top) ? one.top : outer);
     return further === 'could not ask' ? further : [...one.remotes, ...further];
   }
   async function where(path: WholePath): Promise<Where | 'could not ask' | 'not there'> {
@@ -181,7 +183,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       if (shut !== undefined) { const path = `${folder}/${shut}`; throw new Stop({ not: 'cannot-read', path: isWholePath(path) ? path : from.top }); }
       const [, empty] = /'(.+?)\/?' does not have a commit checked out/.exec(how.bad) ?? [];
       if (empty !== undefined) throw new Stop({ not: 'changed-inside', names: shown([empty]) });
-      if (how.code !== 0) throw /No space left|Disk quota exceeded/.test(how.bad) ? new No(how) : new Stop('again');
+      // Whoever was ended by the limit would only take as long once more.
+      if (how.code !== 0) throw how.code === null || /No space left|Disk quota exceeded/.test(how.bad) ? new No(how) : new Stop('again');
     }
 
     const inside = new Set<string>();

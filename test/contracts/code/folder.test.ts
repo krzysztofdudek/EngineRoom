@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmod, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { cardsIn } from '../../../sim/ports/code/cards.ts';
 import { folderOn } from '../../../sim/ports/code/folder.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
@@ -11,7 +13,7 @@ import { foldersOf } from '../../../src/code/adapters/folder/git.ts';
 import { leavingIn, type Printed } from '../../../src/code/domain/exported.ts';
 import type { Forbidden } from '../../../src/code/domain/looked.ts';
 import type { Folder, Taken, ToTake, Where } from '../../../src/code/ports/folder.ts';
-import { isCommitNumber, isFileName, isFolderName, isMark, isSum, type CommitNumber } from '../../../src/shared/domain/texts.ts';
+import { isCommitNumber, isFileName, isFolderName, isMark, isSum, isWholePath, type CommitNumber } from '../../../src/shared/domain/texts.ts';
 import { invented, onDisk, type Computer, type RealComputer } from '../../driver/people.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 
@@ -392,6 +394,34 @@ real('the program that looks comes after all others, and nobody can read in the 
   const mine = listed.split('\n').map((line) => line.trim().split(/\s+/)).filter(([parent, , ...words]) => parent === `${process.pid}` && words.join(' ').includes('apart.ts'));
   assert.deepEqual(mine.map(([, nice]) => nice), ['19']);
   assert.ok(!JSON.stringify(mine).includes('harbour-19'));
+});
+real('a folder is found also where a repository above it says that its files lie in this very folder', async (computer) => {
+  const { folder, path, git } = computer;
+  await base(computer);
+  await computer.repository('work', { origin: 'git@example.com:osprey/booking.git' });
+  // One commit without a parent, in a working copy of its own, as a snapshot is.
+  const [snapshot = ''] = (await git('tidebook', ['commit-tree', '-m', 'snapshot', 'HEAD^{tree}'])).split('\n');
+  await git('tidebook', ['worktree', 'add', '-q', '--detach', path('work/side'), snapshot]);
+  await git('work', ['config', 'core.worktree', path('work/side')]);
+  const where = await folder.where(path('work/side'));
+  assert.ok(typeof where !== 'string' && where.kind === 'repository', JSON.stringify(where));
+  assert.deepEqual([where.top, where.main, where.around], [path('work/side'), path('tidebook'), ['git@example.com:osprey/booking.git']]);
+  assert.equal((await taken(computer, 'work/side')).commit, snapshot);
+});
+real('a limit on Git holds also when a program that Git has started lives on', async ({ root }) => {
+  await cp('src', join(root, 'src'), { recursive: true });
+  const adapter = join(root, 'src/code/adapters/folder/git.ts');
+  const text = await readFile(adapter, 'utf8');
+  assert.ok(text.includes('const GIT_MOST = 10 * 60_000;'));
+  await writeFile(adapter, text.replace('const GIT_MOST = 10 * 60_000;', 'const GIT_MOST = 300;'));
+  await mkdir(join(root, 'hangs'));
+  // It never ends, and what it has started holds its output open.
+  await writeFile(join(root, 'hangs/git'), `#!/bin/sh\ntail -f /dev/null &\necho $! >>'${root}/started'\nwait\n`, { mode: 0o755 });
+  const { foldersOf: hasty } = await import(pathToFileURL(adapter).href) as typeof import('../../../src/code/adapters/folder/git.ts');
+  assert.equal(await hasty(given(isWholePath, root), { PATH: `${root}/hangs:/usr/bin:/bin`, HOME: root }).where(given(isWholePath, root)), 'could not ask');
+  const left = (await readFile(join(root, 'started'), 'utf8')).split('\n').filter(Boolean).map(Number);
+  assert.ok(left.length > 0);
+  for (const one of left) assert.ok(process.kill(one, 'SIGKILL'), 'it still lives');
 });
 real('a look counts as clean only when its program has read all and says so', async ({ root, folder, puts }) => {
   const [own, text] = [process.execPath, new TextEncoder()];

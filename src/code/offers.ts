@@ -3,7 +3,7 @@ export { look } from './acts/look.ts';
 export { judge, type Judge, type Judged } from './acts/judge.ts';
 export { isInContainer } from './domain/command.ts';
 export type {
-  Asked, Found, JobPart, MayGo, Need, Note, Picture, Prepare, Program, Refused, SecretKind, Stays, System, Wants, Word, Wrong,
+  Asked, Found, JobPart, MayGo, Need, Note, Picture, Prepare, Program, Refused, SecretKind, Stays, Step, System, Wants, Word, Wrong,
 } from './domain/found.ts';
 export type { Forbidden, Seen } from './domain/looked.ts';
 export { lookForValues, secretInWords } from './domain/secrets.ts';

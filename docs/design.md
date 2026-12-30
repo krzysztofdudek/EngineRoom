@@ -403,6 +403,13 @@ lease: no computer takes this job now, and --now does not wait: job 419 is withd
 [75]
 ```
 
+Before a job is handed in, this computer takes a copy of the files and looks through them (part 12). `--now` gives it five minutes for that:
+
+```
+lease: --now does not wait longer than 5 minutes for this computer: this computer looks through the code for passwords and keys. The job was not handed in, and nothing ran
+[75]
+```
+
 ## 4. The same thing twice
 
 At 10:55 another agent reviews commit `b27e04f1`, which the agent "Tides page" has made, and wants to see the tests pass.
@@ -1129,6 +1136,14 @@ The first look at a project takes in its whole history, and with a large one tha
 ```
 lease: before code may leave, this computer looks through it, one project at a time. Another one is first, and this command waits for its turn
 ```
+
+Whatever takes this computer so long, a command that has not handed in its job after a minute says what it is at. It looks again each minute, and says so once more when it is at something else:
+
+```
+lease: the job is not handed in yet after 1 minute: this computer takes a copy of the files with Git. When this command is cut now, nothing has run
+```
+
+No question to Git takes longer than ten minutes, also when a program that Git has started goes on. Then the command ends and says that Git could not be asked.
 
 ## 13. Rented computers and money
 

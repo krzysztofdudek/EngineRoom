@@ -4,6 +4,7 @@ import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Reason, State, Trouble } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
+import type { Step } from '../../code/offers.ts';
 import { NO_ANSWER } from './run.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -23,6 +24,13 @@ export const hasPlace = ({ number, on }: Of<'has-place'>): string => `lease: job
 
 /** Before anything was handed in, so a command that is cut now has no job. */
 export const looksLater = (): string => 'lease: before code may leave, this computer looks through it, one project at a time. Another one is first, and this command waits for its turn';
+
+const STEPS: Readonly<Record<Step, string>> = {
+  finds: 'reads the folder and its settings', copies: 'takes a copy of the files with Git', compares: 'compares the code with the repositories that its cards keep', waits: 'looks through another project first',
+  looks: 'looks through the code for passwords and keys', packs: 'packs the packages of the folder', stamps: 'notes how the files of the folder are now',
+};
+export const notHandedIn = ({ step, minutes }: Of<'not-handed-in'>): string => `lease: the job is not handed in yet after ${many(minutes, 'minute')}: this computer ${STEPS[step]}. When this command is cut now, nothing has run`;
+export const notNowHere = ({ step, minutes }: Of<'not-now-here'>): string => `lease: --now does not wait longer than ${many(minutes, 'minute')} for this computer: this computer ${STEPS[step]}. The job was not handed in, and nothing ran`;
 
 /** Where a job stands when somebody has waited long enough. */
 export function stands({ state, now }: Of<'stands'>): string {

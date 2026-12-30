@@ -5,6 +5,9 @@ export type Need = 'arm' | 'memory';
 /** What the person typed beside the command, as far as it says what the command is. */
 export type Asked = { readonly system?: System; readonly needs?: readonly Need[]; readonly minutes?: number; readonly here?: boolean };
 
+/** What this computer does before a job can be handed in. `waits`: another project is looked through or packed first. */
+export type Step = 'finds' | 'copies' | 'compares' | 'waits' | 'looks' | 'packs' | 'stamps';
+
 /** `home`: this code never leaves the computer where the command was typed. */
 export type MayGo = 'home' | { readonly computers: readonly Name[]; readonly rented: boolean };
 /** Why code stays. Files and cards by their names, and never what stands in them. */

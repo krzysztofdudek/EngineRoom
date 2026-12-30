@@ -1,5 +1,5 @@
 // Every sentence by its code, with the names and numbers that it needs. src/words/sentences/ makes the lines.
-import type { Found, MayGo, Note, Picture, Refused, Stays, System } from '../../code/offers.ts';
+import type { Found, MayGo, Note, Picture, Refused, Stays, Step, System } from '../../code/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
@@ -34,6 +34,10 @@ export type Says =
   | { readonly say: 'wrong-setting'; readonly fault: Fault }
   /** Another project is looked through or packed on this computer, and that one comes first. */
   | { readonly say: 'looks-later' }
+  /** For so long nothing was handed in, and this is what the computer does. */
+  | { readonly say: 'not-handed-in'; readonly step: Step; readonly minutes: number }
+  /** The same with `--now`, which gives up then. */
+  | { readonly say: 'not-now-here'; readonly step: Step; readonly minutes: number }
   /** What the picture is not. */
   | { readonly say: 'note'; readonly note: Note }
   /** Waiting. */

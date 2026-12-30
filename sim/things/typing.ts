@@ -1,4 +1,4 @@
-import type { Code, Found, Picture, Refused } from '../../src/code/offers.ts';
+import type { Code, Found, Picture, Refused, Step } from '../../src/code/offers.ts';
 import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type CommandWord, type Mark, type WholePath } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
 import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
@@ -48,6 +48,8 @@ export type Evening = {
   readonly trouble?: Trouble | null; readonly waits?: boolean; /** The programs of the person that run here. */ readonly keptFor?: readonly KeptFor[];
   /** Another project is looked through first, and it takes a while. */
   readonly looksLater?: boolean;
+  /** What the picture does one after the other, and for how many milliseconds. */
+  readonly steps?: readonly (readonly [Step, number])[];
   /** What `lease check` finds. */
   readonly checked?: () => Promise<Checked>;
   /** What is wrong in the settings of this computer. */
@@ -131,7 +133,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   const code: Code = {
     async stamp() { const now = (left.length > 1 ? left.shift() : left[0]) ?? ''; return now === 'could not ask' ? now : given(isMark, now); },
     async find(_folder, typed, { here }) { words.push(typed); if (codeTakes) await world.until(world.now() + codeTakes); return here === false && 'runs' in found && found.runs === 'asked' ? evening.asJob ?? FOUND : found; },
-    async picture(_found, waits) { if (evening.looksLater) waits?.(); return picture; }, areas: async () => ({ all: [], only_here: [], tells: false }),
+    async picture(_found, waits, at) { if (evening.looksLater) waits?.(); for (const [step, lasts] of evening.steps ?? []) { at?.(step); await world.until(world.now() + lasts); } return picture; }, areas: async () => ({ all: [], only_here: [], tells: false }),
     bundle: async () => ({ refused: 'gone' }), packages: async () => ({ refused: 'gone' }), drop: async ({ mark }) => { dropped.push(mark); }, tidy: async () => {},
   };
   const formed = async () => form === 'never' ? new Promise<never>(() => {}) : typeof form === 'string' && form !== 'no answer' ? { form: new TextEncoder().encode(form), own: typedHere, trouble, waits_to_change: evening.waits ?? false, kept_for: evening.keptFor ?? [] } : form as Refusal | 'no answer';

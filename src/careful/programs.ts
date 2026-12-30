@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, lstatSync, statSync } from 'node:fs';
 import { constants } from 'node:os';
 import { basename, dirname } from 'node:path';
@@ -34,10 +34,14 @@ function born<T>(starts: () => T): T | { readonly refused: string } {
 /** For what this program asks by itself. What a person typed is theirs, and so is the window. */
 const asks = <T>(program: string, args: readonly string[], { PATH }: Readonly<Record<string, string>>, starts: () => T) => isEmpty(program === BEHIND[0] ? args[BEHIND.length - 1] ?? '' : program, PATH) ? { refused: 'no-tools' } : born(starts);
 
+/** Its limit ends the program alone. What that one has started can live on and hold its pipes open, and nobody waits for those. */
+const letsGoAtEnd = (child: ChildProcess) => { child.once('exit', () => { if (child.killed) for (const pipe of [child.stdout, child.stderr]) pipe?.destroy(); }); };
+
 /** Starts a program with a list of arguments, an empty input and a limit in milliseconds, and waits for its end. `stops` ends it before. */
 export const start = (program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}, stops?: AbortSignal): Promise<Ended> => new Promise((resolve) => {
   const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'pipe'], timeout: limit, killSignal: 'SIGKILL', ...stops && { signal: stops } }));
   if ('refused' in child) return resolve({ code: null, out: '', bad: child.refused });
+  letsGoAtEnd(child);
   let [out, bad] = ['', ''];
   child.stdout.setEncoding('utf8').on('data', (part: string) => { out += part; });
   child.stderr.setEncoding('utf8').on('data', (part: string) => { bad += part; });
@@ -103,6 +107,7 @@ async function* outOf(pipe: AsyncIterable<unknown>): AsyncGenerator<Uint8Array, 
 export async function* prints(program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}): AsyncGenerator<Uint8Array | { readonly code: number | null }> {
   const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }));
   if ('refused' in child) { yield { code: null }; return; }
+  letsGoAtEnd(child);
   const ended = new Promise<number | null>((resolve) => { child.on('error', () => resolve(null)); child.once('close', resolve); });
   try {
     const isAll = yield* outOf(child.stdout);
@@ -121,6 +126,7 @@ export const behind = (program: string, args: readonly string[]): readonly [stri
 export async function* tells(program: string, args: readonly string[], limit: number, input: AsyncIterable<Uint8Array>): AsyncGenerator<string | { readonly whole: boolean }> {
   const child = asks(program, args, {}, () => spawn(...behind(program, args) as [string, string[]], { cwd: '/', env: VARIABLES, stdio: ['pipe', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }));
   if ('refused' in child) { yield { whole: false }; return; }
+  letsGoAtEnd(child);
   const { stdin } = child;
   // Each piece says by itself whether it arrived. When the program knows enough before it has read all, the rest does not.
   for (const one of [child, stdin]) one.on('error', () => {});

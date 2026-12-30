@@ -2,7 +2,7 @@ import { fault } from '../../shared/domain/fault.ts';
 import type { CommitNumber, Mark, Name, Sum, WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { Asked, Found, Picture, Refused } from '../domain/found.ts';
+import type { Asked, Found, Picture, Refused, Step } from '../domain/found.ts';
 import { areasHere, areasOnlyHere, mayTell } from '../domain/whose.ts';
 import type { Cards } from '../ports/cards.ts';
 import type { Folder } from '../ports/folder.ts';
@@ -22,8 +22,9 @@ export type Code = {
   /**
    * The picture of the folder at this moment, for what `find` of this same program gave out as a `copy`. It is kept under `~/.oma/engine-room/cache` until it is dropped.
    * The first look through a project takes a while, and one is looked through at a time: `waits` is called when this one has waited some seconds for its turn.
+   * `at` hears what it does, each time that something else begins.
    */
-  picture(found: Found, waits?: () => void): Promise<Picture | Refused>;
+  picture(found: Found, waits?: () => void, at?: (step: Step) => void): Promise<Picture | Refused>;
   /**
    * What is missing on the other side, as a file on this disk; no bytes when nothing is. `away` is for whatever takes it off this
    * computer, the queue too, and is refused with `stays` when `may_go` of the picture is `home`. `here` is for a worker on this computer.
@@ -58,11 +59,11 @@ export function codeOf(around: Around): Code {
       if (got.takes) takes.set(got.found, got.takes);
       return got.found;
     },
-    async picture(found, waits = () => {}) {
+    async picture(found, waits = () => {}, at = () => {}) {
       const what = takes.get(found);
       if (!what) throw fault('a picture is only taken of what this program has found, and never of what runs in the folder');
       let isSaid = false;
-      return take(around, found, what, () => { if (!isSaid) waits(); isSaid = true; });
+      return take(around, found, what, { waits() { at('waits'); if (!isSaid) waits(); isSaid = true; }, at });
     },
     async bundle({ store, mark, may_go }, has, goes) {
       if (goes === 'away' && may_go === 'home') return { refused: 'stays' };

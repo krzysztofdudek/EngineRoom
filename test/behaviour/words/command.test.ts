@@ -245,6 +245,25 @@ test('an order that was said and got no answer may have been done', async () => 
   }
   for (const line of [['status'], ['report']]) assert.match((await types(line, { form: { refused: 'connection-ended' } })).screen.shown, /^lease: the queue does not answer\. Nothing changed\n$/, 'whoever only asks changes nothing');
 });
+const LOOKS = 'this computer looks through the code for passwords and keys';
+test('a command whose job is not handed in after a minute says what it waits for, and again when that has changed', async () => {
+  const early = (minutes: string, step: string) => `lease: the job is not handed in yet after ${minutes}: ${step}. When this command is cut now, nothing has run`;
+  const slow = await types(WORDS, { steps: [['copies', 30_000], ['looks', 155_000], ['packs', 90_000]], says: [begun('412'), over('412')] });
+  assert.deepEqual(linesOf(slow.screen.err).slice(0, 2), [early('1 minute', LOOKS), early('4 minutes', 'this computer packs the packages of the folder')]);
+  assert.equal(slow.exit, 0);
+  const found = await types(WORDS, { codeTakes: 61_000, says: [over('412')] });
+  assert.equal(linesOf(found.screen.err)[0], early('1 minute', 'this computer reads the folder and its settings'));
+  const quick = await types(WORDS, { steps: [['looks', 59_999]], says: [{ rest: 90_000 }, over('412')] });
+  assert.doesNotMatch(quick.screen.shown, /handed in/);
+});
+test('--now waits five minutes for its own computer and no longer', async () => {
+  const typed = await types(['cpu', '--now', '--', 'npm', 'test'], { steps: [['looks', 3_600_000]], own: { ...own(false), result: '/tmp/result.json' as never } });
+  assert.deepEqual([typed.exit, typed.took, typed.handed.length], [75, 300_000, 0]);
+  assert.equal(linesOf(typed.screen.err).at(-1), `lease: --now does not wait longer than 5 minutes for this computer: ${LOOKS}. The job was not handed in, and nothing ran`);
+  assert.equal(JSON.parse(typed.results.get('/tmp/result.json') ?? '{}').how, 'not-now');
+  const without = await types(WORDS, { steps: [['looks', 3_600_000]], says: [over('412')] });
+  assert.equal(without.exit, 0);
+});
 test('somebody who waits asks by the number, and hears when the output is gone', async () => {
   const gone = await types(['wait', '412'], { time: '11:00', says: [{ ends: { refused: 'output-gone', at: onDay('10:12'), number: nameOf('412'), how: 'ran', exit: 0, on: ANVIL } }] });
   assert.deepEqual([gone.exit, gone.asked], [2, [{ number: '412' }]]);
