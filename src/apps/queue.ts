@@ -5,6 +5,7 @@ import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
 import { isMark, isName, isWholePath, type Bytes, type FileName, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
+import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shared/domain/together.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
 import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong } from '../talk/offers.ts';
@@ -96,7 +97,9 @@ function turns() {
 /** Small things lie beside the line, and are kept with it. */
 const beside = { work: (job: Mark) => `work ${job}`, end: (run: Mark) => `end ${run}`, file: (run: Mark, nth: number) => `file ${run} ${nth}` };
 /** Large ones lie on the shelf. */
-const shelved = { output: (run: Mark) => `runs/${run}/output`, file: (run: Mark, nth: number) => `runs/${run}/files/${nth}` };
+const shelved = { output: (run: Mark) => `runs/${run}/output`, file: (run: Mark, nth: number, all = 1) => `runs/${run}/files/${nth}${all > 1 ? `-${all}` : ''}` };
+/** One file of a run as it is kept. Without `lies` it lies by itself. */
+type FileKept = Omit<FileUp, 'also' | 'several'> & { readonly lies?: LiesTogether };
 /** What came with a job, and the place where the history of its repository lies here. */
 type Lies = Kept & { readonly place: Mark };
 /** Without a place while the queue has not heard yet what the computer of the job is. */
@@ -412,17 +415,31 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     fileUp: (from, file, bytes) => inTurn(`run ${file.run}`, async () => {
       if (!runOn(from, file.run)) return no(mayCome() ? 'not-kept' : 'unknown-job');
       if (isRead(file.run)) return no('unknown-job');
-      const refused = await lays(shelved.file(file.run, file.nth), bytes);
+      const { mark, run, nth: first, also = [] } = file;
+      const parts = partsOf(file, also, bytes.size);
+      if (!parts) return no('not-there');
+      const all = parts.length;
+      const refused = await lays(shelved.file(run, first, all), bytes);
       if (refused) return refused;
-      const kept = await holding.keep(written(beside.file(file.run, file.nth), file));
+      const rows = parts.map(({ name, length, runs, at, size }, index): FileKept => ({ mark, run, nth: first + index, name, length, runs, ...all > 1 && { lies: { first, all, at, size } } }));
+      const kept = await holding.keep({ puts: new Map(rows.map((one) => [beside.file(run, one.nth), JSON.stringify(one)])) });
       return kept === 'kept' ? kept : NOT_DONE[kept];
     }),
-    async fileDown(from, { mark, run, nth }) {
+    async fileDown(from, { mark, run, nth, several = false }) {
       const job = typedOn(from, mark);
       if (!job || !readBy(job, run)) return no('unknown-job');
-      const file = lies<FileUp>(beside.file(run, nth));
-      const bytes = file ? await shelf.get(shelved.file(run, nth)) : 'nothing';
-      return !file || bytes === 'nothing' ? no('not-there') : { file: { ...file, mark }, bytes };
+      const fits = roomTogether();
+      const all: { readonly name: FileUp['name']; readonly length: number; readonly runs: boolean; readonly bytes: Bytes }[] = [];
+      do {
+        const file = lies<FileKept>(beside.file(run, nth + all.length));
+        const bytes = file ? await shelf.get(file.lies ? shelved.file(run, file.lies.first, file.lies.all) : shelved.file(run, file.nth), file.lies) : 'nothing';
+        if (!file || bytes === 'nothing' || !fits({ name: file.name, size: bytes.size })) break;
+        all.push({ name: file.name, length: file.length, runs: file.runs, bytes });
+      } while (several);
+      const [first, ...more] = all;
+      if (!first) return no('not-there');
+      const also = more.map(({ bytes: { size }, ...its }) => ({ ...its, size }));
+      return { file: { mark, run, nth, name: first.name, length: first.length, runs: first.runs, ...also.length && { also } }, bytes: inOne(all.map(({ bytes }) => bytes)) };
     },
     async order(from, order) {
       if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));

@@ -146,11 +146,11 @@ export function ending(progress: Progress, turn: Turn, { exit, files }: Ended): 
 }
 
 /** `again` is a file that is kept already: it is read, and counts no second time. */
-export function filing(progress: Progress, turn: Turn, { name, length, packed }: { name: FileName; length: number; packed: number }, most: { packed: number; unpacked: number }): Next & { readonly again: boolean } | 'wrong' {
+export function filing(progress: Progress, turn: Turn, { name, count, length, packed }: { /** Of the first one. */ name: FileName; count: number; length: number; packed: number }, most: { packed: number; unpacked: number }): Next & { readonly again: boolean } | 'wrong' {
   const after = { ...turn, again: false };
   const { files, last, ended } = progress;
   if (turn.again && last?.name === name) return last.packed === packed ? { progress, turn: after, again: true } : 'wrong';
-  const sum = { came: files.came + 1, packed: files.packed + packed, unpacked: files.unpacked + length };
-  if (!ended || typeof ended.files !== 'number' || sum.packed > most.packed || sum.unpacked > most.unpacked) return 'wrong';
+  const sum = { came: files.came + count, packed: files.packed + packed, unpacked: files.unpacked + length };
+  if (!ended || typeof ended.files !== 'number' || sum.came > ended.files || sum.packed > most.packed || sum.unpacked > most.unpacked) return 'wrong';
   return { progress: finished({ ...progress, files: sum, last: { name, packed } }), turn: after, again: false };
 }

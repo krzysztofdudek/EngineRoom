@@ -7,6 +7,8 @@ import { twice } from '../../driver/twice.ts';
 
 type Fields = Record<string, unknown>;
 /** The same message with other fields. */
+/** A lie stands in the call of one file, so its worker says one file in each, as those of before do. */
+const ONE_BY_ONE = { ...PLAIN, speaks: 1 };
 const but = (word: string, fields: Fields, bytes = 0) => (json: Fields) => message(word, { ...json, ...fields }, bytes);
 const instead = (text: string | Uint8Array) => () => text;
 /** The first piece that the command prints, a sign of life, and the end of the job. Each lie differs from it in one thing. */
@@ -130,7 +132,7 @@ const TOO_MANY: readonly (readonly [what: string, lie: Lie])[] = [
 ];
 
 async function endsTheRun(what: string, lie: Lie) {
-  const { result, run, lied, left, journal, took } = await twice({ trouble: { lie } });
+  const { result, run, lied, left, journal, took } = await twice({ script: ONE_BY_ONE, trouble: { lie } });
   const story = `${what}\n${journal.join('\n')}`;
   assert.equal(lied.length, 1, `${what}: the lie was told`);
   assert.equal(result, 'broken', story);
@@ -156,7 +158,7 @@ test('in the place of each lie, what an honest worker says is right', async () =
     [{ word: 'report', ...OUTPUT }, 'first\n'], [{ word: 'report', ...SILENCE }, 0], [{ word: 'report', ...OVER }, 0], [{ word: 'report', ...ENDED }, 0], [{ word: 'files' }, 3], [{ word: 'files', nth: 2 }, 3], [{ word: 'files', nth: 3 }, 3],
   ];
   for (const [place, bytes] of honest) {
-    const { result, lied } = await twice({ trouble: { lie: { ...place, says: (json) => message(place.word, json, bytes) } } });
+    const { result, lied } = await twice({ script: ONE_BY_ONE, trouble: { lie: { ...place, says: (json) => message(place.word, json, bytes) } } });
     assert.deepEqual([lied.length, result], [1, 'whole'], JSON.stringify(place));
   }
 });
@@ -171,7 +173,7 @@ test('one byte too many in each call ends the run before any of it is read', asy
 
 test('a worker that falls silent in the middle of any call is ended after half a minute', async () => {
   for (const word of ['ask', 'fetch', 'place', 'report', 'files']) for (const part of [0, 3, 12]) {
-    const { result, runs, left, journal, took } = await twice({ trouble: { lie: { word, says: (json) => message(word, json).slice(0, part), then: 'falls silent' } } });
+    const { result, runs, left, journal, took } = await twice({ script: ONE_BY_ONE, trouble: { lie: { word, says: (json) => message(word, json).slice(0, part), then: 'falls silent' } } });
     assert.deepEqual([runs.length, runs[0]?.progress?.over, result], [2, 'worker-gone', 'whole'], journal.join('\n'));
     assert.equal(left, false);
     assert.ok(journal.some((line) => line.endsWith('has the run ended')));
@@ -181,20 +183,20 @@ test('a worker that falls silent in the middle of any call is ended after half a
 
 test('an unknown field is passed over in each call', async () => {
   for (const word of Object.keys(LIES)) {
-    const { result, lied } = await twice({ trouble: { lie: { word, ...word === 'report' && SILENCE, says: (json) => word === 'files' ? message(word, { name: 'report/1.html', length: 90, runs: false, note: 'more' }, 40) : message(word, { ...json, note: 'more' }) } } });
+    const { result, lied } = await twice({ script: ONE_BY_ONE, trouble: { lie: { word, ...word === 'report' && SILENCE, says: (json) => word === 'files' ? message(word, { name: 'report/1.html', length: 90, runs: false, note: 'more' }, 40) : message(word, { ...json, note: 'more' }) } } });
     assert.equal(lied.length, 1);
     assert.equal(result, 'whole', word);
   }
 });
 
 test('one file too many is heard by nobody, because the result is whole before it', async () => {
-  const { result, run, journal } = await twice({ trouble: { lie: { word: 'files', nth: 3, says: (json) => message('files', json, 3) + message('files', { ...json, name: 'report/4.html' }, 3) } } });
+  const { result, run, journal } = await twice({ script: ONE_BY_ONE, trouble: { lie: { word: 'files', nth: 3, says: (json) => message('files', json, 3) + message('files', { ...json, name: 'report/4.html' }, 3) } } });
   assert.equal(result, 'whole', journal.join('\n'));
   assert.deepEqual([...run.files.keys()], ['report/1.html', '$TMPDIR/logs-1/deep/.trace']);
 });
 
 test('two calls at once are answered one after the other', async () => {
-  const { result } = await twice({ trouble: { lie: { word: 'fetch', says: (json) => message('report', { what: 'nothing' }) + message('fetch', json) } } });
+  const { result } = await twice({ script: ONE_BY_ONE, trouble: { lie: { word: 'fetch', says: (json) => message('report', { what: 'nothing' }) + message('fetch', json) } } });
   // The worker takes the first answer for the second, so it is the one that notices. The run goes on over the next connection.
   assert.equal(result, 'whole');
 });

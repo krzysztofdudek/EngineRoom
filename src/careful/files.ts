@@ -200,27 +200,24 @@ export async function packAll(from: string, all: readonly ToPack[], to: string, 
 }
 
 /**
- * Unpacks what comes beside its place, and puts it there in one move when nothing lies there. `other` when it broke off, is no gzip
- * or is not `length` bytes long, and then nothing is left of it.
+ * Unpacks what comes to a place where nothing lies. `other` when it broke off, is no gzip or is not `length` bytes long. Then, and
+ * when it throws, nothing is left of it.
  */
 export async function unpackOne(packed: AsyncIterable<Uint8Array | 'gone'>, to: string, length: number, mode: number): Promise<'there' | 'taken' | 'other'> {
   await folder(dirname(to));
-  await remove(beside(to));
-  const file = await open(beside(to), 'wx', mode);
+  let file;
+  try { file = await open(to, 'wx', mode); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return 'taken'; throw error; }
   const wrong = Object.assign(new Error('Z_DATA_ERROR'), { code: 'Z_DATA_ERROR' });
   const came = async function* () { for await (const piece of packed) { if (piece === 'gone') throw wrong; yield piece; } };
-  let size = 0;
+  let [size, isWhole] = [0, false];
   try {
     await pipeline(came, createGunzip(), async (plain) => { for await (const piece of plain as AsyncIterable<Uint8Array>) { size += piece.length; if (size > length) throw wrong; await file.writeFile(piece); } });
-    if (size !== length) return 'other';
-    await link(beside(to), to);
-    return 'there';
+    isWhole = size === length;
+    return isWhole ? 'there' : 'other';
   } catch (error) {
-    const { code = '' } = error as NodeJS.ErrnoException;
-    if (code === 'EEXIST') return 'taken';
-    if (!code.startsWith('Z_')) throw error;
+    if (!(error as NodeJS.ErrnoException).code?.startsWith('Z_')) throw error;
     return 'other';
-  } finally { await file.close(); await remove(beside(to)); }
+  } finally { await file.close(); if (!isWhole) await remove(to); }
 }
 
 /**

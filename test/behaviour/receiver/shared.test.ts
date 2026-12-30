@@ -78,7 +78,8 @@ async function both({ slow = [25], gap, keepsIn = 0, vanishes = [] }: Shared) {
   await passes(clock, 5_000);
   const left = [...anvil.really.keys()].length === 1 ? await heron.shelf.list(`runs/${[...anvil.really.keys()][0]}/files`) : 'more than one run';
   if (left.length) wrong.push(`left: ${JSON.stringify(left)}`);
-  if (!vanishes.length && fetched !== MEANT) wrong.push(`${fetched} files were fetched`);
+  // All of them are small, so they come in one answer.
+  if (!vanishes.length && fetched !== 1) wrong.push(`files were fetched ${fetched} times`);
   return { wrong, steps: heron.receivers[0]?.steps() ?? 0 };
 }
 

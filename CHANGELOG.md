@@ -2,6 +2,10 @@
 
 ## 0.7.6
 
+### Before you upgrade
+
+- Going back from 0.7.6 to an older version is safe only when `lease status` shows no job that runs or waits. The older version cannot read files that are still on their way back, and their job would never end.
+
 ### Added
 
 - `rented/picture` takes a script of yours as an optional third word: `rented/picture <folder of a release> <name> <script>`. It runs once on the rented computer before the picture is saved, so that the picture holds programs that your projects need. When it fails or takes more than 10 minutes, no picture is made. Put no password or key into it: what it leaves behind stays in the picture.
@@ -10,6 +14,8 @@
 ### Fixed
 
 - A job on a rented computer that had just come from a kept picture could lose its files or its way to Docker in the middle of its work, for example with `Cannot connect to the Docker daemon`. The renting service swaps the disk under such a computer soon after it has started. Engine Room is now installed there only after that, so no job runs before it. A picture made with an earlier version has to be made anew with `rented/picture`.
+- A folder of 5,000 files that a job on another computer brought back took about six minutes on its way, because each file travelled by itself. Small files now travel together, and such a folder takes about as long as its size needs. The computer that runs the job, the one that keeps the queue and the one where you typed the command all need 0.7.6 for this. An older one among them still sends or takes one file at a time.
+- A job that brought back a file `a.new` before a file `a` lost `a.new`, and its result did not say so. Now both come back. A file that cannot be written where it comes home is reported as missing.
 
 ## 0.7.5 (2026-12-30)
 

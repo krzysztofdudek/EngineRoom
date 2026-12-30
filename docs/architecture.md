@@ -243,16 +243,16 @@ report 42 1290
 
 | Call | The worker says | The receiver answers | At most |
 |---|---|---|---|
-| `ask`, first on each connection | `{"form":1}`; when it is at work already `{"form":1,"run":"m4k2x8s1"}` | the job, below; `{"form":1,"do":"pass-on","run":"m4k2x8s1"}`; `{"form":1,"do":"go-on","at":18233}`; `{"form":1,"do":"leave"}` | 1 MB |
+| `ask`, first on each connection | `{"form":2}`; when it is at work already `{"form":2,"run":"m4k2x8s1"}` | the job, below; `{"form":2,"do":"pass-on","run":"m4k2x8s1"}`; `{"form":2,"do":"go-on","at":18233}`; `{"form":2,"do":"leave"}` | 1 MB |
 | `fetch`, before `place` | `{"what":"code","has":["9a0c55e1"]}`, with up to 64 commits that lie here already (the receiver passes over any that it does not know); `{"what":"packages"}` | `{"do":"go-on"}` with a Git bundle of what is missing, or the folders as `tar.gz`; no bytes when nothing is missing; `{"do":"leave"}` | 2 GB |
 | `place`, when the copy is ready or cannot be | `{"ready":true}`; `{"ready":false,"why":"did-not-prepare","exit":1}`; `{"ready":false,"why":"no-code"}`, or `no-docker`, `no-room`. `no-room` may carry `"taken":true`: another job has the copy, and there is no room for a second one. The end `no-room` in the line then carries `behind`, the runs it waits for | `{"do":"begin","processes":4}`; `{"do":"wait"}`: ask again in a second; `{"do":"leave"}` | 1 KB |
 | `report`, at least every five seconds between other calls | `{"what":"printed","from":"out","at":18233}` with the output as bytes, because a piece can end in the middle of a letter; `{"what":"container","number":"<64 digits>"}`; `{"what":"over","by":"itself"}` as soon as the command has ended, or `"cut"` when the worker ended it; `{"what":"ended","exit":0,"files":2}`, or `"too-large"` or `"no-room"` for `files`; `{"what":"nothing"}` | `{"do":"go-on"}`; `{"do":"end"}` | 64 KB |
-| `files`, after `ended`, one for each file | `{"name":"report/1.html","length":5120,"runs":false}` with the file, packed with gzip | `{"do":"go-on"}` | 500 MB for a job, 2 GB unpacked |
+| `files`, after `ended`, until all have come | `{"name":"report/1.html","length":5120,"runs":false}` with the file, packed with gzip; with `"also":[["report/2.html",812,false,350]]` more files whose bytes come behind it, each packed by itself: name, `length`, `runs`, and how many of the bytes are its own | `{"do":"go-on"}` | 500 MB for a job, 2 GB unpacked |
 
 `form` is the number of the passage, and both sides speak the lower one. `processes` becomes `LEASE_CORES`. `exit` is what a shell would say. `name` begins at the root of the copy, or with `$TMPDIR/` for what `bring` names so, and the receiver keeps the two apart. Among the files that came back, one from `TMPDIR` lies without that word, and below `TMPDIR/` only when the copy has a file of the same name. When that place is taken too, it stays behind and `lease` names it; `length` is that of the unpacked file, and `runs` says whether it can be run. "At most" counts JSON and bytes of one message. **What is too large for `ask` is refused by the command,** before anything runs: `passage` offers the check. Code that is too large hears `leave`. A run names 10,000 containers at most, and one more is wrong. After `leave` the worker ends, and what it has started with it. This is a job, with short commit numbers:
 
 ```json
-{ "form": 1, "do": "run", "run": "m4k2x8s1", "copy": "c07be1d4",
+{ "form": 2, "do": "run", "run": "m4k2x8s1", "copy": "c07be1d4",
   "code": { "store": "51be09aa", "work": "3f9c21d8", "head": "e41b7702", "brought": null, "branches": [{ "name": "main", "commit": "9a0c55e1" }] },
   "packages": null,
   "prepare": { "text": "npm ci", "again_for": ["package-lock.json"] }, "keep": ["node_modules"],
@@ -289,7 +289,9 @@ report 42 1290
 
 **A job outlives its receiver.** As soon as it has a job, a worker holds a door of its own, `runs/<run>/door` in the jobs' folder (part 9), and whoever comes there takes the place of the connection before. After an update the next receiver starts one more worker for that run, and it hears `pass-on`. It connects to the old one and from then on only copies bytes, both ways. The old one begins with `ask` and its `run`, and hears in `go-on` how much output the receiver has kept. It reports from there, and says once more any other call whose answer was lost. When nobody is at that door, the new worker closes, and the receiver asks the system what is left (part 5). A worker that stays alone for `seconds` and ten minutes more ends the job and itself.
 
-**`test/saved/passage/passage/1.txt` holds one whole exchange.** The bytes after a JSON stand there in base64, on a line of their own. The test of each end plays the other from that file, so two people can write the two.
+**Small files go together,** up to 8 MB in one `files`, and a larger one goes alone. For each call the receiver writes to the disk and keeps the state once, and for thousands of files that takes longer than their bytes. Nobody has more of them in memory than the piece that is just on its way. The call counts and is kept as a whole, so one that breaks off is said again as it was. This is what number 2 of the form has added: with a receiver of number 1 each file has a call of its own.
+
+**`test/saved/passage/passage/2.txt` holds one whole exchange,** and `1.txt` one of the number before it. The bytes after a JSON stand there in base64, on a line of their own. The test of each end plays the other from that file, so two people can write the two.
 
 **What the receiver believes.** A job can do whatever its worker can, so the receiver treats every word as if the job had said it.
 
@@ -331,7 +333,9 @@ Where the service is installed, a command starts none. It has systemd or launchd
 
 **A receiver asks, and the queue answers.** The queue never calls a computer. To a rented one it opens the way, and there too it only answers (part 11). An answer may wait up to 20 seconds for news, so a new job arrives at once.
 
-**The output of a job that runs elsewhere comes over the queue.** When it cannot come for about ten seconds, the receiver tells the command so with `{ "what": "output", "number": "706", "comes": false }`, and with `true` when it can again. While a question to the queue is still open that takes about 30 seconds, because an answer may take 20.
+**The files of a job that runs elsewhere come over the queue, and small ones together,** up to 8 MB in one message, because each question has a connection of its own and each answer waits for a disk. The first file goes up alone and says `several`. A queue that knows the word says it in its answer, and then the next files stand in `also`, with their name, `length`, `runs` and `size`, and their bytes come behind the first. Whoever fetches says `several` too, and gets as many as go together. An older version passes over the word, and sends and gets one file at a time. On the shelf the bytes of one message are one thing, and the row of each file says in `lies` which part of it is its own.
+
+**Its output comes over the queue as well.** When it cannot come for about ten seconds, the receiver tells the command so with `{ "what": "output", "number": "706", "comes": false }`, and with `true` when it can again. While a question to the queue is still open that takes about 30 seconds, because an answer may take 20.
 
 **Keys.** Each computer has a key of its own with the queue. The connection is TLS with that key on both ends, without certificates, and an address proves nothing. `lease join` turns the word that `lease share` printed into such a key. The word works once, for an hour, and for five tries. It is stretched before it is used, so that nobody can guess it within that hour. `lease join` also writes the computer's first card.
 
@@ -375,7 +379,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/data/here`, `here.json`, `doors/` | the door at which commands ask; who stands behind it; the doors of workers that are just starting, and of those that wait in the person's own folder | the receiver, a worker that waits |
 | `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, 90 days | the receiver |
 | `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
-| `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. | the receiver |
+| `~/.oma/engine-room/cache/results/` | files that came back, 3 days, in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. Until all of them are there, they lie in a folder beside it, `.` and the mark of the job, and come to their place in one move. | the receiver |
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
 | `~/.oma/engine-room/cache/compiled/` | what Node has made of the files of the program, so that a command starts quickly, until the next version | the command |
 | `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
@@ -630,7 +634,7 @@ The simulator cannot show these. Each needs a real computer with that system bef
 - **Days of work,** and a restart in the middle. Nothing of a job is left that is not told in part 6, and no program of the person was ended.
 - **A receiver and a queue that begin by themselves,** on Linux before anybody signs in.
 - **A newer queue that is not ready,** and the way back to the one before.
-- **The way back to the version before, while jobs run and wait.** The older one reads what the newer one wrote. Nobody lays back an older copy of the state, because its jobs would run a second time.
+- **The way back to the version before, while jobs run and wait.** The older one reads what the newer one wrote. From 0.7.6 to an older one this does not hold for files that lie together on the shelf: the older one does not find them, the queue waits for them, and the job never ends. So that way is only for when no job runs and none waits for its result. Nobody lays back an older copy of the state, because its jobs would run a second time.
 - **A Mac:** its graphics card, sleep and a closed lid, Rosetta, a test that opens a window, an update of macOS. A worker started by launchd, whose errors go to a log and not into the passage. What a job gave to launchd. The keychain, which `--here` reaches and no other job.
 - **SQLite under a Mac that sleeps in the middle of a move.**
 - **Computers that share a processor, while the queue is silent.**

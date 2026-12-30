@@ -64,8 +64,14 @@ export function shelfIn(place: string): Shelf {
     async put(name, bytes) {
       try { return await lay(path(name), bytes.pieces()) === 'whole' ? 'kept' : 'gone'; } catch (error) { if (isNoRoom(error)) return 'no room'; throw error; }
     },
-    async get(name) {
-      try { const { size } = await stat(path(name)); return { size, async *pieces() { yield* createReadStream(path(name)); } }; } catch (error) { if (isMissing(error)) return 'nothing'; throw error; }
+    async get(name, part) {
+      try {
+        const all = (await stat(path(name))).size;
+        const { at, size } = part ?? { at: 0, size: all };
+        return at + size > all ? 'nothing' : { size, async *pieces() {
+          try { if (size) yield* createReadStream(path(name), { start: at, end: at + size - 1 }); } catch (error) { if (!isMissing(error)) throw error; yield 'gone'; }
+        } };
+      } catch (error) { if (isMissing(error)) return 'nothing'; throw error; }
     },
     add: (name, from, bytes) => inOutput(name, async (output) => await adds(output, from, bytes) ? { at: output.printed } : 'no room'),
     async cut(name, at) {

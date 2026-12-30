@@ -1,6 +1,6 @@
 import { isMark, isName, type Mark, type Name } from '../../shared/domain/texts.ts';
 import { readAllPrinted, readCodeDown, readCodeUp, readFileDown, readFileUp, readKept, readOrder, readOutputDown, readOutputUp, readRentOrder, type Order, type RentOrder } from '../domain/asked.ts';
-import { amount, count, oneOf, orNull, orUnsaid, record, text } from '../domain/fields.ts';
+import { amount, count, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { readHandUp, readWork, type HandUp } from '../domain/handed.ts';
 import { readPlace, type Place } from '../domain/latest.ts';
 import { readLook, readBeside, readTells, type Look, type ToComputer, type Beside, type HowFar } from '../domain/said.ts';
@@ -40,8 +40,8 @@ export const ANSWERS = {
   look: record<{ readonly now: Place; readonly tells: readonly ToComputer[]; readonly beside: Beside } & HowFar>({ now: readPlace, tells: readTells, beside: readBeside, changes: orUnsaid(count), highest: orUnsaid(count) }),
   kept: readKept,
   work: readWork,
-  /** An order alone says `whom`. */
-  done: record<{ readonly whom: readonly (Name | null)[] | null }>({ whom: readWhom }),
+  /** An order alone says `whom`, and only whoever could send several files at once hears that it may. */
+  done: withLater(record<{ readonly whom: readonly (Name | null)[] | null }>({ whom: readWhom }), { several: yesOrNo }),
   code: empty,
   have: record<{ readonly at: number }>({ at: count }),
   printed: readPiece,

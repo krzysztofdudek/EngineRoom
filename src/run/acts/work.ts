@@ -273,7 +273,17 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
       return heard === 'leave' ? 'leave' : 'done';
     },
     async files() {
-      if (typeof files !== 'string') for (const file of files) if (await link.say((calls) => calls.files(file)) === 'leave') return 'leave';
+      let rest = typeof files === 'string' ? [] : files;
+      while (rest.length) {
+        let count = 0;
+        const heard = await link.say((calls) => {
+          count = calls.together(rest);
+          const [first, ...also] = rest.slice(0, count) as [Files, ...Files[]];
+          return calls.files(first, ...also);
+        });
+        if (heard === 'leave') return 'leave';
+        rest = rest.slice(count);
+      }
       return 'done';
     },
   };

@@ -21,14 +21,14 @@ test('its worker is told to leave nothing, and output and files go once the queu
     await passes(clock, HEARD);
     const [run] = anvil.really.keys();
     assert.deepEqual([leaves(anvil), job.text(run as never), over.files !== null && 'count' in over.files && over.files.count], [[of_client], printedBy(SCRIPT), 2]);
-    assert.deepEqual([anvil.shelf.names().length, heron.shelf.names().length], [of_client ? 0 : 3, 2], 'where it was typed it stays for its day');
+    assert.deepEqual([anvil.shelf.names().length, heron.shelf.names().length], [of_client ? 0 : 2, 2], 'where it was typed it stays for its day');
   }
 });
 test('where it was typed a client is like anybody', async () => {
   const { clock, heron } = await two({ heron: { facts: COMPUTES }, anvil: { facts: { ...COMPUTES, cores: 0 } } });
   await passing(clock, heron.types(ofClient('j1')).over);
   await passes(clock, 10_000);
-  assert.deepEqual([leaves(heron), heron.shelf.names().length], [[false], 4]);
+  assert.deepEqual([leaves(heron), heron.shelf.names().length], [[false], 3]);
 });
 test('its output goes also when the receiver vanishes at any step after the end', async () => {
   const whole = await two();
@@ -78,11 +78,11 @@ test('while the queue stays away, the computer that ran it keeps the output for 
     await queue.close();
     await passes(clock, HEARD);
     const [run] = anvil.really.keys();
-    assert.deepEqual([anvil.groups.size, anvil.shelf.names().length], [0, 3]);
+    assert.deepEqual([anvil.groups.size, anvil.shelf.names().length], [0, 2]);
     await later(clock, 23 * HOUR);
-    assert.equal(anvil.shelf.names().length, 3, 'the queue may still come back');
+    assert.equal(anvil.shelf.names().length, 2, 'the queue may still come back');
     await later(clock, HOUR - HEARD);
-    assert.equal(anvil.shelf.names().length, of_client ? 0 : 3);
+    assert.equal(anvil.shelf.names().length, of_client ? 0 : 2);
     await place.begin();
     const over = await passing(clock, job.over);
     assert.ok(typeof over === 'object' && 'what' in over && over.how === 'ran', JSON.stringify(over));

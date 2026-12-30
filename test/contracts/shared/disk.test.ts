@@ -45,6 +45,27 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     assert.equal(await disk.unpack(empty, { length: 0, runs: false, bytes: part(packed('')) }), 'there');
     assert.deepEqual(await finds(empty), { text: '', runs: false });
   });
+  test(`${side} shared/disk: files that are unpacked at once each get there, whatever stands in their names`, async (t) => {
+    const { disk, place, finds, packed } = await open(t);
+    const lays = (name: string) => disk.unpack(given(isWholePath, `${place}/results/${name}`), { length: name.length, runs: false, bytes: part(packed(name)) });
+    for (let round = 0; round < 20; round += 1) for (const names of [['a.snap', 'a.snap.new'], ['b.new', 'b'], ['c', 'c.new/d'], ['e.new/f', 'e']]) {
+      const all = names.map((name) => `${round}/${name}`);
+      assert.deepEqual(await Promise.all(all.map(lays)), ['there', 'there'], names.join(' and '));
+      assert.deepEqual(await Promise.all(all.map((name) => finds(`${place}/results/${name}`))), all.map((text) => ({ text, runs: false })));
+    }
+  });
+  test(`${side} shared/disk: a folder comes to a place where nothing lies in one move, and never to another one`, async (t) => {
+    const { disk, place, finds, packed } = await open(t);
+    const at = (name: string) => given(isWholePath, `${place}/results/${name}`);
+    const lays = (name: string) => disk.unpack(at(name), { length: 4, runs: false, bytes: part(packed(name.slice(0, 4))) });
+    for (const name of ['.one/deep/a', '.two/b']) assert.equal(await lays(name), 'there');
+    assert.equal(await disk.move(at('.one'), at('412')), 'done');
+    assert.deepEqual([await finds(at('412/deep/a')), await finds(at('.one/deep/a'))], [{ text: '.one', runs: false }, null]);
+    assert.equal(await disk.move(at('.two'), at('412')), 'taken');
+    assert.deepEqual([await finds(at('412/b')), await finds(at('.two/b'))], [null, { text: '.two', runs: false }]);
+    for (const name of ['.two', '.two', 'never']) assert.equal(await disk.drop(at(name)), 'done');
+    assert.deepEqual([await finds(at('.two/b')), await finds(at('412/deep/a'))], [null, { text: '.one', runs: false }]);
+  });
   test(`${side} shared/disk: says whether anything lies in a folder`, async (t) => {
     const { disk, place, lays, packed } = await open(t);
     const at = given(isWholePath, `${place}/results/412`);
@@ -78,6 +99,16 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
   });
 }
 
+test('real shared/disk: a file that cannot be laid is said, and nothing is thrown', async (t) => {
+  const place = await mkdtemp(join(tmpdir(), 'disk-'));
+  t.after(() => rm(place, { recursive: true, force: true }));
+  const lays = (name: string, bytes = part(gzipSync('text'))) => realDisk.unpack(given(isWholePath, `${place}/${name}`), { length: 4, runs: false, bytes });
+  assert.equal(await lays('a'), 'there');
+  assert.equal(await lays('a/b'), 'could not ask', 'a file stands where a folder has to be');
+  assert.equal(await lays('n'.repeat(300)), 'could not ask');
+  assert.equal(await lays('c', { size: 4, async *pieces() { yield text('t'); throw new Error('the disk is broken'); } }), 'could not ask');
+  assert.equal(await realDisk.changed(given(isWholePath, `${place}/c`)), 'nothing');
+});
 contract('simulated', async () => {
   const { disk, files, laid } = inventedDisk(undefined, () => 50_000);
   const ages = async (path: string, at: number) => { for (const one of files.keys()) if (one === path || one.startsWith(`${path}/`)) laid.set(one, at); };

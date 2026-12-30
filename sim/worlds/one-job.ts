@@ -16,6 +16,8 @@ export type Script = {
   readonly notReady?: 'no-code' | 'no-docker' | 'no-room';
   /** The disk has room for one copy of its folder, and whoever finds it in use says so. */
   readonly oneCopy?: boolean;
+  /** The number of the passage that its worker speaks, when that is one of before. */
+  readonly speaks?: number;
   /** How often the worker hears `wait` before `begin`. */
   readonly waits: number; readonly processes: number;
   readonly steps: readonly Step[]; readonly exit: number; readonly made: readonly Made[]; readonly noRoom?: boolean;

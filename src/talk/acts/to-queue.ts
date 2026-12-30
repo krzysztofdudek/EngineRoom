@@ -47,7 +47,8 @@ export type ToQueue = {
   outputUp(piece: OutputUp, bytes: Uint8Array): Promise<{ readonly at: number } | No>;
   /** The next piece from `at` on. It comes at once when there is one, else after 20 seconds. */
   outputDown(from: OutputDown): Promise<Output | No>;
-  fileUp(file: FileUp, bytes: Bytes): Promise<'kept' | No>;
+  /** `takes several`: it is kept, and the next ones may come together. It says so only to whoever has said `several`. */
+  fileUp(file: FileUp, bytes: Bytes): Promise<'kept' | 'takes several' | No>;
   fileDown(file: FileDown): Promise<{ readonly file: FileUp; readonly bytes: Bytes } | No>;
   /** One after the other, in the order in which they were given. */
   order(order: Order): Promise<Done | No>;
@@ -145,7 +146,7 @@ export function toQueue(wire: Wire, of: Name, clock: Clock, chance: Chance): ToQ
     outputUp: (piece, bytes) => plain('output-up', clean(QUESTIONS['output-up'], piece), ['have'], ({ said }) => said, bytesOf(bytes.subarray(0, LARGEST.up['output-up']))),
     outputDown: (from) => small('output-down', clean(QUESTIONS['output-down'], from), ['printed', 'end', 'nothing'], (came, bytes): Output =>
       came.word === 'printed' ? { what: 'printed', ...came.said, bytes } : came.word === 'end' ? { what: 'end', ...came.said } : came.said),
-    fileUp: (file, bytes) => plain('file-up', clean(QUESTIONS['file-up'], file), ['done'], () => 'kept' as const, bytes),
+    fileUp: (file, bytes) => plain('file-up', clean(QUESTIONS['file-up'], file), ['done'], ({ said: { several } }) => several ? 'takes several' as const : 'kept' as const, bytes),
     async fileDown(file) {
       const came = await ask('file-down', clean(QUESTIONS['file-down'], file), ['file']);
       return isNo(came) ? came : { file: came.said, bytes: until(came) };

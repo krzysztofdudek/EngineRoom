@@ -12,7 +12,7 @@ export type { KeyOf, Wire } from './ports/wire.ts';
 export { follows } from './domain/output.ts';
 // The jobs that were typed on this computer, and the runs that it has taken, as it keeps them.
 export { lastOf, outputOf } from './acts/last.ts';
-export { fileOf } from './acts/brings.ts';
+export { fileOf, fileOn } from './acts/brings.ts';
 export { DAY, typedHere, type Around as AroundTyped, type OwnRun, type TypedHere } from './acts/typed.ts';
 export { newTyped, readTyped, writtenTyped, type Typed as TypedJob } from './forms/typed.ts';
 export { readLeft, writtenLeft, type Left } from './forms/left.ts';
