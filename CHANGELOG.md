@@ -5,6 +5,7 @@
 ### Fixed
 
 - The files that jobs brought home had no limit on their size, only on their age, so a day of large builds could fill the disk with gigabytes of them. Now those of all jobs keep to 3 GB together: above that the oldest go first, also before their 3 days are over, but none that came less than an hour ago, nor the newest. Copy a result that you need for longer to another place.
+- A command with `"needs": ["memory"]` counted with 7 GB only until its first run. After that only what was measured counted, and memory that cannot be measured, such as that of a virtual machine that the system starts beside the job, was lost: two such jobs could start side by side without enough memory for both. Now such a job counts with 7 GB at least, and with more when its runs held more.
 
 ## 0.7.6 (2026-12-30)
 

@@ -353,7 +353,7 @@ The command says so when the job begins:
 lease: job 614 runs on 1 core instead of 3, because the others are in use. It takes longer that way, so it may run for 90 min instead of 30
 ```
 
-**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed. A command that never ran has no such number yet, so it starts, unless it says `memory` (part 7). With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
+**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed. A command that never ran has no such number yet, so it starts. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
 
 ```
 lease: job 615 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, and Anvil has Linux
@@ -663,7 +663,7 @@ A project needs no settings. With them its agents type less, its files come back
 | `notSecret`, `history` | files that only look like a password; branches that jobs need beside their commit |
 | `command`, `name` | the command as it is typed in the root (a word with a space in it stands in quotes), with `*` at the end for any more words, or `*` alone for every command that no other entry names; what it is |
 | `system` | `linux`, `macos`, or `any` for what runs the same everywhere |
-| `needs` | `arm`, `memory` (over 7 GB) |
+| `needs` | `arm`, `memory` (over 7 GB: counts as 7 GB at least, for what no measurement sees, such as a virtual machine that the system starts beside the job) |
 | `programs` | what has to be there (part 5): a program by its name, with a version when it matters, or a file or folder by its whole path, which takes no version; `docker` means Linux |
 | `prepare`, `prepareAgainFor`, `keep` | what runs in the copy before the first job there; files after whose change it runs again; folders that stay for the next job |
 | `volumes` | Docker volumes that jobs share and that stay, such as a store of packages, each by its name. It needs `docker` among the `programs`. A job may use exactly these, whoever made them, but not one that stands for a folder of the computer, and none of them is ever removed: a job that tries hears `volume-stays`. One that a job makes first carries the label `engine-room.shared`. A client's job on another computer than the one where it was typed gets one of its own instead, which goes with the job |

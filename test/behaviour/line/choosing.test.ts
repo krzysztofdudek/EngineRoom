@@ -307,6 +307,17 @@ test('nothing starts without the memory that it needs, also where nothing runs, 
   spent.pass(601); spent.says('Anvil'); assert.equal(spent.on('b'), 'Anvil');
 });
 
+test('a job that says it needs much memory counts with 7 GB at least, whatever its runs held', () => {
+  const queue = queueOf({ Anvil: { memory_free_mb: 6000 }, Kettle: { memory_mb: 4096 } });
+  const much = (held: number) => ({ ...measured(1, held), ...needs({ memory: true }) });
+  queue.hands('a', much(100));
+  assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 6000, needs_mb: 7168, kept_mb: null }, { on: 'Kettle', why: 'memory' }]);
+  queue.hands('b', much(9000));
+  assert.deepEqual(reasons(queue, 'b')[0], { on: 'Anvil', why: 'short-memory', free_mb: 6000, needs_mb: 9000, kept_mb: null }, 'more when they held more');
+  queue.hands('c', measured(1, 100));
+  assert.equal(queue.on('c'), 'Anvil', 'without the word only what was measured counts');
+});
+
 /** Two jobs on a computer that says every ten seconds for these seconds whether its memory is short, from when the first one runs. */
 function shortAt(isShort: (second: number) => boolean, seconds: number) {
   const said: Record<string, Partial<Facts>> = { Anvil: { memory_short: isShort(0) } };

@@ -170,7 +170,7 @@ function lacksMemory(view: View, job: Job, computer: Computer): Reason | null {
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : memoryKnown(view.line, job.asks), kept_mb: isForPerson ? Math.round(kept) : null };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough || memoryKnown(view.line, job.asks) === null ? null : memoryFor(view.line, job.asks), kept_mb: isForPerson ? Math.round(kept) : null };
 }
 /** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
 export const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>

@@ -161,7 +161,10 @@ export function usualSeconds(line: Line, asks: Handed): number | null {
 export const expectedSeconds = ({ line, settings }: View, asks: Handed) => usualSeconds(line, asks) ?? settings.unknownSeconds;
 /** The most that its last runs held, when somebody has measured it. */
 export const memoryKnown = (line: Line, asks: Handed): number | null => mostOf(knownOf(line, asks)?.memory_mb ?? []) ?? asks.measured?.memory_mb ?? null;
-export const memoryFor = (line: Line, asks: Handed): number | null => memoryKnown(line, asks) ?? (asks.needs.memory ? 7168 : null);
+export function memoryFor(line: Line, asks: Handed): number | null {
+  const known = memoryKnown(line, asks);
+  return asks.needs.memory ? Math.max(known ?? 0, 7168) : known;
+}
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
 /** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
