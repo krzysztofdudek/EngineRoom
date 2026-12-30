@@ -4,7 +4,7 @@
 
 ### Added
 
-- `lease status` says when more programs want the processors of a computer than those can serve: `Anvil: 41 programs want its 10 processors. The brake is on trial, so jobs still start there`. A later version is to start no new job there for so long. This one starts every job as before, and only writes down when it would have held jobs back and when it would have let go, in `<day>.brake.ndjson` beside the record of ended jobs. In `lease status --json` such a group has the new field `brake`. The numbers are `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds` in `tuning.json`. The computer that keeps the queue and the one that is watched both need 0.8.0 for this.
+- `lease status` says when more programs want the processors of a computer than those can serve: `Anvil: 41 programs want its 10 processors. The brake is on trial, so jobs still start there`. A later version will start no new job there while this lasts. This one starts every job as before, and only writes down when it would have held jobs back and when it would have let go, in `<day>.brake.ndjson` beside the record of ended jobs. In `lease status --json` such a group has the new field `brake`. The numbers are `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds` in `tuning.json`. The computer that keeps the queue and the one that is watched both need 0.8.0 for this.
 
 ### Changed
 
