@@ -41,7 +41,8 @@ receives() {
 `;
 const SYSTEMCTL = `#!/bin/sh${QUEUE_BEGINS}${RECEIVER_BEGINS}
 case "$*" in
-  '--user restart engine-room.queue.service') begins ;;
+  '--user restart engine-room.queue.service') rm -f "$HOME/stopped"; begins ;;
+  '--user is-active --quiet engine-room.queue.service') [ ! -e "$HOME/stopped" ] ;;
   '--user restart engine-room.receiver.service') receives ;;
   '--user show -p MainPID --value engine-room.receiver.service') cat "$HOME/number" ;;
 esac
@@ -125,6 +126,8 @@ export function home(system: System = HERE) {
   }
   return {
     path, put, types,
+    /** The service of the queue ends, and nobody starts it. */
+    stopsQueue: () => { if (system === 'macos') rmSync(path('taken/engine-room.queue')); else put('stopped', ''); },
     /** From now on this is the newest release. */
     offers(version: string, kind: Kind = 'good', parts: readonly string[] = ['shared/domain', 'talk/domain'], plugin = 'as it was') {
       rmSync(path('from'), { recursive: true, force: true });

@@ -10,6 +10,10 @@
 
 - A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused.
 
+### Fixed
+
+- When the service of the queue was installed but did not run, typing the installer of the same version again said that all was there and left the queue stopped. Now it starts the queue.
+
 ## 0.7.7 (2026-12-30)
 
 ### Fixed

@@ -323,6 +323,17 @@ about('a computer.json that does not say which queue is named, and nothing is la
   assert.equal(current(at), '1.1.0');
 });
 
+about('the same version typed again starts a queue that does not run, and leaves one that runs alone', async (at) => {
+  at.offers('1.0.0');
+  await at.types(QUEUE);
+  assert.equal((await at.types()).exit, 0);
+  assert.deepEqual(at.state(), OLD);
+  at.stopsQueue();
+  const { exit, out } = await at.types();
+  assert.equal(exit, 0, out);
+  assert.deepEqual(at.state(), [...OLD, ...OLD]);
+});
+
 about('a computer.json without a queue brings no service', async (at) => {
   at.offers('1.0.0');
   for (const text of ['{"cores":2}', '{"server":{}}', '{"server":{"key_file":"~/.oma/engine-room/config/key"}}']) {

@@ -368,6 +368,8 @@ installs() {
   if [ -n "$door" ]; then
     service "$QUEUE" 'keeps the queue' queue.log queue "'$state/queue'" "$door"
     starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
+  elif [ "$old" = "$version" ] && is_on "$QUEUE" && ! runs "$QUEUE"; then
+    starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
   fi
   if [ -n "$asks" ]; then
     service "$RECEIVER" 'runs the jobs of this computer' receiver.log receiver
