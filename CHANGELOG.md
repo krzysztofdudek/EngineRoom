@@ -15,6 +15,7 @@
 
 - When the service of the queue was installed but did not run, typing the installer of the same version again said that all was there and left the queue stopped. Now it starts the queue.
 - A job on the graphics card counted with no cores, also when it kept one or two of them busy all the time, so the queue gave these cores to other jobs a second time. Now the cores that such a job uses, on average over a few minutes, are not given to other jobs while it runs, also on computers that share the processor. The job itself still waits for no cores.
+- When a container of a job ran as another user and wrote into `$TMPDIR`, the temporary folder and the folder of the run stayed on the disk for good. Now Docker gives the files back and both go, also those that an earlier version left.
 
 ## 0.7.7 (2026-12-30)
 

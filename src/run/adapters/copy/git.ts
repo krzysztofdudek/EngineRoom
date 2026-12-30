@@ -296,12 +296,28 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       return true;
     } finally { if (got !== null && typeof got === 'object') got.free(); }
   }
+  /** Has Docker give back what a container has left in a folder, and says whether it did. It asks no more often than a tidying does. */
+  function takingBack(says: Goes): (folder: string) => Promise<boolean> {
+    let unheard = 0;
+    return async (folder) => {
+      if (unheard >= UNHEARD_MOST) return false;
+      if (await says(folder, true, true) !== 'could not ask') return true;
+      unheard += 1;
+      return false;
+    };
+  }
+  /** A container that ran as another user can have left files that this account cannot delete. All in the folder changes hands then, so it has to be a folder of this account, and no link. */
+  async function tmpGoes(tmp: string, takesBack: ReturnType<typeof takingBack>): Promise<boolean> {
+    if (await goes(removeLocked(tmp))) return true;
+    const lies = await there(lstat(tmp));
+    return lies !== null && lies.isDirectory() && lies.uid === process.getuid?.() && await takesBack(tmp) && goes(removeLocked(tmp));
+  }
   /** Says whether nothing of it is left. What goes wrong at one part of it keeps no other part here. */
-  async function forget(run: Mark, now: number, says: Goes, ends: Ends, keeps: Keeps): Promise<boolean | 'could not ask'> {
+  async function forget(run: Mark, now: number, says: Goes, takesBack: ReturnType<typeof takingBack>, ends: Ends, keeps: Keeps): Promise<boolean | 'could not ask'> {
     const tmp = await tmpOf(run);
     let [isHeard, isGone] = [await ended(run, tmp, ends).catch(keeps), true];
     const drops = async (path: string) => { if (!await goes(removeLocked(path)).catch(keeps)) isGone = false; };
-    if (tmp) await drops(tmp);
+    if (tmp && !await tmpGoes(tmp, takesBack).catch(keeps)) isGone = false;
     const [store, own, packed] = ownOf(run);
     // Of a copy whose containers could not be asked for, only that is left.
     for (const name of new Set((await opened(own).catch(keeps) || []).map((one) => one.replace(/\.containers$/, '')))) if (isMark(name)) {
@@ -329,6 +345,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
   async function runsGo(now: number, many: number, says: Goes, shows: Shows, ends: Ends, keeps: Keeps): Promise<{ readonly alive: boolean; readonly left: boolean }> {
     let [alive, left, went] = [false, false, 0];
     const names = await namesIn(atWork);
+    const takesBack = takingBack(says);
     async function runGoes(run: Mark): Promise<void> {
       const got = await roomFor(lock(`${atWork}/${run}.lock`));
       if (got === 'held' || got === 'no-room') { alive = true; return; }
@@ -337,7 +354,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
         alive ||= !isOver;
         left ||= !isOver;
         if (!isOver || went >= many) return;
-        const how = await forget(run, now, says, ends, keeps);
+        const how = await forget(run, now, says, takesBack, ends, keeps);
         // One whose Docker does not answer has taken its time too.
         if (how !== 'could not ask') went += 1;
         left ||= how !== true;
@@ -530,7 +547,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       const over = async (copy: Mark) => { if (await textIn(`${copies}/${copy}.used`) !== null) await roomFor(uses(`${copies}/${copy}.used`)); };
       for (const copy of had) if (held.has(copy)) await over(copy).catch(keeps);
       had.clear();
-      await forget(run, clock.now(), says, ends, keeps);
+      await forget(run, clock.now(), says, takingBack(says), ends, keeps);
       mine?.held.free();
       mine = undefined;
       for (const one of held.values()) one.free();
