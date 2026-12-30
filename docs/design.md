@@ -119,10 +119,10 @@ lease: the program that runs the jobs of this computer does not answer. What it 
 For a program there is `lease check --json`:
 
 ```json
-{ "form": 1, "version": "1.0.0", "whole": false, "receiver_version": null, "wrong": [{ "code": "receiver-service-stopped", "of": null }], "computers": null }
+{ "form": 1, "version": "1.0.0", "whole": false, "receiver_version": null, "wrong": [{ "code": "receiver-service-stopped", "of": null, "say": "the service that runs the jobs of this computer does not run. What it said stands in ~/.oma/engine-room/data/receiver.log; type the first command of the installation again once that is mended" }], "computers": null }
 ```
 
-`version` is the one that is laid, and `receiver_version` that of the receiver that runs, or `null` where nobody can tell. On the computer that keeps the queue, `computers` names each computer that has a key file there, as `{ "name", "usable", "why" }`, with `why` `open-to-others`, `not-32-bytes`, `same-as-another`, `unread` or `null`. No key is ever shown. `of` names a field of `computer.json` or a computer. The codes are these and no others:
+`version` is the one that is laid, and `receiver_version` that of the receiver that runs, or `null` where nobody can tell. On the computer that keeps the queue, `computers` names each computer that has a key file there, as `{ "name", "usable", "why" }`, with `why` `open-to-others`, `not-32-bytes`, `same-as-another`, `unread` or `null`. No key is ever shown. `of` names a field of `computer.json` or a computer. `say` is the sentence that `lease check` prints for a person, without the `lease: ` before it. It may change with a version, so a program goes by `code`. The codes are these and no others:
 
 `not-installed`, `program-incomplete`, `settings-wrong`, `receiver-service-absent`, `receiver-service-stopped`, `queue-service-absent`, `queue-service-stopped`, `receiver-silent`, `receiver-cannot-begin`, `receiver-other-version`, `key-absent`, `key-open-to-others`, `key-wrong`, `key-unread`, `key-refused`, `other-name`, `too-far-apart`, `queue-silent`, `keys-open-to-others`, `computer-key-unusable`, `could-not-ask`.
 

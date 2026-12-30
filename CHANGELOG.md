@@ -2,6 +2,10 @@
 
 ## 0.7.8
 
+### Added
+
+- In `lease check --json` each entry of `wrong` has the new field `say`: the sentence that `lease check` prints for a person, without the `lease: ` before it. A program can show it as it is.
+
 ### Changed
 
 - A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused.
