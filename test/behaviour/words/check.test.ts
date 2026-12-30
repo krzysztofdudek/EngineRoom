@@ -33,6 +33,7 @@ const wrong = async (there: There) => (await look(there)).form.wrong.map(({ code
 test('one laptop alone without services is whole, with a receiver and without one', async () => {
   assert.deepEqual((await look()).form, { version: '1.0.0', receiver_version: null, whole: true, wrong: [], computers: null });
   assert.deepEqual(await wrong({ peeked: { number: null, trouble: null, queue: null } }), []);
+  for (const server of ['{}', '{"key_file":"~/.oma/engine-room/config/key"}']) assert.deepEqual(await wrong({ settings: `{"server":${server}}`, key: 'absent' }), [], 'one without an address names no queue');
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);

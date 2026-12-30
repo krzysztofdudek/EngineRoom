@@ -325,9 +325,11 @@ about('a computer.json that does not say which queue is named, and nothing is la
 
 about('a computer.json without a queue brings no service', async (at) => {
   at.offers('1.0.0');
-  at.put(COMPUTER, '{"cores":2}');
-  assert.equal((await at.types()).exit, 0);
-  assert.equal(at.has(at.service(RECEIVER)), false);
+  for (const text of ['{"cores":2}', '{"server":{}}', '{"server":{"key_file":"~/.oma/engine-room/config/key"}}']) {
+    at.put(COMPUTER, text);
+    const { exit, out } = await at.types();
+    assert.deepEqual([exit, at.has(at.service(RECEIVER))], [0, false], `${text}: ${out}`);
+  }
 });
 
 for (const how of ['TERM', 'KILL']) about(`the queue has its version and its state again after ${how} in the two minutes`, async (at) => {

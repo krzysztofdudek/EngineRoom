@@ -13,7 +13,7 @@ export type Asks = readonly [WholePath, ...CommandWord[]];
 export type Settings = {
   /** `null`: nobody has said it, so the name that the system gives this computer holds. */
   readonly name: Name | null;
-  /** `null`: this computer asks no queue and has a line of its own. */
+  /** `null`: this computer asks no queue and has a line of its own. A `server` without an address says the same. */
   readonly server: Server | null;
   /** `null`: nobody has said how many, so one job at a time. */
   readonly cores: number | null;
@@ -82,6 +82,7 @@ export function readComputer(written: string | 'absent', home: WholePath, before
     name: field('name', name),
     server: field('server', (some) => {
       const its = fieldsOf(some);
+      if (its && !Object.hasOwn(its, 'address')) return null;
       const where = whereIn(its?.address);
       const key_file = its?.key_file === undefined ? null : path(its.key_file);
       return where && key_file !== undefined ? { ...where, key_file } : undefined;
