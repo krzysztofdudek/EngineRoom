@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.7.4
+## 0.7.4 (2026-12-30)
 
 ### Fixed
 
 - When jobs of several projects waited, the project whose jobs stood first could get every rented computer, and the others got none. The next computer now goes to the project that has the fewest. When all that are wanted are there, a project with two or more gives one up for a project that has none and whose job has waited for three minutes. That computer ends the job that it runs first, and it has been there for at least ten minutes.
 - A job that usually takes less than a minute, or that was typed with `--short`, never brought a rented computer, however long it waited. Now one comes when the job has waited for three minutes, or when the short jobs of its project that wait make up two minutes of work together.
-- A job that waited because of another one with `--alone` read only that it `cannot run this job beside what runs there`, or that it waits for free cores. Now the waiting command and `lease status` name the job with `--alone`, its project, and since when it runs: `Anvil runs job 495 of brook/harbour alone since 14:03`. They also say when a computer is kept for such a job. In `lease status --json` an entry of `reasons` has the new field `alone` for it. The computer that keeps the queue and the one where you read it both need 0.7.4 for this.
+- A job that waited because of another one with `--alone` read only that it `cannot run this job beside what runs there`, or that it waits for free cores. Now the waiting command and `lease status` name the job with `--alone`, its project, and since when it runs: `Anvil runs job 495 of brook/harbour alone since 14:03`. They also say when a computer is kept for such a job, and when it runs on another computer that shares the processor. In `lease status --json` an entry of `reasons` has the new field `alone` for it. The computer that keeps the queue and the one where you read it both need 0.7.4 for this.
 
 ## 0.7.3 (2026-12-30)
 

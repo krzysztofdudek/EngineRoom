@@ -582,11 +582,11 @@ test('whoever waits because of a measurement hears which one it is and since whe
   for (let nth = 0; nth < 70; nth += 1) { queue.pass(30); queue.all(); }
   queue.hands('b', { command: 'other' });
   const { number } = queue.job('m');
-  assert.deepEqual(alone('b'), ['kept-for-another', { number, project: 'brook/tidebook', since: null }]);
+  assert.deepEqual(alone('b'), ['kept-for-another', { on: 'Anvil', number, project: 'brook/tidebook', since: null }]);
   queue.ends('a'); queue.all();
   assert.equal(queue.on('m'), 'Anvil');
   queue.starts('m'); queue.all();
-  assert.deepEqual(alone('b'), ['needs-quiet', { number, project: 'brook/tidebook', since: queue.runOf('m').begun_at }]);
+  assert.deepEqual(alone('b'), ['needs-quiet', { on: 'Anvil', number, project: 'brook/tidebook', since: queue.runOf('m').begun_at }]);
 });
 
 test('a measurement waits while others want the computer, but not for ever', () => {

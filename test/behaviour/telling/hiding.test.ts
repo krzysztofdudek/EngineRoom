@@ -69,10 +69,11 @@ test('what was typed on a computer is shown there whatever its card says, and sh
   }
 });
 test('which job wants nothing beside it is told as far as the reader may see that job, and since when to everybody', () => {
-  const alone = (typedOn: string, whose: typeof OWN_WORK | typeof CLIENT) => ({ ...whose, typedOn: name(typedOn), number: 510, project: name('osprey/booking'), since: at('12:07:05') });
+  const alone = (typedOn: string, whose: typeof OWN_WORK | typeof CLIENT) => ({ ...whose, on: name('Anvil'), typedOn: name(typedOn), number: 510, project: name('osprey/booking'), since: at('12:07:05') });
   const of = (its: ReturnType<typeof alone>) => told(ANVIL, { waits: [waits(job(512, 'Anvil', name('brook/tidebook'), null, '12:08:00'), 0, { reasons: [{ on: name('Anvil'), why: 'needs-quiet', program: null, tuned: null, keptMb: null, cores: null, alone: its }] })] }).waiting[0]?.reasons[0]?.alone;
-  const [whole, hidden] = [{ number: 510, project: 'osprey/booking', since: '2027-04-14T12:07:05Z' }, { number: null, project: null, since: '2027-04-14T12:07:05Z' }];
+  const [whole, hidden] = [{ on: 'Anvil', number: 510, project: 'osprey/booking', since: '2027-04-14T12:07:05Z' }, { on: 'Anvil', number: null, project: null, since: '2027-04-14T12:07:05Z' }];
   assert.deepEqual([of(alone('Heron', OWN_WORK)), of(alone('Gable', CLIENT)), of(alone('Anvil', CLIENT))], [whole, hidden, whole]);
+  assert.deepEqual(of({ ...alone('Heron', OWN_WORK), on: name('Gable') }), { ...whole, on: null }, 'nor is a computer named that the reader may not see');
 });
 test('a job that the reader may see, on a computer that they may not, says no name of that computer', () => {
   const [mine, group] = [runs(job(510, 'Anvil', name('brook/tidebook'), null, '12:07:00'), 'Gable', '12:07:05', 1), STANDS.groups.find((one) => one.name === 'Gable')];

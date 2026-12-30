@@ -10,7 +10,7 @@ import { besides, coresFor, coresSpared, expectedSeconds, freeOn, heldOn, isAged
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
-const aloneOf = ({ number, asks: { project } }: Job, since: number | null): Alone => ({ number, project, since });
+const aloneOf = ({ number, asks: { project } }: Job, on: Name, since: number | null): Alone => ({ on, number, project, since });
 
 /** So long the code of a job may be on its way before nobody steps back any more for a computer that waits for it. */
 const CODE_MOST_MS = 600_000;
@@ -319,7 +319,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const hasCard = () => stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => heldOn(view, one.name).some((other) => other.job.asks.gpu) || strangersOn(view, one).some(({ gpu }) => gpu));
   const unknown = unheard(job, computer);
   if (unknown) return unknown;
-  if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return { on: name, why: 'needs-quiet', alone: quiet ? aloneOf(quiet.job, quiet.run.begun_at ?? quiet.run.given_at) : null };
+  if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return { on: name, why: 'needs-quiet', alone: quiet ? aloneOf(quiet.job, quiet.run.on, quiet.run.begun_at ?? quiet.run.given_at) : null };
   // As they share a processor they share its card.
   if (asks.gpu && hasCard()) return bar(computer, 'gpu-busy');
   const short = lacksMemory(view, job, computer);
@@ -346,7 +346,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   }
   const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, name, one));
   const first = up.find((one) => one.job.asks.alone);
-  if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, null) : null };
+  if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null };
   // Last, so that nothing else stands in the way of a job that only waits for this.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
   return null;

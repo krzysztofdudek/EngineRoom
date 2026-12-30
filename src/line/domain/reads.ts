@@ -48,7 +48,7 @@ export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),
   shape<Extract<Reason, { why: 'group-waits' }>>({ on: name, why: one('group-waits'), head: orUnsaid(name) }),
   shape<Extract<Reason, { why: 'with-its-pair' }>>({ on: name, why: one('with-its-pair'), pair: name }),
-  shape<Extract<Reason, { why: 'needs-quiet' | 'kept-for-another' }>>({ on: name, why: one('needs-quiet', 'kept-for-another'), alone: orUnsaid(shape<Alone>({ number: orNull(name), project: orNull(name), since: orNull(whole) })) }),
+  shape<Extract<Reason, { why: 'needs-quiet' | 'kept-for-another' }>>({ on: name, why: one('needs-quiet', 'kept-for-another'), alone: orUnsaid(shape<Alone>({ on: orNull(name), number: orNull(name), project: orNull(name), since: orNull(whole) })) }),
   shape<Extract<Reason, { why: 'system' }>>({ on: name, why: one('system'), has: one('linux', 'macos') }),
   shape<Extract<Reason, { why: 'out' | 'silent' }>>({ on: name, why: one('out', 'silent'), since: orNull(whole) }),
   shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),

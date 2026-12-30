@@ -2,7 +2,7 @@
 import { START, type AtRented, type Rentable, type Rents } from '../../line/offers.ts';
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { dayOf, monthOf } from './money.ts';
-import { asideFor, MINUTE_MS, noMoneyFor, paysFor, type NoMoney } from './bill.ts';
+import { asideFor, asOf, MINUTE_MS, noMoneyFor, paysFor, type NoMoney } from './bill.ts';
 import type { Around, Computer, Does, Happened, NotDone, Order, Sees, State, Step } from './state.ts';
 
 /** One that has not spoken after so long is given back. */
@@ -176,21 +176,40 @@ export function nextToRent(state: State, sees: Sees, around: Around, most = most
 }
 /**
  * When all that are wanted are there, a project with several gives one up for each that has none and has waited: of those that have been
- * worth their start the one that can be empty first. Nothing is given up when nothing could come in its place.
+ * worth their start the one that can be empty first. It stays and costs until its jobs are over, so nothing is given up when the money
+ * or the hour would let no other one come by then.
  */
 function shared(state: State, sees: Sees, around: Around): State {
-  const { now, offer, tuning } = around;
+  const { now, tuning } = around;
   const works = working(state);
   if (state.computers.length < mostOf(state, tuning)) return state;
-  const without = helped(state, sees, around, mostToPay(state)).filter(({ job }) => job.waits_seconds * 1000 >= START.waits_ms && !works.some(isOf(job.project)));
-  const next = without[state.computers.length - works.length];
-  if (!next) return state;
+  // Beside the money only the number may be in the way now.
+  const halt = whyNot({ ...state, wanted: Infinity }, now, 0, around);
+  if (halt !== null && !NO_MONEY.includes(halt)) return state;
   const up = works.filter(({ phase }) => phase === 'up');
   const many = ({ project }: Computer) => up.filter(isOf(project)).length;
   const lasts = ({ name }: Computer) => sees.rented.get(name)?.lasts_ms ?? 0;
-  const [one] = up.filter((its) => many(its) > 1 && now - its.asked_at >= START.stays_ms).toSorted((a, b) => many(b) - many(a) || lasts(a) - lasts(b));
-  if (!one || whyNot(gone(state, one, now), next.to, offer.sizes[next.job.size].per_minute, around) !== null) return state;
-  return only(state, one.called, (old) => ({ ...old, phase: 'empties' }));
+  const one = up.filter((its) => many(its) > 1 && now - its.asked_at >= START.stays_ms).toSorted((a, b) => many(b) - many(a) || lasts(a) - lasts(b))
+    .find((its) => isFollowed(state, its, sees, { ...around, now: now + lasts(its) + ENDS_MS }, now));
+  return one ? only(state, one.called, (old) => ({ ...old, phase: 'empties' })) : state;
+}
+const NO_MONEY: readonly (WhyNot | null)[] = ['money-set-aside', 'money-of-the-day', 'money-of-the-month'];
+/** Whether another project gets a computer at the moment `later.now`, when this one has gone. By then each of the others can have begun one more job, and those that go already have been followed too. */
+function isFollowed(state: State, one: Computer, sees: Sees, later: Around, now: number): boolean {
+  const works = working(state);
+  const without = helped(state, sees, later, mostToPay(state)).filter(({ job }) => job.waits_seconds * 1000 >= START.waits_ms && !works.some(isOf(job.project)));
+  const leaving = state.computers.length - works.length;
+  const next = without[leaving];
+  if (!next) return false;
+  const price = ({ job: { size } }: Next) => later.offer.sizes[size].per_minute;
+  const stays = state.computers.map((its) => {
+    const more = its !== one && works.includes(its) ? Math.max(0, ...sees.waits.filter(isFor(its)).map(({ minutes }) => minutes * MINUTE_MS + ENDS_MS)) : 0;
+    return { ...its, paid_until: Math.max(its.paid_until, before(later.now + more, state.until)) };
+  });
+  const then = asOf({ ...state, computers: stays }, now, later.now);
+  const come = without.slice(0, leaving).map((its): Computer => ({ ...one, project: its.job.project, size: its.job.size, per_minute: price(its), asked_at: later.now, paid_until: its.to }));
+  const left: State = { ...then, wanted: Infinity, computers: [...then.computers, ...come] };
+  return whyNot(gone(left, one, later.now), next.to, price(next), later) === null;
 }
 /** `over-the-limit`: the next job may cost more than a whole day or month. */
 export type WhyNot = 'over-the-limit' | 'off' | 'unknown-money' | 'stopped' | 'starts-of-the-day' | 'pause' | 'most-at-once' | NoMoney;

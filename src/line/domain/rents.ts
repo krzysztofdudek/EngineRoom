@@ -114,13 +114,20 @@ const isPaid = (view: View, job: Job, when: 'now' | 'ever') => {
 };
 /** Seconds for which a job keeps all of a rented computer busy. */
 const fills = (view: View, { asks }: Job) => expectedSeconds(view, asks) * coresThere(view, asks) / (view.settings.rents?.sizes[sizeFor(view.settings, asks)].cores ?? 1);
-/** No computer comes for a small job alone before it has waited for long. */
-function isTooSmall(view: View, job: Job): boolean {
-  if (!isSmall(view, job.asks) || view.now.awake - job.since >= START.waits_ms) return false;
-  const size = sizeFor(view.settings, job.asks);
-  const beside = view.line.jobs.filter((one) => isWaiting(one) && one.asks.project === job.asks.project && isSmall(view, one.asks) && sizeFor(view.settings, one.asks) === size && !neverRented(view, one));
-  return beside.reduce((sum, one) => sum + fills(view, one), 0) < START.busy_seconds;
+/** For how many seconds the small jobs that wait would keep a computer busy, for each project and size. Counted once for a look, because every one of them asks for it. */
+export type Together = ReadonlyMap<string, number>;
+const sharedBy = ({ settings }: View, { asks }: Job) => `${sizeFor(settings, asks)} ${asks.project ?? ''}`;
+export function smallTogether(view: View): Together {
+  const all = new Map<string, number>();
+  for (const one of view.line.jobs) {
+    if (!isWaiting(one) || !isSmall(view, one.asks) || neverRented(view, one)) continue;
+    all.set(sharedBy(view, one), (all.get(sharedBy(view, one)) ?? 0) + fills(view, one));
+  }
+  return all;
 }
+/** No computer comes for a small job alone before it has waited for long. */
+const isTooSmall = (view: View, job: Job, together: () => Together): boolean =>
+  isSmall(view, job.asks) && view.now.awake - job.since < START.waits_ms && (together().get(sharedBy(view, job)) ?? 0) < START.busy_seconds;
 const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.some(({ project, size }) => project === asks.project && size === sizeFor(settings, asks)) ?? false;
 /**
  * Whether a computer that takes a job only when no other one does steps back for one that is to be rented. A promise is no computer, so
@@ -152,12 +159,12 @@ export function noneRented(view: View, job: Job): readonly Reason[] {
 }
 
 /** What keeps a rented computer from a job that could go there. Nothing when none will ever be rented for it. */
-export function rentingFor(view: View, job: Job): Renting | null {
+export function rentingFor(view: View, job: Job, together: () => Together): Renting | null {
   const { settings } = view;
   const { rents } = settings;
   if (!mayBeRented(view, job)) return null;
   if (isComing(view, job)) return 'comes';
-  if (isTooSmall(view, job)) return null;
+  if (isTooSmall(view, job, together)) return null;
   const { pays, halts } = rents ?? { pays: null, halts: null };
   if (!pays || halts) return halts;
   const minutes = paidMinutes(view, job);

@@ -185,7 +185,7 @@ export const readReason: Read<Reason> = known<Reason>('why', {
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),
   'group-waits': record<With<Reason, 'why', 'group-waits'>>({ on, why: oneOf('group-waits'), head: orUnsaid(name) }),
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),
-  ...same(['needs-quiet', 'kept-for-another'], record<With<Reason, 'why', 'needs-quiet'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ number: orNull(name), project: orNull(name), since: orNull(amount) })), null) })),
+  ...same(['needs-quiet', 'kept-for-another'], record<With<Reason, 'why', 'needs-quiet'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ on, number: orNull(name), project: orNull(name), since: orNull(amount) })), null) })),
   system: record<With<Reason, 'why', 'system'>>({ on, why: oneOf('system'), has: oneOf('linux', 'macos') }),
   ...same(['out', 'silent'], since),
   lacks: record<With<Reason, 'why', 'lacks'>>({ on, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name) }),

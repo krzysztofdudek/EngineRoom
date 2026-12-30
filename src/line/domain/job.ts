@@ -216,7 +216,7 @@ export const BARS = {
   busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'with-its-pair', 'not-heard-yet'],
 } as const;
 export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another'>;
-/** What the reader may not see is `null`. `since`: when it began there, on the clock on the wall. `null`: it waits. */
-export type Alone = { readonly number: Name | null; readonly project: Name | null; readonly since: number | null };
+/** `on`: where it runs, or what is kept for it: this computer, or another one with the same processor. What the reader may not see is `null`. `since`: when it began there, on the clock on the wall. `null`: it waits. */
+export type Alone = { readonly on: Name | null; readonly number: Name | null; readonly project: Name | null; readonly since: number | null };
 /** A job that holds cores there. What the reader may not see is `null`. */
 export type Holds = { readonly number: Name | null; readonly project: Name | null; readonly cores: number; readonly runs_seconds: number; readonly usual_seconds: number | null };

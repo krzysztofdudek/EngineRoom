@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { isRentedName, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -107,9 +107,9 @@ const WHY: Readonly<Record<Of['waited'][number]['why'], { readonly status: WhyWa
 /** A number that stands for no job of this line is told to nobody. */
 function aloneIn(line: Line, one: Reason): Alone | null {
   if ((one.why !== 'needs-quiet' && one.why !== 'kept-for-another') || !one.alone) return null;
-  const { number, project, since } = one.alone;
+  const { on: where, number, project, since } = one.alone;
   const asks = line.jobs.find((job) => job.number === number)?.asks;
-  return { area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project, since };
+  return { on: where, area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project, since };
 }
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
@@ -210,9 +210,10 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const own = (number: Name | null) => jobOfNumber(number)?.asks.typed_on === sees.self;
   const known = (number: Name | null) => own(number) || whole(number);
   const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesArea(sees, areaOf(one.facts))); };
+  const aloneFor = (alone: OfLine) => ({ ...alone, on: alone.on !== null && hasSeen(alone.on) ? alone.on : null, ...!known(alone.number) && { number: null, project: null } });
   const reasonsFor = (reasons: readonly Reason[]) => reasons.filter((one) => hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair)))
     .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
-        : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone && !known(one.alone.number) ? { ...one, alone: { ...one.alone, number: null, project: null } }
+        : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
   switch (tell.tell) {
     case 'ended': return null;

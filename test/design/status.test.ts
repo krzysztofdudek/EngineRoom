@@ -49,7 +49,7 @@ test('design: part 1, a laptop alone', async () => {
   assert.equal(await typed({ ...form, groups: [], waiting: [] }, []), 'nothing runs, and nothing waits\n');
 });
 
-type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly jobs: number | null; readonly cores: number | null }; readonly kept_mb?: number; readonly alone?: { readonly number: number | null; readonly project: string | null; readonly since: string | null } };
+type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly jobs: number | null; readonly cores: number | null }; readonly kept_mb?: number; readonly alone?: { readonly on: string | null; readonly number: number | null; readonly project: string | null; readonly since: string | null } };
 const row = (on: string, why: string, program: string | null = null): Row => ({ on, why, program });
 const showsOf = async (reasons: readonly Row[], more: object = {}) => {
   const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], reasons }] }), time: '14:10', ...more });
@@ -68,9 +68,10 @@ test('design: part 3, the words by which a program of the person is known stand 
   assert.match(screen.out, /^kept for your own work: 30 GB for python3\.12 with main\.py 3941 'two words'\n/);
 });
 test('design: part 9, a job that waits because another one wants quiet names that one', async () => {
-  const quiet = (number: number | null, project: string | null, since: string | null) => ({ ...row('Anvil', since ? 'needs-quiet' : 'kept-for-another'), alone: { number, project, since } });
+  const quiet = (number: number | null, project: string | null, since: string | null, on: string | null = 'Anvil') => ({ ...row('Anvil', since ? 'needs-quiet' : 'kept-for-another'), alone: { on, number, project, since } });
   const at = new Date(onDay('14:03')).toISOString();
   assert.equal(await waitsIn(quiet(412, 'brook/tidebook', at)), ' (Anvil runs job 412 of brook/tidebook alone since 14:03)');
+  assert.equal(await waitsIn(quiet(412, 'brook/tidebook', at, 'Skiff')), ' (Anvil shares its processor with Skiff, which runs job 412 of brook/tidebook alone since 14:03)');
   assert.equal(await waitsIn(quiet(null, null, at)), ' (Anvil runs a job of another computer alone since 14:03)');
   assert.equal(await waitsIn(quiet(412, 'brook/tidebook', null)), ' (Anvil is kept for job 412 of brook/tidebook, which wants nothing beside it)');
   const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], system: 'any', reasons: [quiet(412, 'brook/tidebook', at)] }] }), time: '14:10' });

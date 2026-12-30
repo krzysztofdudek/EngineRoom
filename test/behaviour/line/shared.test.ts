@@ -109,6 +109,19 @@ for (const [how, more, waits] of [
   assert.equal(kept.on('quiet'), 'Anvil');
 });
 
+test('whoever waits beside a job that wants quiet hears on which computer of the group that one is', () => {
+  const alone = (queue: ReturnType<typeof desk>, mark: string) => queue.stands('Heron').flatMap((tell) => tell.tell === 'waits' && tell.mark === mark ? tell.reasons.flatMap((one) => 'alone' in one && one.alone ? [[one.on, one.why, one.alone.on]] : []) : []);
+  const runs = desk(6);
+  runs.types('quiet', 'Skiff', 2, 600, { alone: true });
+  runs.types('b', 'Anvil', 2, 600);
+  assert.deepEqual(alone(runs, 'b'), [['Anvil', 'needs-quiet', 'Skiff']]);
+  const kept = desk(6);
+  kept.types('long', 'Anvil', 6, 36_000); kept.types('quiet', 'Anvil', 2, 600, { alone: true });
+  kept.waits(31);
+  kept.types('b', 'Skiff', 2, 36_000);
+  assert.deepEqual(alone(kept, 'b'), [['Skiff', 'kept-for-another', 'Anvil']]);
+});
+
 test('a job that had its quiet says nothing of company, and one that nobody here knows counts as company too', () => {
   const beside = (when: 'before' | 'unknown' | 'waits') => {
     const queue = desk(6, AREAS);

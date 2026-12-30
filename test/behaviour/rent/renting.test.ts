@@ -136,6 +136,31 @@ test('a computer that has just come is not given up, and none is when nothing co
   assert.deepEqual(poor.leaves(), [], 'the money would not do for another one');
 });
 
+test('one is given up only when the money and the hour still do once its job may be over at the latest: whenever one is given up, another one comes', async () => {
+  const comes = async (day: number, until: number | null) => {
+    const { queue, long, goes, leaves, runningOn } = await taken(2);
+    await goes(700);
+    await queue.hands('x', { ...long, project: 'brook/harbour' });
+    await queue.rent.order({ do: 'limit', limits: { day, month: 400_000_000 } });
+    if (until !== null) await queue.rent.order({ do: 'on', until: queue.now() + until * MINUTE });
+    await goes(210);
+    const [name] = leaves();
+    if (name === undefined) return 'nothing given up';
+    // Its job takes all of its time, and the other one takes the next job meanwhile.
+    const [last, other] = [runningOn(name), ['Rented 1', 'Rented 2'].filter((one) => one !== name).map(runningOn)[0]];
+    await goes(1500);
+    if (other) await queue.ends(other);
+    await goes(1200);
+    if (last && !queue.over(last)) await queue.ends(last);
+    await goes(120);
+    return queue.state.computers.some(({ project }) => project === 'brook/harbour') ? 'another one came' : `nobody came, ${day} ${until}`;
+  };
+  const seen = [];
+  for (const day of [4_900_000, 5_600_000, 6_400_000, 7_200_000, 9_000_000]) seen.push(await comes(day, null));
+  assert.deepEqual([seen.filter((one) => one.startsWith('nobody')), seen[1], seen.at(-1)], [[], 'nothing given up', 'another one came']);
+  assert.deepEqual([await comes(60_000_000, 25), await comes(60_000_000, 240)], ['nothing given up', 'another one came']);
+});
+
 const BRIEF = { measured: { cores: 4, memory_mb: 100, seconds: 20 } };
 test('a job of a few seconds brings a computer once it has waited for three minutes, one typed with --short too', async () => {
   for (const some of [BRIEF, { short: true }]) {

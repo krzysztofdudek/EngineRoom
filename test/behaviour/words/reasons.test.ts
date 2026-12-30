@@ -58,12 +58,15 @@ test('each code has its words: at once when only somebody can change it, else af
   }
 });
 test('the job that wants nothing beside it is named, with its project as far as it may be known, and since when it runs', async () => {
-  const says = async (why: 'needs-quiet' | 'kept-for-another', number: string | null, project: string | null, since: number | null) =>
-    (await saysAfter(61_000, { on: HERON, why, alone: { number: number === null ? null : nameOf(number), project: project === null ? null : nameOf(project), since } }))?.split('run it now: Heron ')[1];
+  const says = async (why: 'needs-quiet' | 'kept-for-another', number: string | null, project: string | null, since: number | null, on: string | null = 'Heron') =>
+    (await saysAfter(61_000, { on: HERON, why, alone: { on: on === null ? null : nameOf(on), number: number === null ? null : nameOf(number), project: project === null ? null : nameOf(project), since } }))?.split('run it now: Heron ')[1];
   assert.equal(await says('needs-quiet', '412', 'brook/tidebook', onDay('09:12')), 'runs job 412 of brook/tidebook alone since 09:12');
   assert.equal(await says('needs-quiet', '412', null, onDay('09:12')), 'runs job 412 alone since 09:12');
   assert.equal(await says('needs-quiet', null, null, onDay('09:12')), 'runs a job of another computer alone since 09:12');
   assert.equal(await says('kept-for-another', '412', 'brook/tidebook', null), 'is kept for job 412 of brook/tidebook, which wants nothing beside it');
+  assert.equal(await says('needs-quiet', '412', 'brook/tidebook', onDay('09:12'), 'Anvil'), 'shares its processor with Anvil, which runs job 412 of brook/tidebook alone since 09:12');
+  assert.equal(await says('needs-quiet', null, null, onDay('09:12'), null), 'shares its processor with another computer, which runs a job of another computer alone since 09:12');
+  assert.equal(await says('kept-for-another', '412', 'brook/tidebook', null, 'Anvil'), 'shares its processor with Anvil, which is kept for job 412 of brook/tidebook, which wants nothing beside it');
 });
 test('how much there is, how much the job needs, and only what is known', async () => {
   const says = async (reason: Reason) => (await saysAfter(61_000, reason))?.split('run it now: Heron ')[1];

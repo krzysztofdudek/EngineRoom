@@ -150,13 +150,13 @@ test('how long a command usually takes is told of the processor that the job nee
   }
 });
 test('a job that wants quiet is named only to whoever may see it', () => {
-  const all = line([computer('Anvil')], [job('1'), job('2', { alone: true, typed_on: name('Anvil') }), job('3', { alone: true, typed_on: name('Gable'), area: name('Osprey Ferries'), project: name('osprey/booking') })]);
-  const heard = (number: string, project: string) => {
-    const reasons = [{ on: name('Anvil'), why: 'needs-quiet', alone: { number: name(number), project: name(project), since: 7 } }];
+  const all = line([computer('Anvil'), computer('Gable', { areas: [name('Osprey Ferries')] })], [job('1'), job('2', { alone: true, typed_on: name('Anvil') }), job('3', { alone: true, typed_on: name('Gable'), area: name('Osprey Ferries'), project: name('osprey/booking') })]);
+  const heard = (number: string, project: string, on = 'Anvil') => {
+    const reasons = [{ on: name('Anvil'), why: 'needs-quiet', alone: { on: name(on), number: name(number), project: name(project), since: 7 } }];
     const tell = tellFor(all, { self: name('Heron'), areas: [name('Own work')], steers: false }, { ...waits(job('1'), 1), reasons } as Parameters<typeof tellFor>[2]);
     return tell && 'reasons' in tell && tell.reasons.map((one) => 'alone' in one && one.alone);
   };
-  assert.deepEqual([heard('2', 'brook/tidebook'), heard('3', 'osprey/booking')], [[{ number: '2', project: 'brook/tidebook', since: 7 }], [{ number: null, project: null, since: 7 }]]);
+  assert.deepEqual([heard('2', 'brook/tidebook'), heard('3', 'osprey/booking'), heard('2', 'brook/tidebook', 'Gable')], [[{ on: 'Anvil', number: '2', project: 'brook/tidebook', since: 7 }], [{ on: 'Anvil', number: null, project: null, since: 7 }], [{ on: null, number: '2', project: 'brook/tidebook', since: 7 }]]);
 });
 test('a computer hears of the other half of a pair only when it may see where that ran', () => {
   const [OWN, HIDDEN] = [name('Own work'), name('Osprey Ferries')];

@@ -1,7 +1,7 @@
 // How the computers stand, as one reader may see it.
 import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, type Sees } from './sees.ts';
-import type { Computer, Group, Held, Money, Runs, Stands, Unusual, Waits } from './stands.ts';
+import type { Alone, Computer, Group, Held, Money, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
@@ -37,6 +37,10 @@ function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[
   };
 }
 
+function aloneSeen(sees: Sees, stands: Stands, alone: Alone): Alone {
+  const on = alone.on !== null && calls(sees, stands, alone.on) ? alone.on : null;
+  return seenJob(sees, alone) === 'whole' ? { ...alone, on } : { ...alone, on, number: null, project: null };
+}
 export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const { at, groups, runs, waits, rented, unusual, wrongTuning } = stands;
   const onRented = runs.filter(({ on }) => !groups.some(({ computers }) => computers.some(({ name }) => name === on)));
@@ -44,7 +48,7 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   return {
     at, maySteer: sees.steers,
     groups: groups.filter(({ cores }) => cores > 0).map((group) => groupSeen(sees, stands, group, runs)),
-    waits: waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => its.alone && seenJob(sees, its.alone) !== 'whole' ? { ...its, alone: { ...its.alone, number: null, project: null } } : its) })),
+    waits: waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => ({ ...its, alone: its.alone && aloneSeen(sees, stands, its.alone) })) })),
     waitsHidden: waits.filter((one) => seenJob(sees, one) === 'counted').length,
     rented: money && { ...money, areas: money.areas.filter((area) => seesArea(sees, area)), runs: onRented.filter((one) => seenJob(sees, one) === 'whole'), hidden: onRented.filter((one) => seenJob(sees, one) === 'counted').length },
     unusual: unusual.filter(({ what }) => money || (what !== 'money-ends' && what !== 'renting-stopped')).map((one) => one.computer === null || calls(sees, stands, one.computer) ? one : { ...one, computer: null }),

@@ -43,6 +43,12 @@ export function noMoneyFor(state: State, from: number, to: number, per_minute: M
   }
   return why;
 }
+/** The same at a later moment, when every computer is there until then: what they cost meanwhile is in each sum, also in those of the service. */
+export function asOf(state: State, now: number, at: number): State {
+  const cost = costOfAll(state.computers.map(spellOf), { from: now, to: at });
+  const { billed, grown } = state;
+  return { ...state, billed: billed && { ...billed, spent: billed.spent + cost }, grown: grown && { ...grown, spent: grown.spent + cost } };
+}
 /** What the line hears of it. */
 export function paysFor(state: State, { now, offer: { sizes } }: Around): NonNullable<Rents['pays']> | null {
   const { on, limits, stopped, listed_at, billed, pause, wanted } = state;
