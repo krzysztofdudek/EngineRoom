@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { copyOne, folder as makes, isNoRoom, move, remove, touch, wholeFolder, write } from '../../../careful/files.ts';
 import { lock } from '../../../careful/kept.ts';
-import { behind, prints, start, type Ended } from '../../../careful/programs.ts';
+import { behind, endsTogether, prints, start, together, type Ended } from '../../../careful/programs.ts';
 import { BARE } from '../../../shared/domain/bare.ts';
 import { fault } from '../../../shared/domain/fault.ts';
 import { filesIn } from '../../../shared/domain/held.ts';
@@ -18,7 +18,7 @@ import type { Lying } from '../../domain/whose.ts';
 import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Where } from '../../ports/folder.ts';
 import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
 import { repositoriesBelow } from './lying.ts';
-import { known, moves, packed } from './packages.ts';
+import { halfOf, known, moves, packed } from './packages.ts';
 
 /** A large repository on a slow disk, or one that the store sees for the first time. */
 const GIT_MOST = 10 * 60_000;
@@ -53,6 +53,9 @@ export type Person = { readonly PATH: string; readonly HOME: string; readonly XD
 
 /** `cache` is where pictures lie until their jobs are over. */
 export function foldersOf(cache: WholePath, person: Person): Folder {
+  /** All that is started here, all that is being made here, and the notes of the pictures that were made. */
+  const [those, works, noted] = [together(), new Set<Promise<unknown>>(), new Set<string>()];
+  async function making<T>(does: () => Promise<T>): Promise<T> { const work = does(); works.add(work); try { return await work; } finally { works.delete(work); } }
   const ALWAYS = {
     ...person, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', GIT_DISCOVERY_ACROSS_FILESYSTEM: '1',
     GIT_AUTHOR_NAME: 'lease', GIT_AUTHOR_EMAIL: 'lease@localhost', GIT_COMMITTER_NAME: 'lease', GIT_COMMITTER_EMAIL: 'lease@localhost',
@@ -63,11 +66,11 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   ].flatMap((one) => ['-c', one]);
   /** What has no repository is taken byte for byte, so nothing that the person has set may change it. */
   const RAW = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
-  const asks = (args: readonly string[], variables: Readonly<Record<string, string>> = {}) => start('git', [...SET, ...args], GIT_MOST, { ...ALWAYS, ...variables });
+  const asks = (args: readonly string[], variables: Readonly<Record<string, string>> = {}) => start('git', [...SET, ...args], GIT_MOST, { ...ALWAYS, ...variables }, undefined, those);
   async function git(args: readonly string[], variables: Readonly<Record<string, string>> = {}): Promise<string> { return said(await asks(args, variables)); }
   const said = (how: Ended) => { if (how.code !== 0) throw new No(how); return how.out; };
   /** For what is much work the first time, in a store. It holds nobody up. */
-  const gently = (args: readonly string[]) => start(...behind('git', [...SET, ...args]), GIT_MOST, { ...ALWAYS, ...RAW });
+  const gently = (args: readonly string[]) => start(...behind('git', [...SET, ...args]), GIT_MOST, { ...ALWAYS, ...RAW }, undefined, those);
   const at = (store: Mark) => `${cache}/code/${store}`;
   const storeOf = (store: Mark) => `${at(store)}/store.git`;
   /** Its time is that of the picture. A commit in it can have none, so that the same files are the same commit. */
@@ -113,7 +116,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   async function resolved(url: string): Promise<string> {
     const host = hostOf(url);
     if (host === null) return url;
-    const { code, out } = await start('ssh', ['-G', '--', host], 10_000, ALWAYS);
+    const { code, out } = await start('ssh', ['-G', '--', host], 10_000, ALWAYS, undefined, those);
     const [, real] = /^hostname (\S+)$/m.exec(out) ?? [];
     return code === 0 && real ? withHost(url, real) : 'could not ask';
   }
@@ -124,15 +127,22 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       if (one === '/') return 'none';
     }
   }
-  async function around(top: WholePath): Promise<readonly string[] | 'could not ask'> {
+  /** `seen` are the folders that were asked already. Two repositories can each say that their files lie in the other one. */
+  async function around(top: WholePath, seen = new Set<string>()): Promise<readonly string[] | 'could not ask'> {
     const outer = folderOf(top) as WholePath;
-    if (top === '/' || await above(outer) === 'none') return [];
+    if (top === '/' || seen.has(outer) || await above(outer) === 'none') return [];
+    seen.add(outer);
     const one = await repositoryAt(outer);
     if (one === 'could not ask') return one;
     if (typeof one === 'string') return [];
-    // A repository can say that its files lie in another folder, also in the one from which this began. The way goes on upwards all the same.
-    const further = await around(isIn(outer, one.top) ? one.top : outer);
-    return further === 'could not ask' ? further : [...one.remotes, ...further];
+    const out = [...one.remotes];
+    // A repository can say that its files lie in another folder. Then whatever lies around either place says whose they are.
+    for (const way of isIn(outer, one.top) ? [one.top] : [one.top, outer]) {
+      const further = await around(way, seen);
+      if (further === 'could not ask') return further;
+      out.push(...further);
+    }
+    return out;
   }
   async function where(path: WholePath): Promise<Where | 'could not ask' | 'not there'> {
     const real = await there(realpath(path));
@@ -306,11 +316,12 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     const brought = along_ && await commits(along_, null, always);
     const sends = { work, head: head ?? work, ...brought && { brought }, ...Object.fromEntries(branches.map(({ commit: one }, place) => [`branch-${place}`, one])) };
     // A picture without it has been forgotten, and whoever tidies up takes its refs away.
+    noted.add(takenAt(store, mark));
     await write(takenAt(store, mark), '', 0o600);
     await touch(takenAt(store, mark), moment);
     // Refs that go into the store name only what lies there whole, so what stands on them can be left out later.
     const isNew = async () => commit !== null && linesOf(await git(['-C', storeOf(store), 'for-each-ref', '--count=1', 'refs/pictures', 'refs/clean'])).length === 0;
-    const turn = first && await isNew() ? await first(() => lock(`${storeOf(store)}/first`)) : null;
+    const turn = first && await isNew() ? await first(async () => { if (those.isOver) throw new No({ code: null, out: '', bad: 'over' }); return lock(`${storeOf(store)}/first`); }) : null;
     // Whoever waited finds the history there, and Git brings only what is missing.
     try { said(await gently(['-C', storeOf(store), 'fetch', '-q', '--no-tags', '--no-write-fetch-head', own, ...Object.entries(sends).map(([name, one]) => `+${one}:refs/pictures/${mark}/${name}`)])); } finally { turn?.free(); }
     await touch(storeOf(store), moment);
@@ -388,14 +399,14 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       }
       return 'light';
     },
-    async take(what) {
+    take: (what) => making(async () => {
       const own = `${at(what.store)}/${what.mark}`;
       try { return await orNot(take(what)); } catch (error) { if (error instanceof Stop && error.why !== 'again') return error.why; throw error; } finally { await remove(own); }
-    },
-    async stamp(what) {
+    }),
+    stamp: (what) => making(async () => {
       const looks = { ...what, ignored: [], along: [] };
       try { return await unlessAsked(async () => (await (await opens(looks)).look()).tree); } catch (error) { if (error instanceof Stop) return 'could not ask'; throw error; } finally { await remove(`${at(what.store)}/${what.mark}`); }
-    },
+    }),
     async repositories(below) {
       const found = Map.groupBy(await repositoriesBelow(below), ({ about }) => about);
       const out: Lying[] = [];
@@ -439,7 +450,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       if (typeof refs === 'string' || !refs[0].length) { yield 'could not ask'; return; }
       const [mine, clean] = [refs[0], new Set(refs[1].map(([, number]) => number))];
       const words = ['-C', storeOf(store), 'fast-export', '--reference-excluded-parents', '--signed-tags=strip', '--reencode=no', '--show-original-ids', ...mine, ...[...clean].map((one) => `^${one}`)];
-      for await (const one of prints(...behind('git', [...SET, ...words]), LOOK_MOST, { ...ALWAYS, ...RAW })) if (!('code' in one)) yield one; else if (one.code !== 0) yield 'could not ask';
+      for await (const one of prints(...behind('git', [...SET, ...words]), LOOK_MOST, { ...ALWAYS, ...RAW }, those)) if (!('code' in one)) yield one; else if (one.code !== 0) yield 'could not ask';
     },
     async turn() {
       try { await makes(cache, 0o700); return await lock(`${cache}/heavy`); } catch (error) {
@@ -448,7 +459,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
         throw error;
       }
     },
-    look: (printed, forbidden, passed = async () => {}) => looksApart(printed, forbidden, passed),
+    look: (printed, forbidden, passed = async () => {}) => looksApart(printed, forbidden, passed, those),
     async clean(store, picture, rules) {
       // Only what stays the same from picture to picture. The commit of a picture itself is never seen again.
       for (const [ref, number] of await refsOf(store, `refs/pictures/${picture}/`)) if (/\/(head|branch-\d+)$/.test(ref)) await notes(store, rules, number);
@@ -475,9 +486,18 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       return { folders, moves: await moves(top, folders) };
     }),
     known: (store, { top }, folders, rules, moment) => unlessAsked(() => known(at(store), top, folders, rules, moment)),
-    pack: (store, { top }, folders, rules, values, now) => packsApart({ at: at(store), top, folders, rules, values, now }),
+    pack: (store, { top }, folders, rules, values, now) => making(async () => {
+      // Its program takes this away itself, unless it was ended.
+      try { return await packsApart({ at: at(store), top, folders, rules, values, now }, those); } finally { if (those.isOver) await remove(halfOf(at(store), rules, now)); }
+    }),
     packed: (store, sum) => unlessAsked(() => packed(at(store), sum)),
     drop,
+    async stops() {
+      await endsTogether(those);
+      // Each of them hears now that Git could not be asked, and takes away what it has made.
+      await Promise.allSettled(works);
+      for (const one of noted) await remove(one);
+    },
     async tidy(before, stay) {
       const stores = await there(readdir(`${cache}/code`));
       for (const store of typeof stores === 'string' ? [] : stores.filter(isMark)) await orNot((async () => {

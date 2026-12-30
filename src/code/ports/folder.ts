@@ -94,6 +94,8 @@ export type Folder = {
   known(store: Mark, from: Repository, folders: readonly FileName[], rules: Mark, at: number): Promise<{ readonly sum: Sum } | null | 'could not ask'>;
   packed(store: Mark, sum: Sum): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'could not ask'>;
   drop(store: Mark, picture: Mark): Promise<void>;
+  /** For whoever ends before a job was handed in: ends all programs that were started here with what they have started, and forgets each picture that was taken here, whole or not. After that nothing here can be asked. */
+  stops(): Promise<void>;
   /** Deletes pictures and packages that are older than this moment, but for those that `stay`. What Git does not give up stays until the next time. */
   tidy(before: number, stay: readonly Stays[]): Promise<void>;
 };

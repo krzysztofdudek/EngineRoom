@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,40 +73,28 @@ function contract(side: string, runs: Runs, skip: string | false) {
 contract('simulated', inventedRuns(([, , script], run) => script === TELLS[2] ? { prints: [['out', `${run} and its home`]] } : script === PRINTS[2] ? { prints: [['out', 'one\n'], ['err', 'two\n']], exit: 3 } : script === STAYS[2] ? { prints: [['out', 'ready\n']], whenCut: 143 } : undefined, ([, , script]) => Object.values(ASKED).find(([its]) => its === script)?.[1] ?? 'could not ask'), false);
 contract('real', runsInPlace, NOT_REAL);
 
-const MUCH = 300_000_000;
-const LEAVES = 'tail -f /dev/null & echo $! >&2';
-test('real runs: what a program leaves behind holds nobody up, and all that the program wrote arrives, also at a slow reader', { skip: NOT_REAL }, async (t) => {
+test('real runs: what a typed command leaves behind is waited for, and what a question leaves behind holds nobody up', { skip: NOT_REAL }, async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'runs-'));
-  const left: number[] = [];
-  t.after(async () => { for (const one of left) process.kill(one, 'SIGKILL'); await rm(root, { recursive: true, force: true }); });
+  const [pids, opens] = [join(root, 'left'), join(root, 'opens')];
+  const left = async () => (await readFile(pids, 'utf8')).split('\n').filter(Boolean).map(Number);
+  t.after(async () => { for (const one of await left()) process.kill(one, 'SIGKILL'); await rm(root, { recursive: true, force: true }); });
+  await writeFile(pids, '');
   await cp('src', join(root, 'src'), { recursive: true });
   const careful = join(root, 'src/careful/programs.ts');
   const text = await readFile(careful, 'utf8');
   assert.ok(text.includes('QUIET_LOOKS] = [250, 8];'));
   await writeFile(careful, text.replace('QUIET_LOOKS] = [250, 8];', 'QUIET_LOOKS] = [1, 8];'));
   const { runsInPlace: hasty } = await import(pathToFileURL(join(root, 'src/words/adapters/runs/node.ts')).href) as { runsInPlace: Runs };
-  async function runs(script: string, slow: (come: number) => Promise<void> = async () => {}) {
-    let [come, said] = [0, ''];
-    const code = await hasty.start(['/bin/sh', '-c', script], FOLDER, null, async (from, bytes) => {
-      if (from === 'err') { said += new TextDecoder().decode(bytes); return; }
-      come += bytes.length;
-      await slow(come);
-    }).ended;
-    left.push(Number(said));
-    return { code, come };
-  }
-  assert.deepEqual(await runs(`echo ready; ${LEAVES}; exit 3`), { code: 3, come: 6 });
-  let held = 0;
-  const much = await runs(`head -c ${MUCH} /dev/zero; ${LEAVES}`, async (come) => {
-    // The rest lies in the pipe, so the program ends while nobody reads. Meanwhile others are let go of.
-    if (come < MUCH - 60_000 || held > 0) return;
-    held += 1;
-    for (const _ of [1, 2, 3]) await runs(LEAVES);
-  });
-  assert.deepEqual([much, held], [{ code: 0, come: MUCH }, 1]);
-  const apart = `const { pid } = require('node:child_process').spawn('tail', ['-f', '/dev/null'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] }); console.log(pid); process.exit()`;
-  const said = await hasty.asks([process.execPath, '-e', apart], ROOT).said;
-  assert.ok(typeof said !== 'string');
-  left.push(Number(said.text));
-  for (const one of left) assert.ok(process.kill(one, 0), 'it still lives');
+  execFileSync('mkfifo', [opens]);
+  let [said, isOver] = ['', false];
+  const began = Promise.withResolvers<void>();
+  const running = hasty.start(['/bin/sh', '-c', `{ read -r _ <'${opens}'; echo '3 tests failed'; } & echo started; exit 3`], FOLDER, null, async (_from, bytes) => { said += new TextDecoder().decode(bytes); began.resolve(); }).ended.then((code) => { isOver = true; return code; });
+  await began.promise;
+  const apart = `const { pid } = require('node:child_process').spawn('tail', ['-f', '/dev/null'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] }); require('node:fs').appendFileSync(${JSON.stringify(pids)}, pid + '\\n'); console.log('Tides page'); process.exit()`;
+  // Each of these is let go of after the same silence.
+  for (const _ of [1, 2, 3]) assert.deepEqual(await hasty.asks([process.execPath, '-e', apart], ROOT).said, { text: 'Tides page\n' });
+  assert.equal(isOver, false, 'what somebody typed still goes on');
+  await writeFile(opens, 'go\n');
+  assert.deepEqual([await running, said], [3, 'started\n3 tests failed\n']);
+  for (const one of await left()) assert.ok(process.kill(one, 0), 'it still lives');
 });

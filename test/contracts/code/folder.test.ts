@@ -337,6 +337,16 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     for await (const one of computer.folder.leaving(STORE, TWO, RULES)) seen.push(one);
     assert.deepEqual(seen, ['could not ask'], 'what is not there was not looked through');
   });
+  about('gives up all that it has begun, and begins nothing more', async (computer) => {
+    await computer.repository('tidebook');
+    await computer.puts({ 'tidebook/a.ts': 'a' });
+    const where = await from(computer.folder, computer, 'tidebook');
+    await taken(computer, 'tidebook');
+    await computer.folder.stops();
+    assert.equal(await computer.folder.where(computer.path('tidebook')), 'could not ask');
+    assert.equal(await computer.folder.take({ mark: TWO, store: STORE, from: where, ignored: [], along: [], history: [], at: AT }), 'could not ask');
+    await computer.folder.stops();
+  });
   about('keeps the code of a job for as long as that waits, and lets a store go that nobody has used for a week', async (computer) => {
     await computer.repository('tidebook');
     await computer.puts({ 'tidebook/a.ts': 'a' });
@@ -408,6 +418,36 @@ real('a folder is found also where a repository above it says that its files lie
   assert.deepEqual([where.top, where.main, where.around], [path('work/side'), path('tidebook'), ['git@example.com:osprey/booking.git']]);
   assert.equal((await taken(computer, 'work/side')).commit, snapshot);
 });
+real('where a repository above says that its files lie in another one, the addresses of both count, also when each names the other', async (computer) => {
+  const { folder, path, git } = computer;
+  await computer.repository('host', { origin: 'git@example.com:osprey/booking.git' });
+  await computer.repository('far', { origin: 'git@example.com:brook/letters.git' });
+  await computer.repository('host/in', { origin: URL });
+  await computer.puts({ 'far/else/a.ts': 'a', 'host/deep/a.ts': 'a' });
+  await git('host', ['config', 'core.worktree', path('far/else')]);
+  const around = async () => { const where = await from(folder, computer, 'host/in'); return where.kind === 'repository' && where.around.toSorted(); };
+  const both = ['git@example.com:brook/letters.git', 'git@example.com:osprey/booking.git'];
+  assert.deepEqual(await around(), both);
+  await git('far', ['config', 'core.worktree', path('host/deep')]);
+  assert.deepEqual(await around(), both);
+});
+real('whoever gives up ends Git with the filter that hangs in it, and takes the unfinished copy away', async (computer) => {
+  const { root, folder, git, puts } = computer;
+  await base(computer);
+  const [store, opens] = [join(root, 'cache/code', STORE), join(root, 'opens')];
+  execFileSync('mkfifo', [opens]);
+  await puts({ '/hangs*': `#!/bin/sh\necho $$ >'${opens}'\nexec tail -f /dev/null\n`, 'tidebook/.gitattributes': '*.log filter=slow\n', 'tidebook/kiln.log': 'warm\n' });
+  await git('tidebook', ['config', 'filter.slow.clean', `'${root}/hangs'; true`]);
+  const taking = folder.take({ mark: ONE, store: STORE, from: await from(folder, computer, 'tidebook'), ignored: [], along: [], history: [], at: AT });
+  const hangs = Number(await readFile(opens, 'utf8'));
+  assert.ok((await readdir(store)).includes(ONE));
+  await folder.stops();
+  assert.equal(await taking, 'could not ask');
+  assert.deepEqual(await readdir(store), ['store.git']);
+  const lives = () => execFileSync('ps', ['-A', '-o', 'pid=', '-o', 'stat=']).toString().split('\n').some((line) => { const [number, state = ''] = line.trim().split(/\s+/); return Number(number) === hangs && !state.startsWith('Z'); });
+  // The system says so a moment after it was told.
+  for (let looks = 0; lives(); looks += 1) if (looks > 200) { process.kill(hangs, 'SIGKILL'); assert.fail('the filter goes on'); }
+});
 real('a limit on Git holds also when a program that Git has started lives on', async ({ root }) => {
   await cp('src', join(root, 'src'), { recursive: true });
   const adapter = join(root, 'src/code/adapters/folder/git.ts');
@@ -438,6 +478,16 @@ real('a program that each question to Git leaves behind holds nobody up, and not
   try {
     assert.equal((await taken(leaving, 'tidebook')).tree, (await taken(computer, 'tidebook')).tree);
     assert.deepEqual(await leaves(leaving), await leaves(computer));
+    const reads = async (slow: (come: number) => Promise<void> = async () => {}) => {
+      let come = 0;
+      for await (const one of leaving.folder.leaving(STORE, ONE, RULES)) { assert.ok(typeof one !== 'string'); come += one.length; await slow(come); }
+      return come;
+    };
+    const all = await reads();
+    let held = 0;
+    // The rest lies in the pipe, so Git ends while nobody reads. Meanwhile others are let go of.
+    assert.equal(await reads(async (come) => { if (come < all - 60_000 || held > 0) return; held += 1; for (const _ of [1, 2, 3]) await leaving.folder.where(path('tidebook')); }), all);
+    assert.equal(held, 1);
   } finally {
     const left = (await readFile(join(root, 'started'), 'utf8')).split('\n').filter(Boolean).map(Number);
     assert.ok(left.length > 0);

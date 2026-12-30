@@ -21,7 +21,10 @@ export function folderOn(person: Person): Folder {
     const origin = all.find(([name]) => name === 'origin')?.[1] ?? (urls.length > 1 ? '' : urls[0]);
     return [...origin === undefined ? [] : [origin], ...urls.filter((url) => url !== origin)].map((url) => { const host = hostOf(url); return host === null ? url : withHost(url, person.hosts.get(host) ?? host); });
   };
+  const begun = new Set<string>();
+  let isOver = false;
   function where(at: WholePath): Where | 'could not ask' | 'not there' {
+    if (isOver) return 'could not ask';
     const real = leadsTo(person, at);
     if (real === null) return 'not there';
     if ([...person.unsure].some((one) => real === one || real.startsWith(`${one}/`))) return 'could not ask';
@@ -59,6 +62,7 @@ export function folderOn(person: Person): Folder {
     const carried = along.length ? commit(person, brought, null) : null;
     const branches = history.flatMap((name) => { const one = repository?.branches.get(name); return one ? [{ name, commit: one }] : []; });
     const missing = history.filter((name) => !repository?.branches.has(name));
+    begun.add(key(store, mark));
     person.pictures.set(key(store, mark), { at, refs: new Map([['work', work], ['head', head ?? work], ...carried ? [['brought', carried] as const] : [], ...branches.map((one, place) => [`branch-${place}`, one.commit] as const)]) });
     const before: Files = head ? person.commits.get(head)?.files ?? new Map() : new Map();
     const differs = [...new Set([...before.keys(), ...files.keys()])].filter((name) => JSON.stringify(before.get(name)) !== JSON.stringify(files.get(name)));
@@ -93,7 +97,7 @@ export function folderOn(person: Person): Folder {
       const all = [...filesBelow(person, at).values()];
       return all.length > most.files || all.reduce((sum, { text }) => sum + text.length, 0) > most.bytes ? 'too large' : 'light';
     },
-    take: async (what) => folderAt(person, what.from.top) ? take(what) : 'could not ask',
+    take: async (what) => !isOver && folderAt(person, what.from.top) ? take(what) : 'could not ask',
     async stamp({ from: { top } }) {
       const files = filesBelow(person, top, (name) => !person.repositories.has(top) || !isIgnored(person, top, name));
       return !person.room || !folderAt(person, top) || [...files.values()].some(({ shut }) => shut) ? 'could not ask' : treeOf(files);
@@ -160,6 +164,7 @@ export function folderOn(person: Person): Folder {
       return { sum };
     },
     async packed(store, sum) { return person.packed.has(`${store} ${sum}`) ? { file: path(`/srv/person/pictures/${sum}.packages`), bytes: 100 } : 'gone'; },
+    async stops() { isOver = true; for (const one of begun) person.pictures.delete(one); },
     async drop(store, picture) { person.pictures.delete(key(store, picture)); },
     async tidy(before, stay) { for (const [name, { at }] of person.pictures) if (at < before && !stay.some(({ store, mark }) => name === key(store, mark))) person.pictures.delete(name); },
   };

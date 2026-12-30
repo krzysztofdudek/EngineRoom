@@ -52,10 +52,12 @@ export async function known(at: string, top: string, folders: readonly FileName[
   for (const one of [noted, fileOf(at, sum)]) await touch(one, now);
   return { sum };
 }
+/** What is packed lies there until it is whole. */
+export const halfOf = (at: string, rules: Mark, now: number) => `${at}/${rules}-${now}.half`;
 /** `at` is the folder of the repository in the cache. */
 export async function packs(at: string, top: string, folders: readonly FileName[], rules: Mark, look: () => (piece: Uint8Array) => boolean, now: number): Promise<Exclude<Awaited<ReturnType<Folder['pack']>>, 'could not ask' | 'no-room'>> {
   await makes(at, 0o700);
-  const half = `${at}/${rules}-${now}.half`;
+  const half = halfOf(at, rules, now);
   try {
     for (let looks = 0; looks < LOOKS_MOST; looks += 1) {
       const all = await within(top, folders);

@@ -179,8 +179,11 @@ test('a command whose code is not looked through yet says why it waits', async (
   assert.deepEqual([exit, screen.shown.split('\n')[0]], [0, 'lease: before code may leave, this computer looks through it, one project at a time. Another one is first, and this command waits for its turn']);
 });
 test('a command that is cut before its job was handed in hands none in', async () => {
-  const { exit, handed, screen } = await types(WORDS, { codeTakes: 1_000, says: [over('412')], then: [cutAt(500)] });
-  assert.deepEqual([exit, handed.length, screen.shown], [143, 0, 'lease: this command was cut before its job was handed in. Nothing ran\n']);
+  const { exit, handed, screen, stopped } = await types(WORDS, { codeTakes: 1_000, says: [over('412')], then: [cutAt(500)] });
+  assert.deepEqual([exit, handed.length, screen.shown, stopped], [143, 0, 'lease: this command was cut before its job was handed in. Nothing ran\n', 1]);
+  const never = await types(WORDS, { codeTakes: 3_600_000, neverStops: true, then: [cutAt(500)] });
+  assert.deepEqual([never.exit, never.took], [143, 5_500], 'a disk that hangs holds nobody up');
+  assert.equal((await types(WORDS, { says: [over('412')] })).stopped, 0);
 });
 test('a command that is cut while nobody has answered yet claims nothing', async () => {
   const { exit, screen } = await types(WORDS, { says: [], then: [cutAt(500)] });
@@ -258,7 +261,7 @@ test('a command whose job is not handed in after a minute says what it waits for
 });
 test('--now waits five minutes for its own computer and no longer', async () => {
   const typed = await types(['cpu', '--now', '--', 'npm', 'test'], { steps: [['looks', 3_600_000]], own: { ...own(false), result: '/tmp/result.json' as never } });
-  assert.deepEqual([typed.exit, typed.took, typed.handed.length], [75, 300_000, 0]);
+  assert.deepEqual([typed.exit, typed.took, typed.handed.length, typed.stopped], [75, 300_000, 0, 1]);
   assert.equal(linesOf(typed.screen.err).at(-1), `lease: --now does not wait longer than 5 minutes for this computer: ${LOOKS}. The job was not handed in, and nothing ran`);
   assert.equal(JSON.parse(typed.results.get('/tmp/result.json') ?? '{}').how, 'not-now');
   const without = await types(WORDS, { steps: [['looks', 3_600_000]], says: [over('412')] });

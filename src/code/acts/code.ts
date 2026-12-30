@@ -35,6 +35,8 @@ export type Code = {
   /** The areas whose jobs this computer may see, by the cards on it, and those among them whose jobs never leave it. They say nothing of what it runs. `tells`: words that are typed here about no job may leave it. */
   areas(): Promise<{ readonly all: readonly Name[]; readonly only_here: readonly Name[]; readonly tells: boolean }>;
   drop(picture: Pick<Kept, 'mark' | 'store'>): Promise<void>;
+  /** Gives up all that this program has begun here, with every picture that it has taken. For whoever ends without a job, and only then. */
+  stops(): Promise<void>;
   /**
    * The same mark while the files of a repository are the same, new ones included and ignored ones left out. For a job in the folder of
    * the person, which has no picture. Two of them say nothing about each other when either is `could not ask`.
@@ -81,6 +83,7 @@ export function codeOf(around: Around): Code {
     },
     async areas() { const cards = await cardsOf(around); return { all: areasHere(cards, around.here.name), only_here: areasOnlyHere(cards, around.here.name), tells: mayTell(cards, around.here.name) }; },
     drop: ({ store, mark }) => folder.drop(store, mark),
+    stops: () => folder.stops(),
     async stamp(at) {
       const from = await folder.where(at);
       if (typeof from === 'string' || from.kind !== 'repository') return 'could not ask';

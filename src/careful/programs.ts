@@ -31,8 +31,30 @@ function born<T>(starts: () => T): T | { readonly refused: string } {
   try { return starts(); } catch (error) { if ((error as NodeJS.ErrnoException).syscall !== undefined) return { refused: (error as Error).message }; throw error; }
 }
 
+/** Programs that end together. Once they were ended, none is started among them any more. */
+export type Together = { isOver: boolean; readonly all: Set<ChildProcess> };
+export const together = (): Together => ({ isOver: false, all: new Set() });
+/** Ends them with all that they have started, as far as the system still shows who has started whom. Without `ps` only they themselves end. */
+export async function endsTogether(those: Together): Promise<void> {
+  those.isOver = true;
+  if (!those.all.size) return;
+  const { out } = await start('ps', ['-A', '-o', 'pid=', '-o', 'ppid='], 2_000);
+  const below = Map.groupBy(out.split('\n').map((line) => line.trim().split(/\s+/).map(Number)), ([, parent]) => parent);
+  const goes = (number: number | undefined): readonly number[] => number === undefined ? [] : (below.get(number) ?? []).flatMap(([one]) => one === undefined ? [] : [one, ...goes(one)]);
+  for (const one of [...those.all]) {
+    const its = goes(one.pid);
+    one.kill('SIGKILL');
+    for (const number of its) try { process.kill(number, 'SIGKILL'); } catch { /* It has ended by itself. */ }
+  }
+}
+function joins<T extends ChildProcess>(child: T, those: Together | undefined): T {
+  those?.all.add(child);
+  for (const end of ['error', 'exit']) child.once(end, () => those?.all.delete(child));
+  return child;
+}
+
 /** For what this program asks by itself. What a person typed is theirs, and so is the window. */
-const asks = <T>(program: string, args: readonly string[], { PATH }: Readonly<Record<string, string>>, starts: () => T) => isEmpty(program === BEHIND[0] ? args[BEHIND.length - 1] ?? '' : program, PATH) ? { refused: 'no-tools' } : born(starts);
+const asks = <T extends ChildProcess>(program: string, args: readonly string[], { PATH }: Readonly<Record<string, string>>, starts: () => T, those?: Together) => those?.isOver ? { refused: 'over' } : isEmpty(program === BEHIND[0] ? args[BEHIND.length - 1] ?? '' : program, PATH) ? { refused: 'no-tools' } : born(() => joins(starts(), those));
 
 /** What a program has written lies in its pipes when it ends, and is read at once. So these two seconds are only for last words of those that it has started. */
 const [LOOKS_EACH, QUIET_LOOKS] = [250, 8];
@@ -51,16 +73,16 @@ function endsWhenQuiet(pipes: readonly Wire[], before = -1, quiet = 0): void {
   for (const pipe of open) { pipe.push(null); pipe.read(0); }
 }
 /** At its limit nobody waits for what the program has left behind, whatever still comes. */
-const letsGoAtEnd = (child: ChildProcess, limited = true) => {
+const letsGoAtEnd = (child: ChildProcess) => {
   child.once('exit', () => {
     const pipes = [child.stdout, child.stderr].filter((pipe) => pipe !== null) as Wire[];
-    if (limited && child.killed) for (const pipe of pipes) pipe.destroy(); else endsWhenQuiet(pipes);
+    if (child.killed) for (const pipe of pipes) pipe.destroy(); else endsWhenQuiet(pipes);
   });
 };
 
-/** Starts a program with a list of arguments, an empty input and a limit in milliseconds, and waits for its end. `stops` ends it before. */
-export const start = (program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}, stops?: AbortSignal): Promise<Ended> => new Promise((resolve) => {
-  const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'pipe'], timeout: limit, killSignal: 'SIGKILL', ...stops && { signal: stops } }));
+/** Starts a program with a list of arguments, an empty input and a limit in milliseconds, and waits for its end. `stops` ends it before, and so does the end of `those`. */
+export const start = (program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}, stops?: AbortSignal, those?: Together): Promise<Ended> => new Promise((resolve) => {
+  const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'pipe'], timeout: limit, killSignal: 'SIGKILL', ...stops && { signal: stops } }), those);
   if ('refused' in child) return resolve({ code: null, out: '', bad: child.refused });
   letsGoAtEnd(child);
   let [out, bad] = ['', ''];
@@ -125,8 +147,8 @@ async function* outOf(pipe: AsyncIterable<unknown>): AsyncGenerator<Uint8Array, 
   return isAll;
 }
 /** Starts a program whose output is too large to hold, and gives it piece by piece. How it ended comes last, and only 0 says that this was all. Whoever stops reading ends it. */
-export async function* prints(program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}): AsyncGenerator<Uint8Array | { readonly code: number | null }> {
-  const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }));
+export async function* prints(program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}, those?: Together): AsyncGenerator<Uint8Array | { readonly code: number | null }> {
+  const child = asks(program, args, variables, () => spawn(program, args, { env: { ...VARIABLES, ...variables }, stdio: ['ignore', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }), those);
   if ('refused' in child) { yield { code: null }; return; }
   letsGoAtEnd(child);
   const ended = new Promise<number | null>((resolve) => { child.on('error', () => resolve(null)); child.once('close', resolve); });
@@ -144,8 +166,8 @@ export const behind = (program: string, args: readonly string[]): readonly [stri
  * prints comes back. Last comes whether it was given all of the input: what it says of the whole counts only then. It hears the end of its input only when
  * that was all, or when this program is gone. Whoever stops reading ends it.
  */
-export async function* tells(program: string, args: readonly string[], limit: number, input: AsyncIterable<Uint8Array>): AsyncGenerator<string | { readonly whole: boolean }> {
-  const child = asks(program, args, {}, () => spawn(...behind(program, args) as [string, string[]], { cwd: '/', env: VARIABLES, stdio: ['pipe', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }));
+export async function* tells(program: string, args: readonly string[], limit: number, input: AsyncIterable<Uint8Array>, those?: Together): AsyncGenerator<string | { readonly whole: boolean }> {
+  const child = asks(program, args, {}, () => spawn(...behind(program, args) as [string, string[]], { cwd: '/', env: VARIABLES, stdio: ['pipe', 'pipe', 'ignore'], timeout: limit, killSignal: 'SIGKILL' }), those);
   if ('refused' in child) { yield { whole: false }; return; }
   letsGoAtEnd(child);
   const { stdin } = child;
@@ -174,13 +196,11 @@ export async function* tells(program: string, args: readonly string[], limit: nu
 const [NOT_THERE, SIGNALLED] = [['ENOENT', 'ENOTDIR'], 128];
 /**
  * Starts a program where this one was started, with its variables and those of `beside`, its input and its group of processes. The next piece of the
- * output comes when the last one was dealt with. `code` is what a shell would say, and nothing when the program could not start.
+ * output comes when the last one was dealt with. What it leaves behind belongs to what somebody typed, so that is waited for too. `code` is what a shell would say, and nothing when the program could not start.
  */
 export function startInPlace(program: string, args: readonly string[], folder: string, beside: Readonly<Record<string, string>>, prints: (from: 'out' | 'err', bytes: Uint8Array) => Promise<void>): { readonly ended: Promise<{ readonly code: number } | { readonly missing: boolean }>; signal(by: NodeJS.Signals): void } {
   const child = born(() => spawn(program, args, { cwd: folder, env: { ...process.env, ...beside }, stdio: ['inherit', 'pipe', 'pipe'] }));
   if ('refused' in child) return { ended: Promise.resolve({ missing: false }), signal() {} };
-  // Whoever is cut here may still have something to say.
-  letsGoAtEnd(child, false);
   const reads = async (from: 'out' | 'err', pipe: AsyncIterable<unknown>) => { for await (const piece of pipe) await prints(from, piece as Uint8Array); };
   const all = Promise.all([reads('out', child.stdout), reads('err', child.stderr)]);
   const ended = new Promise<{ readonly code: number } | { readonly missing: boolean }>((resolve, reject) => {

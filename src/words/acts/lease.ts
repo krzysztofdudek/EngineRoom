@@ -39,6 +39,8 @@ const [DONE, NOT_DONE, REFUSED, NOT_FOUND] = [0, 1, 2, 127];
 const CUT: Readonly<Record<Cut, number>> = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
 /** Whoever cuts a command does not wait for a reader that has stopped to read. */
 const LAST_WORD_MS = 1_000;
+/** What was begun before a job was handed in is given up in a moment, unless the disk hangs. */
+const GIVES_UP_MS = 5_000;
 
 function newMark(chance: Chance): Mark {
   const mark = chance.key().slice(0, 26);
@@ -311,6 +313,7 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const calm = terminal.cut(early.resolve);
   const { at, over, ends } = watches({ shown, clock: parts.clock, now: options.now });
   const refuses = async (line: Says) => { await shown.lines([line]); await writes(REFUSED_RESULT, shown, parts); return REFUSED; };
+  const givesUp = () => Promise.race([code.stops(), new Promise<void>((resolve) => { parts.clock.ring(GIVES_UP_MS, resolve); })]);
   /** Only whoever tries it as a job knows. The system is known already, so nobody asks for it here. */
   async function isNoJob({ system }: Found): Promise<boolean> {
     const tried = await code.find(folder, command, { ...askedOf(options, resource), system, here: false });
@@ -336,8 +339,8 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   asked?.end();
   calm();
   ends();
-  if (typeof come === 'string') { await lastWord(shown.lines([{ say: 'cut-early' }]), parts.clock); return CUT[come]; }
-  if ('gave_up' in come) { await shown.lines([{ say: 'not-now-here', step: come.gave_up, minutes: NOW_WITHIN }]); await writes({ ...REFUSED_RESULT, how: 'not-now' }, shown, parts); return NOT_NOW; }
+  if (typeof come === 'string') { await lastWord(shown.lines([{ say: 'cut-early' }]), parts.clock); await givesUp(); return CUT[come]; }
+  if ('gave_up' in come) { await shown.lines([{ say: 'not-now-here', step: come.gave_up, minutes: NOW_WITHIN }]); await writes({ ...REFUSED_RESULT, how: 'not-now' }, shown, parts); await givesUp(); return NOT_NOW; }
   if ('say' in come) return refuses(come);
   const { stamped, found, picture, no_job, title } = come;
   const mark = newMark(chance);

@@ -410,6 +410,8 @@ lease: --now does not wait longer than 5 minutes for this computer: this compute
 [75]
 ```
 
+Before it ends, it ends Git and whatever else it has started for this, with a filter that hangs in Git, and takes its copy away. A command that is cut before its job is handed in does the same, whether that was in a terminal or by its number. Neither takes longer than five seconds for that.
+
 ## 4. The same thing twice
 
 At 10:55 another agent reviews commit `b27e04f1`, which the agent "Tides page" has made, and wants to see the tests pass.
@@ -1143,7 +1145,7 @@ Whatever takes this computer so long, a command that has not handed in its job a
 lease: the job is not handed in yet after 1 minute: this computer takes a copy of the files with Git. When this command is cut now, nothing has run
 ```
 
-No question to Git takes longer than ten minutes, also when a program that Git has started goes on. Then the command ends and says that Git could not be asked. When Git has ended by itself and such a program still holds its output, the answer counts as soon as nothing has come for two seconds. The same holds for every other program that `lease` starts and reads, but for a job, whose worker ends what is left (architecture 6).
+No question to Git takes longer than ten minutes, also when a program that Git has started goes on. Then the command ends and says that Git could not be asked. When Git has ended by itself and such a program still holds its output, the answer counts as soon as nothing has come for two seconds. The same holds for every other program that `lease` asks by itself. It does not hold for what somebody typed: the worker of a job ends what is left (architecture 6), and a command that runs without a job, such as a `lease` inside a job, goes on until all that it has started has let go of its output.
 
 ## 13. Rented computers and money
 

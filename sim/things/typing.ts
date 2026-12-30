@@ -50,6 +50,8 @@ export type Evening = {
   readonly looksLater?: boolean;
   /** What the picture does one after the other, and for how many milliseconds. */
   readonly steps?: readonly (readonly [Step, number])[];
+  /** What was begun does not end, for example on a disk that hangs. */
+  readonly neverStops?: boolean;
   /** What `lease check` finds. */
   readonly checked?: () => Promise<Checked>;
   /** What is wrong in the settings of this computer. */
@@ -95,6 +97,8 @@ export type Typed = {
   readonly places: readonly (Mark | null)[];
   /** The pictures that are not kept any more. */
   readonly dropped: readonly string[];
+  /** How often the code was told to give up what it had begun. */
+  readonly stopped: number;
   /** What stands in the files that somebody named for the result. */
   readonly results: ReadonlyMap<string, string>;
 };
@@ -129,12 +133,14 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
     }
     return new Promise(() => {});
   }
+  let stopped = 0;
   const [left, dropped]: [string[], string[]] = [[...stamps], []];
   const code: Code = {
     async stamp() { const now = (left.length > 1 ? left.shift() : left[0]) ?? ''; return now === 'could not ask' ? now : given(isMark, now); },
     async find(_folder, typed, { here }) { words.push(typed); if (codeTakes) await world.until(world.now() + codeTakes); return here === false && 'runs' in found && found.runs === 'asked' ? evening.asJob ?? FOUND : found; },
     async picture(_found, waits, at) { if (evening.looksLater) waits?.(); for (const [step, lasts] of evening.steps ?? []) { at?.(step); await world.until(world.now() + lasts); } return picture; }, areas: async () => ({ all: [], only_here: [], tells: false }),
     bundle: async () => ({ refused: 'gone' }), packages: async () => ({ refused: 'gone' }), drop: async ({ mark }) => { dropped.push(mark); }, tidy: async () => {},
+    async stops() { stopped += 1; if (evening.neverStops) await new Promise<never>(() => {}); },
   };
   const formed = async () => form === 'never' ? new Promise<never>(() => {}) : typeof form === 'string' && form !== 'no answer' ? { form: new TextEncoder().encode(form), own: typedHere, trouble, waits_to_change: evening.waits ?? false, kept_for: evening.keptFor ?? [] } : form as Refusal | 'no answer';
   const receiver: ToReceiver = evening.receiver?.(world, clock) ?? {
@@ -155,7 +161,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   for (;;) {
     await settled();
     if (thrown.length) throw thrown[0];
-    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, askedWho: runs.asked, cutShort: runs.cutShort(), results: result.lies, dropped };
+    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, askedWho: runs.asked, cutShort: runs.cutShort(), results: result.lies, dropped, stopped };
     if (!world.next()) throw new Error(`nothing goes on any more\n${screen.shown}`);
   }
 }
