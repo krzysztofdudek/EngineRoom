@@ -68,7 +68,7 @@ const hours = (some: number) => some > 0 && some < 0.1 ? 'under 0.1 hours' : `${
 function computerLines({ wanted, hours_month, each, runs }: Rented, now: number): readonly string[] {
   if (wanted === undefined || hours_month === undefined || each === undefined) return runLines(runs, now);
   return [
-    `wanted: ${wanted}${DOT}there: ${each.length}${DOT}${hours(hours_month)} of rented computers used this month`,
+    `up to ${wanted}${DOT}there: ${each.length}${DOT}${hours(hours_month)} of rented computers used this month`,
     ...each.flatMap(({ name, state, leaves }) => {
       const after = leaves ? ', and goes then' : '';
       const shown = runLines(runs.filter(({ on }) => on === name), now);

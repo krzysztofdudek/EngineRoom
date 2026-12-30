@@ -1,5 +1,5 @@
 // What is told of rented computers and their money.
-import { isRentedName, type Line, type Rentable } from '../../line/offers.ts';
+import { isRentedName, NEVER_RENTED, type Line, type NeverRented, type Rentable } from '../../line/offers.ts';
 import type { Rented } from '../../rent/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { NOT_RENTED, WHY_NOT_MORE, type NotRented } from './codes.ts';
@@ -33,9 +33,12 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
     },
   };
 }
-/** Why each job that waits goes to no rented computer. */
-export const notRentedOf = ({ now, jobs }: Renting): ReadonlyMap<string, NotRented> =>
-  new Map(!now.limits ? [] : jobs.flatMap(({ mark, not }) => { const code = NOT_RENTED.find((one) => one === not); return code ? [[mark, code] as const] : []; }));
+/** Why each job that waits goes to no rented computer, while there may be any. The codes of `not` are closed, and what fits none of them stands in `never`. */
+export const notRentedOf = ({ now, jobs }: Renting): ReadonlyMap<string, { readonly not: NotRented | null; readonly never: NeverRented | null }> =>
+  new Map(!now.limits || !now.on || now.wanted === 0 ? [] : jobs.map(({ mark, not: its }) => {
+    const not = NOT_RENTED.find((one) => one === its) ?? null;
+    return [mark, { not, never: not ? null : NEVER_RENTED.find((one) => one === its) ?? null }];
+  }));
 
 export function unusualIn({ now }: Renting, at: number): readonly Unusual[] {
   const { limits, on, stopped, money_ends, month, wanted } = now;

@@ -165,6 +165,8 @@ test('what a job waits for with renting came later: a version from before does n
   for (const some of [before, { ...before, renting: 'full-moon' }, { ...before, renting: 7 }]) assert.deepEqual(readState(some), { ...before, renting: null });
   const { stays: __, ...old } = WAITS as Extract<typeof WAITS, { what: 'waits' }>;
   for (const some of [old, { ...old, stays: 'full-moon' }]) assert.deepEqual(readState(some), { ...old, stays: null });
+  const { never_rented: ___, ...earlier } = WAITS as Extract<typeof WAITS, { what: 'waits' }>;
+  for (const some of [earlier, { ...earlier, never_rented: 'full-moon' }]) assert.deepEqual(readState(some), { ...earlier, never_rented: null });
   const { reasons: _reasons, ...without } = before;
   assert.equal(readState(without), undefined, 'and every other field has to be there');
   const { what: _what, ...rest } = before;

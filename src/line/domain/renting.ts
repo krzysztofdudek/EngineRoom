@@ -4,7 +4,7 @@ import { closed, isBusy, reasonsOf } from './bars.ts';
 import type { Job, Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
-import { coresThere, isRentedName, isSmall, neverRented, sizeFor, type NotThere, type Size } from './rents.ts';
+import { cameAt, coresThere, isRentedName, isSmall, neverRented, sizeFor, type NotThere, type Size } from './rents.ts';
 import type { Settings } from './tuning.ts';
 import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, strangersOn, viewOf, type View } from './view.ts';
 
@@ -57,6 +57,8 @@ export type AtRented = {
   readonly waits: readonly Mark[];
   /** Only its Docker keeps a job from it, and that can come up after the computer itself. */
   readonly looks_for_docker: boolean;
+  /** Jobs that found no Docker there. That is counted for itself, and not as a computer that came in vain. */
+  readonly no_docker: readonly Mark[];
 };
 /** The rented computers of which the line knows. */
 export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyMap<Name, AtRented> {
@@ -76,6 +78,7 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
       begun_at: last(all.map(({ begun_at }) => begun_at)), spared_at: last(all.filter(isSpared).map(({ given_at }) => given_at)),
       lasts_ms: held.reduce((most, { job, run }) => Math.max(most, limitsOf(settings, job.asks, run).minutes * 60_000 - (run.begun === null ? 0 : now.awake - run.begun)), 0),
       waits: stand.flatMap(({ mark, reason }) => reason ? [] : [mark]), looks_for_docker: stand.some(({ reason }) => reason?.why === 'docker'),
+      no_docker: waiting.flatMap(({ asks, before }) => before.some(({ on, end, given_at }) => on === computer.name && end?.how === 'no-docker' && given_at >= cameAt(settings, on, now.now)) ? [asks.mark] : []),
     }];
   }));
 }

@@ -12,8 +12,8 @@ const saved = JSON.parse(readFileSync(new URL('../saved/telling/status/1.json', 
 const local = (text: string) => text.replace(/"2027-04-14T(\d\d):(\d\d:\d\d)Z"/g, (_, hour, rest) => `"${new Date(onDay(`${String(Number(hour) + 2).padStart(2, '0')}:${rest}`)).toISOString()}"`);
 
 const SHOWN = `waiting: 2, and 1 of other computers
-  1. job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free
-  2. job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free
+  1. job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free; no rented computer takes it, because the lease.json of its project does not name this command with "rent"
+  2. job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free; no rented computer takes it, because it needs more memory than one has
 Anvil cpu (6 of 8 cores given): runs, 4 cores: job 478 of Heron "Tides page" brook/tidebook since 14:06
 Anvil cpu (6 of 8 cores given): runs, 2 cores: job 469 of Anvil "Harbour waves" brook/harbour since 13:50
 Heron cpu (3 of 6 cores given): runs, 3 cores: job 470 of Heron "Tides page" brook/tidebook since 14:01
@@ -49,15 +49,21 @@ test('design: part 1, a laptop alone', async () => {
   assert.equal(await typed({ ...form, groups: [], waiting: [] }, []), 'nothing runs, and nothing waits\n');
 });
 
+test('a status names the reason that has no code in the first number of its form, and passes over one that nobody knows', async () => {
+  const says = async (never_rented: string) => (await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, never_rented }] }), time: '14:10' })).screen.out;
+  assert.match(await says('card-says-no'), /; no rented computer takes it, because the card of its area does not allow it\n/);
+  assert.doesNotMatch(await says('full-moon'), /no rented computer|full-moon/);
+});
+
 type Row = { readonly on: string; readonly why: string; readonly program: string | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: { readonly jobs: number | null; readonly cores: number | null }; readonly kept_mb?: number; readonly alone?: { readonly on: string | null; readonly number: number | null; readonly project: string | null; readonly since: string | null } };
 const row = (on: string, why: string, program: string | null = null): Row => ({ on, why, program });
 const showsOf = async (reasons: readonly Row[], more: object = {}) => {
-  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], reasons }] }), time: '14:10', ...more });
+  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, reasons }] }), time: '14:10', ...more });
   return screen.out;
 };
 const waitsIn = async (...reasons: Row[]) => /waits for a computer with Linux(.*)/.exec(await showsOf(reasons))?.[1];
 test('design: part 3, memory that is kept for a program of the person', async () => {
-  const shows = (on: string | null, ...kept: string[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], why: 'no-free-memory', on, reasons: kept.map((its) => ({ ...row(its, 'short-memory'), kept_mb: 27_648 })) }] }), time: '14:10', keptFor: [{ program: nameOf('image-model'), with: [], memory_mb: 27_648 }] }).then(({ screen }) => screen.out);
+  const shows = (on: string | null, ...kept: string[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, why: 'no-free-memory', on, reasons: kept.map((its) => ({ ...row(its, 'short-memory'), kept_mb: 27_648 })) }] }), time: '14:10', keptFor: [{ program: nameOf('image-model'), with: [], memory_mb: 27_648 }] }).then(({ screen }) => screen.out);
   const one = await shows('Heron', 'Heron');
   assert.match(one, /^kept for your own work: 27 GB for image-model\nwaiting: /);
   assert.match(one, /, waits for memory on Heron, which is kept for the person's own work there\n/);
@@ -74,7 +80,7 @@ test('design: part 9, a job that waits because another one wants quiet names tha
   assert.equal(await waitsIn(quiet(412, 'brook/tidebook', at, 'Skiff')), ' (Anvil shares its processor with Skiff, which runs job 412 of brook/tidebook alone since 14:03)');
   assert.equal(await waitsIn(quiet(null, null, at)), ' (Anvil runs a job of another computer alone since 14:03)');
   assert.equal(await waitsIn(quiet(412, 'brook/tidebook', null)), ' (Anvil is kept for job 412 of brook/tidebook, which wants nothing beside it)');
-  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], system: 'any', reasons: [quiet(412, 'brook/tidebook', at)] }] }), time: '14:10' });
+  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, system: 'any', reasons: [quiet(412, 'brook/tidebook', at)] }] }), time: '14:10' });
   assert.match(screen.out, /, waits for a place \(Anvil runs job 412 /, 'cores are free there');
 });
 test('the status says it for each job that waits', async () => {
@@ -88,7 +94,7 @@ test('the status says it for each job that waits', async () => {
 test('the status says how many cores a job needs and how many are free, of the computer where the fewest are missing', async () => {
   const full = (on: string, needs_cores: number, free_cores: number): Row => ({ ...row(on, 'cores'), needs_cores, free_cores });
   const says = async (reasons: readonly Row[], more: object = {}) => {
-    const { screen } = await types(['status'], { form: local(JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], ...more, reasons }] })), time: '14:10' });
+    const { screen } = await types(['status'], { form: local(JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, ...more, reasons }] })), time: '14:10' });
     return /since 14:08, (.*)/.exec(screen.out)?.[1];
   };
   assert.equal(await says([full('Anvil', 6, 5), row('Heron', 'others-can')]), 'needs 6 free cores on Anvil, and 5 are free (Heron takes a job only when no other computer can)');
@@ -103,7 +109,7 @@ test('the status says how many cores a job needs and how many are free, of the c
 });
 test('a job that waits for memory alone says so, and not which system it needs', async () => {
   const waits = async (on: string | null, system = 'macos') => {
-    const form = { ...saved, waiting: [{ ...saved.waiting[0], why: 'no-free-memory', on, system, reasons: [{ ...row('Heron', 'short-memory'), free_mb: 3_000, needs_mb: 6_000 }, row('Anvil', 'system')] }] };
+    const form = { ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, why: 'no-free-memory', on, system, reasons: [{ ...row('Heron', 'short-memory'), free_mb: 3_000, needs_mb: 6_000 }, row('Anvil', 'system')] }] };
     return /, (waits for .*)/.exec((await types(['status'], { form: JSON.stringify(form), time: '14:20' })).screen.out)?.[1];
   };
   assert.deepEqual([await waits('Heron'), await waits(null), await waits('Heron', 'any')], ['waits for free memory on Heron', 'waits for free memory', 'waits for free memory on Heron']);
@@ -185,7 +191,7 @@ test('when only a part of a group is out, the status says which computer', async
   assert.deepEqual(await desk(undefined), ['Desk cpu: out of the queue'], 'an older queue does not say it');
 });
 test('a job that waits for the graphics card does not wait for cores', async () => {
-  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], system: 'any', gpu: true, reasons: [row('Heron', 'gpu-busy')] }] }), time: '14:10' });
+  const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, system: 'any', gpu: true, reasons: [row('Heron', 'gpu-busy')] }] }), time: '14:10' });
   assert.match(screen.out, /, waits for a free graphics card \(Heron has another job on its graphics card\)/);
 });
 test('a wrong value of the tuning says what holds instead', async () => {

@@ -31,8 +31,8 @@ const WENT_MS = 32 * DAY_MS;
 export const isComing = ({ phase }: Computer) => phase === 'asked' || phase === 'rented';
 const only = (state: State, called: string, change: (one: Computer) => Computer): State => ({ ...state, computers: state.computers.map((one) => one.called === called ? change(one) : one) });
 const goes = (one: Computer): Computer => one.phase === 'goes' ? one : { ...one, phase: 'goes', again_at: 0 };
-const gone = (state: State, { called, asked_at, per_minute }: Computer, to: number): State => ({
-  ...state, computers: state.computers.filter((one) => one.called !== called), went: [...state.went, { called, from: asked_at, to: Math.max(asked_at, to), per_minute }],
+const gone = (state: State, { called, name, asked_at, per_minute }: Computer, to: number): State => ({
+  ...state, computers: state.computers.filter((one) => one.called !== called), went: [...state.went, { called, name, from: asked_at, to: Math.max(asked_at, to), per_minute }],
 });
 const neverCame = (state: State, called: string): State => ({ ...state, computers: state.computers.filter((one) => one.called !== called) });
 
@@ -60,7 +60,7 @@ const isInVain = ({ in_vain }: State, mark: Mark) => in_vain.some(({ job, times 
 const isFor = ({ project, size }: Computer) => (job: Rentable) => job.project === project && job.size === size && job.not === null;
 /** It stands there and can take none of the jobs for which one like it is rented. */
 function inVain(state: State, one: Computer, sees: Sees, now: number): State {
-  const marks = sees.waits.filter(isFor(one)).map(({ mark }) => mark);
+  const marks = sees.waits.filter(isFor(one)).map(({ mark }) => mark).filter((mark) => !sees.rented.get(one.name)?.no_docker.includes(mark));
   return { ...state, in_vain: [
     ...state.in_vain.filter(({ job }) => !marks.includes(job)), ...marks.map((job) => ({ job, times: (state.in_vain.find((its) => its.job === job)?.times ?? 0) + 1, on: one.name, at: now })),
   ] };
@@ -352,6 +352,7 @@ export function rentsFor(state: State, around: Around): Rents | null {
     sizes, until: state.until, too_large: state.too_large, no_large: state.no_large_at !== null && around.now < dayOf(state.no_large_at).to, pays: paysFor(state, around), halts: haltsNow(state, around),
     in_vain: new Map(state.in_vain.flatMap(({ job, on }) => isInVain(state, job) ? [[job, on]] : [])), aside: new Map(state.took.map(({ project }) => [project, asideFor(state, project)])),
     there: new Map(state.computers.filter(({ phase }) => phase !== 'goes').map((one) => [one.name, { project: one.project, size: one.size, takes: one.phase !== 'empties', goes_at: one.goes_at, prepares: preparesOn(state, one) }])),
+    came: [...state.went.flatMap(({ name, from }) => name ? [{ name, from }] : []), ...state.computers.map(({ name, asked_at }) => ({ name, from: asked_at }))],
     comes: state.computers.filter(isComing).map(({ project, size }) => ({ project, size })),
   };
 }

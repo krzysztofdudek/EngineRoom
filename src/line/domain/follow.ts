@@ -150,7 +150,7 @@ export function keyOf(tell: Tell): string {
     case 'start': case 'end': return `${tell.tell} ${tell.run}`;
     // A run goes on for another job when the first one was taken back.
     case 'given': case 'begun': return `${tell.tell} ${tell.mark} ${tell.run}`;
-    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.stays ?? ''} ${tell.reasons.map(({ on, why }) => `${on} ${why}`).join(' ')}`;
+    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.never_rented ?? ''} ${tell.stays ?? ''} ${tell.reasons.map(({ on, why }) => `${on} ${why}`).join(' ')}`;
     case 'note': return `note ${tell.mark} ${tell.nth}`;
     case 'over': return `over ${tell.mark}`;
     case 'ended': return `ended ${tell.job.asks.mark}`;

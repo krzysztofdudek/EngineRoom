@@ -57,12 +57,12 @@ const keyOf = (reasons: readonly Reason[], renting: Renting) => JSON.stringify([
 export function whyItWaits(told: Told, awake: number, now: number): Next {
   const { last, since, why } = told;
   if (last?.what !== 'waits' || since === null || (!last.reasons.length && last.renting === null)) return { told, shows: [] };
-  const { reasons, lone, number, system, renting } = last;
+  const { reasons, lone, number, system, renting, never_rented } = last;
   if (lone && reasons.every((one) => SAID.includes(one.why))) return { told, shows: [] };
-  const key = keyOf(reasons, renting);
+  const key = `${keyOf(reasons, renting)}${never_rented ?? ''}`;
   const nobody = reasons.every((one) => FIRM.includes(one.why));
   if (key === why || (!nobody && awake - since < SAYS_WHY_AFTER)) return { told, shows: [] };
-  return { told: { ...told, why: key }, shows: [{ say: 'waits-for', number, system, reasons, renting, now }] };
+  return { told: { ...told, why: key }, shows: [{ say: 'waits-for', number, system, reasons, renting, never_rented, now }] };
 }
 
 export function hears(told: Told, state: State, asker: Asker, awake: number, now: number): Next {

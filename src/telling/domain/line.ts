@@ -118,7 +118,7 @@ const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {
   const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
-  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark) ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
+  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {

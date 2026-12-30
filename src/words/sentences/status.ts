@@ -3,7 +3,7 @@ import type { Status } from '../../telling/offers.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
-import { barely, beside, isFull, ONLY_OWN } from './because.ts';
+import { barely, beside, isFull, neverRented, ONLY_OWN } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, gigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, runLines, spentLine } from './rented.ts';
@@ -56,6 +56,10 @@ function waitsFor(one: Waits): string {
 function inTheWay({ reasons, why, on }: Waits, now: number): string {
   const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && one.kept_mb));
   return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one, now)}`))})` : '';
+}
+function notRented({ never_rented, not_rented, reasons }: Waits): string {
+  const why = neverRented(never_rented ?? not_rented, reasons);
+  return why === null ? '' : `; ${why}`;
 }
 const LIMITED: Readonly<Record<NonNullable<Group['limits']>[number], string>> = {
   'short-memory': 'short of memory', 'short-disk': 'short of disk', 'on-battery': 'on battery', hot: 'too hot', 'only-landings': 'only landings now', 'one-at-a-time': 'one job at a time',
@@ -152,7 +156,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...wrong,
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
-    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one, now)}`),
+    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`),
     ...groups.flatMap((one) => groupLines(one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),

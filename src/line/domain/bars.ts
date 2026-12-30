@@ -3,7 +3,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer } from './computer.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
-import { isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
+import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
 import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
@@ -98,7 +98,10 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   if (asks.gpu && !facts.gpu) return bar(computer, computer.no_card_since !== null && view.now.awake - computer.no_card_since >= NO_CARD_MS ? 'gpu' : 'looks-for-card');
   const memory = memoryFor(view.line, asks) ?? 0;
   if (facts.memory_mb !== null && facts.memory_mb < memory && view.line.computers.some((one) => one.facts.memory_mb !== null && one.facts.memory_mb >= memory)) return bar(computer, 'memory');
-  if (timesOn(job, name, LOST) >= 2) return bar(computer, 'lost-twice');
+  // An older computer of the same name has lost nothing here.
+  const came = isRented ? cameAt(view.settings, name, view.now.now) : -Infinity;
+  const its_own = { ...job, before: job.before.filter(({ end, given_at }) => end?.how !== 'no-docker' || given_at >= came) };
+  if (timesOn(its_own, name, LOST) >= 2) return bar(computer, 'lost-twice');
   if (endedOn(job, name, 'not-prepared')) return bar(computer, 'not-prepared');
   // Asked before the programs, because the tools bring some of them.
   if (!facts.tools) return bar(computer, 'no-tools');

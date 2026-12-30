@@ -1148,6 +1148,8 @@ Without the file it is the public release again. A file that cannot be read, or 
 
 They then run there one after the other. Another computer comes for them only when they are more than two minutes of work for each that is there or on its way.
 
+**A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: the project does not name its command, the card does not allow it, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
+
 **Several projects share them.** A rented computer works for one project, and goes when no job of that project waits. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
 
 When all that are wanted are there, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
@@ -1164,14 +1166,14 @@ A month is the one that the renting service bills. When the service names no end
 ```
 $ lease rent
 rented: on · today $4.65 of $6.00, this month $21.40 of $40.00 · $1.20 more is set aside for what runs, so nothing more is rented until two of the three have ended · at the rate of the last hour renting ends for today at about 14:58
-wanted: 3 · there: 3 · 12.5 hours of rented computers used this month
+up to 3 · there: 3 · 12.5 hours of rented computers used this month
 Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" since 14:03
 Rented 2 (brook/harbour): runs: job 473 of Anvil "Harbour waves" since 14:03
 Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 [0]
 ```
 
-The second line says how many are wanted, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
+The second line says how many there may be at most, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 
@@ -1198,7 +1200,7 @@ A job that usually takes longer than is left does not go there any more. From th
 ```
 $ lease rent
 rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00
-wanted: 3 · there: 0 · 13.3 hours of rented computers used this month
+up to 3 · there: 0 · 13.3 hours of rented computers used this month
 [0]
 ```
 
@@ -1258,8 +1260,8 @@ For 14 days that command goes to no rented computer.
 ```
 $ lease status
 waiting: 2, and 1 of other computers
-  1. cpu: job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free
-  2. cpu: job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free
+  1. cpu: job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free; no rented computer takes it, because the lease.json of its project does not name this command with "rent"
+  2. cpu: job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free; no rented computer takes it, because it needs more memory than one has
 Anvil cpu, beside it: runs, 2 cores: job 469 of Anvil "Harbour waves" brook/harbour since 13:50
 Anvil cpu (6 of 8 cores given): runs, 4 cores: job 478 of Heron "Tides page" /Users/alice/tidebook "npm run e2e" since 14:06
 Heron cpu (3 of 6 cores given): runs, 3 cores: job 470 of Heron "Tides page" /Users/alice/tidebook "npm run build:mac" since 14:01
@@ -1391,6 +1393,7 @@ These are all codes of this form:
 | `limits` | `short-memory`, `short-disk`, `on-battery`, `hot`, `only-landings`, `one-at-a-time` |
 | `why` of a job that waits | `no-free-cores`, `no-free-memory` (`on` names the computer when it is only one), `no-free-mac`, `one-computer-only` (`on` names it), `after-other-work`, `needs-quiet`, `starts-now`, `nobody-takes-work` |
 | `not_rented` | `needs-a-mac`, `project-says-no` (its settings do not name it for that), `too-large` |
+| `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it) |
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
 | `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |

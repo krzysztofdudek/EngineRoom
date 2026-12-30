@@ -67,7 +67,7 @@ test('design: part 13, how renting stands while three are at work', async () => 
   const { exit, out, asked } = await rents('', [formOf({ wanted, hours_month, each })]);
   assert.deepEqual([exit, asked], [0, [null]]);
   assert.equal(out, `${front} · $1.20 more is set aside for what runs, so nothing more is rented until two of the three have ended · at the rate of the last hour renting ends for today at about 14:58
-wanted: 3 · there: 3 · 12.5 hours of rented computers used this month
+up to 3 · there: 3 · 12.5 hours of rented computers used this month
 Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" since 14:03
 Rented 2 (brook/harbour): runs: job 473 of Anvil "Harbour waves" since 14:03
 Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
@@ -75,7 +75,7 @@ Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 });
 test('design: part 13, how it stands when the money of the day is used up', async () => {
   assert.equal(await told({ ...QUIET, wanted: 3, hours_month: 13.3, each: [], spent_today: 5.46, spent_month: 22.21, why_not: 'money-of-the-day', next_cost: 0.63, goes_on_at: at('00:00', '2027-04-15') }),
-    'rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00\nwanted: 3 · there: 0 · 13.3 hours of rented computers used this month');
+    'rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00\nup to 3 · there: 0 · 13.3 hours of rented computers used this month');
 });
 test('a fault of renting is told with its moment, also where no limit is set', async () => {
   const says = async (rented: Record<string, unknown> | null, fault_at: string) => (await rents('', [{ form: new TextEncoder().encode(JSON.stringify({ ...SAVED, rented: rented && { ...NOW, ...rented }, fault_at })) }])).out.trimEnd();
@@ -153,6 +153,19 @@ test('design: part 13, a job that waits says when nothing more is rented, and af
   assert.match((await says('comes', [kettle, short]))[0] ?? '', /waits for a rented computer\. A rented computer is on its way\./);
   assert.deepEqual(await says('soon', [], 1_000), ['lease: job 497 waits for a rented computer. This command ends with the result'], 'nobody takes it for a hang');
 });
+test('a job that no rented computer takes says why, and says nothing twice', async () => {
+  const [full, silent, vain] = [{ on: 'Anvil', why: 'busy-beside', free: 1, needs: 4, uses: 7, of: 8, spare: 0 }, { on: 'Heron', why: 'silent', since: null }, { on: 'Rented 2', why: 'rented-in-vain' }] as unknown as ReturnType<typeof waits>['reasons'];
+  assert.ok(full && silent && vain);
+  const says = async (never_rented: ReturnType<typeof waits>['never_rented'], reasons: ReturnType<typeof waits>['reasons']) => {
+    const { screen } = await types(WORDS, { says: [waits('497', { reasons, never_rented }), { rest: 61_000 }, over('497')] });
+    return screen.err.split('\n').filter((line) => line.startsWith('lease: job 497 waits'));
+  };
+  const WAITS = 'lease: job 497 waits: no computer can run it now';
+  assert.deepEqual(await says('project-says-no', [silent]), [`${WAITS}: Heron is silent. No rented computer takes it, because the lease.json of its project does not name this command with "rent". This command ends with the result`]);
+  assert.match((await says('card-says-no', [full]))[0] ?? '', /\. No rented computer takes it, because the card of its area does not allow it\. This command/);
+  assert.deepEqual(await says('came-in-vain', [vain]), [`${WAITS}: Rented 2 was the second rented computer that came for this job and could not run it`]);
+  assert.deepEqual(await says(null, [silent]), [`${WAITS}: Heron is silent`]);
+});
 test('news about renting is said again, and a computer that comes as it should is none', async () => {
   const mac = { on: 'Heron', why: 'system', has: 'macos' } as unknown as ReturnType<typeof waits>['reasons'][number];
   const { screen } = await types(WORDS, { says: (['soon', 'comes', 'service-pauses', 'comes'] as const).flatMap((renting) => [waits('497', { reasons: [mac], renting }), { rest: 1_000 }]).concat(over('497') as never) });
@@ -187,7 +200,7 @@ test('the numbers, a line for each computer, and money under a cent', async () =
   const each = [['Rented 1', 'runs', false], ['Rented 4', 'comes', false], ['Rented 5', 'free', false], ['Rented 6', 'free', true], ['Rented 7', 'runs', true]].map(([name, state, leaves]) => ({ name, state, leaves }));
   const out = await told({ ...QUIET, wanted: 0, hours_month: 0.01, each, why_not: 'most-at-once', spent_today: 0.0003, runs: NOW.runs.slice(0, 1) });
   assert.equal(out, `rented: on \u00b7 today under $0.01 of $6.00, this month $21.40 of $40.00
-wanted: 0 \u00b7 there: 5 \u00b7 under 0.1 hours of rented computers used this month
+up to 0 \u00b7 there: 5 \u00b7 under 0.1 hours of rented computers used this month
 Rented 1 (brook/harbour): runs: job 472 of Anvil "Harbour waves" since 14:03
 Rented 4: is coming up
 Rented 5: free

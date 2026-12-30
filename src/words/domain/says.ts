@@ -41,7 +41,7 @@ export type Says =
   /** It has its place, and somebody prepares it. `on` is nothing on a laptop alone. */
   | { readonly say: 'has-place'; readonly number: Name; readonly on: Name | null }
   | { readonly say: 'stands'; readonly state: Of<'waits'> | Of<'given'> | Of<'begun'> | Of<'back'>; readonly now: number }
-  | { readonly say: 'waits-for'; readonly number: Name; readonly system: System; readonly reasons: readonly Reason[]; readonly renting: Of<'waits'>['renting']; readonly now: number }
+  | { readonly say: 'waits-for'; readonly number: Name; readonly system: System; readonly reasons: readonly Reason[]; readonly renting: Of<'waits'>['renting']; readonly never_rented: Of<'waits'>['never_rented']; readonly now: number }
   /** The queue has refused its code. */
   | { readonly say: 'code-stays'; readonly number: Name; readonly stays: NonNullable<Of<'waits'>['stays']> }
   | { readonly say: 'own-line'; readonly number: Name }

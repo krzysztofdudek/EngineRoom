@@ -2,7 +2,7 @@
 // laptop alone, and for a computer whose queue is silent.
 import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
-import type { Renting } from './rents.ts';
+import type { NeverRented, Renting } from './rents.ts';
 import type { Fewer, Handed, Job, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
 
 export type Moment = {
@@ -175,6 +175,8 @@ export type Tell =
       readonly with: Name | null;
       /** Of a job that can go to a rented computer: what it waits for there. */
       readonly renting: Renting | null;
+      /** Why it goes to none, while computers are rented. */
+      readonly never_rented: NeverRented | null;
       /** Why the queue gives its code to no other computer, when it does not. */
       readonly stays: Refused | null;
     }

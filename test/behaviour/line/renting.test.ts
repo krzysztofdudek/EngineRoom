@@ -5,7 +5,7 @@ import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { DEFAULTS, atRented, freeName, toRent, type Rented, type Rents } from '../../../src/line/offers.ts';
 
 const SIZES = { default: { cores: 4, memory_mb: 7168 }, large: { cores: 8, memory_mb: 16_384 } };
-const RENTS: Rents = { sizes: SIZES, there: new Map(), comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
+const RENTS: Rents = { sizes: SIZES, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
 const paysFor = (now: number, ever = now) => { const of = (minutes: number) => ({ default: minutes, large: minutes }); return { now: of(now), day: of(ever), month: of(ever), ever: of(ever) }; };
 const PAYS = paysFor(60);
 const NOW = 1_000_000_000;
@@ -47,7 +47,7 @@ test('a job that found its copy in use on a rented computer may go to the next o
   queue.says('Anvil', { system: 'linux' });
   queue.hands('a', { typed_on: 'Anvil' });
   const [run, on] = [queue.runOf('a'), freeName(queue.state, [])];
-  for (const [end, not] of [[{ how: 'no-room', behind: [run.run] }, null], [{ how: 'no-room' }, 'failed-there']] as const) {
+  for (const [end, not] of [[{ how: 'no-room', behind: [run.run] }, null], [{ how: 'no-room' }, 'lost-there']] as const) {
     const state = { ...queue.state, jobs: queue.state.jobs.map((job) => ({ ...job, run: null, before: [1, 2].map(() => ({ ...run, on, end, gone: true })) })) };
     assert.equal(toRent(state, { now: 0, awake: queue.awake, key: '' }, setting({ rents: RENTS }))[0]?.not, not);
   }
@@ -270,7 +270,7 @@ test('whoever rents hears what each of its computers does', () => {
   queue.says('Rented 1', { cores: 4 });
   queue.hands('b', LONG);
   queue.hands('other', { ...LONG, project: 'brook/harbour' });
-  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, soon: 4, begun_at: null, spared_at: null, lasts_ms: 0, waits: ['b'], looks_for_docker: false }, 'b could go there if it stayed');
+  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, soon: 4, begun_at: null, spared_at: null, lasts_ms: 0, waits: ['b'], looks_for_docker: false, no_docker: [] }, 'b could go there if it stayed');
   assert.equal(freeName(queue.state, [called('Rented 2')]), 'Rented 3');
 });
 
@@ -304,4 +304,15 @@ test('a job whose code is refused, and whose card does not name the computer whe
   assert.equal(queue.job('a').over, null, 'a rented one could take it');
   queue.move({ what: 'code-refused', mark: queue.job('a').asks.mark, because: 'stays-home' });
   assert.deepEqual(queue.job('a').over, { how: 'did-not-run', because: 'stays-home', reasons: [{ on: 'Heron', why: 'may-not-go' }], stays: 'stays-home' });
+});
+
+test('a job whose project does not name the command says so, although whoever handed it in took the word of the card back for it too', () => {
+  const { queue, passes, rents } = withRents({ pays: PAYS });
+  queue.hands('unnamed', { ...LONG, may_go: 'home', rent: 'no' });
+  queue.hands('kept', { ...LONG, may_go: 'home' });
+  passes(30);
+  const says = () => ['unnamed', 'kept'].map((mark) => queue.stands('Anvil').flatMap((tell) => tell.tell === 'waits' && tell.mark === mark ? [tell.never_rented] : [])[0]);
+  assert.deepEqual(says(), ['project-says-no', 'card-says-no']);
+  rents({ pays: null });
+  assert.deepEqual(says(), [null, null], 'and nothing while nothing is rented');
 });

@@ -102,7 +102,7 @@ test('a job says of a full computer how many cores it needs, and never how many 
   assert.ok(state?.what === 'waits');
   const full = state.reasons.find(({ why }) => why === 'cores');
   assert.ok(full?.why === 'cores' && full.free === 1 && full.needs === 2, JSON.stringify(full));
-  assert.match(say({ say: 'waits-for', number: state.number, system: state.system, reasons: state.reasons, renting: state.renting, now: clock.now() }), /^lease: job 2 waits for 2 free cores on Anvil\. There: job 1 of \S+ on 2 cores, /);
+  assert.match(say({ say: 'waits-for', number: state.number, system: state.system, reasons: state.reasons, renting: state.renting, never_rented: state.never_rented, now: clock.now() }), /^lease: job 2 waits for 2 free cores on Anvil\. There: job 1 of \S+ on 2 cores, /);
 });
 test('beside a computer without free cores the others say what is in their way, and one that was never meant is left out', async () => {
   const front = 'lease: job 418 waits for 4 free cores on Anvil. There: job 415 on 6 cores, for 60 s.';

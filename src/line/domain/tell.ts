@@ -5,7 +5,7 @@ import { atQueue, keyOf } from './follow.ts';
 import type { Job } from './job.ts';
 import type { Tell } from './line.ts';
 import { inOrder } from './order.ts';
-import { noneRented, rentingFor, smallerOf, smallTogether, type Together } from './rents.ts';
+import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
 import { fewerOf, heldOn, limitsOf, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
@@ -79,7 +79,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons: main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)], with: main?.number ?? null,
-        renting: main ? null : rentingFor(view, job, together), stays: job.refused,
+        renting: main ? null : rentingFor(view, job, together), never_rented: main ? null : saysNever(view, job), stays: job.refused,
       };
     });
   }

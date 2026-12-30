@@ -35,5 +35,5 @@ export const line = (computers: readonly Computer[], jobs: readonly Job[] = [], 
   ({ holder: 1, of: null, count: 500, counted: 0, changes: 0, knew: 0, had: [], awake: NOW.awake, listens: null, computers, expects: [], jobs, known: [], queue: null, ...more });
 /** What the line tells of a job that waits. */
 export const waits = ({ asks, number, waited }: Job, place: number): Tell => ({
-  tell: 'waits', to: asks.typed_on, mark: asks.mark, number, place, after: null, lone: false, system: asks.system, usual_seconds: null, minutes: 30, stays: null, why: waited.at(-1)?.why ?? 'no-free-cores', reasons: [], with: null, renting: null,
+  tell: 'waits', to: asks.typed_on, mark: asks.mark, number, place, after: null, lone: false, system: asks.system, usual_seconds: null, minutes: 30, stays: null, why: waited.at(-1)?.why ?? 'no-free-cores', reasons: [], with: null, renting: null, never_rented: null,
 });

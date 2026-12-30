@@ -1,5 +1,5 @@
 import { called, listed, long, many } from './pieces.ts';
-import { beside, isFull, name, reasons } from './because.ts';
+import { beside, isFull, name, neverRented, reasons } from './because.ts';
 import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Reason, State, Trouble } from '../../talk/offers.ts';
@@ -44,8 +44,9 @@ const RENTS: Readonly<Record<NonNullable<Waits['renting']>, string>> = {
   'most-at-once': ' Nothing more is rented until a rented computer has ended.', 'money-set-aside': ' Nothing more is rented until a rented computer has ended.',
   'money-of-the-day': ' Nothing more is rented today.', 'money-of-the-month': ' Nothing more is rented this month.',
 };
-export function waitsFor({ number, system, reasons: all, renting, now }: Of<'waits-for'>): string {
-  const [taken, rents] = [all.filter(isCores), renting === null ? '' : RENTS[renting]];
+export function waitsFor({ number, system, reasons: all, renting, never_rented, now }: Of<'waits-for'>): string {
+  const never = neverRented(never_rented, all);
+  const [taken, rents] = [all.filter(isCores), renting !== null ? RENTS[renting] : never === null ? '' : ` ${never.charAt(0).toUpperCase()}${never.slice(1)}.`];
   if (taken.length) {
     const [full, tuned] = [taken.filter(isFull), taken.filter((one) => !isFull(one))];
     const there = taken.filter(({ holds }) => holds.length).map((one) => ` ${taken.length === 1 ? 'There' : `On ${name(one.on)}`}: ${holding(one)}.`).join('');
@@ -56,11 +57,11 @@ export function waitsFor({ number, system, reasons: all, renting, now }: Of<'wai
   const [last, others] = [all.filter(({ why }) => why === 'others-can'), beside(all).filter(({ why }) => why !== 'others-can')];
   // The last one could run it, so "no computer can" would not be true. Nor does it wait for a rented one while none is to come.
   if (last.length && others.length && renting !== 'soon' && renting !== 'comes') {
-    return `lease: job ${number} waits for another computer, because ${reasons(last, now)}${needs}: ${reasons(others, now)}${renting === null ? '' : `.${rents} ${ENDS}`}`;
+    return `lease: job ${number} waits for another computer, because ${reasons(last, now)}${needs}: ${reasons(others, now)}${renting === null && !rents ? '' : `.${rents} ${ENDS}`}`;
   }
   // Only a rented one is left, and nobody should take the silence until it is there for a hang.
   if (renting !== null) return `lease: job ${number} waits for a rented computer.${rents}${all.length ? ` No other one can run it now: ${reasons(all, now)}.` : ''} ${ENDS}`;
-  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}`;
+  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}${rents && `.${rents} ${ENDS}`}`;
 }
 
 const ASKS = 'this command keeps asking';

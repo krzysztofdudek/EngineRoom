@@ -33,7 +33,7 @@ export type Computer = {
   readonly unseen: number | null;
 };
 /** One that is gone, for the sums. */
-export type Went = Spell & { readonly called: Mark };
+export type Went = Spell & { readonly called: Mark; /** An older version has not kept it. */ readonly name?: Name | null };
 
 /** `refuses-key`: until somebody gives another one. `does-not-start`: too many in a row never came up, or ran nothing. */
 export type Stopped = { readonly why: 'refuses-key' | 'does-not-start'; readonly since: number };

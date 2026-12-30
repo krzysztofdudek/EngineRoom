@@ -21,6 +21,8 @@ export type Rented = {
 export type Rents = {
   readonly sizes: Sizes;
   readonly there: ReadonlyMap<Name, Rented>;
+  /** From when on each name was that of another computer, so far as that is known. A name comes back when its computer has gone. */
+  readonly came: readonly { readonly name: Name; readonly from: number }[];
   /** Those that are on their way. */
   readonly comes: readonly Pick<Rented, 'project' | 'size'>[];
   /**
@@ -47,8 +49,10 @@ export type Halts = (typeof HALTS)[number];
 /** What a job that waits hears of renting. `comes`: one is on its way for its project. `soon`: nothing stands in the way of one. */
 export const RENTING = ['comes', 'soon', ...HALTS, 'money-set-aside', 'money-of-the-day', 'money-of-the-month'] as const;
 export type Renting = (typeof RENTING)[number];
-/** Why a job goes to no rented computer. The first three are the codes of the design, part 15. */
-export type NotThere = 'needs-a-mac' | 'project-says-no' | 'too-large' | 'card-says-no' | 'own-folder' | 'gpu' | 'needs-quiet' | 'failed-there' | 'code-on-its-way';
+/** Why a job goes to no rented computer, whatever comes. The first three are the codes of `not_rented`. The last five say what became of it there. */
+export const NEVER_RENTED = ['needs-a-mac', 'project-says-no', 'too-large', 'card-says-no', 'own-folder', 'gpu', 'needs-quiet', 'lacks-there', 'not-prepared-there', 'lost-there', 'no-docker-there', 'came-in-vain'] as const;
+export type NeverRented = (typeof NEVER_RENTED)[number];
+export type NotThere = NeverRented | 'code-on-its-way';
 
 const MINUTE_MS = 60_000;
 /** So long a job steps aside for a computer that nobody has rented yet, and so long for one that is on its way. */
@@ -73,23 +77,33 @@ export const isSmall = (view: View, asks: Handed): boolean => asks.short || expe
 
 /** What a job can have there when nothing else runs. */
 const roomIn = (settings: Settings, { memory_mb }: Sizes[Size]) => memory_mb - on(settings, 'Rented 1' as Name).leaveMemoryGb * 1024 - SYSTEM_MB;
-const CANNOT_THERE = ['lacks', 'not-prepared', 'no-docker'];
+/** Docker that does not work says something of the computer. When it did not on so many different ones, it is hardly chance. */
+const NO_DOCKER_MOST = 3;
+/** When the computer came that had this name at that moment. */
+export const cameAt = ({ rents }: Settings, on: Name, at: number): number => Math.max(-Infinity, ...rents?.came.flatMap(({ name, from }) => name === on && from <= at ? [from] : []) ?? []);
 /** What stands in the way on every rented computer. */
-export function neverRented({ line, settings }: View, job: Job): Exclude<NotThere, 'code-on-its-way'> | null {
+export function neverRented({ line, settings }: View, job: Job): NeverRented | null {
   const { rents } = settings;
   const { asks, before } = job;
   if (asks.system === 'macos' || asks.needs.arm) return 'needs-a-mac';
   if (isOwn(job)) return 'own-folder';
-  if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';
+  // Asked before the card: whoever hands in such a job says of the card too that it may not go there.
   if (asks.rent === 'no' || asks.project === null) return 'project-says-no';
+  if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';
   if (asks.gpu) return 'gpu';
   if (asks.alone || asks.pair !== null) return 'needs-quiet';
   const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
   if (ends.includes('no-memory') || rents?.too_large.some(({ project, command }) => project === asks.project && command === asks.command)) return 'too-large';
   if (rents && (memoryFor(line, asks) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
-  return rents?.in_vain.has(asks.mark) || ends.some((how) => CANNOT_THERE.includes(how)) || ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2 ? 'failed-there' : null;
+  if (ends.includes('lacks')) return 'lacks-there';
+  if (ends.includes('not-prepared')) return 'not-prepared-there';
+  if (ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2) return 'lost-there';
+  const noDocker = new Set(before.flatMap(({ on, end, given_at }) => end?.how === 'no-docker' && isRentedName(on) ? [`${on} ${cameAt(settings, on, given_at)}`] : []));
+  if (noDocker.size >= NO_DOCKER_MOST) return 'no-docker-there';
+  return rents?.in_vain.has(asks.mark) ? 'came-in-vain' : null;
 }
-
+/** The same for whoever waits, as long as computers are rented. */
+export const saysNever = (view: View, job: Job): NeverRented | null => view.settings.rents?.pays ? neverRented(view, job) : null;
 
 /** Whether a job is over in time there: its limit before the computer goes, or what it mostly takes before the hour at which renting ends. */
 export function isInTime(view: View, job: Job, goes_at: number, minutes: number): boolean {

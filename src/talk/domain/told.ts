@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Fewer, type HeldTo, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, NEVER_RENTED, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Fewer, type HeldTo, type NeverRented, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -47,10 +47,10 @@ const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type State =
-  /** `after` is the job before it, and `lone` a computer with a line of its own. `renting`: what stands between it and a rented computer, or nothing when it goes to none. `stays`: why the queue gives its code to no other computer; an older queue does not say so. */
+  /** `after` is the job before it, and `lone` a computer with a line of its own. `renting`: what stands between it and a rented computer, or nothing when it goes to none. `never_rented`: why it goes to none, while computers are rented; an older queue does not say so. `stays`: why the queue gives its code to no other computer; an older queue does not say so. */
   | {
     readonly what: 'waits'; readonly number: Name; readonly place: number; readonly after: Name | null; readonly lone: boolean;
-    readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null; readonly stays: Refused | null;
+    readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null; readonly never_rented: NeverRented | null; readonly stays: Refused | null;
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
@@ -175,6 +175,7 @@ export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
 const tuned = later(orNull(record<HeldTo>({ jobs: orNull(count), cores: orNull(count) })), null);
 export const readRenting: Read<Renting | null> = later(orNull(oneOf(...RENTING)), null);
+export const readNever: Read<NeverRented | null> = later(orNull(oneOf(...NEVER_RENTED)), null);
 export const readTrouble = oneOf(...TROUBLES);
 const since = record<With<Reason, 'why', 'out'>>({ on, why: oneOf('out', 'silent'), since: orNull(amount) });
 const bar = record<With<Reason, 'why', 'other'>>({ on, why: oneOf(...BARS, 'other') });
@@ -207,7 +208,7 @@ export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ core
 export const readState: Read<State> = either(
   record<Of<'waits'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
-    usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, stays: later(orNull(oneOf(...OF_CODE)), null),
+    usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
   }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),

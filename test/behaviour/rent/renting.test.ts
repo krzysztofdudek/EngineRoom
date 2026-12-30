@@ -521,7 +521,8 @@ test('renting as the first version kept it is read again to the last field, and 
   const kept = JSON.parse(savedOf('rent/state', 1)) as Record<string, unknown>;
   const { form, ...state } = kept;
   const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null }));
-  assert.deepEqual(read(kept), { ...state, computers, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, unread: null }, 'a field that came later is empty');
+  const went = (state.went as object[]).map((one) => ({ ...one, name: null }));
+  assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, unread: null }, 'a field that came later is empty');
   const later = { no_large_at: 7, in_vain: [{ job: 'a1', times: 2, on: 'Rented 1', at: 7 }], took: [{ project: 'brook/tidebook', minutes: 3 }], grown: { from: 7, spent: 8 }, unread: { since: 7, lists: 1 }, wanted: 2 };
   const { no_large_at, in_vain, took, grown, unread, wanted } = read({ ...kept, ...later }) ?? {};
   assert.deepEqual({ no_large_at, in_vain, took, grown, unread, wanted }, later);

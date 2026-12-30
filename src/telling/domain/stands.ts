@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { HeldTo, Wrong } from '../../line/offers.ts';
+import type { HeldTo, NeverRented, Wrong } from '../../line/offers.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
 export const SYSTEMS = ['any', 'linux', 'macos'] as const;
@@ -42,7 +42,7 @@ export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`.
 export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; readonly keptMb: number | null; readonly alone: Alone | null };
 /** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
 export type Alone = Whose & { /** Where it runs, or what is kept for it. `null`: the reader may not see that computer. */ readonly on: Name | null; readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };
-export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; readonly startsAbout: number | null };
+export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; /** What has no code in `notRented`. */ readonly neverRented: NeverRented | null; readonly startsAbout: number | null };
 
 export type Money = {
   /** The areas whose card lets work go to a rented computer. Nobody else hears of the money. */

@@ -1,5 +1,5 @@
 // Why one computer does not take a job, in a few words behind its name.
-import type { Bar } from '../../line/offers.ts';
+import type { Bar, NeverRented } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason } from '../../talk/offers.ts';
 import { called, gigabytes, joined, many, sinceTime } from './pieces.ts';
@@ -21,6 +21,17 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair' | 'needs-quiet
   'looks-for-program': 'still looks whether it has a program', 'looks-for-card': 'still looks whether it has a graphics card', 'code-on-its-way': 'waits for the code, which is not in the queue yet',
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
+const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
+  'needs-a-mac': 'it needs a Mac', 'project-says-no': 'the lease.json of its project does not name this command with "rent"', 'too-large': 'it needs more memory than one has',
+  'card-says-no': 'the card of its area does not allow it', 'own-folder': 'it runs in its own folder', gpu: 'it needs a graphics card', 'needs-quiet': 'it was typed with --alone or --pair',
+  'lacks-there': 'a program was missing there', 'not-prepared-there': 'its copy could not be prepared there', 'lost-there': 'two runs there ended without a result',
+  'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
+};
+/** Why a job goes to no rented computer. A queue that is newer may say what this version does not know. */
+export function neverRented(code: string | null | undefined, all: readonly { readonly why: string }[]): string | null {
+  if (!code || !Object.hasOwn(NEVER_RENTED, code) || all.some(({ why }) => why === 'rented-in-vain')) return null;
+  return `no rented computer takes it, because ${NEVER_RENTED[code as NeverRented]}`;
+}
 const GB = 1024;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */

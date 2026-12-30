@@ -151,3 +151,28 @@ test('a job that was withdrawn while its copy was prepared, or whose preparing f
     assert.ok(queue.state.failed > 0, 'and it excuses no other one of the same name');
   }
 });
+
+const DOCKER: Hands = { needs: { ...NEEDS, docker: true } };
+test('a rented computer whose Docker fails when the job begins says nothing of the job: three different ones are tried, and no fourth', async () => {
+  const queue = await desk({ limits: MUCH });
+  await queue.isFull();
+  await queue.hands('a', DOCKER);
+  const tried: number[] = [];
+  for (let at = 0; at < 6 * 3600; at += 10) {
+    await queue.lives(10, () => ({ docker: tried.at(-1) !== queue.service.boxes.length }));
+    if (queue.on('a')) { tried.push(queue.service.boxes.length); await queue.ends('a', { how: 'no-docker' }); }
+  }
+  assert.deepEqual([tried, queue.service.boxes.length], [[1, 2, 3], 3]);
+  assert.equal(queue.never('a'), 'no-docker-there');
+});
+test('a job goes back to the same rented computer once Docker works there', async () => {
+  const queue = await desk({ limits: MUCH });
+  await queue.isFull();
+  await queue.hands('a', DOCKER);
+  for (let at = 0; at < 300 && !queue.on('a'); at += 10) await queue.lives(10);
+  await queue.ends('a', { how: 'no-docker' });
+  await queue.lives(30, { docker: false });
+  assert.equal(queue.on('a'), null);
+  await queue.lives(20);
+  assert.deepEqual([queue.on('a'), queue.service.boxes.length], ['Rented 1', 1]);
+});

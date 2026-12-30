@@ -83,6 +83,8 @@ export async function desk({ limits = LIMITS, tuning = {}, bills_at = null, from
     over: (mark: string) => both.holding.state.jobs.find(({ asks }) => asks.mark === mark)?.over ?? null,
     /** What stands in the way of a job, as its command hears it. */
     waits: (mark: string) => standing(both.holding.state, 'Anvil' as Name, { now: now(), awake: both.holding.state.awake, key: '' }, settings()).flatMap((tell) => tell.tell === 'waits' && tell.mark === mark ? tell.reasons.map(({ on, why }) => [on, why]) : []),
+    /** Why it goes to no rented computer, as its command hears it. */
+    never: (mark: string) => standing(both.holding.state, 'Anvil' as Name, { now: now(), awake: both.holding.state.awake, key: '' }, settings()).flatMap((tell) => tell.tell === 'waits' && tell.mark === mark ? [tell.never_rented] : [])[0],
     async starts(mark: string) { const its = run(mark); await both.holding.move({ what: 'begun', computer: its.on, run: its.run }); },
     /** Its computer has kept the job and prepares its copy. */
     async hears(mark: string) { const its = run(mark); await both.holding.move({ what: 'heard', computer: its.on, run: its.run }); },
