@@ -60,7 +60,7 @@ const isInVain = ({ in_vain }: State, mark: Mark) => in_vain.some(({ job, times 
 const isFor = ({ project, size }: Computer) => (job: Rentable) => job.project === project && job.size === size && job.not === null;
 /** It stands there and can take none of the jobs for which one like it is rented. */
 function inVain(state: State, one: Computer, sees: Sees, now: number): State {
-  const marks = sees.waits.filter((job) => isFor(one)(job) && !job.small).map(({ mark }) => mark);
+  const marks = sees.waits.filter(isFor(one)).map(({ mark }) => mark);
   return { ...state, in_vain: [
     ...state.in_vain.filter(({ job }) => !marks.includes(job)), ...marks.map((job) => ({ job, times: (state.in_vain.find((its) => its.job === job)?.times ?? 0) + 1, on: one.name, at: now })),
   ] };
@@ -136,18 +136,27 @@ const isOf = (project: Name | null) => (one: Computer) => one.project === projec
 /** Of each project the first job that another computer would help, whatever stands in the way. */
 function helped(state: State, sees: Sees, { now, offer, tuning }: Around, most: number): readonly Next[] {
   const all = new Map<Name, Next>();
+  /** For how many seconds the small jobs without a place would keep a computer busy. */
+  const small_seconds = new Map<string, number>();
   const places = working(state).map((one) => {
     const at = sees.rented.get(one.name);
     // What one that has just come can take shows with the next look.
     const isNew = isComing(one) || (!one.ran && !at?.runs);
-    return { takes: ({ project, size, mark }: Rentable) => project === one.project && size === one.size && (isNew || (at?.waits.includes(mark) ?? false)), free: isComing(one) ? offer.sizes[one.size].cores : at?.free ?? 0 };
+    return { takes: ({ project, size, mark }: Rentable) => project === one.project && size === one.size && (isNew || (at?.waits.includes(mark) ?? false)), free: isComing(one) ? offer.sizes[one.size].cores : at?.free ?? 0, soon: isComing(one) ? offer.sizes[one.size].cores : at?.soon ?? 0, small_seconds: 0 };
   });
   for (const job of sees.waits) {
     const { mark, project, not, cores, small, others_can, waits_seconds, minutes, expected_seconds, size } = job;
     if (not !== null || project === null || all.has(project) || isInVain(state, mark)) continue;
-    const place = places.find((one) => one.takes(job) && one.free >= cores);
-    if (place) { place.free -= cores; continue; }
-    if (small || (others_can && waits_seconds < tuning.waitSeconds)) continue;
+    // Small ones go one after the other onto one computer, for as long as another one would be worth its start.
+    const seconds = small ? expected_seconds * cores / offer.sizes[size].cores : 0;
+    const place = places.find((one) => one.takes(job) && (small ? one.soon >= cores && one.small_seconds + seconds <= START.busy_seconds : one.free >= cores));
+    if (place) { if (small) place.small_seconds += seconds; else { place.free -= cores; place.soon -= cores; } continue; }
+    if (others_can && waits_seconds < tuning.waitSeconds) continue;
+    if (small && waits_seconds * 1000 < START.waits_ms) {
+      const [its, sum] = [`${project} ${size}`, seconds + (small_seconds.get(`${project} ${size}`) ?? 0)];
+      small_seconds.set(its, sum);
+      if (sum < START.busy_seconds) continue;
+    }
     const aside = asideFor(state, project);
     if (state.until !== null && now + aside * MINUTE_MS + expected_seconds * 1000 > state.until) continue;
     // One that no day could ever pay stands in nobody's way.

@@ -36,6 +36,12 @@ test('a day on which one project has many jobs: two others come to their turn as
   assert.ok(Math.max(first('b'), first('c')) <= 900, JSON.stringify([first('b'), first('c')]));
   assert.deepEqual([day.givenUp, day.starts <= 6], [2, true], JSON.stringify(day.starts));
 });
+test('a day of short jobs: one alone gets a computer after a while, and many share a few', async () => {
+  const day = await rentDay({ seed: 1, jobs: 0, hours: 1, ...ALONE, typed: [...typedAt(1, 'brook/a', 12, 20), ...typedAt(30, 'brook/b', 1, 20)] });
+  assert.deepEqual(day.wrong, []);
+  assert.ok(Object.values(day.waits).every((seconds) => seconds <= 360), JSON.stringify(day.waits));
+  assert.deepEqual([day.onRented, day.idle, day.starts <= 3], [13, 0, true], JSON.stringify(day.starts));
+});
 test('a day with little money, and one on which a person turns it off', async () => {
   const poor = await rentDay({ seed: 1, ...SMALL, limits: { day: 1_300_000, month: 40_000_000 } });
   assert.deepEqual(poor.wrong, []);

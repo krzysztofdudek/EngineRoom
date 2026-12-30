@@ -136,6 +136,50 @@ test('a computer that has just come is not given up, and none is when nothing co
   assert.deepEqual(poor.leaves(), [], 'the money would not do for another one');
 });
 
+const BRIEF = { measured: { cores: 4, memory_mb: 100, seconds: 20 } };
+test('a job of a few seconds brings a computer once it has waited for three minutes, one typed with --short too', async () => {
+  for (const some of [BRIEF, { short: true }]) {
+    const queue = await desk();
+    await queue.isFull();
+    await queue.hands('a', some);
+    await queue.goes(170, 'Anvil');
+    assert.equal(queue.service.boxes.length, 0);
+    await queue.goes(20, 'Anvil');
+    assert.equal(queue.service.boxes.length, 1);
+    await queue.goes(10, 'Anvil', 'Rented 1');
+    assert.equal(queue.on('a'), 'Rented 1');
+  }
+});
+
+test('several of them that would keep a computer busy for two minutes bring one, and not one each', async () => {
+  const cases: readonly (readonly [string, number, object, number])[] = [
+    ['100 seconds', 5, {}, 0], ['two minutes', 6, {}, 1], ['two minutes on a quarter of its cores', 6, { measured: { cores: 1, memory_mb: 100, seconds: 20 } }, 0], ['four minutes', 12, {}, 2],
+  ];
+  for (const [what, many, some, boxes] of cases) {
+    const queue = await desk();
+    await queue.isFull();
+    for (let nth = 0; nth < many; nth += 1) await queue.hands(`a${nth}`, { ...BRIEF, ...some });
+    await queue.goes(120, 'Anvil');
+    assert.equal(queue.service.boxes.length, boxes, what);
+  }
+  const apart = await desk();
+  await apart.isFull();
+  for (let nth = 0; nth < 8; nth += 1) await apart.hands(`a${nth}`, { ...BRIEF, project: `brook/${nth % 2 ? 'one' : 'two'}` });
+  await apart.goes(120, 'Anvil');
+  assert.equal(apart.service.boxes.length, 0, 'those of two projects never share one');
+});
+
+test('one computer does the short jobs of its project one after the other, also when all of them have waited for long', async () => {
+  const queue = await desk();
+  await queue.isFull();
+  for (let nth = 0; nth < 6; nth += 1) await queue.hands(`a${nth}`, BRIEF);
+  for (let look = 0; look < 60; look += 1) {
+    await queue.goes(10, 'Anvil', ...queue.service.boxes.filter((box) => queue.service.isThere(box) && queue.now() - box.from >= 120_000).map((box) => String(box.comes_as.name)));
+    for (const { asks: { mark }, run, over } of queue.line.jobs) if (run && !over && run.on !== 'Anvil') if (run.begun === null) await queue.starts(mark); else if (queue.now() - (run.begun_at ?? 0) >= 20_000) await queue.ends(mark);
+  }
+  assert.deepEqual([queue.service.boxes.length, queue.ended.length, queue.phases], [1, 6, {}]);
+});
+
 test('a job that says no in its card runs on no rented computer that is there', async () => {
   const queue = await desk();
   await queue.isFull();

@@ -1123,7 +1123,12 @@ Without the file it is the public release again. A file that cannot be read, or 
 { "command": "make check *", "system": "linux", "minutes": 20, "rent": true }
 ```
 
-**A small job rents nothing.** For a command that usually takes less than a minute, or that comes with `--short`, no computer is rented, because one needs a minute to come up. When one is there already, the job may run on it.
+**A small job rents nothing at first.** A command that usually takes less than a minute, or that comes with `--short`, brings no computer at once, because one needs a minute to come up, and that minute is paid. When one is there already, the job may run on it. A computer comes for small jobs in two cases:
+
+- **The job has waited for three minutes,** three times as long as a start.
+- **The small jobs of one project that wait would together keep a computer busy for two minutes,** twice as long as a start. A job that uses a quarter of the cores counts for a quarter of its time.
+
+They then run there one after the other. Another computer comes for them only when they are more than two minutes of work for each that is there or on its way.
 
 **Several projects share them.** A rented computer works for one project, and goes when no job of that project waits. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
 

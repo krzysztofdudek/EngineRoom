@@ -136,6 +136,7 @@ test('a job whose code does not arrive runs where it was typed, although a rente
 test('a job for which nobody is there waits while renting could still help, and ends when it cannot', () => {
   const cases: readonly (readonly [string, Partial<Rents>, object, boolean])[] = [
     ['for the money of tomorrow', { pays: paysFor(0, 60) }, {}, true],
+    ['a short one too, because one comes for it after a while', { pays: PAYS }, { short: true }, true],
     ['its limit is more than a whole day may cost', { pays: paysFor(20) }, {}, false],
     ['renting is off', {}, {}, false],
     ['its card says no', { pays: PAYS }, { may_go: 'home' }, false],
@@ -230,6 +231,16 @@ test('a job that waits hears why no rented computer comes for it now', () => {
   }
 });
 
+test('a short job hears of renting once a computer may come for it: after three minutes, or when several fill one', () => {
+  const says = (many: number, seconds: number, pays = PAYS) => {
+    const { queue, passes } = withRents({ pays });
+    for (let nth = 0; nth < many; nth += 1) queue.hands(`a${nth}`, { ...LONG, may_go: ['Anvil'], measured: { cores: 4, memory_mb: null, seconds: 20 } });
+    passes(seconds);
+    return queue.stands('Anvil').flatMap((tell) => tell.tell === 'waits' && tell.mark === 'a0' ? [tell.renting] : [])[0];
+  };
+  assert.deepEqual([says(1, 150), says(1, 180), says(5, 0), says(6, 0), says(1, 180, paysFor(0, 60))], [null, 'soon', null, 'soon', 'money-set-aside']);
+});
+
 test('a job for which two computers came in vain says so while it waits, also when both are gone', () => {
   const rents = { ...RENTS, pays: PAYS, in_vain: new Map([['a' as never, called('Rented 2')]]) };
   const queue = hand({ ...setting({}), rents });
@@ -259,7 +270,7 @@ test('whoever rents hears what each of its computers does', () => {
   queue.says('Rented 1', { cores: 4 });
   queue.hands('b', LONG);
   queue.hands('other', { ...LONG, project: 'brook/harbour' });
-  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, begun_at: null, spared_at: null, lasts_ms: 0, waits: ['b'], looks_for_docker: false }, 'b could go there if it stayed');
+  assert.deepEqual(seen(), { speaks: true, runs: false, free: 4, soon: 4, begun_at: null, spared_at: null, lasts_ms: 0, waits: ['b'], looks_for_docker: false }, 'b could go there if it stayed');
   assert.equal(freeName(queue.state, [called('Rented 2')]), 'Rented 3');
 });
 

@@ -3,7 +3,7 @@ import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Handed, Job, Reason, Run, Smaller } from './job.ts';
 import type { Line } from './line.ts';
 import { on, type Settings } from './tuning.ts';
-import { expectedSeconds, isOwn, memoryFor, minutesFor, type View } from './view.ts';
+import { expectedSeconds, isOwn, isWaiting, memoryFor, mostFor, minutesFor, type View } from './view.ts';
 
 export type Size = 'default' | 'large';
 /** What a rented computer has, in the two sizes that a project may ask for. */
@@ -57,9 +57,10 @@ const [STEPS_ASIDE_MS, ON_ITS_WAY_MS] = [5 * MINUTE_MS, 15 * MINUTE_MS];
 const SMALL_SECONDS = 60;
 /**
  * What the minute in which a computer comes up is worth, because it is paid like any other. `waits_ms`: whoever has waited for three times
- * as long gets one. `stays_ms`: after ten times as long the start is a small part of what the computer has cost, and another project may have its place.
+ * as long gets one, however short its job is. `stays_ms`: after ten times as long the start is a small part of what the computer has cost, and
+ * another project may have its place. `busy_seconds`: small jobs that keep a computer busy for twice as long are worth one together.
  */
-export const START = { waits_ms: 3 * MINUTE_MS, stays_ms: 10 * MINUTE_MS } as const;
+export const START = { waits_ms: 3 * MINUTE_MS, stays_ms: 10 * MINUTE_MS, busy_seconds: 2 * SMALL_SECONDS } as const;
 /** So many minutes are set aside for coming up and preparing where no computer of the project has shown it yet. */
 export const ASIDE_MINUTES = 5;
 /** So much its system holds. */
@@ -96,15 +97,30 @@ export function isInTime(view: View, job: Job, goes_at: number, minutes: number)
   const isHour = rents?.until != null && goes_at >= rents.until;
   return now.now + (isHour ? expectedSeconds(view, job.asks) * 1000 : minutes * MINUTE_MS) <= goes_at;
 }
+/** Cores that a job would get on a rented one with nothing else on it. */
+export function coresThere(view: View, asks: Handed): number {
+  const { line, settings } = view;
+  const [most, any] = [settings.rents?.sizes[sizeFor(settings, asks)].cores ?? 1, line.computers[0]];
+  return any ? Math.min(most, mostFor(view, asks, { ...any, facts: { ...any.facts, cores: most, group: null } })) : most;
+}
 const waitsSince = ({ since, before }: Job) => Math.max(since, ...before.map(({ ended }) => ended ?? 0));
 /** What a new one has to be paid for: the limit of the job, and the time until it begins. */
 const paidMinutes = ({ settings }: View, { asks }: Job) => minutesFor(settings, asks, asks.typed_on) + ((asks.project === null ? undefined : settings.rents?.aside.get(asks.project)) ?? ASIDE_MINUTES);
 const isPaid = (view: View, job: Job, when: 'now' | 'ever') => {
   const { now, settings } = view;
   const { rents } = settings;
-  return rents?.pays != null && !isSmall(view, job.asks) && paidMinutes(view, job) <= rents.pays[when][sizeFor(settings, job.asks)]
+  return rents?.pays != null && paidMinutes(view, job) <= rents.pays[when][sizeFor(settings, job.asks)]
     && (rents.until === null || now.now + (SMALL_SECONDS + expectedSeconds(view, job.asks)) * 1000 <= rents.until);
 };
+/** Seconds for which a job keeps all of a rented computer busy. */
+const fills = (view: View, { asks }: Job) => expectedSeconds(view, asks) * coresThere(view, asks) / (view.settings.rents?.sizes[sizeFor(view.settings, asks)].cores ?? 1);
+/** No computer comes for a small job alone before it has waited for long. */
+function isTooSmall(view: View, job: Job): boolean {
+  if (!isSmall(view, job.asks) || view.now.awake - job.since >= START.waits_ms) return false;
+  const size = sizeFor(view.settings, job.asks);
+  const beside = view.line.jobs.filter((one) => isWaiting(one) && one.asks.project === job.asks.project && isSmall(view, one.asks) && sizeFor(view.settings, one.asks) === size && !neverRented(view, one));
+  return beside.reduce((sum, one) => sum + fills(view, one), 0) < START.busy_seconds;
+}
 const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.some(({ project, size }) => project === asks.project && size === sizeFor(settings, asks)) ?? false;
 /**
  * Whether a computer that takes a job only when no other one does steps back for one that is to be rented. A promise is no computer, so
@@ -113,7 +129,7 @@ const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.so
 export function isPromised(view: View, job: Job): boolean {
   if (neverRented(view, job)) return false;
   const waits = view.now.awake - waitsSince(job);
-  return (waits < STEPS_ASIDE_MS && isPaid(view, job, 'now')) || (waits < ON_ITS_WAY_MS && isComing(view, job));
+  return (waits < STEPS_ASIDE_MS && !isSmall(view, job.asks) && isPaid(view, job, 'now')) || (waits < ON_ITS_WAY_MS && isComing(view, job));
 }
 /** Whether a job that none of the others will ever take can still get a rented computer. */
 export const mayBeRented = (view: View, job: Job): boolean => !neverRented(view, job) && (isPaid(view, job, 'ever') || isComing(view, job));
@@ -131,7 +147,7 @@ export function noneRented(view: View, job: Job): readonly Reason[] {
   const { rents } = settings;
   const last = rents?.in_vain.get(job.asks.mark);
   if (last !== undefined) return line.computers.some(({ name }) => name === last) ? [] : [{ on: last, why: 'rented-in-vain' }];
-  if (!rents?.pays || neverRented(view, job) || isSmall(view, job.asks) || isComing(view, job)) return [];
+  if (!rents?.pays || neverRented(view, job) || isComing(view, job)) return [];
   return paidMinutes(view, job) > rents.pays.ever[sizeFor(settings, job.asks)] ? [{ on: freeName(line, []), why: 'over-the-limit' }] : [];
 }
 
@@ -141,6 +157,7 @@ export function rentingFor(view: View, job: Job): Renting | null {
   const { rents } = settings;
   if (!mayBeRented(view, job)) return null;
   if (isComing(view, job)) return 'comes';
+  if (isTooSmall(view, job)) return null;
   const { pays, halts } = rents ?? { pays: null, halts: null };
   if (!pays || halts) return halts;
   const minutes = paidMinutes(view, job);

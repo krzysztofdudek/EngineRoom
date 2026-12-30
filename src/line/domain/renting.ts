@@ -4,9 +4,9 @@ import { closed, isBusy, reasonsOf } from './bars.ts';
 import type { Job, Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
-import { isRentedName, isSmall, neverRented, sizeFor, type NotThere, type Size } from './rents.ts';
+import { coresThere, isRentedName, isSmall, neverRented, sizeFor, type NotThere, type Size } from './rents.ts';
 import type { Settings } from './tuning.ts';
-import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, mostFor, strangersOn, viewOf, type View } from './view.ts';
+import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, strangersOn, viewOf, type View } from './view.ts';
 
 export type Rentable = {
   readonly mark: Mark; readonly number: Name; readonly project: Name | null; readonly area: Name | null;
@@ -15,7 +15,7 @@ export type Rentable = {
   readonly expected_seconds: number; readonly minutes: number;
   /** Cores that it would get on a rented one. */
   readonly cores: number;
-  /** Nobody rents a computer for it, but it may run on one that is there. */
+  /** It mostly takes less than a computer needs to come up. */
   readonly small: boolean;
   /** Whether a computer that is there will take it later. If not, renting is its only way. */
   readonly others_can: boolean;
@@ -30,12 +30,10 @@ export function toRent(line: Line, now: Moment, settings: Settings): readonly Re
   if (line.listens !== null) return [];
   const view = viewOf(line, now, settings);
   return inOrder(view).map((job) => {
-    const [size, any] = [sizeFor(settings, job.asks), line.computers[0]];
-    const most = settings.rents?.sizes[size].cores ?? 1;
     return {
-      mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size,
+      mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size: sizeFor(settings, job.asks),
       waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, job.asks.typed_on),
-      cores: any ? Math.min(most, mostFor(view, job.asks, { ...any, facts: { ...any.facts, cores: most, group: null } })) : most,
+      cores: coresThere(view, job.asks),
       small: isSmall(view, job.asks), others_can: reasonsOf(view, job).some(isBusy), not: notRented(view, job),
     };
   });
@@ -47,6 +45,8 @@ export type AtRented = {
   /** Something of a job is still there. */
   readonly runs: boolean;
   readonly free: number;
+  /** The same, and those of small jobs, which are over in a moment. */
+  readonly soon: number;
   /** When the last run began there. */
   readonly begun_at: number | null;
   /** When the last run was given to it that ended because its job was withdrawn, or could not be prepared. The computer can do nothing for that. */
@@ -72,6 +72,7 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
     const stand = waiting.map((job) => ({ mark: job.asks.mark, reason: closed(stays, job, computer) }));
     return [computer.name, {
       speaks: computer.heard !== null && !isSilent(stays, computer), runs: held.length > 0 || strangersOn(stays, computer).length > 0, free: freeOn(stays, computer),
+      soon: freeOn(stays, computer) + held.reduce((sum, { job, run }) => sum + (isSmall(stays, job.asks) ? run.cores : 0), 0),
       begun_at: last(all.map(({ begun_at }) => begun_at)), spared_at: last(all.filter(isSpared).map(({ given_at }) => given_at)),
       lasts_ms: held.reduce((most, { job, run }) => Math.max(most, limitsOf(settings, job.asks, run).minutes * 60_000 - (run.begun === null ? 0 : now.awake - run.begun)), 0),
       waits: stand.flatMap(({ mark, reason }) => reason ? [] : [mark]), looks_for_docker: stand.some(({ reason }) => reason?.why === 'docker'),

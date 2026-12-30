@@ -5,6 +5,7 @@
 ### Fixed
 
 - When jobs of several projects waited, the project whose jobs stood first could get every rented computer, and the others got none. The next computer now goes to the project that has the fewest. When all that are wanted are there, a project with two or more gives one up for a project that has none and whose job has waited for three minutes. That computer ends the job that it runs first, and it has been there for at least ten minutes.
+- A job that usually takes less than a minute, or that was typed with `--short`, never brought a rented computer, however long it waited. Now one comes when the job has waited for three minutes, or when the short jobs of its project that wait make up two minutes of work together.
 
 ## 0.7.3 (2026-12-30)
 
