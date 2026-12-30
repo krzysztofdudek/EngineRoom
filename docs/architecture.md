@@ -144,9 +144,9 @@ A Mac and the virtual machines on it have one processor. What each computer says
 
 - **The queue is silent:** the named member goes on with its own line, and the others wait. It leaves free what others of the group ran when the silence began, until the limits of those jobs have passed.
 - **The queue is back:** the end of a job that a computer ran alone stays in its line until the queue has heard it, 90 days at most. So the queue gives no such job out again.
-- **A member is away** (`isAway`): it is silent, and the member around it answers, which is the one that says `inside_memory_mb` and has more memory than each of the others. That one measures all systems inside it, so the line need not guess: the silent one holds nothing, and what it still uses is work beside the queue. Then the last look at the systems inside counts where it is lower than the average.
-- **Only the named member is silent, and not away:** it may be working on its own, so the queue gives nothing to the group until it answers or somebody takes it out.
-- **Any other silent member** keeps the places of its runs until their limits have passed, counted from its last word, also when a new holder has never heard it (`stillOn`).
+- **A member is away** (`isAway`) when it is silent and does nothing any more. The member around it sees that: the one that says `inside_memory_mb` and has more memory than each of the others. It has to have spoken for three minutes without a silence since the silent one was last heard (`steady_since`; longer when `outsideMinutes` is), and in all of them it saw less than half a core at work inside beside what the others of the group say that they use (`inside_worked`). Then the silent one holds nothing: no cores, no memory, no quiet, no graphics card and no turn. A single look is not enough, because a job can rest, and after a silence of all the first one to speak is only sooner.
+- **Any other silent member** keeps the places of its runs until their limits have passed, counted from its last word, also when a new holder has never heard it (`stillOn`). What it uses after that is work beside the queue.
+- **Only the named member is silent, and not away** (`mayGoOnAlone`): it may be working on its own, so the queue gives nothing to the group. Where the member around it sees something work inside, that ends with the limits of its runs, and not before the minutes that a job may take without a limit of its own. Where nobody sees that, it ends when the silent one answers or somebody takes it out.
 
 ### Which run counts
 

@@ -54,8 +54,8 @@ const RENTS: Readonly<Record<NonNullable<Waits['renting']>, string>> = {
 };
 /** Nobody knows when a silent computer comes back, so whoever waits hears what they can do. */
 function comesBack(number: Name, all: readonly Reason[]): string {
-  const silent = all.filter(({ why }) => why === 'silent').map(({ on }) => name(on));
-  return silent.length ? `. It starts by itself when ${listed(silent, 'or')} is back, also after days, and lease cancel ${number} withdraws it` : '';
+  const silent = all.filter((one) => one.why === 'silent' && one.since !== null).map(({ on }) => name(on));
+  return silent.length ? `. This job starts by itself when ${listed(silent, 'or')} is back, also after days, and lease cancel ${number} withdraws it` : '';
 }
 export function waitsFor({ number, system, reasons: all, renting, never_rented, now }: Of<'waits-for'>): string {
   const never = neverRented(never_rented, all);

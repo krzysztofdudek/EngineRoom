@@ -50,12 +50,12 @@ function desk({ alone = 'Heron', settings = EXACT, more = {} }: { readonly alone
 }
 const MAC = ['Heron'];
 
-test('what a machine held is free for the computer around it as soon as it counts as silent', () => {
+test('what a machine held is free for the computer around it once that one has seen nothing work inside for three minutes', () => {
   const queue = desk();
   assert.equal(queue.types('theirs', ['Skiff'], 6, { memory_mb: 12 * GB }), 'Skiff');
   assert.equal(queue.types('wide', MAC, 6, { memory_mb: 36 * GB, system: 'macos' }), null);
-  queue.goes(60, MAC);
-  assert.equal(queue.on('wide'), null, 'for a minute nobody knows');
+  queue.goes(160, MAC);
+  assert.equal(queue.on('wide'), null, 'it may still come back with all that it ran');
   queue.goes(20);
   assert.equal(queue.on('wide'), 'Heron');
   assert.deepEqual(togetherOn(queue.view(), queue.its('Heron')).given, 6);
@@ -65,20 +65,20 @@ test('a machine that is away owes nobody quiet, keeps no graphics card, and a pl
   const quiet = desk();
   quiet.types('theirs', ['Skiff'], 2, { alone: true });
   assert.equal(quiet.types('ours', MAC, 2), null);
-  quiet.goes(80, MAC);
+  quiet.goes(200, MAC);
   assert.equal(quiet.on('ours'), 'Heron');
 
   const wants = desk();
   wants.hands('theirs', { command: 'theirs', may_go: ['Skiff'], measured: { cores: 2, memory_mb: null, seconds: 60 } });
   assert.equal(wants.runOf('theirs').heard, false);
   assert.equal(wants.types('ours', MAC, 2, { alone: true }), null);
-  wants.goes(80, MAC);
+  wants.goes(200, MAC);
   assert.equal(wants.on('ours'), 'Heron');
 
   const card = desk({ more: { Heron: { gpu: true }, Skiff: { gpu: true } } });
   card.types('theirs', ['Skiff'], 1, { gpu: true });
   assert.equal(card.types('ours', MAC, 1, { gpu: true }), null);
-  card.goes(80, MAC);
+  card.goes(200, MAC);
   assert.equal(card.on('ours'), 'Heron');
 });
 
@@ -87,7 +87,7 @@ test('a run that nobody here knows holds nothing for the others once its machine
   const strange = { run: 'r9' as never, mark: 'm9' as never, begun: true, cores: 6, alone: true, gpu: false, most_seconds: 36_000, core_seconds: null, memory_mb: null };
   queue.says('Skiff', { group: queue.its('Skiff').facts.group, cores: 6 }, [strange]);
   assert.equal(queue.types('ours', MAC, 6), null);
-  queue.goes(80, MAC);
+  queue.goes(200, MAC);
   assert.equal(queue.on('ours'), 'Heron');
 });
 
@@ -95,40 +95,107 @@ test('nothing that a machine last said of itself holds the computer around it ba
   const says: Its = { memory_short: true, memory_spent: true, disk_free_mb: 100, battery: true, hot: true, group: { name: called('Desk'), cores: 2, alone: called('Heron') } };
   const queue = desk({ more: { Skiff: says } });
   assert.equal(queue.types('ours', MAC, 6, { typed_on: 'Mill' }), null);
-  queue.goes(80, MAC);
+  queue.goes(200, MAC);
   assert.equal(queue.on('ours'), 'Heron');
   assert.equal(queue.runOf('ours').cores, 6);
+  assert.equal(queue.shown()?.cores, 8);
   assert.deepEqual([queue.shown()?.limits, queue.shown()?.onlyOwnJobs], [[], false], 'and lease status says nothing of it either');
 });
 
-test('what a machine used is no other work on the computer around it from the first minute on', () => {
+test('what a machine used is soon no other work on the computer around it', () => {
   const works = { Heron: { outside_cores: 5, inside_cores: 5, used_cores: 5, outside_memory_mb: 20 * GB, inside_memory_mb: 16 * GB, used_memory_mb: 20 * GB }, Skiff: { used_cores: 5, used_memory_mb: 16 * GB } };
   const queue = desk({ more: works });
   queue.types('theirs', ['Skiff'], 5);
   queue.goes(1200);
-  queue.goes(80, MAC, {});
+  queue.goes(1200, MAC, {});
   assert.deepEqual([usesOf(queue.view(), queue.its('Heron')).uses, memoryLeft(queue.view(), queue.its('Heron'), true)], [0, 40 * GB]);
   // Somebody uses another machine there that is in no queue: that is work like any other.
   queue.goes(1200, MAC, { Heron: { outside_cores: 5, inside_cores: 5, used_cores: 5 } });
   assert.equal(usesOf(queue.view(), queue.its('Heron')).uses, 5);
 });
 
-test('a machine that only its network has left goes on, and what the computer around it sees of that counts', () => {
-  const works = { Heron: { outside_cores: 6, inside_cores: 6, used_cores: 6 }, Skiff: { used_cores: 6 } };
-  const queue = desk({ more: works });
+/** Heron sees six cores work inside, and it uses nothing itself. */
+const WORKING: Readonly<Record<string, Its>> = { Heron: { outside_cores: 6, inside_cores: 6, used_cores: 6 }, Skiff: { used_cores: 6 } };
+
+test('a machine that only its network has left keeps its cores until its jobs have to be over, and then what it uses counts', () => {
+  const queue = desk({ more: WORKING });
   queue.types('theirs', ['Skiff'], 6);
   queue.goes(1200);
-  queue.goes(80, MAC);
-  assert.equal(usesOf(queue.view(), queue.its('Heron')).uses, 6);
-  assert.equal(queue.types('ours', MAC, 6, { system: 'macos' }), 'Heron');
-  assert.equal(queue.runOf('ours').cores, 4, 'it gets what is left');
+  assert.equal(queue.types('ours', MAC, 7, { system: 'macos' }), null);
+  queue.goes(1700, MAC);
+  assert.equal(queue.on('ours'), null);
+  queue.goes(200);
+  assert.deepEqual([queue.on('ours'), queue.runOf('ours').cores, usesOf(queue.view(), queue.its('Heron')).uses], ['Heron', 4, 6], 'it gets what is left');
+});
+
+test('a machine that has only begun to work, or rests for one look, is not away', () => {
+  const [young, rests] = [desk(), desk({ more: WORKING })];
+  young.types('theirs', ['Skiff'], 6);
+  rests.types('theirs', ['Skiff'], 6);
+  rests.goes(1200);
+  for (const queue of [young, rests]) assert.equal(queue.types('ours', MAC, 7, { system: 'macos' }), null);
+  young.goes(300, MAC, WORKING);
+  assert.equal(young.on('ours'), null);
+  for (let nth = 0; nth < 4; nth += 1) { rests.goes(140, MAC, WORKING); rests.goes(20, MAC, {}); assert.equal(rests.on('ours'), null); }
+});
+
+test('when all were silent, the one that speaks first waits for the others as after any other silence', () => {
+  for (const seconds of [120, 600]) {
+    const queue = desk();
+    assert.equal(queue.types('theirs', ['Skiff'], 6, { alone: true, typed_on: 'Skiff', runs: 'asked', no_job: true }), 'Skiff');
+    queue.goes(seconds, []);
+    queue.goes(20, MAC);
+    assert.equal(queue.types('ours', MAC, 7, { system: 'macos', typed_on: 'Heron' }), null);
+    queue.goes(140);
+    assert.equal(queue.on('ours'), null);
+    queue.goes(20, ['Heron', 'Skiff']);
+    assert.deepEqual([queue.on('theirs'), queue.on('ours')], ['Skiff', null], `${seconds}`);
+  }
+  // The queue itself stood still, and nobody moved it meanwhile.
+  const still = desk();
+  still.types('theirs', ['Skiff'], 6);
+  still.pass(600);
+  still.goes(20, MAC);
+  assert.equal(still.types('ours', MAC, 7, { system: 'macos', typed_on: 'Heron' }), null);
+});
+
+test('quiet and the graphics card wait for a machine that works on without its network', () => {
+  const card: Its = { gpu: true };
+  for (const asks of [{ alone: true }, { gpu: true }]) {
+    const queue = desk({ more: { Heron: card, Skiff: card } });
+    queue.types('theirs', ['Skiff'], 1, asks);
+    assert.equal(queue.types('ours', MAC, 1, 'gpu' in asks ? asks : {}), null);
+    queue.goes(1700, MAC, { Heron: { ...card, outside_cores: 1, inside_cores: 1, used_cores: 1 } });
+    assert.equal(queue.on('ours'), null);
+    queue.goes(200);
+    assert.equal(queue.on('ours'), 'Heron');
+  }
+});
+
+test('the one that its group names as alone goes on by itself without its network, so the others wait for what it runs', () => {
+  const queue = desk({ alone: 'Skiff', more: WORKING });
+  assert.equal(queue.types('ours', MAC, 2), 'Heron');
+  queue.ends('ours');
+  queue.goes(1700, MAC);
+  assert.equal(queue.types('next', MAC, 2), null);
+  assert.equal(queue.why('next', 'Heron')?.why, 'group-waits');
+  queue.goes(200);
+  assert.equal(queue.on('next'), 'Heron');
+});
+
+test('what another machine there says that it uses is not taken for the work of the silent one', () => {
+  const queue = desk({ more: { Heron: { outside_cores: 3, inside_cores: 3, used_cores: 3 }, Mill: { used_cores: 3 } } });
+  queue.types('theirs', ['Skiff'], 5);
+  assert.equal(queue.types('ours', MAC, 4, { system: 'macos' }), null);
+  queue.goes(200, ['Heron', 'Mill']);
+  assert.equal(queue.on('ours'), 'Heron');
 });
 
 test('the one that its group names as alone can be away too, and the others go on', () => {
   const queue = desk({ alone: 'Skiff' });
   assert.equal(queue.types('theirs', ['Skiff'], 6), 'Skiff');
   assert.equal(queue.types('ours', MAC, 6), null);
-  queue.goes(80, MAC);
+  queue.goes(200, MAC);
   assert.equal(queue.on('ours'), 'Heron');
   assert.deepEqual(queue.stands('Heron').flatMap(({ tell }) => tell === 'start' ? [tell] : []), ['start'], 'and it is told to begin');
   queue.goes(180, ['Heron', 'Mill']);
@@ -166,16 +233,18 @@ test('a job that waits for the run of another one does not wait for code that li
   queue.hands('second', { ...twin, typed_on: 'Heron' });
   queue.hands('third', { ...twin, typed_on: 'Heron' });
   assert.deepEqual([queue.job('second').with, queue.job('third').with], ['first', 'first']);
-  queue.goes(80, MAC);
+  queue.goes(200, MAC);
   assert.deepEqual([queue.on('second'), queue.job('third').with, queue.on('first')], ['Heron', 'second', null]);
 });
 
-test('a landing in its own folder on a computer that is away keeps no other landing waiting', () => {
+test('a landing in its own folder on a computer that is away keeps others waiting until its time is over', () => {
   const queue = desk();
   const landing = { landing: true, project: 'brook/tidebook' };
   assert.equal(queue.types('first', ['Skiff'], 2, { ...landing, typed_on: 'Skiff', runs: 'asked', no_job: true }), 'Skiff');
   assert.equal(queue.types('second', MAC, 2, landing), null);
-  queue.goes(80, MAC);
+  queue.goes(1700, MAC);
+  assert.equal(queue.on('second'), null);
+  queue.goes(200, MAC);
   assert.equal(queue.on('second'), 'Heron');
   assert.equal(queue.on('first'), 'Skiff', 'it may have changed something there, so it begins nowhere else');
 });
@@ -190,14 +259,14 @@ test('a machine that comes and goes keeps no job for itself and nobody waiting',
     queue.goes(140, ['Heron', 'Skiff']);
     const mark = `turn ${nth}`;
     queue.types(mark, goes, 6);
-    queue.goes(80, MAC);
+    queue.goes(200, MAC);
     assert.equal(queue.on(mark), 'Heron', mark);
     queue.starts(mark); queue.ends(mark);
     // It wakes for a moment only.
     queue.goes(40, ['Heron', 'Skiff']);
     queue.types(`only ${nth}`, ['Skiff'], 1);
     assert.equal(queue.why(`only ${nth}`, 'Skiff')?.why, 'just-back');
-    queue.goes(80, MAC);
+    queue.goes(200, MAC);
     assert.equal(queue.why(`only ${nth}`, 'Skiff')?.why, 'silent');
     queue.move({ what: 'cancel', mark: `only ${nth}` as never, by: null });
   }
@@ -230,7 +299,7 @@ test('machines with jobs are switched off for a day, and come back', () => {
   assert.equal(queue.types('waits', MAC, 2), null);
 
   const gone = 1_000_000_000 + queue.awake;
-  queue.goes(80, MAC);
+  queue.goes(200, MAC);
   assert.deepEqual([queue.on('first'), queue.on('second'), queue.on('linux')], [null, 'Heron', null], 'what another one can run starts there');
   assert.equal(queue.on('waits'), 'Heron');
   for (const mark of ['second', 'waits']) { queue.starts(mark); queue.ends(mark); }

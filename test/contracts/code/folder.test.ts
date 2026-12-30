@@ -770,7 +770,7 @@ real('working copies, a bare repository, and one that Git cannot read', async (c
   await base(computer, { 'tidebook/a.ts': 'a\n' });
   await computer.git('tidebook', ['remote', 'add', 'origin', URL]);
   await computer.git('tidebook', ['worktree', 'add', '-q', computer.path(SIDE)]);
-  await computer.puts({ [`${SIDE}/new.ts`]: long('new'), 'broken/.git/x': '', 'node_modules/x/.git/x': '', 'Library/x/.git/x': '' });
+  await computer.puts({ [`${SIDE}/new.ts`]: long('new'), 'broken/.git/x': '', 'node_modules/x/.git/x': '', 'Library/x/.git/x': '', 'OrbStack/skiff/x/.git/x': '' });
   await computer.git('', ['clone', '-q', '--bare', computer.path('tidebook'), computer.path('bare.git')]);
   const lying = await computer.folder.repositories([computer.path('')]);
   assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, [...folders].toSorted(), remotes]).toSorted(), [

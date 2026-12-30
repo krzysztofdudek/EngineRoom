@@ -79,6 +79,8 @@ function isGone(line: Line, computer: Name, name: Mark, now: Moment): Line {
 
 /** A Mac under load is short of memory for some seconds every minute, and has it again at once. Only a longer shortage asks for quiet after it. */
 const SHORT_MS = 60_000;
+/** A system inside a computer works when it uses so many cores. One that only stands there uses less. */
+const WORKS_CORES = 0.5;
 /** The next average, when a time has passed for which this was measured. */
 function averaged(old: number | null, measured: number | null, passed_ms: number, minutes: number) {
   if (measured === null || old === null || minutes === 0) return measured;
@@ -103,8 +105,12 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   };
   const short_from = !facts.memory_short ? null : wasAway ? now.awake : old?.short_from ?? now.awake;
   const wasShort = facts.memory_spent || (short_from !== null && now.awake - short_from >= SHORT_MS);
+  const isSteady = old != null && old.heard !== null && now.awake - old.heard <= on(settings, name).silentSeconds * 1000;
+  const view = viewOf(line, now, settings);
+  const told = line.computers.filter((one) => one.name !== name && facts.group !== null && one.facts.group?.name === facts.group.name && !isSilent(view, one)).reduce((sum, one) => sum + (one.facts.used_cores ?? 0), 0);
+  const works = facts.inside_cores === null || facts.inside_cores - told >= WORKS_CORES;
   const computer: Computer = {
-    name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
+    name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, steady_since: isSteady ? old.steady_since : now.awake, inside_worked: works ? now.awake : old?.inside_worked ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
     outside: use('outside'), inside: use('inside'), used: use('used'), on_card: there.filter(({ gpu }) => gpu).map(onCard),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
     short_from, short_since: wasShort ? now.awake : old?.short_since ?? null, no_card_since: facts.gpu || facts.gpu_unsure ? null : wasAway ? now.awake : old?.no_card_since ?? now.awake, old_since: facts.understands ? null : old?.old_since ?? now.awake,

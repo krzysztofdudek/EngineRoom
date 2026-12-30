@@ -40,15 +40,23 @@ export const besides = (line: Line, computer: Computer): readonly Computer[] => 
   const name = computer.facts.group?.name;
   return name === undefined ? [computer] : line.computers.filter((one) => one.facts.group?.name === name);
 };
-/**
- * Whether it is silent and the computer around it answers, which sees what every system inside it uses. Then nobody has to guess what
- * the silent one still does: it is off, or its work is seen there as work beside the queue. A virtual machine sees nothing around it.
- */
-export function isAway(view: View, computer: Computer): boolean {
-  if (!isSilent(view, computer)) return false;
+/** The computer around a silent one, when it answers and sees what the systems inside it use. A virtual machine sees nothing around it. */
+function around(view: View, computer: Computer): Computer | undefined {
   const all = besides(view.line, computer);
   const isAround = (one: Computer) => all.every((other) => other === one || (other.facts.memory_mb ?? 0) < (one.facts.memory_mb ?? 0));
-  return all.some((one) => one !== computer && one.facts.inside_memory_mb !== null && !isSilent(view, one) && isAround(one));
+  return all.find((one) => one !== computer && one.facts.inside_memory_mb !== null && !isSilent(view, one) && isAround(one));
+}
+/** So long the computer around a silent one has to see no work inside. A machine that comes back a little later than the other one, or rests for a moment, is not away. */
+const AWAY_MINUTES = 3;
+/**
+ * Whether it is silent and does nothing any more. Since it was last heard the computer around it has spoken without a silence, and for
+ * the last minutes it has seen no system work inside of which nobody told. Until then the silent one may go on by itself.
+ */
+export function isAway(view: View, computer: Computer): boolean {
+  const by = isSilent(view, computer) ? around(view, computer) : undefined;
+  if (!by || by.heard === null || by.steady_since === null) return false;
+  const since = Math.max(computer.heard ?? 0, by.steady_since, by.inside_worked ?? 0);
+  return by.heard - since >= Math.max(AWAY_MINUTES, on(view.settings, by.name).outsideMinutes) * 60_000;
 }
 /** All that share its processor, without those that are away. */
 const present = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || !isAway(view, one));
@@ -71,23 +79,35 @@ export const limitOf = (settings: Settings, computer: Computer): number | null =
   computer.facts.cores === null ? null : Math.min(computer.facts.cores, of(settings, computer.name).cores ?? Infinity);
 const groupLimit = (view: View, computer: Computer): number => Math.min(...present(view, computer).map((one) => one.facts.group?.cores ?? Infinity));
 
-/** What a silent computer has had for longer than it may, or had when it went away, holds nothing for the others. */
-function mayBeThere(view: View, computer: Computer, most_seconds: number) {
+/** Whether so many seconds have not passed since its last word. */
+function isWithin(view: View, computer: Computer, most_seconds: number) {
   if (!isSilent(view, computer)) return true;
   // A new holder has never heard it, and knows only the moment on the wall.
   const passed = computer.heard === null ? view.now.now - computer.heard_at : view.now.awake - computer.heard;
-  return !isAway(view, computer) && passed < most_seconds * 1000;
+  return passed < most_seconds * 1000;
 }
+const mostSeconds = (view: View, computer: Computer, { job, run }: Held) => computer.there.find((one) => one.run === run.run)?.most_seconds ?? limitsOf(view.settings, job.asks, run).minutes * 60;
+/** Whether the time of a run is not over yet, also when its computer has fallen silent. */
+export const isInItsTime = (view: View, computer: Computer, held: Held) => isWithin(view, computer, mostSeconds(view, computer, held));
 /** The runs that hold a place there and may still be there. */
-export const stillOn = (view: View, computer: Computer): readonly Held[] => heldOn(view, computer.name).filter(({ job, run }) =>
-  mayBeThere(view, computer, computer.there.find((one) => one.run === run.run)?.most_seconds ?? limitsOf(view.settings, job.asks, run).minutes * 60));
+export const stillOn = (view: View, computer: Computer): readonly Held[] => isAway(view, computer) ? [] : heldOn(view, computer.name).filter((held) => isInItsTime(view, computer, held));
+/**
+ * Whether the one that its group names as `alone` may go on by itself, so that the others wait. While a system works inside the computer
+ * around it, it may until all its runs have to be over, and at least for as long as a job may take. Where nobody sees that, until it speaks.
+ */
+export function mayGoOnAlone(view: View, computer: Computer): boolean {
+  if (!isSilent(view, computer) || isAway(view, computer)) return false;
+  if (!around(view, computer)) return true;
+  const most = [...computer.there.map(({ most_seconds }) => most_seconds), ...heldOn(view, computer.name).map((held) => mostSeconds(view, computer, held))];
+  return isWithin(view, computer, Math.max(on(view.settings, computer.name).minutes * 60, ...most));
+}
 /** Runs that are there and that nobody here knows. */
 export const strangersOn = (view: View, computer: Computer) => {
   const known = heldOn(view, computer.name);
   return computer.there.filter(({ run }) => !known.some((one) => one.run.run === run));
 };
 /** Those of them that may still be there. */
-export const strangersStillOn = (view: View, computer: Computer) => strangersOn(view, computer).filter(({ most_seconds }) => mayBeThere(view, computer, most_seconds));
+export const strangersStillOn = (view: View, computer: Computer) => isAway(view, computer) ? [] : strangersOn(view, computer).filter(({ most_seconds }) => isWithin(view, computer, most_seconds));
 const onCard = (computer: Computer, name: Run['run']) => Math.round(computer.on_card.find(({ run }) => run === name)?.cores ?? 0);
 /** Cores that a run takes from the others there. One on the graphics card is given none, so what it uses counts. */
 export const takenBy = (computer: Computer, { job, run }: Held) => job.asks.gpu ? onCard(computer, run.run) : run.cores;
@@ -107,13 +127,10 @@ const heardOf = (view: View, all: readonly Computer[]) => all.filter((one) => !i
 /**
  * What something else than jobs uses there. Of the whole systems inside it those of its group tell of themselves, so that comes off.
  * What nobody tells of stays: a system in no queue, or one that is silent. While the jobs of a silent one still hold their places, what
- * they used when it was last heard is no other work. When one has gone away, what it used is no longer there, so no average counts then
- * that is higher than the last look.
+ * they used when it was last heard is no other work.
  */
 function besideOn(view: View, computer: Computer, what: keyof Use): number {
-  const [average, last] = [computer.inside[what] ?? 0, computer.facts[`inside_${what}`] ?? 0];
-  const inside = average > last && besides(view.line, computer).some((one) => isAway(view, one)) ? last : average;
-  const outside = Math.max(0, (computer.outside[what] ?? 0) - (average - inside));
+  const [outside, inside] = [computer.outside[what] ?? 0, computer.inside[what] ?? 0];
   if (inside === 0) return outside;
   const ofJobs = (one: Computer) => usedOn(view, one) > 0 ? Math.max(0, (one.used[what] ?? 0) - (one.outside[what] ?? 0)) : 0;
   const told = besides(view.line, computer).reduce((so, one) => so + (one.name === computer.name ? 0 : isSilent(view, one) ? ofJobs(one) : one.used[what] ?? 0), 0);
@@ -160,6 +177,15 @@ export function freeOn(view: View, computer: Computer, whole = false): number {
   const { own, group } = whole ? { own: limit ?? (computer.facts.group ? Infinity : computer.facts.processors), group: groupLimit(view, computer) } : roomOf(view, computer);
   return Math.max(0, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer)));
 }
+/** Cores for all jobs on it and on those that share its processor, when nothing else is in the way. */
+const usualTogether = (view: View, computer: Computer) => Math.min(groupLimit(view, computer), present(view, computer).reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0));
+/** The same by the name of one of them. What a member that is away said does not count, as long as another one is there. */
+export function coresTogether(line: Line, now: Moment, settings: Settings, name: Name): number {
+  const view = viewOf(line, now, settings);
+  const its = line.computers.filter((one) => one.name === name).flatMap((one) => besides(line, one));
+  const there = its.find((one) => !isAway(view, one));
+  return there ? usualTogether(view, there) : 0;
+}
 /**
  * All that share its processor: the cores that jobs may have there when nothing else is in the way, those that they hold, and what they
  * and all other work use.
@@ -168,7 +194,7 @@ export function togetherOn(view: View, computer: Computer): { readonly usual: nu
   const all = besides(view.line, computer);
   const its = heardOf(view, all).map(({ used, outside }) => used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
   return {
-    usual: Math.min(groupLimit(view, computer), present(view, computer).reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0)), given: usedTogether(view, computer),
+    usual: usualTogether(view, computer), given: usedTogether(view, computer),
     jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null ? null : usedBeside(view, all, 'cores'),
   };
 }

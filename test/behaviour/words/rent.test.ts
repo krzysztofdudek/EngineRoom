@@ -161,10 +161,10 @@ test('a job that no rented computer takes says why, and says nothing twice', asy
     return screen.err.split('\n').filter((line) => line.startsWith('lease: job 497 waits'));
   };
   const WAITS = 'lease: job 497 waits: no computer can run it now';
-  assert.deepEqual(await says('project-says-no', [silent]), [`${WAITS}: Heron is silent. It starts by itself when Heron is back, also after days, and lease cancel 497 withdraws it. No rented computer takes it, because the lease.json of its project does not name this command with "rent". This command ends with the result`]);
+  assert.deepEqual(await says('project-says-no', [silent]), [`${WAITS}: Heron is silent. No rented computer takes it, because the lease.json of its project does not name this command with "rent". This command ends with the result`]);
   assert.match((await says('card-says-no', [full]))[0] ?? '', /\. No rented computer takes it, because the card of its area does not allow it\. This command/);
   assert.deepEqual(await says('came-in-vain', [vain]), [`${WAITS}: Rented 2 was the second rented computer that came for this job and could not run it`]);
-  assert.deepEqual(await says(null, [silent]), [`${WAITS}: Heron is silent. It starts by itself when Heron is back, also after days, and lease cancel 497 withdraws it`]);
+  assert.deepEqual(await says(null, [silent]), [`${WAITS}: Heron is silent`]);
 });
 test('news about renting is said again, and a computer that comes as it should is none', async () => {
   const mac = { on: 'Heron', why: 'system', has: 'macos' } as unknown as ReturnType<typeof waits>['reasons'][number];

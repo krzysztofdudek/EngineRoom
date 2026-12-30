@@ -62,7 +62,7 @@ function because(reason: Reason, now: number): string {
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
     case 'system': return `has ${called(reason.has)}`;
     case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
-    case 'silent': return `is silent${sinceTime(reason.since, now)}`;
+    case 'silent': return reason.since === null ? 'is silent' : `has been silent${sinceTime(reason.since, now)}`;
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
     case 'lacks': return reason.program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${reason.program}${reason.least === null ? '' : ` ${reason.least} or newer`}${reason.has === null ? '' : ` (it has ${reason.has})`}`;
     case 'no-tools': return `${NO_TOOLS} ("xcode-select --install" there brings them)`;

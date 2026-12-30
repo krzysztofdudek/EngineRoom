@@ -924,14 +924,15 @@ A computer counts as silent after a minute. The job starts again on the same cop
 **A computer may be away for as long as its owner likes,** a virtual machine for days or a laptop over a holiday. Nobody has to take it out with `lease out`, and when it is back it gets jobs again without `lease in`. While it is away nothing waits for it that another computer can do, and none is kept free for it. A job that only this one can run keeps its place, and says so:
 
 ```
-lease: job 712 waits: no computer can run it now: Heron is silent since 22:24, and Anvil lacks pandoc. It starts by itself when Heron is back, also after days, and lease cancel 712 withdraws it
+lease: job 712 waits: no computer can run it now: Heron has been silent since 22:24, and Anvil lacks pandoc. This job starts by itself when Heron is back, also after days, and lease cancel 712 withdraws it
 ```
 
-What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else meanwhile.
+What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else for longer than it may take, also not another landing.
 
 **Engine Room wakes no computer and no virtual machine.** The computers ask the queue, and the queue calls none of them; only to a rented one it opens a connection. So a machine that is switched off stays off:
 
 - On a Mac Engine Room never asks Docker, not even whether it is there, because OrbStack, Docker Desktop and others start at such a question. It knows without looking that no job has Docker there (part 1). What systems inside the Mac use it reads from the list of programs that macOS keeps.
+- When it looks for the repositories that a card keeps under `stays`, it goes through your home folder, but never into `~/OrbStack`, where OrbStack shows the files of its machines. A repository that lies there is not found.
 - Git is only asked for what lies on the computer. An address of a remote is read and never called, also when it leads to such a machine.
 - To learn the version of a program that `programs` names, it runs that program with `--version`. `docker --version` does not call Docker. `orb` and `orbctl` would start a machine to run that, so of them it only looks whether the file is there, and an entry with a version, such as `orb>=1`, fits no computer.
 
@@ -965,7 +966,7 @@ lease: the queue answers again
 lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs of this processor meanwhile. This command keeps asking
 ```
 
-**While the queue answers, any of them may be away,** also the one that is named as `alone`. When a virtual machine falls silent and the Mac around it answers, what the machine held is free for the others at once: its cores, its memory, its quiet and its graphics card. Nothing that it said last holds them back. Should it still run, cut off from the network, the Mac sees what it uses, and that counts as work outside the queue. When it is back, it gets only what is free by then. The other way round, when the Mac is silent and a machine on it answers, the machine cannot see what the Mac does. Then what the Mac ran keeps its place until the limits of those jobs, and when the Mac is the one that is named, the others wait for it. While the queue is silent, only the named one runs jobs, also when it is away.
+**While the queue answers, any of them may be away,** also the one that is named as `alone`. When a virtual machine is silent, the Mac around it looks whether anything still works inside. After three minutes without a break in which the Mac answered and saw less than half a core at work there, beside what other machines of the group say that they use, the silent one is away. Then all that it held is free for the others: its cores, its memory, its quiet and its graphics card, and nothing that it said last holds them back. Until then it may only be cut off from the network and go on, so it keeps all of that until the limits of its jobs. When it is the one that is named, the others wait for it as long, and for at least the 30 minutes that a job may take. What it uses after that counts as work outside the queue. A machine in no queue that works on the same Mac looks the same from outside, so while it does the others wait as long too. When the silent one is back, it gets only what is free by then. The other way round, when the Mac is silent and a machine on it answers, the machine cannot see what the Mac does. Then what the Mac ran keeps its place until the limits of those jobs, and when the Mac is the one that is named, the others wait for it. While the queue is silent, only the named one runs jobs, also when it is away.
 
 **One that waits.** Job 462 needs Linux, and Heron has none. Its command goes on like this:
 

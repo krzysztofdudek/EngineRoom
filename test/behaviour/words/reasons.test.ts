@@ -32,7 +32,7 @@ const saysAfter = async (rest: number, ...reasons: Reason[]) => {
   return /^lease: job 418 waits(?:: | for ).*$/m.exec(screen.shown)?.[0];
 };
 const SAID: Readonly<Record<Exclude<CouldNot, 'cores'>, string>> = {
-  system: 'has macOS', out: 'is out of the queue since 09:12', silent: 'is silent since 09:12', lacks: 'lacks pandoc 3.1 or newer (it has 2.9)',
+  system: 'has macOS', out: 'is out of the queue since 09:12', silent: 'has been silent since 09:12', lacks: 'lacks pandoc 3.1 or newer (it has 2.9)',
   chip: 'has another processor', memory: 'has too little memory', gpu: 'has no graphics card for jobs', 'may-not-go': 'may not get this code',
   'no-jobs': 'runs no jobs', 'no-tools': 'lacks Apple\'s command line tools ("xcode-select --install" there brings them)',
   'lost-twice': 'has lost this job twice', 'not-prepared': 'could not prepare the copy', 'takes-no-others': 'runs only what was typed on it',
@@ -51,7 +51,7 @@ const SAID: Readonly<Record<Exclude<CouldNot, 'cores'>, string>> = {
 test('each code has its words: at once when only somebody can change it, else after a minute', async () => {
   for (const why of COULD_NOT) {
     if (why === 'cores') continue;
-    const line = `lease: job 418 waits: no computer can run it now: Heron ${SAID[why]}${why === 'silent' ? '. It starts by itself when Heron is back, also after days, and lease cancel 418 withdraws it' : ''}`;
+    const line = `lease: job 418 waits: no computer can run it now: Heron ${SAID[why]}${why === 'silent' ? '. This job starts by itself when Heron is back, also after days, and lease cancel 418 withdraws it' : ''}`;
     const passes = BARS.busy.some((one) => one === why);
     assert.equal(await saysAfter(1_000, reasonOf(why)), passes ? undefined : line, why);
     assert.equal(await saysAfter(61_000, reasonOf(why)), line, why);

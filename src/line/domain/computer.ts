@@ -94,6 +94,10 @@ export type Computer = {
   readonly heard_at: number;
   /** When it spoke again after it had been silent, in the time of the line. Only the queue of several computers says it. */
   readonly back: number | null;
+  /** Since when it has spoken without a silence, in the time of the line, also when nobody else spoke meanwhile. */
+  readonly steady_since: number | null;
+  /** When it last saw a system inside it work of which no other computer of its group told. */
+  readonly inside_worked: number | null;
   /** What was there when it was last heard. */
   readonly there: readonly There[];
   /** As in `Facts`: what is no job, how much of that whole systems inside it are, and all together. */

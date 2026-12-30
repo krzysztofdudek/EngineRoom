@@ -9,9 +9,10 @@
 
 ### Fixed
 
-- When a virtual machine was switched off, the computer around it did not get back all that the machine had held. Its cores stayed taken until the limits of its jobs, and memory, quiet for `--alone` and the graphics card for as long as it was away. When it was the one that the group names as `alone`, no job started on the others until somebody typed `lease out`. Now all of it is free as soon as the machine counts as silent, after a minute. The computer that keeps the queue needs 0.8.3 for this.
-- A landing waited for as long as a computer was away on which another landing of the same project ran with `--here`. A job could also wait for the same job of a computer that went away before its code had arrived.
+- When a virtual machine was switched off, the computer around it did not get back all that the machine had held. Its cores stayed taken until the limits of its jobs, and memory, quiet for `--alone` and the graphics card for as long as it was away. When it was the one that the group names as `alone`, no job started on the others until somebody typed `lease out`. Now all of it is free after three minutes in which the computer around it answers and sees nothing work inside. While it still sees something work there, it all waits as long as those jobs may take. The computer that keeps the queue needs 0.8.3 for this.
+- While another landing of the same project ran with `--here` on a computer that went away, a landing waited until that computer was back. Now it waits no longer than the other one may take. A job could also wait for the same job of a computer that went away before its code had arrived.
 - With `orb` or `orbctl` under `programs` in `lease.json`, Engine Room ran that command to ask for its version, which can start OrbStack. Now it only looks whether the command is there, so an entry with a version, such as `orb>=1`, fits no computer.
+- With a repository under `stays` in a card, Engine Room looked for repositories in `~/OrbStack` too, where OrbStack shows the files of its virtual machines. Now it leaves that folder out.
 
 ## 0.8.2 (2026-12-30)
 

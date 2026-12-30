@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -55,8 +55,6 @@ function takesOnlyItsOwn(all: readonly Kept[], settings: Settings): boolean {
   const free = Math.min(...all.map(({ facts }) => facts.disk_free_mb ?? Infinity));
   return all.map(({ name }) => on(settings, name)).some(({ fullDiskGb, guestDiskGb }) => free >= fullDiskGb * MB && free < guestDiskGb * MB);
 }
-/** What it says of itself, and what the tuning makes less of it. Without a number it runs one job, on all that it has. */
-const coresOf = ({ name, facts }: Kept, settings: Settings): number => Math.min(facts.cores ?? 1, settings.computers.get(name)?.cores ?? Infinity);
 
 /** The one that stands for a group, whose numbers its brakes go by. */
 const headOf = (all: readonly Kept[]): Name | undefined => all.findLast(({ name, facts }) => facts.group === null || facts.group.alone === name)?.name;
@@ -86,7 +84,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const there = all.filter((_, at) => computers[at]?.since === null);
     const speak = there.length ? there : all;
     return {
-      name, cores: Math.min(...all.map(({ facts }) => facts.group?.cores ?? Infinity), all.reduce((sum, one) => sum + coresOf(one, settings), 0)),
+      name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
       held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), computers,
     };
   });

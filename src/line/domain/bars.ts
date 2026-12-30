@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -124,8 +124,7 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   if (guest && shared.some(({ hot }) => hot)) return bar(computer, 'hot');
   if (view.line.queue?.silent && facts.group && facts.group.alone !== name) return { on: name, why: 'group-waits', head: null };
   const alone = groupHead(view.line, computer);
-  // One that is away works on nothing that the computer around it does not see.
-  if (alone && alone !== computer && alone.outs.length === 0 && isSilent(view, alone) && !isAway(view, alone)) return { on: name, why: 'group-waits', head: alone.name };
+  if (alone && alone !== computer && alone.outs.length === 0 && mayGoOnAlone(view, alone)) return { on: name, why: 'group-waits', head: alone.name };
   return null;
 }
 /** Nothing that ends or comes back would open it. */
@@ -133,8 +132,8 @@ export function isClosedForGood(view: View, job: Job, computer: Computer): boole
   const reason = closed(view, job, computer);
   return reason !== null && isNever(reason);
 }
-/** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts, unless it is away. */
-const lately = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS && !isAway(view, one))).map(({ facts }) => facts);
+/** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts. */
+const lately = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS)).map(({ facts }) => facts);
 /** Whether it is there for the job, whatever it runs now. Whoever waits for another one, or steps back for it, asks this and nothing else. */
 function isThere(view: View, job: Job, computer: Computer): boolean {
   if (isStuck(view, job) && !isTypedOn(job, computer)) return false;
