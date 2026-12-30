@@ -92,7 +92,11 @@ export async function receiving(t: TestContext, { program, alone, prepare, comma
     cut: async (at) => kept.output.reduce((sum, { text }) => sum + text.length, 0) === at ? 'kept' : 'lacks',
     async progress({ form, ...progress }) { void form; kept.progress = progress; return 'kept'; },
     async container(number) { kept.containers.push(number); return 'kept'; },
-    async file({ name, runs, bytes }) { kept.files[`${name}${runs ? '*' : ''}`] = gunzipSync(await textOf(bytes)).toString(); return 'kept'; },
+    async file({ bytes }, parts) {
+      const its = await textOf(bytes);
+      for (const { name, runs, at, size } of parts) kept.files[`${name}${runs ? '*' : ''}`] = gunzipSync(its.subarray(at, at + size)).toString();
+      return 'kept';
+    },
     fetched: async (said) => ({ do: 'go-on', bytes: said.what === 'code' && said.has.includes(code.work) ? { size: 0, async *pieces() {} } : bundle(code) }),
     place: async () => ({ do: 'begin', processes: 3 }),
     goesOn: () => 'go-on',
