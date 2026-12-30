@@ -1135,14 +1135,15 @@ engine-room-1-4-0
 
 A project may name programs that such a computer lacks. A third word names a script of yours that installs them: `rented/picture <folder of a release> <name> <script>`. It is copied there and run once with `bash`, after Engine Room is installed and before the picture is saved, as the ordinary user, who has `sudo` without a password. You see what it writes, with the time. When it ends with a code other than 0, or runs for 10 minutes, no picture is made and the computer is ended. The script does not stay in the picture, and what it installs does. A third word that is no file that can be read stops before anything is rented.
 
+Install what comes from npm with `--prefix /usr/local`, as below: without it, `sudo npm install -g` puts the program where the login shell does not look. The check of what lies there and the removal of the throwaway key are tried a second time when they fail, so that one connection that times out does not cost the picture.
+
 Nothing else checks what the script installed, so let it end with a check of its own. The receiver starts from a login shell, so ask that one, once for each program:
 
 ```
 #!/bin/bash
 set -euo pipefail
 curl -fsSL https://example.com/quill/install.sh | bash
-sudo apt-get update
-sudo apt-get install -y lantern
+sudo npm install -g --prefix /usr/local lantern
 bash -lc 'command -v quill && command -v lantern'
 ```
 

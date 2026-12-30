@@ -142,13 +142,22 @@ if [ -n "$script" ]; then
   [ $((SECONDS - began)) -lt 600 ] || stop 'your script took more than 10 minutes'
   [ "$code" = 0 ] || stop "your script ended with code $code"
 fi
+# One connection that times out here would cost the whole picture. The key is handed in again, because the try
+# that failed may have taken it out already.
+twice() {
+  "${in[@]}" "$1" </dev/null && return
+  say 'Trying that once more.'
+  sleep 5
+  asks POST "/sandboxes/$id/sshkey" -H 'content-type: application/json' --data "{\"key\":\"$public\"}"
+  "${in[@]}" "$1" </dev/null
+}
 say 'Checking what lies there.'
-"${in[@]}" '~/.local/bin/lease help >/dev/null' </dev/null || stop 'lease does not run there'
-"${in[@]}" 'test ! -e ~/.oma/engine-room/config/key && test ! -e ~/.oma/engine-room/config/computer.json' </dev/null || stop 'a key or a computer.json lies there'
+twice '~/.local/bin/lease help >/dev/null' || stop 'lease does not run there'
+twice 'test ! -e ~/.oma/engine-room/config/key && test ! -e ~/.oma/engine-room/config/computer.json' || stop 'a key or a computer.json lies there, or the computer did not answer'
 say 'Taking the throwaway key out again, and writing everything to the disk.'
 blob=${public#* }
 blob=${blob%% *}
-"${in[@]}" "f=~/.ssh/authorized_keys; if [ -f \$f ]; then grep -vF '$blob' \$f >\$f.new; cat \$f.new >\$f; rm \$f.new; fi; sync" </dev/null
+twice "f=~/.ssh/authorized_keys; if [ -f \$f ]; then grep -vF '$blob' \$f >\$f.new; cat \$f.new >\$f; rm \$f.new; fi; sync" || stop 'the throwaway key could not be taken out'
 
 say "Saving the picture as $name."
 asks POST /saved-snapshots -H 'content-type: application/json' --data "{\"sandboxId\":\"$id\",\"name\":\"$name\"}"
