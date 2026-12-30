@@ -193,6 +193,18 @@ If the second always came from the first, a test runner that obeys it would get 
 
 The receiver starts one worker for each run, in a group of processes of its own that the system keeps under the name of that run. On Linux it asks the person's own systemd (`systemd-run --user --scope`), and a group is a control group. On a Mac the person's launchd starts the worker, and a group is a coalition. The worker has one end of a new connection as its input, and the receiver keeps the other. So a worker lives on when its receiver goes, and nobody stands in its group beside the job.
 
+**Jobs step back behind the person's programs.** On Linux the group above all runs weighs a tenth of a neighbour (`CPUWeight=10`). On a Mac the worker, which stays as quick as the receiver, starts each program of a job with `taskpolicy -c utility`. That is a ceiling: whatever the program starts later stands below it too, also in a session of its own, and also when it asks for a higher class. What a job hands to launchd stands outside. Measured on a Mac with 4 fast and 6 slow cores (macOS 27.2) with loops that only hash, one for each core on both sides:
+
+| The job begins with | Priority in `ps` | What an ordinary program and the job get | One or two loops of priority 20 keep, of what they do alone | The job alone, all cores | The job alone, one core |
+|---|---|---|---|---|---|
+| nothing | 31 | not measured in this run; in another one a program beside ten loops got a third of what it does alone | 3 to 11 % | 100 % | 100 % |
+| `nice -n 12`, `15`, `19` | 31 | half each | not measured; beside ten such loops 2 to 4 % of the whole | 89 to 100 % | 103 to 105 % |
+| `taskpolicy -c utility` | 20 | 98 % and 2 % | 83 to 87 % for two, 46 and 100 % for one | 77 to 104 %, in one of four runs 46 to 82 % | 63 to 104 % |
+| the same with `nice -n 15` or `19` | 20 | 98 % and 2 % (`15`) | 60 % for two, 32 and 66 % for one (`19`) | 46 to 80 % | 60 to 103 % |
+| `taskpolicy -c background` | 4 | not measured | not measured | 16 % | 23 to 26 % |
+
+So `nice` changes the number that the system shows and nothing else, because each thread there has a class, and the class decides. `utility` is the only one that gives way without stopping the job. It has two limits. It costs time under a load that lasts: nothing is lost in the first seconds, and in a run of 50 seconds it came down to 82 % on all cores and 63 % on one, although each loop had all of its processor time and the system told of no heat. That is more than the 10 % that were meant to be the most. So a job with `--alone` begins its command without it. And a program that stands in `utility` itself, as the one that carries virtual machines may, shares with the jobs and does not go before them.
+
 **The volumes that jobs share** travel among the variables of a job, and a computer that gets such a job has to know them. So an older one never gets it.
 
 **Of an area whose card keeps its jobs on the computer where they are typed** the queue hears no name: not of the area, not of a program, and not the words of a pause typed there. How many jobs, their cores and when each was typed, began and ended is all that others see. A computer is asked for a program only when it may run the job that needs it. This computer makes a mark for each and keeps it, the queue only compares marks, and the person reads the names again.
@@ -262,6 +274,7 @@ report 42 1290
 
 - **`copy`** names the copy that may be used again, and `store` the folder with the history of this repository.
 - **`leaves_nothing`** is `true` for a client's code on a computer where it was not typed. Then the history, the packages and the copy lie in the folder of the run, which nobody else uses, and go with it. A development container goes too, and is not only stopped.
+- **`measures`** is `true` for a job with `--alone`, and otherwise it is not there. On a Mac its command does not step back (above). A worker of before 0.7.8 passes over it.
 - **`work`** is the picture of the agent's folder, `head` its last commit. The worker goes by these numbers and never by a name in the bundle.
 - **`brought`** is a commit with the files that the command took along. A word of the command that names one is `{ "brought": "0/probe.sh" }` in place of a text, with `"before": "--config="` when something stands in front of it in the same word.
 - **`packages`** is the sum of the packages' own files, for a project without settings (below).

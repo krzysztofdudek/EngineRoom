@@ -18,8 +18,11 @@ export type Running = Program & { readonly command: string };
 export type Programs = {
   /** Looks whose group this is, before anything is started, and begins the file for what the job prints. */
   begin(run: Mark, folders: { /** The folder of the copy. */ readonly copy: string | null; readonly tmp: string }): Promise<Ends>;
-  /** Starts a program with these variables and no others, and with an empty input. */
-  start(what: Command, folder: string, variables: Variables, prints: (from: 'out' | 'err', bytes: Uint8Array) => void): Promise<Started>;
+  /**
+   * Starts a program with these variables and no others, and with an empty input. It steps back behind the person's programs, with all that
+   * it starts. With `measures` it does not where that would make it slower.
+   */
+  start(what: Command, folder: string, variables: Variables, prints: (from: 'out' | 'err', bytes: Uint8Array) => void, measures?: boolean): Promise<Started>;
   /** What still runs of this job. The worker and what stands in front of it are never among them. */
   running(): Promise<readonly Running[] | 'could not ask'>;
   /** Whether the system shows a program of any run, also of one that another worker had. Asked when that worker is gone. */

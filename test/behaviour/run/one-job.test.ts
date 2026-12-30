@@ -587,6 +587,13 @@ test('the door of a job knows the volumes that its project names, and of a job t
   }
 });
 
+test('only the command of a job that measures time is started as one, and never its preparation', async () => {
+  for (const job of [JOB, { ...JOB, measures: true }]) {
+    const { given: started } = await liveAtWork({ script: { ...PLAIN, job } });
+    assert.deepEqual(started.map(({ what, measures }) => ['text' in what, measures]), [[true, false], [false, 'measures' in job]]);
+  }
+});
+
 test('files that cannot go out are named, and too many of them stay where they are', async () => {
   const [first] = PLAIN.made;
   assert.ok(first);

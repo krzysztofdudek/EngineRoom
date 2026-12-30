@@ -52,7 +52,7 @@ export async function waiting(life: Life, hang: (comes: (end: End) => void) => (
     if (typeof asked === 'string') { end.close(); continue; }
     shuts();
     for (const one of came) one.close();
-    if (asked.do === 'run') await atWork(life, link, end, asked.run, asked.seconds, { ...around, really: really(asked.run) });
+    if (asked.do === 'run') { around.hears?.(asked); await atWork(life, link, end, asked.run, asked.seconds, { ...around, really: really(asked.run) }); }
     life.end();
     return;
   }

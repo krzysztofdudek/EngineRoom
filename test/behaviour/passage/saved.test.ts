@@ -80,6 +80,11 @@ test('a job of which nobody says whether it may leave something leaves nothing',
   assert.deepEqual([heard(JOB), heard(unsaid), heard({ ...unsaid, leaves_nothing: 'no' })], [false, true, undefined]);
 });
 
+test('a job measures time only when somebody says so', () => {
+  const heard = (more: object) => { const said = readAsked({ form: FORM, do: 'run', ...JOB, ...more }, { form: FORM }); return said?.do === 'run' ? said.measures ?? false : said; };
+  assert.deepEqual([heard({}), heard({ measures: true }), heard({ measures: false }), heard({ measures: 'yes' })], [false, true, false, undefined]);
+});
+
 for (const { form, exchange: EXCHANGE } of EXCHANGES) test(`form ${form}: the receiver's end answers the kept calls byte by byte, and keeps all that they say`, async () => {
   const [mine, theirs] = invented((most) => 1 + chanceOf(most)(most));
   const kept = { over: null as Over | null, by: null as By | null, containers: [] as string[], printed: [] as [string, string][], files: [] as [string, number, boolean, number[]][] };

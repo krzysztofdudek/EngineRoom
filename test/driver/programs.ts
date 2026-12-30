@@ -128,11 +128,11 @@ export async function onThis(t: TestContext, { alone, small = false, run = given
   const call = <T>(name: string, ...all: readonly unknown[]): Promise<T> => new Promise((resolve) => { calls += 1; answers.set(calls, resolve as (what: never) => void); says(`${JSON.stringify({ call: calls, name, given: all })}\n`); });
   const programs: Programs = {
     begin: (...all) => call('begin', ...all),
-    async start(what, folder, variables, prints) {
+    async start(what, folder, variables, prints, measures = false) {
       const [exit, silent] = [Promise.withResolvers<number>(), Promise.withResolvers<void>()];
       const number = calls + 1;
       hears.set(number, (said) => { if (said.prints) prints(said.prints, Buffer.from(said.bytes, 'base64')); else if (said.silent) silent.resolve(); else exit.resolve(said.exit as number); });
-      await call('start', what, folder, variables);
+      await call('start', what, folder, variables, measures);
       return { exit: exit.promise, silent: silent.promise, reads(goes) { void call('reads', number, goes); } };
     },
     running: () => call('running'),

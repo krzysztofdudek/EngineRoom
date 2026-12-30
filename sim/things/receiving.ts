@@ -153,7 +153,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
   };
   const starts = startsOf(groups, (run, end, group) => { const life = lives(group); void worker(life, heldBy(life, end), { ...around, hears: (job) => { (really.get(run) as Really).job = job; }, really: did(run) }); }, {
     ...uses && { uses }, ...words && { words }, ...lacks && { lacks }, frozen: () => frozen !== undefined && clock.now() >= frozen.from && clock.now() < frozen.until,
-    waiting: (_, hang, group) => { void waiting(lives(group, worksFor), hang, { ...around, really: (run) => { taken.push(run); return did(run); } }); },
+    waiting: (_, hang, group) => { void waiting(lives(group, worksFor), hang, { ...around, hears: (job) => { did(job.run); (really.get(job.run) as Really).job = job; }, really: (run) => { taken.push(run); return did(run); } }); },
   });
 
   /** What a command does once the receiver has its job. */
