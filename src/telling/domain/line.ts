@@ -56,13 +56,15 @@ function takesOnlyItsOwn(all: readonly Kept[], settings: Settings): boolean {
 /** What it says of itself, and what the tuning makes less of it. Without a number it runs one job, on all that it has. */
 const coresOf = ({ name, facts }: Kept, settings: Settings): number => Math.min(facts.cores ?? 1, settings.computers.get(name)?.cores ?? Infinity);
 
-function brakeOf({ brakes }: Line, group: Name): Group['brake'] {
+/** The one that stands for a group, whose numbers its brakes go by. */
+const headOf = (all: readonly Kept[]): Name | undefined => all.findLast(({ name, facts }) => facts.group === null || facts.group.alone === name)?.name;
+function brakeOf({ brakes }: Line, group: Name, of: Name | undefined): Group['brake'] {
   const its = brakes.find((one) => one.group === group);
-  return its && its.since !== null ? { since: its.since, load: its.load, processors: its.processors, cores: its.cores } : null;
+  return of !== undefined && its && its.since !== null ? { of, since: its.since, load: its.load, processors: its.processors, cores: its.cores } : null;
 }
-function memoryBrakeOf({ shortages }: Line, group: Name): Group['memoryBrake'] {
+function memoryBrakeOf({ shortages }: Line, group: Name, of: Name | undefined): Group['memoryBrake'] {
   const its = shortages.find((one) => one.group === group);
-  return its?.held ? { since: its.held.since, freeMb: its.free_mb } : null;
+  return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb } : null;
 }
 function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
   const own = line.computers.filter(({ name }) => !isRentedName(name));
@@ -80,7 +82,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     });
     return {
       name, cores: Math.min(...all.map(({ facts }) => facts.group?.cores ?? Infinity), all.reduce((sum, one) => sum + coresOf(one, settings), 0)),
-      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), brake: brakeOf(line, name), memoryBrake: memoryBrakeOf(line, name), computers,
+      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), computers,
     };
   });
 }

@@ -20,10 +20,10 @@ export type Computer = {
   /** Its graphics card, on which jobs run beside those on its cores. `null`: it has none for them. */
   readonly gpu: CardState | null;
 };
-/** What the brake would do there now. `cores`: so many for all jobs, and `null` while no new one would start. */
-export type Braked = { readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
+/** What the brake would do there now. `of`: the computer whose numbers these are, for whoever may see it. `cores`: so many for all jobs, and `null` while no new one would start. */
+export type Braked = { readonly of: Name; readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
 /** What the brake for memory would do there: no new job would start. */
-export type MemoryBraked = { readonly since: number; readonly freeMb: number };
+export type MemoryBraked = { readonly of: Name; readonly since: number; readonly freeMb: number };
 /** One computer, or several that share a processor. */
 export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly computers: readonly Computer[] };
 

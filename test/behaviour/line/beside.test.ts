@@ -17,10 +17,13 @@ function place(first: Readonly<Record<string, Its>>, settings = EXACT, start: Pa
   // Jobs may have all cores of it, unless a test says that there are more.
   const all = (of: Its): Its => ({ processors: of.group?.cores ?? of.cores ?? 8, ...of });
   let its = first;
+  const uses: Record<string, Parameters<typeof queue.there>[1]> = {};
   queue.begins(...Object.keys(first));
-  const say = () => { for (const [name, one] of Object.entries(its)) queue.says(name, all(one), queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard && !run.gone ? [queue.there(asks.mark)] : [])); };
+  const say = () => { for (const [name, one] of Object.entries(its)) queue.says(name, all(one), queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard && !run.gone ? [queue.there(asks.mark, uses[asks.mark])] : [])); };
   say();
   return Object.assign(queue, {
+    /** What a run holds, as its computer says it from now on. */
+    uses,
     /** So many minutes in which the computers say this, every ten seconds. */
     goes(minutes: number, next: Readonly<Record<string, Its>> = its) { its = next; for (let at = 0; at < minutes * 6; at += 1) { queue.pass(10); say(); } },
     why(mark: string): Reason | undefined {
@@ -245,40 +248,109 @@ test('memory that only an entry suggests holds a job back beside others alone, a
   }
 });
 const NOBODY_KNOWS = { typed_on: 'Anvil', may_go: ['Anvil'] };
-test('a command of which nobody knows the memory counts with 2 GB, beside others alone and not when it has waited for long', () => {
-  const mac = { cores: 8, memory_mb: 16_000, outside_memory_mb: 11_000 };
-  const three = (settings = EXACT) => { const queue = place({ Anvil: mac }, settings); for (const mark of ['a', 'b', 'c']) { queue.hands(mark, { ...NOBODY_KNOWS, command: mark }); if (queue.on(mark)) queue.starts(mark); } return queue; };
+const unknown = (command: string, more: object = {}) => ({ ...NOBODY_KNOWS, command, ...more });
+const known = (command: string, memory_mb: number, more: object = {}) => ({ ...takes(1, memory_mb), command, ...more });
+/** With the tuning that everybody has. It speaks every ten seconds, and so does `uses` of what each run holds. */
+const usual = (first: Readonly<Record<string, Its>>, start: Partial<Line> = {}) => {
+  const queue = place(first, setting({}), start);
+  const begins = (mark: string, asks: Parameters<typeof queue.hands>[1], memory_mb = 100) => { queue.uses[mark] = { memory_mb }; queue.hands(mark, asks); assert.ok(queue.on(mark), mark); queue.starts(mark); };
+  return Object.assign(queue, { begins });
+};
+const LAPTOP = { cores: 8, memory_mb: 16_384, outside_memory_mb: 11_264 };
+test('several commands of which nobody knows the memory do not start into the same free memory: each counts with 2 GB for about a minute', () => {
+  const three = (settings = EXACT) => { const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 11_000 } }, settings); for (const mark of ['a', 'b', 'c']) { queue.uses[mark] = { memory_mb: 100 }; queue.hands(mark, unknown(mark)); if (queue.on(mark)) queue.starts(mark); } return queue; };
   const queue = three();
   assert.deepEqual([queue.on('a'), queue.on('b'), queue.on('c')], ['Anvil', 'Anvil', null]);
   assert.deepEqual(queue.why('c'), { on: 'Anvil', why: 'short-memory', free_mb: 5_000 - 2 * 2_048, needs_mb: null, kept_mb: null }, 'nobody says what it needs, because nobody knows');
-  queue.goes(29);
+  queue.goes(0.5);
   assert.equal(queue.on('c'), null);
-  queue.goes(2);
-  assert.equal(queue.on('c'), 'Anvil');
+  queue.goes(0.5);
+  assert.equal(queue.on('c'), 'Anvil', 'the others were measured for a minute');
   assert.equal(three(setting({}, { ...EXACT.everywhere, guessMemoryGb: 0 })).on('c'), 'Anvil', 'switched off');
-  const alone = place({ Anvil: { ...mac, outside_memory_mb: 15_500 } });
-  alone.hands('a', NOBODY_KNOWS);
-  assert.equal(alone.on('a'), 'Anvil', 'nothing runs there');
 });
-test('after its first run what a command held counts in place of the 2 GB', () => {
-  const queue = place({ Anvil: { cores: 8, memory_mb: 16_000, outside_memory_mb: 13_000 } });
-  queue.hands('first', { ...NOBODY_KNOWS, command: 'small' }); queue.starts('first'); queue.pass(60);
-  queue.ends('first', undefined, { core_seconds: 60, memory_mb: 500 });
-  queue.hands('other', { ...takes(1, 2_000), command: 'other' });
-  queue.hands('again', { ...NOBODY_KNOWS, command: 'small' }); queue.hands('new', { ...NOBODY_KNOWS, command: 'new' });
-  assert.deepEqual([queue.on('other'), queue.on('again'), queue.on('new')], ['Anvil', 'Anvil', null]);
+test('what a command that has just begun holds counts when that is more than 2 GB', () => {
+  const queue = usual({ Anvil: LAPTOP });
+  queue.begins('a', unknown('a'), 3_000);
+  queue.goes(0.2);
+  queue.hands('b', known('b', 1_200));
+  assert.deepEqual(queue.why('b'), { on: 'Anvil', why: 'short-memory', free_mb: 4_096 - 3_000, needs_mb: 1_200, kept_mb: null });
 });
-test('while a command that nobody knows runs, the others have what is left beside the 2 GB, or beside what it holds when that is more', () => {
-  const left = (free: number, used: number) => {
-    const queue = hand(EXACT);
-    const says = (there: Parameters<typeof queue.says>[2] = []) => queue.says('Anvil', { cores: 8, memory_mb: 16_000, memory_free_mb: there?.length ? free : 12_000 }, there);
-    queue.begins('Anvil'); says();
-    queue.hands('a', NOBODY_KNOWS); queue.starts('a');
-    says([queue.there('a', { memory_mb: used })]);
-    const view = viewOf(queue.state, { now: 0, awake: queue.awake, key: '' as Fresh }, EXACT);
-    return view.line.computers.map((one) => memoryLeft(view, one));
-  };
-  assert.deepEqual([left(11_500, 500), left(6_000, 6_000)], [[11_500 - 1_548], [6_000]]);
+test('a job that somebody knows waits for a guess for a minute or two at most, also while new unknown ones go on coming', () => {
+  const small = usual({ Anvil: { cores: 4, memory_mb: 4_096, outside_memory_mb: 600 } });
+  small.begins('a', unknown('a', { runs: 'asked', no_job: true }));
+  small.hands('b', known('b', 900));
+  small.goes(1);
+  assert.equal(small.on('b'), 'Anvil');
+  const mac = usual({ Anvil: { ...LAPTOP, outside_memory_mb: 13_312 } });
+  mac.begins('a', unknown('a', { landing: true }));
+  for (const mark of ['b', 'c']) mac.hands(mark, known(mark, 100));
+  mac.goes(1);
+  assert.deepEqual([mac.on('b'), mac.on('c')], ['Anvil', 'Anvil']);
+
+  const busy = usual({ Anvil: { ...LAPTOP, outside_memory_mb: 10_800 } });
+  busy.begins('n0', unknown('n0', { project: 'brook/harbour' }));
+  busy.hands('b', known('b', 3_000));
+  assert.equal(busy.on('b'), null);
+  for (let nth = 1; nth < 5; nth += 1) { busy.goes(0.5); if (busy.on('b') === null) busy.begins(`n${nth}`, unknown(`n${nth}`, { project: `brook/part${nth}` })); }
+  assert.equal(busy.on('b'), 'Anvil');
+});
+test('one that takes long to begin counts for a minute, and once more when it begins', () => {
+  const queue = usual({ Anvil: { ...LAPTOP, outside_memory_mb: 13_312 } });
+  queue.hands('a', unknown('a'));
+  queue.goes(1);
+  queue.hands('b', known('b', 500));
+  assert.equal(queue.on('b'), 'Anvil');
+  queue.starts('a');
+  queue.hands('c', known('c', 600));
+  assert.equal(queue.why('c')?.why, 'short-memory');
+  queue.goes(1);
+  assert.equal(queue.on('c'), 'Anvil');
+});
+const DESK_OF_TWO = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
+test('what nobody knows of a computer that is switched off keeps nothing from the others of its group', () => {
+  const heron = { ...DESK_OF_TWO, system: 'macos' as const, cores: 8, memory_mb: 16_384, outside_memory_mb: 3_500 };
+  const queue = usual({ Anvil: { ...DESK_OF_TWO, cores: 8, memory_mb: 8_192, outside_memory_mb: 0 }, Heron: heron });
+  queue.begins('a', unknown('a', { runs: 'asked', no_job: true }));
+  queue.goes(2, { Heron: heron });
+  queue.hands('b', { ...known('b', 11_264), typed_on: 'Heron', may_go: ['Heron'] });
+  assert.equal(queue.on('b'), 'Heron');
+});
+test('an unknown job waits for its 2 GB only beside a run that has just begun', () => {
+  const heron = { ...DESK_OF_TWO, system: 'macos' as const, cores: 8, memory_mb: 32_768, outside_memory_mb: 4_096 };
+  const queue = usual({ Anvil: { ...DESK_OF_TWO, cores: 8, memory_mb: 3_072, memory_free_mb: 1_434 }, Heron: heron });
+  queue.begins('a', unknown('a', { typed_on: 'Heron', may_go: ['Heron'] }));
+  queue.goes(2);
+  queue.hands('b', unknown('b'));
+  assert.equal(queue.on('b'), 'Anvil');
+});
+test('a guess never makes a job give up that starts now or not at all', () => {
+  for (const [what, first, asks] of [
+    ['beside a known one', known('a', 300), unknown('b')], ['beside one that has just begun', unknown('a'), unknown('b')],
+    ['with a guess from its entry', known('a', 300), unknown('b', { entry: 'npm test *' })],
+  ] as const) {
+    const queue = usual({ Anvil: { ...LAPTOP, outside_memory_mb: 13_517 } }, { known: [LARGE] });
+    queue.begins('a', first);
+    queue.hands('b', { ...asks, now: true });
+    assert.equal(queue.on('b'), 'Anvil', what);
+  }
+});
+test('no computer is kept for a landing that waits for a guess alone', () => {
+  for (const [what, first, landing] of [['nobody knows it', unknown('a'), unknown('l')], ['its entry suggests it', known('a', 300), unknown('l', { entry: 'npm test *' })]] as const) {
+    const queue = usual({ Anvil: LAPTOP }, { known: [LARGE] });
+    queue.begins('a', first, 2_500); queue.goes(0.2);
+    queue.hands('l', { ...landing, landing: true });
+    assert.equal(queue.why('l')?.why, 'short-memory', what);
+    queue.hands('b', known('b', 200, { measured: { cores: 1, memory_mb: 200, seconds: 900 } }));
+    assert.equal(queue.on('b'), 'Anvil', what);
+  }
+});
+test('after a minute what a run holds counts, and not what its entry suggested', () => {
+  const queue = usual({ Anvil: LAPTOP }, { known: [{ ...LARGE, memory_mb: [4_000] }] });
+  queue.begins('a', unknown('a', { entry: 'npm test *' }));
+  queue.hands('b', known('b', 1_000));
+  assert.equal(queue.why('b')?.why, 'short-memory');
+  queue.goes(1);
+  assert.equal(queue.on('b'), 'Anvil');
 });
 test('a job that has just begun has the memory of its earlier runs set aside, and one that takes more has that', () => {
   const queue = hand(EXACT);
@@ -315,8 +387,8 @@ test('what a program of the person will still take is set aside at once, for all
   assert.deepEqual(queue.why('large'), { on: 'Anvil', why: 'short-memory', free_mb: 0, needs_mb: 6 * GB, kept_mb: 27 * GB });
   queue.ends('runs');
   queue.hands('small', takes(1, 900));
-  assert.deepEqual([queue.on('unknown'), queue.why('small')?.why], ['Anvil', 'short-memory'], 'nothing ran there, so the unknown one begins, and 2 GB are set aside for it');
-  queue.ends('unknown');
+  assert.deepEqual([queue.on('unknown'), queue.why('small')?.why], ['Anvil', 'short-memory'], 'nothing ran there, so the unknown one begins, and 2 GB are set aside for it until it was measured');
+  queue.starts('unknown'); queue.goes(1);
   assert.equal(queue.on('small'), 'Anvil', 'a job that fits beside it begins');
   for (const held of [10, 27]) { queue.goes(1, beside(held)); assert.equal(queue.why('large')?.why === 'short-memory' && (queue.why('large') as { kept_mb: unknown }).kept_mb, 27 * GB, `it holds ${held} GB, and nothing counts twice`); }
   queue.goes(20, beside(null));

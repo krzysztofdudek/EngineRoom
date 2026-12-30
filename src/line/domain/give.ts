@@ -1,12 +1,12 @@
 // Gives places to those that wait, and says of the others what they wait for.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, without, type Kept } from './bars.ts';
+import { busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
-import { coresFor, freeOn, isAged, isTypedOn, isWaiting, memoryLeft, memoryOn, toldFor, viewOf, wantsFor, type View } from './view.ts';
+import { coresFor, freeOn, isAged, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 /** So long a job waits for its code to get to a better computer than the one where it was typed. */
 const CODE_MS = 30_000;
@@ -17,13 +17,14 @@ export const withJob = (line: Line, job: Job): Line => ({ ...line, jobs: line.jo
 const afterLanding = ({ line }: View, job: Job) => isLanding(line, job) && line.jobs.some((one) =>
   one !== job && one.over === null && one.run !== null && one.asks.project === job.asks.project && isLanding(line, one) && (job.asks.tree === null || one.asks.tree !== job.asks.tree));
 
+const isRentedIn = ({ settings }: View) => ({ name }: Computer) => settings.rents?.there.has(name) ?? false;
 function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait' | undefined {
   // The sooner a rented one is empty, the less it costs.
-  const isRented = ({ name }: Computer) => view.settings.rents?.there.has(name) ?? false;
+  const isRented = isRentedIn(view);
   // Only a guess lets it start where that much is not free. Then one where it is comes first.
-  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < memoryOn(view, job.asks, one.name);
+  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < (memoryFor(view.line, job.asks) ?? 0);
   const [best] = [...free].sort((a, b) =>
-    turnOf(view, job, a) - turnOf(view, job, b) || Number(isTight(a)) - Number(isTight(b)) || Number(isRented(a)) - Number(isRented(b)) || silentOn(job, a.name) - silentOn(job, b.name) || Number(isTypedOn(job, a)) - Number(isTypedOn(job, b)) || freeOn(view, b) - freeOn(view, a) || (a.name < b.name ? -1 : 1));
+    turnOf(view, job, a) - turnOf(view, job, b) || Number(isRented(a)) - Number(isRented(b)) || Number(isTight(a)) - Number(isTight(b)) || silentOn(job, a.name) - silentOn(job, b.name) || Number(isTypedOn(job, a)) - Number(isTypedOn(job, b)) || freeOn(view, b) - freeOn(view, a) || (a.name < b.name ? -1 : 1));
   if (!best || job.code_here || !isTypedOn(job, best) || view.now.awake - job.code_since >= CODE_MS) return best;
   return view.line.computers.some((one) => !one.facts.last && !closed(view, job, one) && busy(view, job, one)?.why === 'code-on-its-way') ? 'wait' : best;
 }
@@ -54,8 +55,15 @@ export function give(from: View): Given {
   const serve = (job: Job, takes: (computer: Computer) => boolean) => {
     if (afterLanding(view, job)) return;
     const open = view.line.computers.filter((one) => !closed(view, job, one) && takes(one));
-    const best = pick(view, job, open.filter((one) => !busy(view, job, one, kept)));
+    const free = open.filter((one) => !busy(view, job, one, kept));
+    const best = pick(view, job, free);
     if (best === 'wait') return;
+    const isRented = isRentedIn(view);
+    // A guess is over in a minute or two, so it sends no job to a rented one that would start at home without it.
+    if (best && isRented(best)) {
+      const without = pick(view, job, [...free, ...open.filter((one) => !isRented(one) && waitsForGuess(view, job, one, kept))]);
+      if (without && without !== 'wait' && !isRented(without)) return;
+    }
     if (best) {
       const fills = holdsUp(view, job, best, kept);
       view = viewOf(placed(view, job, best, `${view.now.key.slice(0, 22)}${(count += 1).toString(36)}` as Mark, fills), view.now, view.settings);

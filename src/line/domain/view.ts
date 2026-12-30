@@ -227,35 +227,64 @@ export function memoryFor(line: Line, asks: Handed, sure = false): number | null
   const known = memoryKnown(line, asks, sure);
   return asks.needs.memory ? Math.max(known ?? 0, 7168) : known;
 }
-/** What it counts with on a computer: so much as the tuning guesses when nobody knows. `sure`: without any guess. */
-export const memoryOn = ({ line, settings }: View, asks: Handed, name: Name, sure = false): number => memoryFor(line, asks, sure) ?? (sure ? 0 : on(settings, name).guessMemoryGb * 1024);
-/** What has to be free before it starts there. A guess holds nobody back who has waited for long. */
-export const memoryAwaited = (view: View, job: Job, computer: Computer): number => memoryOn(view, job.asks, computer.name, isAged(view, job));
+/** What has to be free before it starts. A guess holds nobody back who has waited for long. */
+export const memoryAwaited = (view: View, job: Job): number => memoryFor(view.line, job.asks, isAged(view, job)) ?? 0;
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
-/** What its earlier runs held, or a guess, is set aside for it from the start, or what it holds when that is more. */
-const memoryOf = (view: View, held: Held) => Math.max(memoryOn(view, held.job.asks, held.run.on), usesMemory(view, held));
+/** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
+const memoryOf = (view: View, held: Held) => Math.max(memoryFor(view.line, held.job.asks, true) ?? 0, usesMemory(view, held));
+/** So long a run is measured before it has shown what an unknown command takes. */
+const SHOWN_MS = 60_000;
+export const hasShown = ({ begun }: Run, { heard }: Computer): boolean => begun !== null && heard !== null && heard - begun >= SHOWN_MS;
+/** What runs that have just begun may still take beside what they hold, by computer. */
+export type Guesses = ReadonlyMap<Name, number>;
+/**
+ * The runs there and in its group for which this job waits because nobody knows yet what they take. One that is long on its way to its
+ * beginning counts again once it begins. New ones that go on coming do not hold a job back for ever: of those that begin when it has
+ * waited for a minute none counts, unless the job is unknown itself and theirs came before it.
+ */
+export function guessesFor(view: View, job: Job, computer: Computer): Guesses {
+  const { line, now, settings } = view;
+  const isUnknown = memoryFor(line, job.asks, true) === null;
+  const guesses = new Map<Name, number>();
+  for (const one of besides(line, computer)) {
+    if (isSilent(view, one)) continue;
+    for (const held of heldOn(view, one.name)) {
+      const { run, job: { asks, since } } = held;
+      const from = run.begun ?? run.given;
+      if (run.end || hasShown(run, one) || (run.begun === null && now.awake - run.given >= SHOWN_MS)) continue;
+      if (from >= job.since + SHOWN_MS && !(isUnknown && since <= job.since)) continue;
+      const guess = memoryFor(line, asks, true) === null ? memoryFor(line, asks) ?? guessOn(settings, one.name) : 0;
+      if (guess > 0) guesses.set(one.name, (guesses.get(one.name) ?? 0) + Math.max(0, guess - usesMemory(view, held)));
+    }
+  }
+  return guesses;
+}
+/** Memory for a command of which nobody knows it. */
+export const guessOn = (settings: Settings, name: Name): number => on(settings, name).guessMemoryGb * 1024;
+const NONE: Guesses = new Map();
+const guessed = (guesses: Guesses, all: readonly Computer[]) => all.reduce((sum, { name }) => sum + (guesses.get(name) ?? 0), 0);
 /** What programs of the person on these will still take, or hold. */
 const keptOn = (view: View, all: readonly Computer[], what: 'will_mb' | 'held_mb') => heardOf(view, all).reduce((sum, { facts }) => sum + (facts.kept_memory?.[what] ?? 0), 0);
 /** Both together, there and in its group. 0: none runs. */
 export const memoryKept = (view: View, computer: Computer): number => { const all = besides(view.line, computer); return keptOn(view, all, 'will_mb') + keptOn(view, all, 'held_mb'); };
 /** What was free a moment ago, without what those that run there will still fill. `whole`: when they are over. */
-function memoryFree(view: View, computer: Computer, whole: boolean): number | null {
+function memoryFree(view: View, computer: Computer, whole: boolean, guesses: Guesses): number | null {
   const all = besides(view.line, computer);
   // The largest of a group has the memory of all of them.
   const largest = all.reduce((most, one) => (one.facts.memory_mb ?? 0) > (most.facts.memory_mb ?? 0) ? one : most, computer);
   const free = [[computer, [computer]] as const, [largest, all] as const].flatMap(([one, those]) => one.facts.memory_free_mb === null || isSilent(view, one) ? []
-    : [one.facts.memory_free_mb - those.flatMap(({ name }) => heldOn(view, name)).reduce((sum, held) => sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held), 0) - keptOn(view, those, 'will_mb')]);
+    : [one.facts.memory_free_mb - those.flatMap(({ name }) => heldOn(view, name)).reduce((sum, held) => sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held), 0) - keptOn(view, those, 'will_mb') - guessed(guesses, those)]);
   return free.length > 0 ? Math.min(...free) : null;
 }
-function memoryBeside(view: View, all: readonly Computer[], whole: boolean): number | null {
+function memoryBeside(view: View, all: readonly Computer[], whole: boolean, guesses = NONE): number | null {
   const total = mostOf(all.flatMap(({ facts }) => facts.memory_mb ?? []));
   const held = whole ? 0 : all.flatMap(({ name }) => heldOn(view, name)).reduce((sum, one) => sum + memoryOf(view, one), 0);
-  return total === null ? null : total - held - taken(view, all, 'memory_mb', 1, ({ name }) => on(view.settings, name).leaveMemoryGb * 1024) - keptOn(view, all, 'will_mb');
+  return total === null ? null : total - held - taken(view, all, 'memory_mb', 1, ({ name }) => on(view.settings, name).leaveMemoryGb * 1024) - keptOn(view, all, 'will_mb') - guessed(guesses, all);
 }
-/** Memory that is left for one more job there and in its group, or nothing when nobody has said how much there is. `whole`: as if no job ran. */
-export function memoryLeft(view: View, computer: Computer, whole = false): number | null {
-  const both = [memoryBeside(view, [computer], whole), memoryBeside(view, besides(view.line, computer), whole), memoryFree(view, computer, whole)].filter((one) => one !== null);
+/** Memory that is left for one more job there and in its group, or nothing when nobody has said how much there is. `whole`: as if no job ran. `guesses`: less these. */
+export function memoryLeft(view: View, computer: Computer, whole = false, guesses = NONE): number | null {
+  const both = [memoryBeside(view, [computer], whole, guesses), memoryBeside(view, besides(view.line, computer), whole, guesses), memoryFree(view, computer, whole, guesses)].filter((one) => one !== null);
   return both.length > 0 ? Math.min(...both) : null;
 }
 /** The same line and computer as if no program ran there and in its group for which the person has memory kept. */
@@ -275,9 +304,9 @@ export function withoutPrograms(view: View, computer: Computer): readonly [View,
   };
   return [{ ...view, line: { ...view.line, computers: view.line.computers.map(without) } }, without(computer)];
 }
-/** The same as `coresSpared`, of the memory. */
+/** The same as `coresSpared`, of the memory. For a guess none is kept. */
 export function memorySpared(view: View, job: Job, computer: Computer): number {
-  const needs = memoryAwaited(view, job, computer);
+  const needs = memoryFor(view.line, job.asks, true) ?? 0;
   if (needs === 0) return Infinity;
   const all = besides(view.line, computer);
   const [largest] = [...all].sort((a, b) => (b.facts.memory_mb ?? 0) - (a.facts.memory_mb ?? 0));

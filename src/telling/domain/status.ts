@@ -24,8 +24,10 @@ function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[
   const runs = all.filter(({ on }) => group.computers.some(({ name }) => name === on));
   const [counted, named] = [runs.filter((one) => seenJob(sees, one) === 'counted'), seesGroup(sees, group)];
   const computers = group.computers.filter((one) => seesComputer(sees, one));
+  // A virtual machine shares the numbers of the computer around it, and whoever sees only the machine learns nothing of that one.
+  const ifSeen = <Its extends { readonly of: Name }>(its: Its | null) => its && computers.some(({ name }) => name === its.of) ? its : null;
   return {
-    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: named ? group.brake : null, memoryBrake: named ? group.memoryBrake : null,
+    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: ifSeen(group.brake), memoryBrake: ifSeen(group.memoryBrake),
     // Why somebody holds a computer are his own words, and may name what nobody else may see.
     held: named ? group.held.map(({ why, on, ...one }) => {
       const [out, seen] = [on ?? group.computers.map(({ name }) => name), computers.map(({ name }) => name)];

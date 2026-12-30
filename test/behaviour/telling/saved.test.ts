@@ -65,12 +65,13 @@ test('a line about the brake for memory is written as its first number wrote it'
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
   ], lacks);
 });
-test('what the brake would do stands in the status of its group, for whoever may read its name', () => {
-  const brake = { since: at('12:10:00'), load: 41, processors: 10, cores: null };
-  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake, memoryBrake: { since: at('12:11:00'), freeMb: 4_710 } })) };
+test('what the brake would do stands in the status of its group, for whoever may see the computer whose numbers they are', () => {
+  const brake = { of: name('Anvil'), since: at('12:10:00'), load: 41, processors: 10, cores: null };
+  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake, memoryBrake: { of: name('Anvil'), since: at('12:11:00'), freeMb: 4_710 } })) };
   const { groups } = statusForm(statusFor(DESK, stands));
   assert.deepEqual(groups[0]?.brake, { trial: true, since: '2027-04-14T12:10:00Z', load: 41, processors: 10, cores: null });
   assert.deepEqual(groups[0]?.memory_brake, { trial: true, since: '2027-04-14T12:11:00Z', free_mb: 4_710 });
+  assert.ok(groups.slice(1).every((one) => !('brake' in one) && !('memory_brake' in one)));
   const blind = statusForm(statusFor({ ...DESK, areas: [], steers: false, self: name('Skiff') }, stands)).groups.filter((one) => one.name === null);
   assert.ok(blind.length > 0 && blind.every((one) => !('brake' in one) && !('memory_brake' in one)));
 });

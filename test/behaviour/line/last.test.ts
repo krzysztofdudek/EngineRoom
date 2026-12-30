@@ -290,6 +290,20 @@ test('the last one takes a job when another one stands open and would only step 
   assert.equal(queue.on('a'), 'Kettle', 'Anvil is open, and went silent twice with it');
 });
 
+test('a place that nobody has taken yet is taken back too when the job that took all cores holds memory that nobody knows', () => {
+  for (const memory_mb of [2_500, 32_768]) {
+    const queue = hand();
+    const says = () => queue.says('Kettle', { cores: 2, memory_mb, memory_free_mb: memory_mb - 500 });
+    queue.begins('Kettle'); says();
+    queue.hands('a', { typed_on: 'Heron', may_go: ['Kettle'], command: 'new' });
+    const own = hand(DEFAULTS, newLine(called('Kettle'), newQueue));
+    own.begins('Kettle'); own.says('Kettle', { cores: 2 }); own.move({ what: 'silent' });
+    own.hands('b', { typed_on: 'Kettle', command: 'npm run waves' }); own.starts('b');
+    queue.move({ what: 'meanwhile', computer: called('Kettle'), jobs: meanwhileOf(own.state) });
+    assert.deepEqual([queue.on('b'), queue.on('a'), queue.job('a').before.map(({ end }) => end?.how)], ['Kettle', null, ['not-taken']], `${memory_mb}`);
+  }
+});
+
 test('a place that nobody has taken yet goes to what the last one has begun by itself, also when another one could take that job by now', () => {
   for (const its of [{}, { disk_free_mb: 21 * 1024 }] as readonly Partial<Facts>[]) {
     const queue = three(its);

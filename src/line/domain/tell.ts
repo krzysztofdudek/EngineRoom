@@ -1,6 +1,6 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { groupHead, isMeantFor, programsOf, reasonsOf, type Kept } from './bars.ts';
+import { groupHead, isMeantFor, programsOf, reasonsOf, waitsForGuess, type Kept } from './bars.ts';
 import { atQueue, keyOf } from './follow.ts';
 import type { Job } from './job.ts';
 import type { Tell } from './line.ts';
@@ -79,7 +79,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons: main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)], with: main?.number ?? null,
-        renting: main ? null : rentingFor(view, job, together), never_rented: main ? null : saysNever(view, job), stays: job.refused,
+        renting: main || line.computers.some((one) => waitsForGuess(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : saysNever(view, job), stays: job.refused,
       };
     });
   }

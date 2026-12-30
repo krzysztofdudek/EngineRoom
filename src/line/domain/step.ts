@@ -11,7 +11,7 @@ import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, W
 import { mayBeRented, noneRented } from './rents.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
-import { freeOn, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
 
 const LISTENS_MS = 60_000;
 /** A computer that speaks so long after it got a run, and has not kept it, never will. */
@@ -324,7 +324,7 @@ function fitted(line: Line, on: Name | null, now: Moment, settings: Settings): L
     if (!job || !computer || (on !== null && computer.name !== on)) continue;
     // As if it had no place yet: what stands in its way then has come since.
     const why = lacksRoom(viewOf(withJob(next, { ...job, run: null }), now, settings), { ...job, run: null }, computer)?.why;
-    if (why === 'cores' || why === 'one-at-a-time' || why === 'needs-quiet' || why === 'gpu-busy') next = putBack(next, job, { how: 'not-taken' }, now);
+    if (why === 'cores' || why === 'one-at-a-time' || why === 'needs-quiet' || why === 'gpu-busy' || why === 'short-memory') next = putBack(next, job, { how: 'not-taken' }, now);
   }
   return next;
 }
@@ -354,10 +354,9 @@ function weigh(line: Line, job: Job, computer: Computer, now: Moment, settings: 
   const { run } = job;
   const used = computer.there.find((one: There) => one.run === run?.run)?.core_seconds;
   if (!run || run.begun === null || run.cores < run.wants || computer.heard === null || used == null || computer.facts.cores === null) return line;
-  const seconds = (computer.heard - run.begun) / 1000;
   const view = viewOf(line, now, settings);
-  if (seconds < 60 || !isWeighed(view, job.asks, computer.name)) return line;
-  const cores = Math.min(weighed(used / seconds), run.cores + freeOn(view, computer));
+  if (!hasShown(run, computer) || !isWeighed(view, job.asks, computer.name)) return line;
+  const cores = Math.min(weighed(used / ((computer.heard - run.begun) / 1000)), run.cores + freeOn(view, computer));
   return cores === run.cores ? line : withJob(line, { ...job, run: { ...run, cores, wants: cores } });
 }
 

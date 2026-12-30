@@ -8,7 +8,13 @@
 
 ### Changed
 
-- A command of which nobody knew how much memory it takes counted with none, so several of them could start at once into the same free gigabytes. Now each counts with 2 GB until its first run was measured, unless other commands under the same entry of `lease.json` have already shown how much they take. This is only a guess: such a job waits for that memory only while other jobs run there, and for half an hour at most (`agedMinutes`), and no computer is ruled out because of it, not even a rented one. While it waits, `lease` says that there is too little free memory, and not how much the job needs. Another number can stand in `guessMemoryGb` in `tuning.json`, and 0 brings back what was before. The computer that keeps the queue needs 0.8.1 for this.
+- Several commands of which nobody knew how much memory they take could start at once into the same free gigabytes. Now such a command counts with 2 GB, or with what others under its entry of `lease.json` took, until it has run for about a minute. After that it counts with what it holds. While one is in that first minute, a job that does not fit beside it waits, mostly for a minute or two. Several unknown ones start one after the other when there is no room for two. `--now` does not give up because of this, and no computer is rented or kept free for it. Another number can stand in `guessMemoryGb` in `tuning.json`, and with 0 a command without such an entry counts with none. The computer that keeps the queue needs 0.8.1 for this.
+- A job goes to a free computer of your own before a rented one, also when others under its entry of `lease.json` took more memory than is free there.
+
+### Fixed
+
+- `lease status` showed the load of a computer that you may not see to whoever may see another one that shares its processor, such as a virtual machine on it. Now the line about the brake, and `brake` in `lease status --json`, are there only for whoever may see the computer whose load it is. The computer that keeps the queue needs 0.8.1 for this.
+- A job with `--now` gave up when only the memory that others under its entry had taken was missing. Now it starts.
 
 ## 0.8.0 (2026-12-30)
 

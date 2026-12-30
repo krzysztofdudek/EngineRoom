@@ -75,6 +75,44 @@ test('memory that nobody knows keeps no job from a rented computer, however much
   assert.equal(toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, settings).find(({ mark }) => mark === 'a')?.not, null);
 });
 
+test('a guess about memory brings no rented computer, sends no job to one, and keeps none of them empty', () => {
+  const rented = called('Rented 1');
+  const mac = { system: 'macos' as const, cores: 8, processors: 8, memory_mb: 16_384, outside_memory_mb: 13_312, outside_cores: 0 };
+  const start = (there: Rents['there'], home: object = mac) => {
+    const settings = setting({ rents: { ...RENTS, pays: PAYS, there } });
+    const queue = hand(settings);
+    const speak = () => {
+      const on = (name: string) => queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard ? [queue.there(asks.mark, { memory_mb: 100, core_seconds: (queue.awake - (run.begun ?? 0)) / 1000 })] : []);
+      queue.says('Anvil', home, on('Anvil'));
+      if (there.size) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, outside_memory_mb: 300, outside_cores: 0 }, on('Rented 1'));
+    };
+    queue.begins(); speak();
+    const hands = (mark: string, more: object = {}) => { queue.hands(mark, { typed_on: 'Anvil', may_go: ['Anvil'], command: mark, ...more }); if (queue.on(mark)) queue.starts(mark); };
+    return { queue, hands, passes: (seconds: number) => { for (let at = 0; at < seconds; at += 10) { queue.pass(10); speak(); } }, rents: () => toRent(queue.state, { now: NOW + queue.awake, awake: queue.awake, key: '' }, settings).map(({ mark }) => mark) };
+  };
+  const there = new Map([[rented, one({ goes_at: NOW + 36_000_000 })]]);
+
+  const alone = start(new Map());
+  alone.hands('a'); alone.hands('b');
+  const said = alone.queue.stands('Anvil').find((tell) => tell.tell === 'waits');
+  assert.deepEqual([alone.queue.on('b'), alone.rents(), said?.tell === 'waits' && said.renting], [null, [], null], 'nothing is rented for it');
+  alone.passes(60);
+  assert.equal(alone.queue.on('b'), 'Anvil');
+
+  const both = start(there);
+  both.hands('a');
+  assert.equal(both.queue.on('a'), 'Anvil', 'an empty computer at home comes first');
+  both.hands('b');
+  assert.equal(both.queue.on('b'), null, 'nor does it go to the one that is there');
+  both.passes(60);
+  assert.equal(both.queue.on('b'), 'Anvil');
+
+  const full = start(there, { ...mac, cores: 0 });
+  full.hands('a'); full.hands('b'); full.passes(120);
+  full.hands('c');
+  assert.deepEqual(['a', 'b', 'c'].map((mark) => full.queue.on(mark)), ['Rented 1', 'Rented 1', 'Rented 1']);
+});
+
 /** Anvil runs something that fills it, and Kettle computes only when no other one does. `rents` can be changed between two moves. */
 function withRents(first: Partial<Rents>) {
   const settings = { ...setting({}), rents: { ...RENTS, ...first } as Rents };

@@ -18,7 +18,7 @@ export type OnComputer = {
   readonly outsideMinutes: number; readonly leaveCores: number; readonly leaveMemoryGb: number;
   /** Cores for a command that never ran. */
   readonly guessCores: number;
-  /** Memory for a command of which nobody knows it. 0: it counts with none. */
+  /** Memory for a command of which nobody knows it, until its run was measured for a minute. 0: it counts with none. */
   readonly guessMemoryGb: number;
   /** So many jobs of one project at once, because each copy holds its own packages. */
   readonly copies: number;
