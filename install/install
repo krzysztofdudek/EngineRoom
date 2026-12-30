@@ -167,6 +167,38 @@ knows() {
   ' "$1" "$HOME" 2>/dev/null) || stop "$HOME/.oma/engine-room/config/computer.json does not say which queue this computer asks: ${asks:-$version could not judge it}. Mend it, and type the command again. Nothing changed"
 }
 
+# The computer that keeps the queue takes part in it, so both sides of its key lie here. The new one lies whole under a name of its own
+# first, and only then on each side, so that a cut leaves no side alone for good. A name that is no name of a file never leaves the folder.
+lays_key() {
+  asked=$("$root/$version/node" -e '
+    const [program, home] = process.argv.slice(1);
+    import(`${program}/src/talk/domain/computer.ts`).then(({ readComputer }) => {
+      const { name, server } = readComputer(require("node:fs").readFileSync(`${home}/.oma/engine-room/config/computer.json`, "utf8"), home).settings;
+      if (name && server.key_file) console.log(`${name}\n${server.key_file}`);
+    });
+  ' "$root/$version" "$HOME" 2>/dev/null) && [ -n "$asked" ] || return 0
+  called=$(say "$asked" | sed -n 1p) own=$(say "$asked" | sed 1d) keys="$HOME/.oma/engine-room/config/keys"
+  case "$called" in .* | */*) key_says="This computer got no key for its own queue, because its name in computer.json, $called, cannot be the name of a file."; return 0 ;; esac
+  half="$keys/.new-key" there= lacks=
+  for one in "$keys/$called" "$own"; do if lies "$one"; then there=$one; else lacks=$one; fi; done
+  [ -n "$lacks" ] || { rm -f "$half"; return 0; }
+  if [ -n "$there" ] && ! { is_key "$half" && cmp -s "$half" "$there"; }; then
+    key_says="The key of this computer for its own queue lies in $there, and $lacks is missing. Both have to hold the same, and neither was changed."
+    return 0
+  fi
+  (
+    umask 077
+    mkdir -p "$keys" "${own%/*}" && chmod 700 "$keys" || exit 1
+    is_key "$half" || { rm -f "$half" && head -c 32 /dev/urandom >"$half" && is_key "$half"; } || exit 1
+    for one in "$keys/$called" "$own"; do
+      lies "$one" || { cp "$half" "${one%/*}/.new-key.copy" && mv "${one%/*}/.new-key.copy" "$one"; } || exit 1
+    done
+    rm -f "$half"
+  ) 2>/dev/null || key_says="The key of this computer for its own queue could not be laid into $keys and $own. Type the same again once there is room and both folders can be written."
+}
+lies() { [ -e "$1" ] || [ -L "$1" ]; }
+is_key() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c <"$1" | tr -d ' ')" = 32 ]; }
+
 sums() { if on_a_mac; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 
 # `mv` would follow the link that is there, and what it needs against that is called differently on each system.
@@ -360,6 +392,7 @@ names() {
 
 installs() {
   bring
+  [ -z "$door" ] || lays_key
   [ ! -d "$root/before" ] || settles
   old=$(current)
   [ -z "$old" ] || [ "$old" = "$version" ] || touch "$root/$old"
@@ -367,6 +400,8 @@ installs() {
   if [ -n "$old" ] && [ "$old" != "$version" ] && is_on "$QUEUE"; then newer_queue; else points "$version"; fi
   if [ -n "$door" ]; then
     service "$QUEUE" 'keeps the queue' queue.log queue "'$state/queue'" "$door"
+    starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
+  elif [ "$old" = "$version" ] && is_on "$QUEUE" && ! runs "$QUEUE"; then
     starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
   fi
   if [ -n "$asks" ]; then
@@ -396,6 +431,7 @@ tells() {
   elif [ "$old" = "$version" ]; then say "Engine Room $version is here already$newest."
   elif is_on "$QUEUE"; then say "Engine Room $version is here instead of $old, and the queue runs it since $(date +%H:%M). Jobs went on meanwhile."
   else say "Engine Room $version is here instead of $old. Jobs went on meanwhile."; fi
+  [ -z "$key_says" ] || say "$key_says"
   [ -z "$comes_not" ] || say "The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in $state/receiver.log"
   names
   [ -z "$old" ] || return 0
@@ -583,7 +619,7 @@ removes() {
 }
 
 main() {
-  door= with_jobs= nothing_rented= held= stays_not= begun= comes_not= chosen=
+  door= with_jobs= nothing_rented= held= stays_not= begun= comes_not= key_says= chosen=
   places
   if [ "${1-}" = --remove ]; then
     for one in "$@"; do

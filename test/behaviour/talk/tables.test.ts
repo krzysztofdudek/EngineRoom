@@ -106,6 +106,8 @@ test('the address of the queue', () => {
   assert.equal(server('127.0.0.1:4600', { key_file: 'key' }), 'wrong-value');
   const before = read({ server: { address: '127.0.0.1:4600' } }).settings;
   assert.deepEqual(read({ server: { address: '203.0.113.7:4600' } }, before).settings.server, before.server);
+  for (const none of [{}, { key_file: '~/.oma/engine-room/config/key' }, { key_file: 7 }]) assert.deepEqual(read({ server: none }, before), { settings: DEFAULTS, wrong: [] }, JSON.stringify(none));
+  for (const no of [null, [], 'kettle.example.com:4600', { address: null }]) assert.deepEqual(read({ server: no }), { settings: DEFAULTS, wrong: [{ field: 'server', why: 'wrong-value' }] }, JSON.stringify(no));
 });
 
 test('the first line of a message is judged letter by letter', () => {

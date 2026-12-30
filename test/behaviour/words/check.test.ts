@@ -33,6 +33,7 @@ const wrong = async (there: There) => (await look(there)).form.wrong.map(({ code
 test('one laptop alone without services is whole, with a receiver and without one', async () => {
   assert.deepEqual((await look()).form, { version: '1.0.0', receiver_version: null, whole: true, wrong: [], computers: null });
   assert.deepEqual(await wrong({ peeked: { number: null, trouble: null, queue: null } }), []);
+  for (const server of ['{}', '{"key_file":"~/.oma/engine-room/config/key"}']) assert.deepEqual(await wrong({ settings: `{"server":${server}}`, key: 'absent' }), [], 'one without an address names no queue');
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);
@@ -58,7 +59,13 @@ test('a check prints one line for each thing with what to do, or the form, and e
   assert.equal(not.screen.shown, 'lease: what is installed is not all there. Type the first command of the installation again, with --from an older release if the newest does not mend it\n'
     + 'lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does\n');
   const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null }) });
-  assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, saved]);
+  const SAY = ['the program that runs the jobs here is of 0.9.0, and 1.0.0 is installed. Restart this computer', 'the queue cannot use the key file of Anvil: it is open to others, so close it with chmod 600'];
+  assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, { ...saved, wrong: saved.wrong.map((one, at) => ({ ...one, say: SAY[at] })) }]);
+  const there = () => look({ settings: '{"cores":"many","colour":"red"}', peeked: 'silent', laid: { laid: 'incomplete' } });
+  const [read, asked] = [await types(['check'], { checked: there }), await types(['check', '--json'], { checked: there })];
+  const { wrong: all } = JSON.parse(asked.screen.out) as { wrong: readonly { say: string }[] };
+  assert.equal(all.length, 4);
+  assert.equal(all.map(({ say }) => `lease: ${say}\n`).join(''), read.screen.shown, 'a program gets the sentences that a person reads');
   const typo = await types(['check', '--yaml']);
   assert.deepEqual([typo.exit, typo.screen.shown], [2, 'lease: lease check [--json]. Nothing ran\n']);
 });

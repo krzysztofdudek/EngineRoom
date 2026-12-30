@@ -1,7 +1,7 @@
 // The first command, typed for real in a home of its own. Architecture 7.
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, cpSync, mkdirSync, readdirSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import test, { type TestContext } from 'node:test';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { endOf } from '../../../src/passage/adapters/end/wire.ts';
@@ -323,11 +323,94 @@ about('a computer.json that does not say which queue is named, and nothing is la
   assert.equal(current(at), '1.1.0');
 });
 
+const [THEIRS, OWN, HALF] = ['.oma/engine-room/config/keys/Kettle', '.oma/engine-room/config/key', '.oma/engine-room/config/keys/.new-key'];
+const KETTLE = '{"name":"Kettle","server":{"address":"127.0.0.1:4700","key_file":"~/.oma/engine-room/config/key"}}';
+const bytes = (at: Home, name: string) => readFileSync(at.path(name)).toString('hex');
+const mode = (at: Home, name: string) => statSync(at.path(name)).mode & 0o777;
+
+about('--queue lays one new key on both sides before the queue starts, also when the same version is there', async (at) => {
+  at.offers('1.0.0');
+  await at.types();
+  at.put(COMPUTER, KETTLE);
+  // The program that starts the services notes whether the key lay there by then.
+  const starts = at.has('stands-in/systemctl') ? 'stands-in/systemctl' : 'stands-in/launchctl';
+  at.put(starts, at.says(starts).replace('begins() {', `begins() {\n  [ ! -f "$HOME/${THEIRS}" ] || [ ! -f "$HOME/${OWN}" ] || echo both >>"$HOME/keys-at-start"`), 0o755);
+  const { exit, out } = await at.types(QUEUE);
+  assert.equal(exit, 0, out);
+  assert.deepEqual([bytes(at, OWN).length, bytes(at, THEIRS) === bytes(at, OWN), at.says('keys-at-start')], [64, true, 'both\n']);
+  assert.deepEqual([mode(at, OWN), mode(at, THEIRS), mode(at, '.oma/engine-room/config/keys')], [0o600, 0o600, 0o700]);
+  assert.deepEqual(readdirSync(at.path('.oma/engine-room/config')).sort(), ['computer.json', 'key', 'keys']);
+  assert.deepEqual(readdirSync(at.path('.oma/engine-room/config/keys')), ['Kettle']);
+  assert.ok(!out.includes(bytes(at, OWN)) && !/key/i.test(out), out);
+  const before = bytes(at, OWN);
+  await at.types(QUEUE);
+  assert.deepEqual([bytes(at, OWN), bytes(at, THEIRS)], [before, before], 'a key that is there stays');
+});
+
+about('a key that was cut on its way is finished by the next run, and one that is not whole is made anew', async (at) => {
+  const whole = 'k'.repeat(32);
+  const hex = Buffer.from(whole).toString('hex');
+  at.offers('1.0.0');
+  at.put(COMPUTER, KETTLE);
+  for (const laid of [[], [OWN], [THEIRS], [OWN, THEIRS]]) {
+    for (const one of [HALF, ...laid]) at.put(one, whole, 0o600);
+    const { exit, out } = await at.types(QUEUE);
+    assert.deepEqual([exit, bytes(at, OWN), bytes(at, THEIRS), at.has(HALF)], [0, hex, hex, false], out);
+    for (const one of [OWN, THEIRS]) at.takes(one);
+  }
+  at.put(HALF, 'k'.repeat(31), 0o600);
+  await at.types(QUEUE);
+  assert.deepEqual([bytes(at, OWN).length, bytes(at, OWN) === bytes(at, THEIRS), bytes(at, OWN).startsWith(hex.slice(0, 62)), at.has(HALF)], [64, true, false, false]);
+});
+
+about('a key on one side only is left alone, and the installer says which side lacks and goes on', async (at) => {
+  at.offers('1.0.0');
+  at.put(COMPUTER, KETTLE);
+  for (const [there, lacks] of [[OWN, THEIRS], [THEIRS, OWN]] as const) {
+    at.put(there, 'k'.repeat(32), 0o600);
+    const { exit, out } = await at.types(QUEUE);
+    assert.equal(exit, 0, out);
+    assert.ok(out.includes(`lies in ${at.path(there)}, and ${at.path(lacks)} is missing.`), out);
+    assert.deepEqual([at.says(there), at.has(lacks), at.has(at.service('engine-room.queue'))], ['k'.repeat(32), false, true]);
+    at.takes(there);
+  }
+});
+
+about('without a name, an address and a key file no key is made, and none leaves its folder', async (at) => {
+  at.offers('1.0.0');
+  const keys = () => [OWN, THEIRS, HALF, '.oma/engine-room/config/Kettle'].filter(at.has);
+  const types = async (words: readonly string[]) => { const { exit, out } = await at.types(words); assert.deepEqual([exit, keys()], [0, []], out); return out; };
+  assert.doesNotMatch(await types(QUEUE), /key/i);
+  for (const text of ['{"name":"Kettle"}', KETTLE.replace('"name":"Kettle",', ''), KETTLE.replace('"address":"127.0.0.1:4700",', ''), KETTLE.replace(/,"key_file":"[^"]*"/, '')]) {
+    at.put(COMPUTER, text);
+    assert.doesNotMatch(await types(QUEUE), /key/i, text);
+  }
+  for (const name of ['../Kettle', '.new-key', '..']) {
+    at.put(COMPUTER, KETTLE.replace('Kettle', name));
+    assert.match(await types(QUEUE), /cannot be the name of a file\.$/m, name);
+  }
+  at.put(COMPUTER, KETTLE);
+  assert.doesNotMatch(await types([]), /key/i, 'only --queue makes one');
+});
+
+about('the same version typed again starts a queue that does not run, and leaves one that runs alone', async (at) => {
+  at.offers('1.0.0');
+  await at.types(QUEUE);
+  assert.equal((await at.types()).exit, 0);
+  assert.deepEqual(at.state(), OLD);
+  at.stopsQueue();
+  const { exit, out } = await at.types();
+  assert.equal(exit, 0, out);
+  assert.deepEqual(at.state(), [...OLD, ...OLD]);
+});
+
 about('a computer.json without a queue brings no service', async (at) => {
   at.offers('1.0.0');
-  at.put(COMPUTER, '{"cores":2}');
-  assert.equal((await at.types()).exit, 0);
-  assert.equal(at.has(at.service(RECEIVER)), false);
+  for (const text of ['{"cores":2}', '{"server":{}}', '{"server":{"key_file":"~/.oma/engine-room/config/key"}}']) {
+    at.put(COMPUTER, text);
+    const { exit, out } = await at.types();
+    assert.deepEqual([exit, at.has(at.service(RECEIVER))], [0, false], `${text}: ${out}`);
+  }
 });
 
 for (const how of ['TERM', 'KILL']) about(`the queue has its version and its state again after ${how} in the two minutes`, async (at) => {

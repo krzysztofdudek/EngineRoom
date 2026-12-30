@@ -94,7 +94,7 @@ Engine Room 1.0.0 is here instead of 1.1.0. Jobs went on meanwhile.
 [0]
 ```
 
-That is how somebody goes back to an older version. From 0.7.6 to one before it, go back only when `lease status` shows no job that runs or waits: the older version cannot read files that are still on their way home, and their job would never end. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
+That is how somebody goes back to an older version. From 0.7.6 to one before it, go back only when `lease status` shows no job that runs or waits: the older version cannot read files that are still on their way home, and their job would never end. The same version typed again starts the services of this computer that are laid and do not run. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
 
 ```
 The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in /home/carol/.oma/engine-room/data/receiver.log
@@ -104,7 +104,7 @@ The sum of what arrives is checked as always. The installer ends with 3 when it 
 
 ### Is it whole?
 
-`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole.
+`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole.
 
 ```
 $ lease check
@@ -119,10 +119,10 @@ lease: the program that runs the jobs of this computer does not answer. What it 
 For a program there is `lease check --json`:
 
 ```json
-{ "form": 1, "version": "1.0.0", "whole": false, "receiver_version": null, "wrong": [{ "code": "receiver-service-stopped", "of": null }], "computers": null }
+{ "form": 1, "version": "1.0.0", "whole": false, "receiver_version": null, "wrong": [{ "code": "receiver-service-stopped", "of": null, "say": "the service that runs the jobs of this computer does not run. What it said stands in ~/.oma/engine-room/data/receiver.log; type the first command of the installation again once that is mended" }], "computers": null }
 ```
 
-`version` is the one that is laid, and `receiver_version` that of the receiver that runs, or `null` where nobody can tell. On the computer that keeps the queue, `computers` names each computer that has a key file there, as `{ "name", "usable", "why" }`, with `why` `open-to-others`, `not-32-bytes`, `same-as-another`, `unread` or `null`. No key is ever shown. `of` names a field of `computer.json` or a computer. The codes are these and no others:
+`version` is the one that is laid, and `receiver_version` that of the receiver that runs, or `null` where nobody can tell. On the computer that keeps the queue, `computers` names each computer that has a key file there, as `{ "name", "usable", "why" }`, with `why` `open-to-others`, `not-32-bytes`, `same-as-another`, `unread` or `null`. No key is ever shown. `of` names a field of `computer.json` or a computer. `say` is the sentence that `lease check` prints for a person, without the `lease: ` before it. It may change with a version, so a program goes by `code`. The codes are these and no others:
 
 `not-installed`, `program-incomplete`, `settings-wrong`, `receiver-service-absent`, `receiver-service-stopped`, `queue-service-absent`, `queue-service-stopped`, `receiver-silent`, `receiver-cannot-begin`, `receiver-other-version`, `key-absent`, `key-open-to-others`, `key-wrong`, `key-unread`, `key-refused`, `other-name`, `too-far-apart`, `queue-silent`, `keys-open-to-others`, `computer-key-unusable`, `could-not-ask`.
 
@@ -861,6 +861,12 @@ No card names Kettle there, and it gives no cores. That is best for a computer t
 ```
 lease: this code belongs to brook/letters, whose files never leave their computer, and Kettle runs no jobs. Type the command on another computer that has this code, or here with --here: it then runs in your folder. Nothing ran
 [2]
+```
+
+When Kettle does take part in its own queue, both sides of its key lie on it: the file that `key_file` in its `computer.json` names, and `~/.oma/engine-room/config/keys/Kettle`. The installer makes that key, each time that it is typed with `--queue <address> <port>` and neither side is there. It needs `name`, and `address` and `key_file` under `server`; without them it makes none and says nothing. When only one side is there, it changes neither, goes on and says at its end:
+
+```
+The key of this computer for its own queue lies in /home/carol/.oma/engine-room/config/key, and /home/carol/.oma/engine-room/config/keys/Kettle is missing. Both have to hold the same, and neither was changed.
 ```
 
 **A newer version** comes when somebody types the first command of part 1 again, a person or an agent. The computer that keeps the queue goes first, and there it prints:

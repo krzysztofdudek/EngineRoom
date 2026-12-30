@@ -2,8 +2,18 @@
 
 ## 0.7.8
 
+### Added
+
+- `install --queue <address> <port>` makes the key with which the computer that keeps the queue takes part in it, and lays it in both places: the file that `key_file` in `computer.json` names, and `~/.oma/engine-room/config/keys/` under the computer's `name`. A key that is there already stays. When only one of the two is there, the installer changes neither and says which is missing.
+- In `lease check --json` each entry of `wrong` has the new field `say`: the sentence that `lease check` prints for a person, without the `lease: ` before it. A program can show it as it is.
+
+### Changed
+
+- A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused.
+
 ### Fixed
 
+- When the service of the queue was installed but did not run, typing the installer of the same version again said that all was there and left the queue stopped. Now it starts the queue.
 - A job on the graphics card counted with no cores, also when it kept one or two of them busy all the time, so the queue gave these cores to other jobs a second time. Now the cores that such a job uses, on average over a few minutes, are not given to other jobs while it runs, also on computers that share the processor. The job itself still waits for no cores.
 
 ## 0.7.7 (2026-12-30)
