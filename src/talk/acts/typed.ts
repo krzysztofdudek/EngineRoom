@@ -21,6 +21,8 @@ import { fileOn, LATE_AFTER, LATER, newBrings, type Pull } from './brings.ts';
 import { lastOf, outputOf } from './last.ts';
 import type { ToQueue } from './to-queue.ts';
 
+/** Each file takes a dozen small steps on the disk, and on a busy computer every one of them waits. */
+const LAID_AT_ONCE = 8;
 /** It lies there once the folder with the number of a job was empty, and so belongs to the files of this one. */
 const homeOf = (run: Mark, mark: Mark) => `runs/${run}/home/${mark}`;
 const NOTHING: Bytes = { size: 0, async *pieces() {} };
@@ -198,14 +200,15 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     if (folder === 'no room') return { left: 'no-room' };
     const homes = homesOf(came.map((file) => file.name));
     let count = 0;
-    for (const file of came) {
-      const at = `${folder}/${homes.get(file.name)}`;
-      const bytes = homes.has(file.name) && isWholePath(at) ? await fileOn(shelf, run, file.nth, file.lies) : 'nothing';
-      if (bytes === 'nothing' || !isWholePath(at)) continue;
-      const how = await disk.unpack(at, { ...file, bytes });
-      if (how === 'no room') return { left: 'no-room' };
+    for (let from = 0; from < came.length; from += LAID_AT_ONCE) {
+      const laid = await Promise.all(came.slice(from, from + LAID_AT_ONCE).map(async (file) => {
+        const at = `${folder}/${homes.get(file.name)}`;
+        const bytes = homes.has(file.name) && isWholePath(at) ? await fileOn(shelf, run, file.nth, file.lies) : 'nothing';
+        return bytes === 'nothing' || !isWholePath(at) ? 'other' : disk.unpack(at, { ...file, bytes });
+      }));
+      if (laid.includes('no room')) return { left: 'no-room' };
       // What lies there already is of this job, and came before this program began.
-      if (how !== 'other') count += 1;
+      count += laid.filter((how) => how !== 'other').length;
     }
     return count > 0 && isWholePath(folder) ? { count, folder } : null;
   }

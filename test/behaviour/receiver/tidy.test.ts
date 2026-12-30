@@ -120,7 +120,8 @@ test('in a queue both computers let go after a day, and a run that is forgotten 
 });
 test('output stays for a day after it came home, also when the line has long let go of the job', async () => {
   let isAway = false;
-  const { clock, heron } = await two({ heron: { ways: () => isAway ? 'nobody' : { slow: 200 } } });
+  // One file at a time, so that the second is still to come when the way breaks.
+  const { clock, heron } = await two({ heron: { oneByOne: true, ways: () => isAway ? 'nobody' : { slow: 200 } } });
   const job = heron.types(typed('j1'));
   const jobIn = () => heron.state.rows.get('job j1');
   while (JSON.parse(jobIn() ?? '{}').over_at === undefined || JSON.parse(jobIn() ?? '{}').over_at === null) await passes(clock, 20);
