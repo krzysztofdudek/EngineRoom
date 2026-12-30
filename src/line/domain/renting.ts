@@ -1,10 +1,11 @@
 // What whoever rents computers has to know of the line: the jobs that wait, and what the rented ones do.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
-import { closed, isBusy, reasonsOf } from './bars.ts';
+import { closed, isBusy, programsOf, reasonsOf } from './bars.ts';
+import type { Facts } from './computer.ts';
 import type { Job, Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
-import { cameAt, coresThere, isRentedName, isSmall, neverRented, sizeFor, type NotThere, type Size } from './rents.ts';
+import { cameAt, coresThere, isRentedName, isSmall, noneComes, sizeFor, type NotThere, type Size } from './rents.ts';
 import type { Settings } from './tuning.ts';
 import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, strangersOn, viewOf, type View } from './view.ts';
 
@@ -19,11 +20,12 @@ export type Rentable = {
   readonly small: boolean;
   /** Whether a computer that is there will take it later. If not, renting is its only way. */
   readonly others_can: boolean;
+  readonly programs: readonly Name[];
   /** Why it goes to no rented computer. */
   readonly not: NotThere | null;
 };
 const isSpared = ({ ends, end }: Run) => ends !== null || end?.how === 'withdrawn' || end?.how === 'not-prepared';
-const notRented = (view: View, job: Job): Rentable['not'] => neverRented(view, job) ?? (job.code_here ? null : 'code-on-its-way');
+const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job) ?? (job.code_here ? null : 'code-on-its-way');
 
 /** All that wait for a place and for no other job, the next one first. */
 export function toRent(line: Line, now: Moment, settings: Settings): readonly Rentable[] {
@@ -34,7 +36,7 @@ export function toRent(line: Line, now: Moment, settings: Settings): readonly Re
       mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size: sizeFor(settings, job.asks),
       waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, job.asks.typed_on),
       cores: coresThere(view, job.asks),
-      small: isSmall(view, job.asks), others_can: reasonsOf(view, job).some(isBusy), not: notRented(view, job),
+      small: isSmall(view, job.asks), others_can: reasonsOf(view, job).some(isBusy), programs: programsOf(job).map(({ name }) => name), not: notRented(view, job),
     };
   });
 }
@@ -51,6 +53,8 @@ export type AtRented = {
   readonly begun_at: number | null;
   /** When the last run was given to it that ended because its job was withdrawn, or could not be prepared. The computer can do nothing for that. */
   readonly spared_at: number | null;
+  /** When the last run was given to it that never began there and ended for a reason of its own, so that it is no good computer. */
+  readonly failed_at: number | null;
   /** So many milliseconds what runs there may last at the most. */
   readonly lasts_ms: number;
   /** Jobs that it could take if it stayed for long enough, the next one first. */
@@ -59,6 +63,8 @@ export type AtRented = {
   readonly looks_for_docker: boolean;
   /** Jobs that found no Docker there. That is counted for itself, and not as a computer that came in vain. */
   readonly no_docker: readonly Mark[];
+  /** Those for which it was asked, with their versions. */
+  readonly programs: Facts['programs'];
 };
 /** The rented computers of which the line knows. */
 export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyMap<Name, AtRented> {
@@ -75,10 +81,11 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
     return [computer.name, {
       speaks: computer.heard !== null && !isSilent(stays, computer), runs: held.length > 0 || strangersOn(stays, computer).length > 0, free: freeOn(stays, computer),
       soon: freeOn(stays, computer) + held.reduce((sum, { job, run }) => sum + (isSmall(stays, job.asks) ? run.cores : 0), 0),
-      begun_at: last(all.map(({ begun_at }) => begun_at)), spared_at: last(all.filter(isSpared).map(({ given_at }) => given_at)),
+      begun_at: last(all.map(({ begun_at }) => begun_at)), spared_at: last(all.filter(isSpared).map(({ given_at }) => given_at)), failed_at: last(all.filter((one) => one.end !== null && one.begun_at === null && !isSpared(one)).map(({ given_at }) => given_at)),
       lasts_ms: held.reduce((most, { job, run }) => Math.max(most, limitsOf(settings, job.asks, run).minutes * 60_000 - (run.begun === null ? 0 : now.awake - run.begun)), 0),
       waits: stand.flatMap(({ mark, reason }) => reason ? [] : [mark]), looks_for_docker: stand.some(({ reason }) => reason?.why === 'docker'),
       no_docker: waiting.flatMap(({ asks, before }) => before.some(({ on, end, given_at }) => on === computer.name && end?.how === 'no-docker' && given_at >= cameAt(settings, on, now.now)) ? [asks.mark] : []),
+      programs: computer.facts.programs,
     }];
   }));
 }

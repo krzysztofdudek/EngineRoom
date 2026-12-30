@@ -16,7 +16,7 @@ test('without a limit nobody asks the service for anything', async () => {
   assert.deepEqual([queue.service.said, queue.state.computers], [[], []]);
 });
 
-test('a computer is rented when a job waits for a minute, works for its project, and goes when nothing of that waits', async () => {
+test('a computer is rented when a job waits for a minute, works for its project, and goes a quarter of an hour after the last one', async () => {
   const queue = await desk();
   await queue.isFull();
   await queue.hands('a');
@@ -37,9 +37,12 @@ test('a computer is rented when a job waits for a minute, works for its project,
   assert.equal(queue.on('c'), 'Rented 1', 'the next one of the project takes the place');
   await queue.starts('c');
   await queue.ends('c');
+  await queue.withdraws('b');
+  await queue.goes(900, 'Anvil', 'Rented 1');
+  assert.deepEqual(queue.phases, { 'Rented 1': 'up' });
   await queue.goes(30, 'Anvil', 'Rented 1');
-  assert.deepEqual(Object.keys(queue.phases), ['Rented 2']);
-  assert.equal(queue.service.boxes.filter((box) => queue.service.isThere(box)).length, 1);
+  assert.deepEqual(queue.phases, {});
+  assert.equal(queue.service.boxes.filter((box) => queue.service.isThere(box)).length, 0);
   assert.ok(!queue.line.computers.some(({ name }) => name === 'Rented 1'));
 });
 
@@ -202,7 +205,7 @@ test('one computer does the short jobs of its project one after the other, also 
     await queue.goes(10, 'Anvil', ...queue.service.boxes.filter((box) => queue.service.isThere(box) && queue.now() - box.from >= 120_000).map((box) => String(box.comes_as.name)));
     for (const { asks: { mark }, run, over } of queue.line.jobs) if (run && !over && run.on !== 'Anvil') if (run.begun === null) await queue.starts(mark); else if (queue.now() - (run.begun_at ?? 0) >= 20_000) await queue.ends(mark);
   }
-  assert.deepEqual([queue.service.boxes.length, queue.ended.length, queue.phases], [1, 6, {}]);
+  assert.deepEqual([queue.service.boxes.length, queue.ended.length], [1, 6]);
 });
 
 test('a job that says no in its card runs on no rented computer that is there', async () => {
@@ -316,7 +319,7 @@ test('one that nobody needs gets nothing new first, and goes with the next look'
   await queue.goes(10, 'Anvil', 'Rented 1');
   await queue.starts('a');
   await queue.ends('a');
-  await queue.goes(10, 'Anvil', 'Rented 1');
+  await queue.goes(900, 'Anvil', 'Rented 1');
   assert.deepEqual([queue.phases, queue.service.boxes[0]?.ended], [{ 'Rented 1': 'empties' }, null]);
   await queue.hands('b');
   assert.equal(queue.on('b'), null);
@@ -444,7 +447,7 @@ test('after a restart it knows its computers, and those with their runs go on', 
   await queue.goes(70, 'Anvil', 'Rented 1');
   assert.deepEqual([queue.on('a'), queue.phases], ['Rented 1', { 'Rented 1': 'up' }]);
   await queue.ends('a');
-  await queue.goes(30, 'Anvil', 'Rented 1');
+  await queue.goes(930, 'Anvil', 'Rented 1');
   assert.equal(queue.rent.keyOf('Rented 1'), undefined, 'its key is good until it goes');
 });
 
@@ -482,7 +485,7 @@ test('without a large one in the plan the usual size is rented, and nobody asks 
     await queue.goes(80, 'Anvil');
     const sizes = queue.service.boxes.filter((box) => queue.service.isThere(box)).map(({ size }) => size);
     await queue.withdraws(mark);
-    await queue.goes(40, 'Anvil');
+    await queue.clears();
     return [sizes, asked() - before];
   };
   assert.deepEqual(await large('a'), [['default'], 2]);
@@ -520,12 +523,13 @@ test('how many and how soon can be tuned, and money cannot', () => {
 test('renting as the first version kept it is read again to the last field, and what cannot be read is nothing', () => {
   const kept = JSON.parse(savedOf('rent/state', 1)) as Record<string, unknown>;
   const { form, ...state } = kept;
-  const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null }));
+  const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null, passed_since: null, from: null }));
   const went = (state.went as object[]).map((one) => ({ ...one, name: null }));
-  assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, unread: null }, 'a field that came later is empty');
-  const later = { no_large_at: 7, in_vain: [{ job: 'a1', times: 2, on: 'Rented 1', at: 7 }], took: [{ project: 'brook/tidebook', minutes: 3 }], grown: { from: 7, spent: 8 }, unread: { since: 7, lists: 1 }, wanted: 2 };
-  const { no_large_at, in_vain, took, grown, unread, wanted } = read({ ...kept, ...later }) ?? {};
-  assert.deepEqual({ no_large_at, in_vain, took, grown, unread, wanted }, later);
+  assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null }, 'a field that came later is empty');
+  const later = { no_large_at: 7, in_vain: [{ job: 'a1', times: 2, on: 'Rented 1', at: 7 }], took: [{ project: 'brook/tidebook', minutes: 3 }], grown: { from: 7, spent: 8 }, unread: { since: 7, lists: 1 }, wanted: 2, starts_left: 40, lacks: [{ program: 'pandoc', from: 'picture one', at: 7 }] };
+  const { no_large_at, in_vain, took, grown, unread, wanted, starts_left, lacks } = read({ ...kept, ...later }) ?? {};
+  assert.deepEqual({ no_large_at, in_vain, took, grown, unread, wanted, starts_left, lacks }, later);
+  assert.deepEqual(read({ ...kept, later: 'something' }), read(kept), 'a field that nobody knows is passed over');
   assert.equal(form, 1);
   assert.deepEqual([read({ ...kept, form: 2 }), read({ ...kept, limits: { day: -1, month: 1 } }), read({ ...kept, computers: 0 }), read(null)], [undefined, undefined, undefined, undefined]);
   assert.deepEqual(readTuning(JSON.parse(savedOf('rent/tuning', 1))), { tuning: { most: 2, waitSeconds: 90 }, wrong: [] });
@@ -566,7 +570,7 @@ test('with a full disk computers are given back all the same, and `off --now` en
     await queue.goes(80, 'Anvil');
     await queue.goes(10, 'Anvil', 'Rented 1');
     await queue.starts('a');
-    if (!isOrdered) { await queue.ends('a'); await queue.goes(10, 'Anvil', 'Rented 1'); }
+    if (!isOrdered) { await queue.ends('a'); await queue.goes(900, 'Anvil', 'Rented 1'); }
     queue.shelf.isFull(true);
     if (isOrdered) assert.equal(await queue.rent.order({ do: 'off', now: true }), 'no-room');
     await queue.goes(isOrdered ? 10 : 30, 'Anvil');
@@ -590,7 +594,7 @@ test('an end that nobody heard is said again, and until it is heard the computer
   await queue.ends('a');
   queue.fates.end = 'unheard';
   await queue.hands('b', { project: 'brook/harbour' });
-  await queue.goes(120, 'Anvil', 'Rented 1');
+  await queue.goes(180, 'Anvil', 'Rented 1');
   assert.deepEqual([queue.phases, queue.service.boxes.length], [{ 'Rented 1': 'goes' }, 1]);
   const ends = queue.service.said.filter((word) => word === 'end').length;
   assert.ok(ends >= 3 && ends <= 5, `${ends}`);

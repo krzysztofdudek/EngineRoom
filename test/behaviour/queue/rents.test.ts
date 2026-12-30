@@ -54,7 +54,7 @@ test('only where the queue is kept can somebody rent, and whoever may not see an
   assert.deepEqual([(await queue.status(HERON)).rented?.limit_day, (await queue.status(ANVIL)).rented], [6, null]);
 });
 
-test('a job that no other computer takes goes to a rented one, which leaves as soon as nobody needs it', async () => {
+test('a job that no other computer takes goes to a rented one, which leaves a quarter of an hour after nobody needs it', async () => {
   const queue = await full();
   const { service } = queue.place;
   await queue.types(HERON, job('j1', may));
@@ -69,6 +69,8 @@ test('a job that no other computer takes goes to a rented one, which leaves as s
   assert.deepEqual([status.groups.map((one) => one.name), status.rented?.works, status.rented?.runs.map(({ on }) => on)], [['Anvil'], 1, [FIRST]], 'and stands in no group');
   await queue.ends(FIRST, run as NonNullable<typeof run>);
   await queue.later(5_000); await queue.later(5_000);
+  assert.ok(service.isThere(service.boxes[0] as never));
+  for (let at = 0; at < 93; at += 1) { await queue.says(FIRST); await queue.later(10_000); }
   assert.ok(!service.isThere(service.boxes[0] as never));
   const now = await rents(queue, KETTLE, null);
   assert.ok(now && 'computers' in now && now.computers === 0 && now.spent_today > 0);
@@ -191,6 +193,7 @@ test('a rented computer comes in with the key it was given, and nobody does with
   const { over } = await passing(clock, typed.over);
   assert.deepEqual([over.how, 'on' in over && over.on], ['ran', FIRST]);
   assert.equal(read([...typed.output.values()].at(-1)), 'one\ntwo\nthree\n');
+  await passing(clock, heron.queue.rent({ do: 'size', most: 0 }));
   await passes(clock, 60_000);
   assert.deepEqual([place.service.isThere(box), rented.queue.trouble()], [false, 'key-refused'], 'and its key goes with it');
   for (const one of [rented, heron, anvil]) one.falls();

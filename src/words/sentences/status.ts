@@ -6,7 +6,7 @@ import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, gigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
-import { money, runLines, spentLine } from './rented.ts';
+import { money, rentedLine, runLines } from './rented.ts';
 import { whyNotIn } from './waiting.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -106,7 +106,7 @@ function groupLines(group: Group, own: OwnJobs, now: number): string[] {
   if (!lines.length) return [`${name} cpu: ${notes.length ? listed(notes) : 'free'}`, ...cards];
   return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...cards];
 }
-const rentedLines = ({ rented }: Status, now: number): readonly string[] => rented ? [spentLine(rented), ...runLines(rented.runs, now)] : [];
+const rentedLines = ({ rented }: Status, now: number): readonly string[] => rented ? [rentedLine(rented, now), ...runLines(rented.runs, now)] : [];
 /** Whichever comes first is news, and the end of the month's money lasts longer. */
 function moneyEnds(rented: Status['rented']): string {
   const { ends_at = null, spent_month = 0, limit_month = null } = rented ?? {};

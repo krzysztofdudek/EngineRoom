@@ -53,7 +53,7 @@ test('a day with little money, and one on which a person turns it off', async ()
 test('a day with jobs that need a program, Docker or much memory: no more than two computers come for each in vain', async () => {
   const day = await rentDay({ seed: 15, ...SMALL, needy: 4 });
   assert.deepEqual(day.wrong, []);
-  assert.ok(day.idle >= 2 && day.idle <= 8 && day.onRented > 0, JSON.stringify([day.idle, day.starts, day.onRented]));
+  assert.ok(day.idle >= 1 && day.idle <= 4 && day.onRented > 0, JSON.stringify([day.idle, day.starts, day.onRented]));
 });
 test('a day on which older copies of the state are put back costs no more than its limit', async () => {
   for (const seed of [1, 3]) {

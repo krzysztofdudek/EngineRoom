@@ -42,7 +42,7 @@ export const STANDS: Stands = {
   ],
   rented: {
     areas: [OWN.area], on: true, works: 3, spentToday: 4.65, limitDay: 6, spentMonth: 21.4, limitMonth: 40, currency: 'USD', endsAt: at('12:58:00'), whyNotMore: 'money-set-aside',
-    more: { until: null, aside: 1.2, monthEnds: Date.parse('2027-04-27T09:00:00Z'), isBilled: true, moneyEnds: at('12:58:00'), moneyOf: 'day', whyNot: 'money-set-aside', nextCost: 0.63, mustGo: 2, goesOnAt: null, stopped: null, stoppedAt: null, there: ['Rented 1', 'Rented 2', 'Rented 3'].map(name),
+    more: { until: null, aside: 1.2, monthEnds: Date.parse('2027-04-27T09:00:00Z'), isBilled: true, moneyEnds: at('12:58:00'), moneyOf: 'day', whyNot: 'money-set-aside', nextCost: 0.63, mustGo: 2, goesOnAt: null, stopped: null, stoppedAt: null, isAwaited: false, there: ['Rented 1', 'Rented 2', 'Rented 3'].map(name),
       wanted: 3, hoursMonth: 12.5, each: ['Rented 1', 'Rented 2', 'Rented 3'].map((one) => ({ name: name(one), state: 'runs', leaves: false })),
     },
   },

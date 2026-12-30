@@ -1164,9 +1164,20 @@ They then run there one after the other. Another computer comes for them only wh
 
 **A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: the project does not name its command, the card does not allow it, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
 
-**Several projects share them.** A rented computer works for one project, and goes when no job of that project waits. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
+**A program that one rented computer lacks, the next one lacks too,** because both begin from the same. So once a rented computer has said that a program is missing, none comes for any job that names it, of whichever project: `no rented computer takes it, because a program that it needs is missing there`. The names are compared as they are written, so a path and a bare name are two programs. A computer that is there is offered the job all the same, in case it has the program. The queue forgets it when `rented-from` names another picture, when the queue has another release, when a rented computer has the program, and after 24 hours. A program that is there and too old counts for one job alone: two computers come for that job, and no third one.
 
-When all that are wanted are there, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
+**Several projects share them.** A rented computer works for one project. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
+
+**An empty one stays for 15 minutes.** A minute of it costs little, but the renting service allows a number of starts within a minute, an hour and 24 hours, and no more. So a rented computer without a job waits for the next one of its project, and for 30 minutes when the service says that fewer than 50 starts of the last 24 hours are left. One whose job was withdrawn while it was coming up stays as well. What this costs is set aside and counted like every other minute, and when the money of the day or the month does not do for it, the computer goes when the time that is paid ends.
+
+It stands in nobody's way. It goes at once
+
+- when all places are taken, or its money is what is missing, and a job waits that would get another computer or more time on one that is there. No more go than that job needs;
+- after `lease rent off`, when `lease rent size` lets fewer be there, and at the hour of `--until`.
+
+While the service allows no start, an empty one stays, because nothing would come in its place. One beside which a job waits that it could take, and which gets none for two minutes, goes, and so does one that can take none of the jobs for which it came.
+
+When all that are wanted are there and none is empty, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
 
 - **Three minutes** the job of the other project has waited, three times as long as a start. Most places come free sooner by themselves.
 - **Ten minutes** the computer that is given up has been there. By then its start is a tenth of what it has cost.
@@ -1232,6 +1243,14 @@ lease: job 618 runs on a usual rented computer, with 4 cores and 7 GB of memory,
 
 The queue asks for a large one again the next day, or after `lease rent limit`.
 
+**When the service allows no more starts,** the queue asks for the next one at the moment that the service names, and after half an hour when it names none. Only when the starts of 24 hours are used up does it say that no more come today:
+
+```
+rented: on · today $1.63 of $2.80, this month $21.40 of $40.00 · the renting service starts no more computers today without more money, and the next try is at 16:40
+```
+
+When only those of the minute or the hour are, the reason has the words that also stand for a computer that did not come up: `nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more within the minute or the hour, and the next try is at 14:20`.
+
 **A limit that no day can pay.** When one job alone would cost more than the limit of a whole day, waiting does not help. `lease rent` says so, and the job names the same reason:
 
 ```
@@ -1291,6 +1310,8 @@ unusual: the money for rented computers ends for today at about 14:58
 ```
 
 A job that was typed on this computer stands there with its title, its folder and its command, also when the queue hears only numbers of it (part 12). Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one and may be seen here: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
+
+While renting is on and a job waits that a rented computer would take, the line `rented` says why no other one comes and until when, in the words of `lease rent` (part 13): `rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00`. Here no job waits for one. When renting has stopped, a line with `unusual` says that.
 
 A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
@@ -1536,7 +1557,7 @@ What stays there
 
 - Code goes only where a card allows it (part 12). What is about to leave is searched for passwords, and the search can miss one.
 - On another computer a client's code goes as soon as the job is over (part 12).
-- A rented computer holds none of your keys. It works for one project. As soon as it runs nothing and no job of that project waits for it, it goes with its disk.
+- A rented computer holds none of your keys. It works for one project. When no job of that project has come for 15 minutes, or 30 when few starts are left, it goes with its disk.
 - When a job ends, what it started ends too (part 6). Your own programs and containers stay.
 - The exit code and the output come from the run, and not from the agent that wrote the code.
 

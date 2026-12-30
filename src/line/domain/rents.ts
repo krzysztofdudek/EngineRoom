@@ -40,6 +40,8 @@ export type Rents = {
   readonly in_vain: ReadonlyMap<Mark, Name>;
   /** So many minutes the last ones of a project needed until the first job began there. */
   readonly aside: ReadonlyMap<Name, number>;
+  /** Programs that a rented computer lacked. Whatever comes next begins from the same, so none comes for a job that names one of them. */
+  readonly lacks: ReadonlySet<Name>;
   /** The service has no large computer for this account, so a usual one takes its place. */
   readonly no_large: boolean;
 };
@@ -102,8 +104,12 @@ export function neverRented({ line, settings }: View, job: Job): NeverRented | n
   if (noDocker.size >= NO_DOCKER_MOST) return 'no-docker-there';
   return rents?.in_vain.has(asks.mark) ? 'came-in-vain' : null;
 }
+/** The words that its project has written and those that it has met, compared as they stand: a pattern or a path is the same only as itself. */
+const lackedBy = ({ settings }: View, { asks, also_needs }: Job): Name | undefined => [...asks.needs.programs, ...also_needs].find(({ name }) => settings.rents?.lacks.has(name))?.name;
+/** What keeps a new one from being rented for it. One that is there may have the program all the same, and says so itself. */
+export const noneComes = (view: View, job: Job): NeverRented | null => neverRented(view, job) ?? (lackedBy(view, job) === undefined ? null : 'lacks-there');
 /** The same for whoever waits, as long as computers are rented. */
-export const saysNever = (view: View, job: Job): NeverRented | null => view.settings.rents?.pays ? neverRented(view, job) : null;
+export const saysNever = (view: View, job: Job): NeverRented | null => view.settings.rents?.pays ? noneComes(view, job) : null;
 
 /** Whether a job is over in time there: its limit before the computer goes, or what it mostly takes before the hour at which renting ends. */
 export function isInTime(view: View, job: Job, goes_at: number, minutes: number): boolean {
@@ -134,7 +140,7 @@ const sharedBy = ({ settings }: View, { asks }: Job) => `${sizeFor(settings, ask
 export function smallTogether(view: View): Together {
   const all = new Map<string, number>();
   for (const one of view.line.jobs) {
-    if (!isWaiting(one) || !isSmall(view, one.asks) || neverRented(view, one)) continue;
+    if (!isWaiting(one) || !isSmall(view, one.asks) || noneComes(view, one)) continue;
     all.set(sharedBy(view, one), (all.get(sharedBy(view, one)) ?? 0) + fills(view, one));
   }
   return all;
@@ -148,12 +154,12 @@ const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.so
  * it holds for a short time only.
  */
 export function isPromised(view: View, job: Job): boolean {
-  if (neverRented(view, job)) return false;
+  if (noneComes(view, job)) return false;
   const waits = view.now.awake - waitsSince(job);
   return (waits < STEPS_ASIDE_MS && !isSmall(view, job.asks) && isPaid(view, job, 'now')) || (waits < ON_ITS_WAY_MS && isComing(view, job));
 }
 /** Whether a job that none of the others will ever take can still get a rented computer. */
-export const mayBeRented = (view: View, job: Job): boolean => !neverRented(view, job) && (isPaid(view, job, 'ever') || isComing(view, job));
+export const mayBeRented = (view: View, job: Job): boolean => !noneComes(view, job) && (isPaid(view, job, 'ever') || isComing(view, job));
 
 /** Of a run that was to have a large computer and has a usual one. */
 export function smallerOf({ rents }: Settings, { rent }: Handed, { on }: Run): Smaller | null {
@@ -162,13 +168,16 @@ export function smallerOf({ rents }: Settings, { rent }: Handed, { on }: Run): S
   return { cores, memory_mb };
 }
 
-/** What a job hears of rented computers beside the reasons of those that are there: they came in vain, or none can ever be paid for it. */
+/** What a job hears of rented computers beside the reasons of those that are there: they came in vain, they lack a program, or none can ever be paid for it. */
 export function noneRented(view: View, job: Job): readonly Reason[] {
   const { line, settings } = view;
   const { rents } = settings;
   const last = rents?.in_vain.get(job.asks.mark);
   if (last !== undefined) return line.computers.some(({ name }) => name === last) ? [] : [{ on: last, why: 'rented-in-vain' }];
-  if (!rents?.pays || neverRented(view, job) || isComing(view, job)) return [];
+  if (!rents?.pays || neverRented(view, job)) return [];
+  const program = lackedBy(view, job);
+  if (program !== undefined) return line.computers.some(({ name }) => rents.there.has(name)) ? [] : [{ on: freeName(line, []), why: 'lacks', program, least: null, has: null }];
+  if (isComing(view, job)) return [];
   return paidMinutes(view, job) > rents.pays.ever[sizeFor(settings, job.asks)] ? [{ on: freeName(line, []), why: 'over-the-limit' }] : [];
 }
 

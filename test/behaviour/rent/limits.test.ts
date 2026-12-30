@@ -184,7 +184,7 @@ test('one that the service has forgotten is paid until its time is over', async 
   const [box] = queue.service.boxes;
   assert.ok(box);
   queue.service.forgets(box.called);
-  await queue.withdraws('a');
+  await queue.rent.order({ do: 'size', most: 0 });
   await queue.goes(120, 'Anvil');
   assert.deepEqual(queue.phases, { 'Rented 1': 'goes' }, 'it still costs money, and takes a place');
   await queue.goes(1440, 'Anvil');
@@ -219,7 +219,7 @@ test('no job is cut because its copy took minutes to prepare: what the last ones
     await queue.starts(mark);
     await queue.goes(10, 'Anvil', 'Rented 1');
     await queue.ends(mark);
-    await queue.goes(30, 'Anvil', 'Rented 1');
+    await queue.clears();
     return ((one?.paid_until ?? 0) - (one?.asked_at ?? 0)) / 60_000;
   };
   assert.deepEqual([await minutesFor('a', 'brook/tidebook', 10), await minutesFor('b', 'brook/tidebook', 130), await minutesFor('c', 'brook/tidebook', 10), await minutesFor('d', 'brook/harbour', 10)], [25, 21, 21, 25]);
@@ -329,7 +329,7 @@ test('the day counts at least what the sum of the service has grown since its fi
   await queue.starts('a');
   await queue.goes(1100, 'Anvil', 'Rented 1');
   await queue.ends('a');
-  await queue.goes(30, 'Anvil', 'Rented 1');
+  await queue.clears();
   const real = spentReally(queue);
   assert.ok(real > 55 * CENT);
   queue.shelf.vanishes(); queue.shelf.puts(old);

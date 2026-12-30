@@ -26,7 +26,7 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
     endsAt: ends.length ? Math.min(...ends) : null, whyNotMore: WHY_NOT_MORE.find((code) => code === why_not) ?? null,
     more: {
       until, aside: dollars(Math.max(today.aside, month.aside)), monthEnds: month_ends.at, isBilled: month_ends.billed, moneyEnds: money_ends?.at ?? null, moneyOf: money_ends?.of ?? null,
-      whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, there,
+      whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, isAwaited: renting.jobs.some(({ not }) => not === null), there,
       // To a hundredth, and upwards, so that a short while is not nothing.
       wanted, hoursMonth: Math.ceil(ran_month_ms / (HOUR_MS / 100)) / 100,
       each: there.map((name) => ({ name, state: busy.has(name) ? 'runs' : coming.includes(name) ? 'comes' : 'free', leaves: leaving.includes(name) })),

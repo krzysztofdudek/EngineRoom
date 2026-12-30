@@ -89,6 +89,12 @@ function contract(side: string, open: (clock: Clock) => Side) {
     large(true);
     assert.equal(await renting.rent(wanted(3, NOON + 20 * MINUTE, 'large')), 'done');
   });
+  test(`${side} renting: it says what a new one begins from, and asks nobody for that`, async () => {
+    const { renting, fate } = start();
+    const before = await renting.begins_from();
+    fate('unheard');
+    assert.deepEqual([before.startsWith('picture '), await renting.begins_from()], [true, before]);
+  });
   test(`${side} renting: a lost answer is no answer, and the list says what came of it`, async () => {
     const { renting, fate } = start();
     fate('unheard');
@@ -173,6 +179,34 @@ test('real renting: a start that costs money by itself is none, and neither is o
     assert.equal(await open().rent(wanted(1, NOON + MINUTE)), 'no-starts');
   }
   assert.deepEqual([boxes, said], [[], ['GET limits', 'GET limits']]);
+});
+test('real renting: a refusal says which window is full and when the next start is free, as far as the service can be read', async () => {
+  const said = async (some: object) => await rentingAt({
+    place: 'https://renting.example.com/api/v1', clock: still(() => NOON), key: async () => KEY, starts_from: async () => null, ways: NO_WAY,
+    asks: async () => ({ status: 200, json: async () => ({ canStart: false, nextStartDollars: null, ...some }) }),
+  }).rent(wanted(1, NOON + 20 * MINUTE));
+  const free = NOON + 40 * MINUTE;
+  const starts = (minute: number, hour: number, day: number) => ({ starts: { unlimited: false, minute: { limit: 12, used: 12 - minute, remaining: minute }, hour: { limit: 60, used: 60 - hour, remaining: hour }, day: { limit: 200, used: 200 - day, remaining: day } } });
+  for (const [some, how] of [
+    [{ startWindowFull: { window: 'hour', limit: 60, freesAt: new Date(free).toISOString() } }, { full: 'hour', frees_at: free }],
+    [{ startWindowFull: { window: 'day', limit: 200, freesAt: free } }, { full: 'day', frees_at: free }],
+    [{ startWindowFull: { window: 'minute', limit: 12, freesAt: free / 1000 } }, { full: 'minute', frees_at: free }],
+    [{ startWindowFull: { window: 'hour', freesAt: { in: 'a while' } } }, { full: 'hour', frees_at: null }],
+    [{ startWindowFull: { window: 'week', freesAt: 'soon' } }, 'no-starts'], [{ startWindowFull: 'hour' }, 'no-starts'], [{ starts: { minute: null, hour: null, day: null } }, 'no-starts'], [{ starts: 'some' }, 'no-starts'],
+    [starts(0, 9, 90), { full: 'minute', frees_at: null }], [starts(0, 0, 90), { full: 'hour', frees_at: null }], [starts(0, 0, 0), { full: 'day', frees_at: null }], [starts(1, 2, 3), 'no-starts'],
+  ] as const) assert.deepEqual(await said(some), how, JSON.stringify(some));
+});
+test('real renting: how many starts of the day are left comes with the money, when the service says it', async () => {
+  const said = async (some: object) => await rentingAt({
+    place: 'https://renting.example.com/api/v1', clock: still(() => NOON), key: async () => KEY, starts_from: async () => null, ways: NO_WAY,
+    asks: async (where) => ({ status: 200, json: async () => where.endsWith('/limits') ? { canStart: true, planIncluded: null, ...some } : { groups: [] } }),
+  }).spent();
+  assert.deepEqual(await said({ starts: { minute: null, hour: null, day: { limit: 200, used: 160, remaining: 40 } } }), { spent: 0, ends_at: null, starts_left: 40 });
+  for (const some of [{}, { starts: null }, { starts: { day: null } }, { starts: { day: { remaining: 'few' } } }]) assert.deepEqual(await said(some), { spent: 0, ends_at: null }, JSON.stringify(some));
+});
+test('real renting: what a new one begins from has a name: the picture, or else the release', async () => {
+  const from = async (name: Picture) => await rentingAt({ place: 'https://renting.example.com/api/v1', clock: still(() => NOON), key: async () => KEY, starts_from: async () => name, release: '1.4.0', ways: NO_WAY }).begins_from();
+  assert.deepEqual([await from('prepared'), await from(null), await from('wrong'), await from('could not ask')], ['picture prepared', 'release 1.4.0', 'could not ask', 'could not ask']);
 });
 test("real renting: what is somebody else's in the same account is neither listed nor counted", async () => {
   const clock = { now: NOON };

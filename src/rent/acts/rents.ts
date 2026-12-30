@@ -1,7 +1,7 @@
 // Holds renting beside the line: each step is kept first, and only then the service hears of it.
 import { atRented, freeName, isRentedName, tooLargeThere, toRent, type Holding, type Moment, type Rents, type Settings } from '../../line/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { isMark, type Mark } from '../../shared/domain/texts.ts';
+import { isMark, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { NOTHING_RENTED, type Around, type Does, type Happened, type Order, type Sees, type State, type Tuning } from '../domain/state.ts';
@@ -78,6 +78,8 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings }: HoldsR
   const underWay = new Map<string, Promise<unknown>>();
   /** Those whose end could not be kept, and when the service was asked for it. */
   const unkept = new Map<Mark, number>();
+  /** What a new one begins from, as far as it was known last. */
+  let from: Name | null = null;
   const asked: Record<'list' | 'spent', number> = { list: -Infinity, spent: -Infinity };
 
   const around = (): Around => ({ now: clock.now(), offer: renting.offer, tuning: tuning() });
@@ -167,7 +169,8 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings }: HoldsR
       return key === undefined ? undefined : bytesOf(key);
     },
     async tick() {
-      const how = await happens({ what: 'time', sees: sees(), mark: newMark() });
+      if (state.limits) { const its = await renting.begins_from(); from = its === 'could not ask' ? null : its; }
+      const how = await happens({ what: 'time', sees: sees(), mark: newMark(), from });
       looks((what, every) => clock.awake() - asked[what] >= every);
       return how === 'kept' ? await leaves() : how;
     },
