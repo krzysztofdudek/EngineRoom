@@ -423,6 +423,27 @@ real('a limit on Git holds also when a program that Git has started lives on', a
   assert.ok(left.length > 0);
   for (const one of left) assert.ok(process.kill(one, 'SIGKILL'), 'it still lives');
 });
+real('a program that each question to Git leaves behind holds nobody up, and nothing of the answers is lost', async (computer) => {
+  const { root, path } = computer;
+  await base(computer, { 'tidebook/a.ts': 'a\n', 'tidebook/long.txt': 'words '.repeat(500_000) });
+  await cp('src', join(root, 'src'), { recursive: true });
+  const careful = join(root, 'src/careful/programs.ts');
+  const text = await readFile(careful, 'utf8');
+  assert.ok(text.includes('QUIET_LOOKS] = [250, 8];'));
+  await writeFile(careful, text.replace('QUIET_LOOKS] = [250, 8];', 'QUIET_LOOKS] = [1, 8];'));
+  await mkdir(join(root, 'leaves'));
+  await writeFile(join(root, 'leaves/git'), `#!/bin/sh\nPATH=/usr/bin:/bin\ngit "$@"\ncode=$?\ntail -f /dev/null &\necho $! >>'${root}/started'\nexit $code\n`, { mode: 0o755 });
+  const { foldersOf: hasty } = await import(pathToFileURL(join(root, 'src/code/adapters/folder/git.ts')).href) as typeof import('../../../src/code/adapters/folder/git.ts');
+  const leaving = { ...computer, folder: hasty(path('leaving'), { PATH: `${root}/leaves:/usr/bin:/bin`, HOME: path('') }) };
+  try {
+    assert.equal((await taken(leaving, 'tidebook')).tree, (await taken(computer, 'tidebook')).tree);
+    assert.deepEqual(await leaves(leaving), await leaves(computer));
+  } finally {
+    const left = (await readFile(join(root, 'started'), 'utf8')).split('\n').filter(Boolean).map(Number);
+    assert.ok(left.length > 0);
+    for (const one of left) assert.ok(process.kill(one, 'SIGKILL'), 'it still lives');
+  }
+});
 real('a look counts as clean only when its program has read all and says so', async ({ root, folder, puts }) => {
   const [own, text] = [process.execPath, new TextEncoder()];
   const blob = `blob\nmark :1\ndata 6000000\n${'words '.repeat(1_000_000)}\ncommit refs/x\nmark :2\noriginal-oid ${'a1'.repeat(20)}\ndata 0\nM 100644 :1 a.ts\n\n`;

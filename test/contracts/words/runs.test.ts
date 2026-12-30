@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { inventedRuns } from '../../../sim/ports/words/runs.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isMark, isWholePath } from '../../../src/shared/domain/texts.ts';
@@ -67,3 +71,41 @@ function contract(side: string, runs: Runs, skip: string | false) {
 }
 contract('simulated', inventedRuns(([, , script], run) => script === TELLS[2] ? { prints: [['out', `${run} and its home`]] } : script === PRINTS[2] ? { prints: [['out', 'one\n'], ['err', 'two\n']], exit: 3 } : script === STAYS[2] ? { prints: [['out', 'ready\n']], whenCut: 143 } : undefined, ([, , script]) => Object.values(ASKED).find(([its]) => its === script)?.[1] ?? 'could not ask'), false);
 contract('real', runsInPlace, NOT_REAL);
+
+const MUCH = 300_000_000;
+const LEAVES = 'tail -f /dev/null & echo $! >&2';
+test('real runs: what a program leaves behind holds nobody up, and all that the program wrote arrives, also at a slow reader', { skip: NOT_REAL }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'runs-'));
+  const left: number[] = [];
+  t.after(async () => { for (const one of left) process.kill(one, 'SIGKILL'); await rm(root, { recursive: true, force: true }); });
+  await cp('src', join(root, 'src'), { recursive: true });
+  const careful = join(root, 'src/careful/programs.ts');
+  const text = await readFile(careful, 'utf8');
+  assert.ok(text.includes('QUIET_LOOKS] = [250, 8];'));
+  await writeFile(careful, text.replace('QUIET_LOOKS] = [250, 8];', 'QUIET_LOOKS] = [1, 8];'));
+  const { runsInPlace: hasty } = await import(pathToFileURL(join(root, 'src/words/adapters/runs/node.ts')).href) as { runsInPlace: Runs };
+  async function runs(script: string, slow: (come: number) => Promise<void> = async () => {}) {
+    let [come, said] = [0, ''];
+    const code = await hasty.start(['/bin/sh', '-c', script], FOLDER, null, async (from, bytes) => {
+      if (from === 'err') { said += new TextDecoder().decode(bytes); return; }
+      come += bytes.length;
+      await slow(come);
+    }).ended;
+    left.push(Number(said));
+    return { code, come };
+  }
+  assert.deepEqual(await runs(`echo ready; ${LEAVES}; exit 3`), { code: 3, come: 6 });
+  let held = 0;
+  const much = await runs(`head -c ${MUCH} /dev/zero; ${LEAVES}`, async (come) => {
+    // The rest lies in the pipe, so the program ends while nobody reads. Meanwhile others are let go of.
+    if (come < MUCH - 60_000 || held > 0) return;
+    held += 1;
+    for (const _ of [1, 2, 3]) await runs(LEAVES);
+  });
+  assert.deepEqual([much, held], [{ code: 0, come: MUCH }, 1]);
+  const apart = `const { pid } = require('node:child_process').spawn('tail', ['-f', '/dev/null'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] }); console.log(pid); process.exit()`;
+  const said = await hasty.asks([process.execPath, '-e', apart], ROOT).said;
+  assert.ok(typeof said !== 'string');
+  left.push(Number(said.text));
+  for (const one of left) assert.ok(process.kill(one, 0), 'it still lives');
+});

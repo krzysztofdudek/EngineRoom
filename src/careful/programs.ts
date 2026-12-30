@@ -34,8 +34,29 @@ function born<T>(starts: () => T): T | { readonly refused: string } {
 /** For what this program asks by itself. What a person typed is theirs, and so is the window. */
 const asks = <T>(program: string, args: readonly string[], { PATH }: Readonly<Record<string, string>>, starts: () => T) => isEmpty(program === BEHIND[0] ? args[BEHIND.length - 1] ?? '' : program, PATH) ? { refused: 'no-tools' } : born(starts);
 
-/** Its limit ends the program alone. What that one has started can live on and hold its pipes open, and nobody waits for those. */
-const letsGoAtEnd = (child: ChildProcess) => { child.once('exit', () => { if (child.killed) for (const pipe of [child.stdout, child.stderr]) pipe?.destroy(); }); };
+/** What a program has written lies in its pipes when it ends, and is read at once. So these two seconds are only for last words of those that it has started. */
+const [LOOKS_EACH, QUIET_LOOKS] = [250, 8];
+/**
+ * What a program has started can live on and hold its pipes open. After the end of the program those are read on only while something comes: when they were
+ * empty and brought nothing at so many looks one after the other, they end here as if everybody had let go. It takes several looks, because one that comes
+ * late, after this program or the whole computer stood still, comes before what has arrived meanwhile.
+ */
+function endsWhenQuiet(pipes: readonly Wire[], before = -1, quiet = 0): void {
+  const open = pipes.filter((pipe) => !pipe.readableEnded && !pipe.destroyed);
+  if (!open.length) return;
+  const come = pipes.reduce((sum, pipe) => sum + pipe.bytesRead, 0);
+  // While its reader has not taken everything, a pipe may not be read any further, and its silence says nothing.
+  const now = come === before && open.every((pipe) => pipe.readableLength === 0) ? quiet + 1 : 0;
+  if (now < QUIET_LOOKS) { AbortSignal.timeout(LOOKS_EACH).addEventListener('abort', () => endsWhenQuiet(pipes, come, now), { once: true }); return; }
+  for (const pipe of open) { pipe.push(null); pipe.read(0); }
+}
+/** At its limit nobody waits for what the program has left behind, whatever still comes. */
+const letsGoAtEnd = (child: ChildProcess, limited = true) => {
+  child.once('exit', () => {
+    const pipes = [child.stdout, child.stderr].filter((pipe) => pipe !== null) as Wire[];
+    if (limited && child.killed) for (const pipe of pipes) pipe.destroy(); else endsWhenQuiet(pipes);
+  });
+};
 
 /** Starts a program with a list of arguments, an empty input and a limit in milliseconds, and waits for its end. `stops` ends it before. */
 export const start = (program: string, args: readonly string[], limit: number, variables: Readonly<Record<string, string>> = {}, stops?: AbortSignal): Promise<Ended> => new Promise((resolve) => {
@@ -158,6 +179,8 @@ const [NOT_THERE, SIGNALLED] = [['ENOENT', 'ENOTDIR'], 128];
 export function startInPlace(program: string, args: readonly string[], folder: string, beside: Readonly<Record<string, string>>, prints: (from: 'out' | 'err', bytes: Uint8Array) => Promise<void>): { readonly ended: Promise<{ readonly code: number } | { readonly missing: boolean }>; signal(by: NodeJS.Signals): void } {
   const child = born(() => spawn(program, args, { cwd: folder, env: { ...process.env, ...beside }, stdio: ['inherit', 'pipe', 'pipe'] }));
   if ('refused' in child) return { ended: Promise.resolve({ missing: false }), signal() {} };
+  // Whoever is cut here may still have something to say.
+  letsGoAtEnd(child, false);
   const reads = async (from: 'out' | 'err', pipe: AsyncIterable<unknown>) => { for await (const piece of pipe) await prints(from, piece as Uint8Array); };
   const all = Promise.all([reads('out', child.stdout), reads('err', child.stderr)]);
   const ended = new Promise<{ readonly code: number } | { readonly missing: boolean }>((resolve, reject) => {
@@ -176,6 +199,7 @@ const SAYS_MOST = 64_000;
 export function startAsked(program: string, args: readonly string[], folder: string): { readonly out: Promise<string | null>; end(): void } {
   const child = asks(program, args, {}, () => spawn(program, args, { cwd: folder, env: process.env, stdio: ['ignore', 'pipe', 'ignore'], detached: true }));
   if ('refused' in child) return { out: Promise.resolve(null), end() {} };
+  letsGoAtEnd(child);
   const { promise, resolve } = Promise.withResolvers<string | null>();
   const number = child.pid;
   let [out, isGone] = ['', false];
@@ -199,6 +223,7 @@ export type Answers = { ask(line: string): Promise<string | undefined>; end(): v
 export function startAnswering(program: string, args: readonly string[]): Answers {
   if (isEmpty(program)) return { ask: () => Promise.resolve(undefined), end() {} };
   const child = spawn(program, args, { cwd: '/', env: VARIABLES, stdio: ['pipe', 'pipe', 'ignore'] });
+  letsGoAtEnd(child);
   const waiting: ((line?: string) => void)[] = [];
   let [held, isGone] = ['', false];
   const gone = () => { isGone = true; for (const one of waiting.splice(0)) one(); };

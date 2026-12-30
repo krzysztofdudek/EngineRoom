@@ -1143,7 +1143,7 @@ Whatever takes this computer so long, a command that has not handed in its job a
 lease: the job is not handed in yet after 1 minute: this computer takes a copy of the files with Git. When this command is cut now, nothing has run
 ```
 
-No question to Git takes longer than ten minutes, also when a program that Git has started goes on. Then the command ends and says that Git could not be asked.
+No question to Git takes longer than ten minutes, also when a program that Git has started goes on. Then the command ends and says that Git could not be asked. When Git has ended by itself and such a program still holds its output, the answer counts as soon as nothing has come for two seconds. The same holds for every other program that `lease` starts and reads, but for a job, whose worker ends what is left (architecture 6).
 
 ## 13. Rented computers and money
 

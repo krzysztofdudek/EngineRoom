@@ -7,7 +7,7 @@
 - `lease cpu` waited for ever without a word, also with `--now`, in a folder that lies below another Git repository whose `core.worktree` names that folder or one beside it. A linked worktree could hang so while the main clone of the same project worked. Now the job is handed in.
 - A command that had not handed in its job said nothing about it, except when another project was looked through first. Now it says after a minute what this computer is doing, such as `lease: the job is not handed in yet after 1 minute: this computer looks through the code for passwords and keys`, and again when it is doing something else a minute later.
 - `--now` had no limit for the work before the job is handed in. Now it gives up after five minutes, says what this computer was doing, and ends with 75.
-- When Git took longer than its limit of ten minutes, `lease` could still wait for a program that Git had started, such as a filter. Now the limit holds, and the command says that Git could not be asked.
+- `lease` could wait for ever for a program that Git had started, such as a filter, when Git had ended or took longer than its limit of ten minutes. Now it waits two seconds after the last output once Git has ended, and at the limit the command says that Git could not be asked.
 
 ## 0.8.1 (2026-12-30)
 
