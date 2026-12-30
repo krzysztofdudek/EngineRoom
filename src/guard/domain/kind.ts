@@ -142,6 +142,14 @@ export function kindOf(words: readonly string[]): Kind {
   return path !== '' && isTask(name) ? 'run' : 'other';
 }
 
+/** These run the tasks of a project by `npm` and the like. */
+const TASK_RUNNERS = /^(?:turbo|nx)$/;
+/** Whether a program only starts what somebody typed or wrote down as a task. A test tool does work of its own, and what it starts is only its help. */
+export function onlyStarts(words: readonly string[]): boolean {
+  const name = readOf(words)?.name ?? '';
+  return [SHELLS, PASSES, MANAGERS, MAKERS, TASK_RUNNERS].some((those) => those.test(name));
+}
+
 const READS_A_SCRIPT = /^(?:sh|bash|zsh|dash|ksh|fish|node|nodejs|bun|deno|tsx|ts-node|ruby|perl|python[\d.]*)$/;
 /**
  * The ways in which the settings of a project may name a program with these words. The first word always stays the program, or the

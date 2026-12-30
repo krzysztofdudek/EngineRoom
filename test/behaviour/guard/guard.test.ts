@@ -78,6 +78,43 @@ test('a job inside a run is not touched, and its time does not count', async () 
   await passes(its.clock, 5_000);
   assert.deepEqual(its.asked, [12]);
 });
+test('what has a session of its own counts for the run that started it, and goes on when that ends', async () => {
+  const its = await beside([one(12, 11, 'npm test', { own: 4_000 }), one(13, 12, 'chrome --headless', { own: 20_000, apart: true }), one(14, 13, 'chrome --type=renderer', { own: 35_000 }), one(15, 12, 'node a.ts')], { stays: ({ number }) => number === 12 });
+  await passes(its.clock, 20_000);
+  assert.deepEqual(its.asked, [], '59 seconds are not too many');
+  its.uses(14, 36);
+  await passes(its.clock, 60_000);
+  assert.deepEqual([its.asked, its.forced, its.left(), its.said], [[12, 15], [12], [CLAUDE, 11, 13, 14], ['ended: npm test']]);
+});
+test('what had a session of its own and has ended still counts for the run', async () => {
+  const its = await beside([one(12, 11, 'npm test'), one(13, 12, 'chrome --headless', { own: 40_000, apart: true })]);
+  await passes(its.clock, 10_000);
+  its.all.splice(its.all.findIndex(({ number }) => number === 13), 1);
+  its.uses(12, 40, 'gone');
+  await passes(its.clock, 10_000);
+  assert.deepEqual(its.asked, []);
+  its.uses(12, 21);
+  await passes(its.clock, 5_000);
+  assert.deepEqual(its.asked, [12]);
+});
+test('a shell of the task starts a server beside a run: only the run ends', async () => {
+  const its = await beside([one(12, 11, 'npm test'), one(13, 12, 'sh -c text'), one(14, 13, 'node vite dev', HEAVY), one(15, 13, 'node playwright test', { own: 50_000 })]);
+  await passes(its.clock, 20_000);
+  assert.deepEqual(its.asked, []);
+  its.uses(15, 61);
+  await passes(its.clock, 10_000);
+  assert.deepEqual([its.asked, its.left()], [[15], [CLAUDE, 11, 12, 13, 14]]);
+});
+test('what a run has left behind counts for no later run, nor does a server that the agent started', async () => {
+  const its = await beside([one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { own: 30_000, apart: true }), one(20, 11, 'node server.ts', { ...HEAVY, apart: true })]);
+  await passes(its.clock, 10_000);
+  its.all.splice(its.all.findIndex(({ number }) => number === 12), 2, one(13, 1, 'node server.ts', { own: 90_000, apart: true }), one(32, 11, 'npm test', { own: 59_000 }));
+  await passes(its.clock, 30_000);
+  assert.deepEqual([its.asked, its.forced], [[], []]);
+  its.uses(32, 60);
+  await passes(its.clock, 5_000);
+  assert.deepEqual([its.asked, its.left()], [[32], [CLAUDE, 11, 13, 20]]);
+});
 test('whoever stays is ended by force after five seconds, and what puts something back gets thirty', async () => {
   const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts'), one(14, 12, 'node b.ts')], { stays: () => true });
   await passes(its.clock, 5_000);
@@ -126,6 +163,8 @@ const HIDDEN = { hidden: true };
 const HIDES = [one(12, 11, 'bash test.sh', { ...HEAVY, ...HIDDEN }), one(13, 12, 'cc a.c', HIDDEN)];
 const under = (words: string, more: Partial<Seen> = {}) => [one(12, 11, words, { ...HEAVY, ...more })];
 const inRun = (words: string, more: Partial<Seen> = {}) => [one(12, 11, 'npm test', HEAVY), one(13, 12, words, more)];
+/** A program that the settings name, with what it starts. */
+const inHarness = (words: string, more: Partial<Seen> = {}) => [one(12, 11, 'node tools/shots --into out', { own: 4_000 }), one(13, 12, 'chrome --headless', HEAVY), one(14, 12, words, more)];
 test('in doubt it ends nothing', async () => {
   type Row = readonly [string, 'ends' | 'leaves', readonly Seen[], Parameters<typeof beside>[1]?];
   const rows: readonly Row[] = [
@@ -147,8 +186,19 @@ test('in doubt it ends nothing', async () => {
     ['a wildcard names a task that watches', 'leaves', under('npm run lint -- --watch'), { named: ['npm run *'] }],
     ['a wildcard names a task', 'ends', under('npm run lint'), { named: ['npm run *'] }],
     ['a daemon below, however heavy', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'java org.gradle.launcher.daemon.bootstrap.GradleDaemon', HEAVY)]],
-    ['a session of its own below', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { ...HEAVY, apart: true })]],
+    ['a daemon below what has a session of its own', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { apart: true }), one(14, 13, 'java org.gradle.launcher.daemon.bootstrap.GradleDaemon', HEAVY)]],
+    ['an agent with a session of its own below', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'codex exec text', { ...HEAVY, apart: true }), one(14, 13, 'node a.ts', HEAVY)]],
+    ['a job below what has a session of its own', 'leaves', [one(12, 11, 'npm test'), one(13, 12, 'node server.ts', { apart: true }), one(14, 13, '/engine/node /engine/src/programs/command.ts cpu'), one(15, 14, 'node a.ts', HEAVY)]],
     ['a session of its own behind a shell', 'leaves', [one(12, 11, 'bash all.sh'), one(13, 12, 'npm test', { ...HEAVY, apart: true })]],
+    ['a harness starts a server', 'ends', inHarness('python3 tools/serve.py 8080')],
+    ['a harness starts a server that names no such word', 'ends', inHarness('python3 -m http.server 8080')],
+    ['a harness starts a server in a session of its own', 'ends', inHarness('python3 tools/serve.py 8080', { apart: true })],
+    ['a harness starts a server by a shell', 'ends', [...inHarness('sh -c text'), one(15, 14, 'node vite dev')]],
+    ['a run starts a server by itself', 'ends', inRun('node vite dev').with(0, one(12, 11, 'node playwright test', HEAVY))],
+    ['npm runs a harness that starts a server', 'ends', [one(12, 11, 'npm test', HEAVY), one(13, 12, 'sh -c text'), one(14, 13, 'node shots.mjs'), one(15, 14, 'node vite dev')]],
+    ['a task becomes a watcher', 'leaves', [one(12, 11, 'npm run test', HEAVY), one(13, 12, 'sh -c text'), one(14, 13, 'node vitest --watch', HEAVY)]],
+    ['a task becomes a server by another task', 'leaves', [one(12, 11, 'make test', HEAVY), one(13, 12, 'npm run test'), one(14, 13, 'bash test.sh'), one(15, 14, 'npm run dev', HEAVY)]],
+    ['tasks run side by side and watch', 'leaves', [one(12, 11, 'turbo run test', HEAVY), one(13, 12, 'npm run test'), one(14, 13, 'node concurrently a b'), one(15, 14, 'node vitest --watch', HEAVY)]],
     ['only the agent shows its environment', 'ends', HIDES],
     ['only the agent shows it, and a shell is between', 'ends', [one(12, 11, 'bash all.sh', HIDDEN), one(13, 12, 'bash test.sh', { ...HEAVY, ...HIDDEN })]],
     ['nothing shows it', 'leaves', HIDES, { its: HIDDEN }],
@@ -162,7 +212,7 @@ test('in doubt it ends nothing', async () => {
     ['a job of the queue below, and only the agent shows its environment', 'ends', [one(12, 11, 'make test', { ...HEAVY, ...HIDDEN }), one(13, 12, '/engine/node /engine/src/programs/command.ts cpu'), one(14, 13, 'node a.ts', { job: true })]],
   ];
   for (const [what, then, programs, options] of rows) {
-    const its = await beside(programs, options);
+    const its = await beside(programs, { named: ['node tools/shots *'], ...options });
     // The shell of the agent is hidden too where the run is, or it would be the one that shows.
     if (programs.some(({ hidden }) => hidden) && what !== 'one above shows it') its.all[its.all.findIndex(({ number }) => number === 11)] = one(11, CLAUDE, '/bin/zsh -c text', { apart: true, ...HIDDEN });
     await passes(its.clock, 30_000);

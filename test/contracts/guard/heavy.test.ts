@@ -81,3 +81,15 @@ test('real guard/heavy: a shell of the system shows its words and its parent, an
   const one = typeof all === 'object' && all.find(({ number }) => number === child.pid) || assert.fail('it is not there');
   assert.deepEqual([one.words, one.parent, one.job, one.hidden === true], [words, process.pid, !IS_MAC, IS_MAC]);
 });
+test('real guard/heavy: tells a program with a session of its own from one without, except on a Mac, and both keep their parent', { skip: NOT_REAL }, async (t) => {
+  const starts = async (detached: boolean) => {
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume(); process.stdout.write("ready");'], { cwd: FOLDER, stdio: ['pipe', 'pipe', 'ignore'], detached });
+    t.after(() => { child.kill('SIGKILL'); });
+    await once(child.stdout, 'data');
+    return child.pid;
+  };
+  const numbers = [await starts(true), await starts(false)];
+  const all = await (IS_MAC ? heavyOnMac(realClock) : heavyOnLinux()).look();
+  assert.ok(typeof all === 'object');
+  assert.deepEqual(numbers.map((number) => { const one = all.find((its) => its.number === number); return [one?.parent, one?.apart === true]; }), [[process.pid, !IS_MAC], [process.pid, false]]);
+});

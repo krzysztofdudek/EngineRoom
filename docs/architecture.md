@@ -498,7 +498,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 ## 13. The guard
 
-`guard` is part of the receiver, and has nothing to do with the line. The receiver hands in which commands the settings of a project name. Every few seconds it looks at the programs of this account: which stand below an agent, are a test run, a build or a check, and have used too much of the processor. It ends such a one as a tree, and only while it is still the same program.
+`guard` is part of the receiver, and has nothing to do with the line. The receiver hands in which commands the settings of a project name. Every few seconds it looks at the programs of this account: which stand below an agent, are a test run, a build or a check, and have used too much of the processor. It ends such a one as a tree, and only while it is still the same program. A program with a session of its own (`apart`), and all below it, counts in the time of the tree but is never ended with it. The list of a Mac does not say `apart`, so there it ends with the tree.
 
 **A program is of a job** when `LEASE_RUN` stands in its environment, or when it stands below `lease` or a worker. A Mac hides the environment of its own programs (`hidden`). A variable goes on to every child, so when a whole tree hides it, the agent above speaks for the tree, or else the nearest program above the agent that shows its own. A worker carries no `LEASE_RUN` itself: when one comes first on that way, the tree is of its job.
 

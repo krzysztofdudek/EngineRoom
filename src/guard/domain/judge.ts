@@ -1,8 +1,8 @@
-import { kindOf, wordsOf, type Kind } from './kind.ts';
+import { kindOf, onlyStarts, wordsOf, type Kind } from './kind.ts';
 
 /** One program, as the system knows it. Its number can be given to another one later, so the moment of its start belongs to it. */
 export type Program = { readonly number: number; readonly start: number };
-/** `own`: the processor time that it has used, in milliseconds. `gone`: that of its children which have ended. `job`: it is of a job, or of a command inside one. `apart`: it has a session of its own. `hidden`: the system does not show its environment, so `job` says nothing. `sessions`: what the agents above it call their sessions, as its environment names them. */
+/** `own`: the processor time that it has used, in milliseconds. `gone`: that of its children which have ended. `job`: it is of a job, or of a command inside one. `apart`: it has a session of its own, which a Mac does not say. `hidden`: the system does not show its environment, so `job` says nothing. `sessions`: what the agents above it call their sessions, as its environment names them. */
 export type Seen = Program & { readonly parent: number; readonly words: readonly string[]; readonly folder: string; readonly own: number; readonly gone: number; readonly job: boolean; readonly apart?: boolean; readonly hidden?: boolean; readonly sessions?: readonly string[] };
 
 /** So much processor time a test run, a build or a check may use beside the queue. */
@@ -16,7 +16,7 @@ export const [ENDS_WITHIN, PUTS_BACK_WITHIN] = [5_000, 30_000];
  * the program: a job that ends adds its own time there, and that does not count. `told`: it was ended, or noted.
  */
 export type Tree = Program & { readonly before: number; readonly used: number; readonly jobs: ReadonlyMap<number, number> | null; readonly told: boolean };
-/** `shows`: a program above it or in it has shown that it is of no job, or the agent above it has, and nothing between them is ours. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
+/** `below`: what ends with it. `watches`: what was typed has become a watcher or a server. `shows`: a program above it or in it has shown that it is of no job, or the agent above it has, and nothing between them is ours. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
 export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean; readonly sessions: readonly string[] };
 
 export const isSame = (a: Program, b: Program): boolean => a.number === b.number && a.start === b.start;
@@ -39,20 +39,40 @@ export function sayWhetherOfJob(up: readonly Seen[]): boolean | null {
   }
   return null;
 }
-/** What stands below a program, without the jobs, the agents, what stays behind for later, and all that is theirs. */
-function below(top: Seen, { children, kind }: Among): { readonly all: readonly Seen[]; readonly hasJob: boolean; readonly isInJob: boolean } {
-  const [all, met]: [Seen[], Set<number>] = [[], new Set([top.number])];
+/**
+ * What stands below a program, without the jobs, the agents, what stays behind for later, and all that is theirs. `apart`: what has a session
+ * of its own, and all below it. Its time counts, but nobody can tell a browser of the tests from a server that is meant to stay, so it is never ended.
+ */
+function below(top: Seen, { children, kind }: Among): { readonly all: readonly Seen[]; readonly apart: readonly Seen[]; readonly hasJob: boolean; readonly isInJob: boolean } {
+  const [all, apart, met]: [Seen[], Set<Seen>, Set<number>] = [[], new Set(), new Set([top.number])];
   let [hasJob, isInJob] = [false, false];
-  for (const next = [top]; next.length;) for (const one of children.get((next.pop() as Seen).number) ?? []) {
-    if (met.has(one.number)) continue;
-    met.add(one.number);
-    // What `lease` starts stands below `lease`. This one has the mark of a job from a program that hides its own.
-    if (one.job && !one.hidden) isInJob = true;
-    if (one.apart || NOT_ITS_OWN.includes(kind(one))) { hasJob = true; continue; }
-    all.push(one);
-    next.push(one);
+  for (const next = [top]; next.length;) {
+    const from = next.pop() as Seen;
+    for (const one of children.get(from.number) ?? []) {
+      if (met.has(one.number)) continue;
+      met.add(one.number);
+      // What `lease` starts stands below `lease`. This one has the mark of a job from a program that hides its own.
+      if (one.job && !one.hidden) isInJob = true;
+      if (NOT_ITS_OWN.includes(kind(one))) { hasJob = true; continue; }
+      if (one.apart || apart.has(from)) apart.add(one); else all.push(one);
+      next.push(one);
+    }
   }
-  return { all, hasJob, isInJob };
+  return { all, apart: [...apart], hasJob, isInJob };
+}
+
+/** Whether what was typed is itself a watcher or a server, also when shells, `npm run`, `make` and the like stand between. One that a test tool starts for itself is none. */
+function becomesWatcher(top: Seen, { children, kind }: Among): boolean {
+  const met = new Set([top]);
+  for (const one of met) {
+    if (!['passes', 'run'].includes(kind(one)) || !onlyStarts(one.words)) continue;
+    for (const next of children.get(one.number) ?? []) {
+      if (next.apart) continue;
+      if (kind(next) === 'watches') return true;
+      met.add(next);
+    }
+  }
+  return false;
 }
 
 /** Everything below the agents that may have to end, the outer ones first. What has lost its parents is of nobody, and is left alone. */
@@ -69,20 +89,22 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
   /** Below another agent, what this one and everything above it name is the session of that other one. With none above it, what it names is its own. */
   const ofOthers = (up: readonly Seen[]): ReadonlySet<string> => new Set(up.slice(1).some((one) => them.kind(one) === 'agent') ? up.flatMap(({ sessions }) => sessions ?? []) : []);
   function stands(top: Seen, kind: Kind, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): Stands {
-    const { all, hasJob, isInJob } = below(top, them);
-    const [mine, was] = [[top, ...all], trees.find((one) => isSame(one, top))];
-    const jobs = was?.jobs ?? (hasJob ? new Map(mine.map(({ number, gone }) => [number, gone])) : null);
-    const now = mine.reduce((sum, { number, own, gone }) => sum + own + (jobs ? jobs.get(number) ?? 0 : gone), 0);
+    const { all, apart, hasJob, isInJob } = below(top, them);
+    const [mine, counted, was] = [[top, ...all], [top, ...all, ...apart], trees.find((one) => isSame(one, top))];
+    const jobs = was?.jobs ?? (hasJob ? new Map(counted.map(({ number, gone }) => [number, gone])) : null);
+    const now = counted.reduce((sum, { number, own, gone }) => sum + own + (jobs ? jobs.get(number) ?? 0 : gone), 0);
     const before = was?.before ?? (isFirst ? now : 0);
     const tree = { number: top.number, start: top.start, before, used: Math.max(was?.used ?? 0, now - before), jobs, told: was?.told ?? false };
-    return { tree, top, below: all, kind, watches: all.some((one) => them.kind(one) === 'watches'), shows: shows || mine.some((one) => !one.hidden) || (isFree && !isInJob), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
+    return { tree, top, below: all, kind, watches: becomesWatcher(top, them), shows: shows || mine.some((one) => !one.hidden) || (isFree && !isInJob), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
   }
   function looks(one: Seen, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): void {
     const kind = them.kind(one);
     if (met.has(one.number) || NO_WAY_IN.includes(kind)) return;
     met.add(one.number);
-    out.push(stands(one, kind, shows, isFree, sessions, others));
-    if (kind === 'passes') for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden, isFree, [...sessions, ...one.sessions ?? []], others);
+    const its = stands(one, kind, shows, isFree, sessions, others);
+    out.push(its);
+    // A shell may start a server and, beside it, a run. The server spares the shell, and the run is judged by itself.
+    if (kind === 'passes' || its.watches) for (const next of them.children.get(one.number) ?? []) if (!next.apart) looks(next, shows || !one.hidden, isFree, [...sessions, ...one.sessions ?? []], others);
   }
   for (const one of seen) {
     if (them.kind(one) !== 'agent') continue;
