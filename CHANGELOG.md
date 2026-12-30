@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.8
+
+### Fixed
+
+- On a Mac the jobs took the processor from your own programs as if they were just as important, so a virtual machine beside them could stand still for minutes. Now a job there steps back behind your programs with all that it starts, as it does on Linux, and also with `--here`. A virtual machine that the system runs in the same class as the jobs shares the processor with them and no longer waits behind them. A long job on a Mac can take longer now, also when nothing else runs: on a Mac with 4 fast and 6 slow cores about a quarter with all cores. A command with `--alone` keeps its speed.
+
 ## 0.7.7 (2026-12-30)
 
 ### Fixed

@@ -24,6 +24,12 @@ const HOLDS_MOST = 20_000;
 const [HDIUTIL, MOUNT, UMOUNT] = ['/usr/bin/hdiutil', '/sbin/mount', '/sbin/umount'];
 /** The `sh` of a Mac says 126 of a program that is not there when it should `exec` it, and 127, as every other shell, when it should start it. */
 const BEGINS = 'cd "$1" && shift && case $1 in */*) [ -e "$1" ] || { "$1"; exit; };; esac && exec "$@"';
+/**
+ * It holds the job, and all that the job ever starts, to a class behind the person's programs, also a program that asks for a higher one.
+ * `nice` changes only the number that the system shows, and the background class makes a job several times slower.
+ */
+const STEPS_BACK = ['/usr/sbin/taskpolicy', '-c', 'utility'] as const;
+const SHELL = '/bin/sh';
 /** What a shell says when a program could not even begin. */
 const DID_NOT_START = 126;
 
@@ -117,9 +123,10 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
       ends = now.me.coalition === 0 ? ends : endsOf(members.filter(({ by, start }) => by !== now.me.start || start === now.me.start).map(({ start }) => now.all.find((one) => one.start === start) ?? 'unknown'), process.pid);
       return ends;
     },
-    async start(what, folder, variables, prints) {
+    async start(what, folder, variables, prints, measures = false) {
       const words = 'text' in what ? ['bash', '-c', what.text] : what.words;
-      const { number, exit, silent, reads } = startJob('/bin/sh', ['-c', BEGINS, 'sh', folder, ...words], variables, prints);
+      const [program, ...args] = measures ? [SHELL] as const : [...STEPS_BACK, SHELL] as const;
+      const { number, exit, silent, reads } = startJob(program, [...args, '-c', BEGINS, 'sh', folder, ...words], variables, prints);
       if (number !== undefined) noted = [...noted, { number, start: 0 }];
       if (ends === 'only its own') watches(watched += 1, 0);
       return { exit: exit.then(({ code, signal }) => code ?? (signal ? 128 + constants.signals[signal] : DID_NOT_START)), silent, reads };

@@ -26,6 +26,8 @@ export type Job = {
   readonly docker: boolean; readonly bring: readonly FileName[]; readonly seconds: number;
   /** Its history, its packages and its copy lie in the folder of the run and go with it. So a client's code stays on no computer where it was not typed. */
   readonly leaves_nothing: boolean;
+  /** It is there to measure time, so its command does not step back behind other programs. */
+  readonly measures?: boolean;
 };
 export type Asked =
   | { readonly form: number; readonly do: 'run' } & Job
@@ -65,9 +67,9 @@ export function readJob(json: unknown): Job | undefined {
   if (code === undefined || prepare === undefined || !command?.length || !variables || !keep || !bring) return undefined;
   if (!holds(run, isMark) || !(packages === null || holds(packages, isSum)) || typeof docker !== 'boolean' || !isCount(seconds) || seconds === 0) return undefined;
   // Whoever does not say it may have a client's code.
-  const { leaves_nothing = true } = said;
-  if (typeof leaves_nothing !== 'boolean') return undefined;
-  const rest = { run, packages, prepare, keep, command, variables, docker, bring, seconds, leaves_nothing };
+  const { leaves_nothing = true, measures = false } = said;
+  if (typeof leaves_nothing !== 'boolean' || typeof measures !== 'boolean') return undefined;
+  const rest = { run, packages, prepare, keep, command, variables, docker, bring, seconds, leaves_nothing, ...measures && { measures } };
   if (copy === null) return code === null && holds(folder, isWholePath) ? { ...rest, copy, code, folder } : undefined;
   return code !== null && holds(copy, isMark) && holds(folder, isFolderName) ? { ...rest, copy, code, folder } : undefined;
 }

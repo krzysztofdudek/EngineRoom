@@ -18,7 +18,7 @@ import { live, type Ask, type Told } from './world.ts';
 import { given as text, PLAIN, type Script } from './worlds/one-job.ts';
 
 /** What a program of the job was given. */
-export type Given = { readonly what: Command; readonly folder: string; readonly variables: Variables };
+export type Given = { readonly what: Command; readonly folder: string; readonly variables: Variables; /** Whether it was started to measure time. */ readonly measures: boolean };
 export type AtWork = Told & { readonly given: readonly Given[]; readonly shelf: Shelf; readonly system: System; /** How many of those who said nothing still stand at a door. */ readonly waiting: number };
 export type AskAtWork = Omit<Ask, 'workers'> & {
   /** What lies there from earlier jobs. */
@@ -167,7 +167,7 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
     }
     const does = (what: Command, folder: string, variables: Variables): Does => {
       if (isOpen) throw new Error('its door still hangs, so its receiver would think that it waits');
-      given.push({ what, folder, variables });
+      given.push({ what, folder, variables, measures: isMeasured });
       if ('text' in what) return { steps: [...script.prepares.leaves ? [{ starts: { stays: true }, called: script.prepares.leaves, letsGo: true }] : [], { prints: 'out', text: script.prepares.prints }, { rests: script.prepares.rest }], exit: script.prepares.exit, ...ask.asked };
       isRight();
       around.really('began');
@@ -182,12 +182,14 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
     };
     let keeps = ask.keeps ?? 0;
     const programs = programsOf({ system: mine, alone: !shared, room, does, holds: () => (keeps -= 1) >= 0, answers: () => { const now = around.clock.now(); return !ask.silent || now < ask.silent[0] || now >= ask.silent[1]; } });
+    let isMeasured = false;
     const heard: Programs = {
       ...programs,
       begin(name, folders) { run = name; if (ask.tidied) visits(ask.tidied); return programs.begin(name, folders); },
       write: (bytes) => hangs === 'disk' ? NEVER : programs.write(bytes),
       running: () => hangs === 'programs' && given.length > 0 ? NEVER : ask.unseen ? Promise.resolve([]) : programs.running(),
-      async start(what, folder, variables, prints) {
+      async start(what, folder, variables, prints, measures = false) {
+        isMeasured = measures;
         const { exit, silent, reads } = await programs.start(what, folder, variables, (from, bytes) => {
           if (!life.alive() || !bytes.length) return;
           around.really({ from: 'text' in what ? 'prepare' : from, bytes });

@@ -306,6 +306,24 @@ onMac('goes on when a job has ended the program that it asks', async (computer) 
   await until(async () => !(await left(computer)).length);
 });
 
+onMac('a job steps back behind the programs of the person, with all that it starts, but not its worker, nor a job that measures time', async (computer) => {
+  const { programs, tmp, variables, until, worker } = computer;
+  const all = [STAYS['in a session of its own'], STAYS.parent];
+  // The first asks for the class of what a person waits for, and leaves the job.
+  const asks = 'import ctypes, os; os.fork() and os._exit(0); os.setsid(); ctypes.CDLL(None).pthread_set_qos_class_self_np(25, 0); os.execvp("sleep", ["sleep", "1004"])';
+  await programs.start({ words: ['sh', '-c', `/usr/bin/python3 -I -S -c '${asks}' >/dev/null 2>&1; exec ${STAYS.parent}`] }, tmp, variables, () => {});
+  await until(async () => (await commands(computer)).join() === all.join());
+  const at = async (number: number) => Number(await printed('/bin/ps', '-o', 'pri=', '-p', String(number)));
+  for (const { number, command } of await left(computer)) assert.ok(await at(number) <= 20, command);
+  assert.ok(await at(worker) > 20 || await at(process.pid) <= 20, 'the worker stays as quick as whoever has started it');
+  await programs.start({ words: ['sh', '-c', `exec ${STAYS.plain}`] }, tmp, variables, () => {}, true);
+  await until(async () => (await commands(computer)).includes(STAYS.plain));
+  const measures = (await left(computer)).find(({ command }) => command === STAYS.plain) as Running;
+  assert.ok(await at(measures.number) > 20 || await at(process.pid) <= 20, 'a job that measures time does not step back');
+  for (const program of await left(computer)) await programs.end(program, 'force');
+  await until(async () => !(await left(computer)).length);
+});
+
 onMac('gives back a disk that the job has left, wherever it is, and no other', async (computer) => {
   const { programs, tmp, variables } = computer;
   const theirs = await mkdtemp(join(tmpdir(), 'person-'));

@@ -471,6 +471,10 @@ export async function receiver(around: Around): Promise<Stopped> {
   async function letsPass(one: Live): Promise<void> { for (const until = clock.awake() + LATER; clock.awake() < until && !isWithdrawn(one);) await rest(SECOND); }
   /** What to run. Nothing when nobody waits for it any more, or nobody knows it. */
   async function jobFor(one: Live): Promise<Job | null> {
+    const job = await foundFor(one);
+    return job && one.row.now.start.alone ? { ...job, measures: true } : job;
+  }
+  async function foundFor(one: Live): Promise<Job | null> {
     const { start } = one.row.now;
     const seconds = secondsOf(start);
     const own = typed.jobOf(start.mark);

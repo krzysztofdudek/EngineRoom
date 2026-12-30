@@ -336,6 +336,8 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 
 **Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on.
 
+**A job that runs steps back behind your programs,** on Linux and on a Mac, with all that it starts and also with `--here`: when both want the processor, yours get most of it. That does not reach into or out of a virtual machine, because the system outside does not see who is more important inside. On a Mac a virtual machine often runs in the same class as the jobs, so it shares the processor with them and does not go first. A long job on a Mac can take longer for stepping back, also when nothing else runs, on a Mac with 4 fast and 6 slow cores about a quarter longer with all cores and up to 60 % longer with one. So a command with `--alone` does not step back there, because it measures time. Its preparation does.
+
 Heron has 10 cores and gives 6 of them to jobs. Alice may use 3 herself, and jobs still get all 6. Then she cuts a film that takes 8, and an agent hands in the Mac app:
 
 ```

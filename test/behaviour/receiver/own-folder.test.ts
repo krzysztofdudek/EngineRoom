@@ -184,3 +184,15 @@ test('a computer that gets another name runs the job that is under way and the o
     assert.deepEqual([[...anvil.really.values()].map(({ began }) => began), anvil.groups.size, anvil.byCommand], [[1, 1], 0, ['a1', 'a2']], next);
   }
 });
+
+test('a job that wants quiet is told to measure time, on a copy here and elsewhere and in the person\'s own folder, and no other one is', async () => {
+  const wants = (job: HandIn, quiet: boolean): HandIn => ({ ...job, typed: { ...job.typed, alone: quiet } });
+  for (const quiet of [true, false]) {
+    const away = await two();
+    await passing(away.clock, away.heron.types(wants(typedJob('j1'), quiet)).over);
+    const [there, here] = [alone({ script: SCRIPT }), alone()];
+    await passing(there.clock, there.anvil.types(wants(typedJob('j1'), quiet)).over);
+    await passing(here.clock, here.anvil.types(wants(typed('j1'), quiet)).over);
+    for (const [nth, { really }] of [away.anvil, there.anvil, here.anvil].entries()) assert.deepEqual([...really.values()].map(({ job }) => job?.measures ?? false), [quiet], String(nth));
+  }
+});

@@ -18,8 +18,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   const { call, name, given } = JSON.parse(line);
   const answer = async () => {
     if (name === 'start') {
-      const [what, folder, variables] = given;
-      const one = await programs.start(what, folder, variables, (from, bytes) => says({ of: call, prints: from, bytes: text(bytes) }));
+      const [what, folder, variables, measures] = given;
+      const one = await programs.start(what, folder, variables, (from, bytes) => says({ of: call, prints: from, bytes: text(bytes) }), measures);
       started.set(call, one);
       void one.exit.then((exit) => says({ of: call, exit }));
       void one.silent.then(() => says({ of: call, silent: true }));

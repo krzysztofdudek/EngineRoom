@@ -107,7 +107,7 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
   }
 
   async function runs(what: Command, at: string | undefined, processes: number | null, prepares: boolean): Promise<number | Told> {
-    const one = await programs.start(what, at ?? tmp, variablesOf(job, { own: around.own, home: around.home, tmp }, processes, door), (from, bytes) => record.add(prepares ? 'prepare' : from, bytes));
+    const one = await programs.start(what, at ?? tmp, variablesOf(job, { own: around.own, home: around.home, tmp }, processes, door), (from, bytes) => record.add(prepares ? 'prepare' : from, bytes), !prepares && job.measures);
     last = one;
     record.watch(one.reads);
     const heard = await Promise.race([one.exit, link.tells()]);
