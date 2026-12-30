@@ -8,7 +8,7 @@
 
 ### Changed
 
-- A command of which nobody knew how much memory it takes counted with none, so several of them could start at once into the same free gigabytes. Now each counts with 2 GB until its first run was measured, unless other commands under the same entry of `lease.json` have already shown how much they take. This is only a guess: such a job waits for that memory only while other jobs run there, and for half an hour at most (`agedMinutes`), and no computer is ruled out because of it, a rented one neither. While it waits, `lease` says that there is too little free memory, and not how much the job needs. Another number can stand in `guessMemoryGb` in `tuning.json`, and 0 brings back what was before. The computer that keeps the queue needs 0.8.1 for this.
+- A command of which nobody knew how much memory it takes counted with none, so several of them could start at once into the same free gigabytes. Now each counts with 2 GB until its first run was measured, unless other commands under the same entry of `lease.json` have already shown how much they take. This is only a guess: such a job waits for that memory only while other jobs run there, and for half an hour at most (`agedMinutes`), and no computer is ruled out because of it, not even a rented one. While it waits, `lease` says that there is too little free memory, and not how much the job needs. Another number can stand in `guessMemoryGb` in `tuning.json`, and 0 brings back what was before. The computer that keeps the queue needs 0.8.1 for this.
 
 ## 0.8.0 (2026-12-30)
 
