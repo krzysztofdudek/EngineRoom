@@ -178,7 +178,7 @@ test('it goes at once when a person ends renting or wants fewer, and with the ho
 
 test('the pause after a refusal ends when the next start is free, and only the window of the day is told as the end of its starts', async () => {
   const cases = [
-    ['minute', 1, 'service-pauses', 1], ['hour', 12, 'service-pauses', 12], ['day', 200, 'starts-of-the-day', 200], [null, 12, 'starts-of-the-day', 12],
+    ['minute', 1, 'service-pauses', 1], ['hour', 12, 'service-pauses', 12], ['day', 200, 'starts-of-the-day', 200], [null, 12, 'service-pauses', 12], [null, null, 'service-pauses', 30],
     ['hour', null, 'service-pauses', 30], ['day', null, 'starts-of-the-day', 30], ['minute', 26 * 60, 'service-pauses', 30],
   ] as const;
   for (const [full, frees, halts, minutes] of cases) {
@@ -258,4 +258,87 @@ test('a job that only a rented computer could run ends with the name of the prog
   const over = queue.over('only');
   assert.ok(over?.how === 'did-not-run' && over.because === 'nobody-can', JSON.stringify(over));
   assert.deepEqual(over.reasons.map(({ on, why }) => [on, why]), [['Anvil', 'system'], ['Rented 1', 'lacks']]);
+});
+
+/** Two of `brook/tidebook` have run a job each and stand empty. */
+async function twoEmpty(more: Parameters<typeof desk>[0], minutes = 20) {
+  const queue = await desk({ limits: MUCH, ...more });
+  await queue.isFull();
+  for (const mark of ['a', 'b']) await queue.hands(mark, { limits: { minutes, quiet_minutes: null } });
+  await queue.lives(200);
+  for (const mark of ['a', 'b']) { await queue.starts(mark); await queue.ends(mark); }
+  await queue.lives(10);
+  assert.deepEqual(queue.phases, { 'Rented 1': 'up', 'Rented 2': 'up' });
+  return queue;
+}
+test('of two empty ones of a project one goes at once when the money does for its next job on only one of them, and the job runs on the other', async () => {
+  const queue = await twoEmpty({ limits: { day: 90 * PRICE, month: 900_000_000 } });
+  await queue.hands('long', { limits: { minutes: 60, quiet_minutes: null } });
+  await queue.lives(100);
+  assert.deepEqual([there(queue), queue.service.boxes.length, queue.on('long') !== null, queue.state.in_vain], [1, 2, true, []]);
+});
+test('a job that only lacked money is not one for which a computer came in vain, and the computer has not failed', async () => {
+  const queue = await emptied({ limits: { day: 60 * PRICE, month: 900_000_000 } });
+  await queue.hands('long', { limits: { minutes: 58, quiet_minutes: null } });
+  await queue.lives(200);
+  assert.deepEqual([there(queue), queue.on('long'), queue.state.in_vain, queue.state.failed], [0, null, [], 0]);
+});
+
+test('one that the service does not end counts as there after a minute, and an empty one goes in its place', async () => {
+  const queue = await twoEmpty({ tuning: { most: 2 } });
+  const [first] = queue.service.boxes;
+  assert.ok(first);
+  // It is silent and costs money, and the service does not know it any more.
+  queue.service.forgets(first.called);
+  for (let at = 0; at < 60; at += 10) await queue.goes(10, 'Anvil', 'Rented 2');
+  assert.equal(queue.phases['Rented 1'], 'goes');
+  await queue.hands('x', { project: 'brook/harbour' });
+  for (let at = 0; at < 180; at += 10) await queue.goes(10, 'Anvil', ...queue.phases['Rented 2'] === 'up' ? ['Rented 2'] : []);
+  assert.deepEqual(queue.state.computers.filter(({ phase }) => phase !== 'goes').map(({ project }) => project), ['brook/harbour']);
+});
+
+test('no computer with a job is given up when no start is left', async () => {
+  for (const [left, given] of [[60, true], [0, false]] as const) {
+    const queue = await desk({ limits: MUCH, tuning: { most: 2 } });
+    await queue.isFull();
+    const long: Hands = { limits: { minutes: 60, quiet_minutes: null }, measured: { cores: 4, memory_mb: 100, seconds: 3000 } };
+    for (const mark of ['a', 'b']) await queue.hands(mark, long);
+    await queue.lives(200);
+    for (const mark of ['a', 'b']) await queue.starts(mark);
+    queue.service.plan.starts = { left };
+    await queue.lives(11 * 60);
+    await queue.hands('x', { project: 'brook/harbour' });
+    await queue.lives(240);
+    assert.equal(Object.values(queue.phases).includes('empties'), given, `${left} left`);
+  }
+});
+
+test('a good computer whose job was withdrawn has not failed when its paid time ends before its stay', async () => {
+  const queue = await desk({ limits: { day: 11 * PRICE, month: 900_000_000 } });
+  await queue.isFull();
+  await queue.hands('a', { limits: { minutes: 5, quiet_minutes: null } });
+  await queue.lives(80);
+  await queue.withdraws('a');
+  await queue.lives(15 * 60);
+  assert.deepEqual([queue.service.boxes.length, there(queue), queue.state.failed, queue.state.pause], [1, 0, 0, null]);
+});
+
+test('one that lacks a program stays as long as every empty one, and takes another job of its project', async () => {
+  const queue = await desk({ limits: MUCH });
+  await queue.isFull();
+  await queue.hands('a', PANDOC);
+  await queue.lives(13 * 60, NONE);
+  assert.deepEqual(queue.phases, { 'Rented 1': 'up' });
+  await queue.hands('plain');
+  await queue.lives(20, NONE);
+  assert.deepEqual([queue.on('plain'), queue.service.boxes.length], ['Rented 1', 1]);
+});
+
+test('lease rent on and a new limit let a computer come once more for a job with a program that one lacked', async () => {
+  for (const order of [{ do: 'on', until: null }, { do: 'limit', limits: MUCH }] as const) {
+    const queue = await lacking();
+    await queue.rent.order(order);
+    await queue.lives(100, HAS);
+    assert.equal(queue.service.boxes.length, 2, order.do);
+  }
 });

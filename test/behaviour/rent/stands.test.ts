@@ -11,7 +11,7 @@ const { offer } = (await desk()).service.renting;
 const PRICE = offer.sizes.default.per_minute;
 const one = (nth: number, its: Partial<Computer> = {}): Computer => ({
   called: `${nth}` as Mark, name: `Rented ${nth}` as Name, project: 'brook/tides' as Name, size: 'default', per_minute: PRICE, asked_at: AFTERNOON, paid_until: AFTERNOON + 21 * MINUTE, goes_at: AFTERNOON + 21 * MINUTE,
-  phase: 'up', idle_since: null, again_at: 0, ran: true, unseen: null, passed_since: null, from: null, ...its,
+  phase: 'up', idle_since: null, again_at: 0, ran: true, unseen: null, passed_since: null, ends_since: null, from: null, ...its,
 });
 const NOW = AFTERNOON;
 const state = (its: Partial<State>): State => ({ ...NOTHING_RENTED, on: true, limits: { day: 1000 * CENT, month: 100_000 * CENT }, listed_at: NOW, billed: { spent: 0, ends_at: null, at: NOW }, ...its });

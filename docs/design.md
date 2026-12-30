@@ -1164,7 +1164,7 @@ They then run there one after the other. Another computer comes for them only wh
 
 **A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: the project does not name its command, the card does not allow it, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
 
-**A program that one rented computer lacks, the next one lacks too,** because both begin from the same. So once a rented computer has said that a program is missing, none comes for any job that names it, of whichever project: `no rented computer takes it, because a program that it needs is missing there`. The names are compared as they are written, so a path and a bare name are two programs. A computer that is there is offered the job all the same, in case it has the program. The queue forgets it when `rented-from` names another picture, when the queue has another release, when a rented computer has the program, and after 24 hours. A program that is there and too old counts for one job alone: two computers come for that job, and no third one.
+**A program that one rented computer lacks, the next one lacks too,** because both begin from the same. So once a rented computer has said that a program is missing, none comes for any job that names it, of whichever project: `no rented computer takes it, because a program that it needs is missing there`. The names are compared as they are written, so a path and a bare name are two programs. A computer that is there is offered the job all the same, in case it has the program. The queue forgets it when `rented-from` names another picture, when the queue has another release, when a rented computer has the program, after `lease rent on` or `lease rent limit`, and after 24 hours. A program that is there and too old counts for one job alone: two computers come for that job, and no third one.
 
 **Several projects share them.** A rented computer works for one project. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
 
@@ -1172,10 +1172,12 @@ They then run there one after the other. Another computer comes for them only wh
 
 It stands in nobody's way. It goes at once
 
-- when all places are taken, or its money is what is missing, and a job waits that would get another computer or more time on one that is there. No more go than that job needs;
+- when all places are taken, or its money is what is missing, and a job waits that would get another computer or more time on one that is there. No more go than that job needs. When several stand empty beside a job of their own project and the money does for the job on only one of them, the others go;
 - after `lease rent off`, when `lease rent size` lets fewer be there, and at the hour of `--until`.
 
-While the service allows no start, an empty one stays, because nothing would come in its place. One beside which a job waits that it could take, and which gets none for two minutes, goes, and so does one that can take none of the jobs for which it came.
+One that the service was told to end, and that is still there a minute later, counts as there until its time is over. While the service allows no start, no computer is given up for another one, because nothing would come in its place.
+
+One beside which a job waits that it could take, and which gets none for two minutes, goes. When only money kept the job from it, it did not come in vain. One that lacks a program stays like every empty one, because the next job of its project may need other things. One beside which a job still waits for a computer like it, and which cannot take that job, for example because a program there is too old, goes at once. A computer that was good and had nothing to do until its time was over does not count as one that failed.
 
 When all that are wanted are there and none is empty, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
 
@@ -1249,7 +1251,7 @@ The queue asks for a large one again the next day, or after `lease rent limit`.
 rented: on · today $1.63 of $2.80, this month $21.40 of $40.00 · the renting service starts no more computers today without more money, and the next try is at 16:40
 ```
 
-When only those of the minute or the hour are, the reason has the words that also stand for a computer that did not come up: `nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more within the minute or the hour, and the next try is at 14:20`.
+When only those of the minute or the hour are, or when the service refuses a start and does not say for how long, the reason has the words that also stand for a computer that did not come up: `nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more for now, and the next try is at 14:20`.
 
 **A limit that no day can pay.** When one job alone would cost more than the limit of a whole day, waiting does not help. `lease rent` says so, and the job names the same reason:
 

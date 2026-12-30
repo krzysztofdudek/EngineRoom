@@ -29,6 +29,8 @@ export type Computer = {
   readonly passed_since: number | null;
   /** Before this moment nobody asks the service about it once more. */
   readonly again_at: number;
+  /** When the service was first told to end it. */
+  readonly ends_since: number | null;
   /** A job has begun there. */
   readonly ran: boolean;
   /** So many lists in a row did not name it. Nothing once somebody has seen it. */

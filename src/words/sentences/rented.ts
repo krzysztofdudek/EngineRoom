@@ -48,7 +48,7 @@ function why(rented: WhyNoMore, now: number): readonly string[] {
         : `${since}: five computers in a row did not come up, or could run nothing. One is tried every half hour, and at once after: lease rent on`];
     }
     // The queue has one code for both.
-    case 'pause': return [`nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more within the minute or the hour${tries(goes_on_at)}`];
+    case 'pause': return [`nothing is rented just now, because the last computer did not come up or could run nothing, or because the renting service starts no more for now${tries(goes_on_at)}`];
     case 'starts-of-the-day': return [`the renting service starts no more computers today without more money${tries(goes_on_at)}`];
     case 'over-the-limit': {
       const [day, month] = [rented.limit_day ?? 0, rented.limit_month ?? 0];

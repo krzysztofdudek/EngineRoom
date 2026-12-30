@@ -523,7 +523,7 @@ test('how many and how soon can be tuned, and money cannot', () => {
 test('renting as the first version kept it is read again to the last field, and what cannot be read is nothing', () => {
   const kept = JSON.parse(savedOf('rent/state', 1)) as Record<string, unknown>;
   const { form, ...state } = kept;
-  const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null, passed_since: null, from: null }));
+  const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null, passed_since: null, ends_since: null, from: null }));
   const went = (state.went as object[]).map((one) => ({ ...one, name: null }));
   assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null }, 'a field that came later is empty');
   const later = { no_large_at: 7, in_vain: [{ job: 'a1', times: 2, on: 'Rented 1', at: 7 }], took: [{ project: 'brook/tidebook', minutes: 3 }], grown: { from: 7, spent: 8 }, unread: { since: 7, lists: 1 }, wanted: 2, starts_left: 40, lacks: [{ program: 'pandoc', from: 'picture one', at: 7 }] };
@@ -617,7 +617,7 @@ test('one that has been seen is there, whatever a list leaves out, and its job r
 });
 
 test('while the service pauses nobody steps back for a rented computer that does not come', async () => {
-  for (const [fate, halts] of [['no-room', 'service-pauses'], ['no-starts', 'starts-of-the-day']] as const) {
+  for (const [fate, halts] of [['no-room', 'service-pauses'], ['no-starts', 'service-pauses']] as const) {
     const queue = await desk();
     await queue.isFull();
     queue.fates.rent = fate;

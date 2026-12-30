@@ -10,7 +10,7 @@ const [mark, name] = [text(isMark), text(isName)];
 const readComputer = shape<Computer>({
   called: mark, name, project: name, size, per_minute: count, asked_at: whole, paid_until: whole, goes_at: whole,
   phase: one('asked', 'rented', 'up', 'empties', 'goes'), idle_since: orNull(whole), again_at: whole,
-  ran: since(flag, true), unseen: since(orNull(count), null), passed_since: since(orNull(whole), null), from: since(orNull(name), null),
+  ran: since(flag, true), unseen: since(orNull(count), null), passed_since: since(orNull(whole), null), ends_since: since(orNull(whole), null), from: since(orNull(name), null),
 });
 export const readState = shape<State>({
   on: flag, until: orNull(whole), limits: orNull(shape<NonNullable<State['limits']>>({ day: count, month: count })), computers: list(readComputer), wanted: since(orNull(count), null),
