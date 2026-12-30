@@ -222,7 +222,7 @@ A job is ended by ending its group, when that is the worker's own. Three things 
 
 **A job shares the account with everything else that the person runs.** A `pkill` in a job reaches the other jobs and the person's own programs.
 
-**`TMPDIR` is a folder of the job,** closed to other accounts, with a path short enough for sockets. It goes with the job.
+**`TMPDIR` is a folder of the job,** closed to other accounts, with a path short enough for sockets. It goes with the job. A container that ran as another user can have left files there that this account cannot delete. Only then Docker gives them back, as it does for a copy, and only when the folder itself is still this account's and no link. While Docker does not answer or refuses, what is left of the run stays for the next tidying.
 
 ### The passage
 

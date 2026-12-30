@@ -17,6 +17,7 @@
 - A job on the graphics card counted with no cores, also when it kept one or two of them busy all the time, so the queue gave these cores to other jobs a second time. Now the cores that such a job uses, on average over a few minutes, are not given to other jobs while it runs, also on computers that share the processor. The job itself still waits for no cores.
 - The key of the renting service lay in clear text in the state of the queue, `~/.oma/engine-room/data/queue/line`, and so in every copy of that file. Now it lies only in `~/.oma/engine-room/config/boat-key`, which your account alone can read. The queue moves it there when it starts, but a key that already lies in that file holds; close such a file with `chmod 600`, or nothing is rented. Delete copies of the state that you have made, and files called `line.damaged-…` beside it, because they still hold the key. After going back to 0.7.7, `lease rent limit` asks for the key again, because that version does not read the file.
 - After the renting service had refused the key, only `lease rent limit` could give another one. Now you can also write it into `~/.oma/engine-room/config/boat-key`, and renting goes on by itself within about a minute.
+- When a container of a job ran as another user and wrote into `$TMPDIR`, the temporary folder and the folder of the run stayed on the disk for good. Now Docker gives the files back and both go, also those that an earlier version left.
 
 ## 0.7.7 (2026-12-30)
 
