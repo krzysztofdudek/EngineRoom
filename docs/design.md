@@ -1125,6 +1125,15 @@ Without the file it is the public release again. A file that cannot be read, or 
 
 **A small job rents nothing.** For a command that usually takes less than a minute, or that comes with `--short`, no computer is rented, because one needs a minute to come up. When one is there already, the job may run on it.
 
+**Several projects share them.** A rented computer works for one project, and goes when no job of that project waits. Of the projects whose jobs wait, the one with the fewest rented computers gets the next one, and among equals the one whose job stands first. While only one project waits, it may have all.
+
+When all that are wanted are there, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
+
+- **Three minutes** the job of the other project has waited, three times as long as a start. Most places come free sooner by themselves.
+- **Ten minutes** the computer that is given up has been there. By then its start is a tenth of what it has cost.
+
+Projects with one each leave each other alone, and nothing is given up when the limits would let no other one come.
+
 A month is the one that the renting service bills. When the service names no end, it is the calendar month, and the line says `This month ends with April`. For every job the queue sets aside what it may cost at most. `make check` may run for 20 minutes, and the last rented computers of this project needed one to come up and prepare the copy: 21 minutes at $0.03 are $0.63. For a project that never had one, five are set aside for that. So no job is cut because the money ends. The limit holds while the queue is off, too: a rented computer that hears nothing goes away when that time is over.
 
 **Before.** 14:10, three are at work:

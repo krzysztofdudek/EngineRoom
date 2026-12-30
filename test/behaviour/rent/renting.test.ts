@@ -61,6 +61,81 @@ test('the card decides first and then the project, and nothing else', async () =
   assert.deepEqual(rented, { 'nothing said': 'default', 'the card says no': undefined, 'the project says no': undefined, 'a Mac': undefined, short: undefined, 'in a few seconds': undefined, 'a graphics card': undefined, 'too much memory': undefined, large: 'large' });
 });
 
+/** Anvil is full, and `most` computers are there for one project, which has more jobs than that. Each job there runs until the test ends it. */
+async function taken(most: number, jobs = 8) {
+  const queue = await desk({ tuning: { most }, limits: { day: 60_000_000, month: 400_000_000 } });
+  await queue.isFull();
+  const long = { limits: { minutes: 60, quiet_minutes: null }, measured: { cores: 4, memory_mb: 100, seconds: 3000 } };
+  for (let nth = 0; nth < jobs; nth += 1) await queue.hands(`a${nth}`, long);
+  const names = Array.from({ length: most }, (_, nth) => `Rented ${nth + 1}`);
+  const starts = async () => { for (const { asks: { mark }, run } of queue.line.jobs) if (run?.begun === null) await queue.starts(mark); };
+  /** Everybody speaks, and whatever has a place begins. */
+  const goes = async (seconds: number) => { for (let at = 0; at < seconds; at += 10) { await queue.goes(10, 'Anvil', ...names.filter((name) => queue.service.boxes.some((box) => box.comes_as.name === name && queue.service.isThere(box) && queue.now() - box.from >= 20_000))); await starts(); } };
+  const projects = () => queue.state.computers.filter(({ phase }) => phase !== 'goes' && phase !== 'empties').map(({ project }) => String(project).split('/')[1]).sort();
+  const leaves = () => queue.state.computers.filter(({ phase }) => phase === 'empties').map(({ name }) => name);
+  const runningOn = (name: string) => queue.line.jobs.find(({ run }) => run?.on === name && !run.gone)?.asks.mark;
+  await goes(150);
+  return { queue, long, goes, projects, leaves, runningOn };
+}
+
+test('the project with the fewest rented computers gets the next one, and among equals the job that stands first', async () => {
+  const queue = await desk({ tuning: { most: 4 } });
+  await queue.isFull();
+  for (const mark of ['a', 'b', 'c', 'd', 'e']) await queue.hands(mark);
+  await queue.hands('x', { project: 'brook/harbour' });
+  await queue.hands('y', { project: 'oduya/kiln-log' });
+  await queue.goes(110, 'Anvil');
+  const count = Object.groupBy(queue.state.computers, ({ project }) => project);
+  assert.deepEqual(Object.fromEntries(Object.entries(count).map(([project, all]) => [project, all?.length])), { 'brook/tidebook': 2, 'brook/harbour': 1, 'oduya/kiln-log': 1 });
+});
+
+test('when all that are wanted are there, a project with several gives one up for one that has none and has waited: no job is cut off', async () => {
+  const { queue, long, goes, projects, leaves, runningOn } = await taken(3);
+  assert.deepEqual(projects(), ['tidebook', 'tidebook', 'tidebook'], 'one project alone may have all');
+  await goes(700);
+  await queue.hands('x', { ...long, project: 'brook/harbour' });
+  await goes(120);
+  assert.deepEqual(leaves(), [], 'its job has not waited for long');
+  await goes(80);
+  const [name] = leaves();
+  assert.ok(name && leaves().length === 1);
+  const last = runningOn(name);
+  assert.ok(last);
+  await goes(300);
+  assert.deepEqual([leaves(), runningOn(name), queue.ended], [[name], last, []], 'what runs there goes on');
+  await queue.ends(last);
+  await goes(60);
+  assert.deepEqual([projects(), queue.on('x') !== null], [['harbour', 'tidebook', 'tidebook'], true]);
+  await goes(1500);
+  assert.deepEqual([projects(), leaves(), queue.service.boxes.length], [['harbour', 'tidebook', 'tidebook'], [], 4], 'and there it stays');
+});
+
+test('two projects that wait get one each, and projects with one each leave each other alone', async () => {
+  const { queue, long, goes, projects, leaves } = await taken(3);
+  await goes(700);
+  for (const [mark, project] of [['x', 'brook/harbour'], ['y', 'oduya/kiln-log'], ['z', 'oduya/glaze']] as const) await queue.hands(mark, { ...long, project });
+  await goes(200);
+  assert.equal(leaves().length, 2, 'the first project keeps one');
+  for (const name of leaves()) { const mark = queue.line.jobs.find(({ run }) => run?.on === name)?.asks.mark; if (mark) await queue.ends(mark); }
+  await goes(1500);
+  assert.deepEqual([projects(), leaves(), queue.on('z')], [['harbour', 'kiln-log', 'tidebook'], [], null]);
+});
+
+test('a computer that has just come is not given up, and none is when nothing could come in its place', async () => {
+  const young = await taken(2);
+  await young.queue.hands('x', { ...young.long, project: 'brook/harbour' });
+  await young.goes(300);
+  assert.deepEqual(young.leaves(), [], 'it has not been worth its start');
+  await young.goes(260);
+  assert.equal(young.leaves().length, 1);
+  const poor = await taken(2);
+  await poor.goes(700);
+  await poor.queue.hands('x', { ...poor.long, project: 'brook/harbour' });
+  await poor.queue.rent.order({ do: 'limit', limits: { day: 4_000_000, month: 400_000_000 } });
+  await poor.goes(400);
+  assert.deepEqual(poor.leaves(), [], 'the money would not do for another one');
+});
+
 test('a job that says no in its card runs on no rented computer that is there', async () => {
   const queue = await desk();
   await queue.isFull();

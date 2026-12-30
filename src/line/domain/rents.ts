@@ -55,6 +55,11 @@ const MINUTE_MS = 60_000;
 const [STEPS_ASIDE_MS, ON_ITS_WAY_MS] = [5 * MINUTE_MS, 15 * MINUTE_MS];
 /** One comes up in a minute, so none is rented for less. */
 const SMALL_SECONDS = 60;
+/**
+ * What the minute in which a computer comes up is worth, because it is paid like any other. `waits_ms`: whoever has waited for three times
+ * as long gets one. `stays_ms`: after ten times as long the start is a small part of what the computer has cost, and another project may have its place.
+ */
+export const START = { waits_ms: 3 * MINUTE_MS, stays_ms: 10 * MINUTE_MS } as const;
 /** So many minutes are set aside for coming up and preparing where no computer of the project has shown it yet. */
 export const ASIDE_MINUTES = 5;
 /** So much its system holds. */

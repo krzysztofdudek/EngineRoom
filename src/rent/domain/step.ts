@@ -1,6 +1,6 @@
 // Decides what is rented, for how long and with which money. It reaches nothing.
-import type { AtRented, Rentable, Rents } from '../../line/offers.ts';
-import type { Mark } from '../../shared/domain/texts.ts';
+import { START, type AtRented, type Rentable, type Rents } from '../../line/offers.ts';
+import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { dayOf, monthOf } from './money.ts';
 import { asideFor, MINUTE_MS, noMoneyFor, paysFor, type NoMoney } from './bill.ts';
 import type { Around, Computer, Does, Happened, NotDone, Order, Sees, State, Step } from './state.ts';
@@ -130,9 +130,13 @@ function longer(state: State, one: Computer, at: AtRented | undefined, sees: See
 }
 
 type Next = { readonly job: Rentable & { readonly project: NonNullable<Rentable['project']> }; readonly to: number };
-/** The next job for which a computer is to be rented, whatever stands in the way. `most`: what one may cost, when that is not the limit. */
-export function nextToRent(state: State, sees: Sees, { now, offer, tuning }: Around, most = Math.min(state.limits?.day ?? 0, state.limits?.month ?? 0)): Next | undefined {
-  const places = state.computers.filter(({ phase }) => phase !== 'goes' && phase !== 'empties').map((one) => {
+/** Those that take jobs, or will. */
+const working = ({ computers }: State) => computers.filter(({ phase }) => phase !== 'goes' && phase !== 'empties');
+const isOf = (project: Name | null) => (one: Computer) => one.project === project;
+/** Of each project the first job that another computer would help, whatever stands in the way. */
+function helped(state: State, sees: Sees, { now, offer, tuning }: Around, most: number): readonly Next[] {
+  const all = new Map<Name, Next>();
+  const places = working(state).map((one) => {
     const at = sees.rented.get(one.name);
     // What one that has just come can take shows with the next look.
     const isNew = isComing(one) || (!one.ran && !at?.runs);
@@ -140,7 +144,7 @@ export function nextToRent(state: State, sees: Sees, { now, offer, tuning }: Aro
   });
   for (const job of sees.waits) {
     const { mark, project, not, cores, small, others_can, waits_seconds, minutes, expected_seconds, size } = job;
-    if (not !== null || project === null || isInVain(state, mark)) continue;
+    if (not !== null || project === null || all.has(project) || isInVain(state, mark)) continue;
     const place = places.find((one) => one.takes(job) && one.free >= cores);
     if (place) { place.free -= cores; continue; }
     if (small || (others_can && waits_seconds < tuning.waitSeconds)) continue;
@@ -148,9 +152,36 @@ export function nextToRent(state: State, sees: Sees, { now, offer, tuning }: Aro
     if (state.until !== null && now + aside * MINUTE_MS + expected_seconds * 1000 > state.until) continue;
     // One that no day could ever pay stands in nobody's way.
     if ((minutes + aside) * offer.sizes[size].per_minute > most) continue;
-    return { job: { ...job, project }, to: before(now + (minutes + aside) * MINUTE_MS, state.until) };
+    all.set(project, { job: { ...job, project }, to: before(now + (minutes + aside) * MINUTE_MS, state.until) });
   }
-  return undefined;
+  return [...all.values()];
+}
+const mostToPay = ({ limits }: State) => Math.min(limits?.day ?? 0, limits?.month ?? 0);
+/**
+ * The next job for which a computer is to be rented, whatever stands in the way: of the project that has the fewest, and among equals the
+ * one that stands first. `most`: what one may cost, when that is not the limit.
+ */
+export function nextToRent(state: State, sees: Sees, around: Around, most = mostToPay(state)): Next | undefined {
+  const count = ({ job: { project } }: Next) => working(state).filter(isOf(project)).length;
+  return helped(state, sees, around, most).toSorted((a, b) => count(a) - count(b))[0];
+}
+/**
+ * When all that are wanted are there, a project with several gives one up for each that has none and has waited: of those that have been
+ * worth their start the one that can be empty first. Nothing is given up when nothing could come in its place.
+ */
+function shared(state: State, sees: Sees, around: Around): State {
+  const { now, offer, tuning } = around;
+  const works = working(state);
+  if (state.computers.length < mostOf(state, tuning)) return state;
+  const without = helped(state, sees, around, mostToPay(state)).filter(({ job }) => job.waits_seconds * 1000 >= START.waits_ms && !works.some(isOf(job.project)));
+  const next = without[state.computers.length - works.length];
+  if (!next) return state;
+  const up = works.filter(({ phase }) => phase === 'up');
+  const many = ({ project }: Computer) => up.filter(isOf(project)).length;
+  const lasts = ({ name }: Computer) => sees.rented.get(name)?.lasts_ms ?? 0;
+  const [one] = up.filter((its) => many(its) > 1 && now - its.asked_at >= START.stays_ms).toSorted((a, b) => many(b) - many(a) || lasts(a) - lasts(b));
+  if (!one || whyNot(gone(state, one, now), next.to, offer.sizes[next.job.size].per_minute, around) !== null) return state;
+  return only(state, one.called, (old) => ({ ...old, phase: 'empties' }));
 }
 /** `over-the-limit`: the next job may cost more than a whole day or month. */
 export type WhyNot = 'over-the-limit' | 'off' | 'unknown-money' | 'stopped' | 'starts-of-the-day' | 'pause' | 'most-at-once' | NoMoney;
@@ -177,6 +208,7 @@ function time(before: State, { sees, mark }: Extract<Happened, { what: 'time' }>
   if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true });
   for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, now);
   if (state.wanted !== null && !sees.listens) state = shrunk(state, state.wanted, sees);
+  if (!sees.listens) state = shared(state, sees, around);
   for (const one of state.computers) state = longer(state, one, sees.rented.get(one.name), sees, around);
   const does: Does[] = [];
   for (const one of state.computers) {

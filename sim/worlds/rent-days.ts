@@ -44,6 +44,8 @@ export type RentJudged = {
   readonly starts: number; readonly spent: number; readonly onRented: number; readonly most: number;
   /** Rented computers on which nothing ever ran, though they came up. */
   readonly idle: number;
+  /** Those that a project gave up for another one. */
+  readonly givenUp: number;
   /** The end of each job, and where it ran. */
   readonly ends: Readonly<Record<string, string>>; readonly waits: Readonly<Record<string, number>>;
 };
@@ -153,6 +155,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
   let most = 0;
   const born = new Set<Mark>();
   const strict = !mishaps.losesState;
+  const givenUp = new Set<Mark>();
   for (let step = 0; clock.now() < last; step += 1) {
     if (clock.now() >= end) calm = true;
     if (!holding && clock.now() >= back) { await begins(); note('the queue is there'); }
@@ -164,6 +167,14 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
       for (const { asks } of nature.values()) if (!ends[asks.mark] && !line.state.jobs.some((job) => job.asks.mark === asks.mark)) await line.move({ what: 'handed-in', asks, code_here: true });
       await mine.tick();
       await line.move({ what: 'time' });
+      // One that works and takes nothing more has been given up for another project, unless a person has said so.
+      if (orders.length === 0) for (const one of mine.state.computers) {
+        if (one.phase !== 'empties' || givenUp.has(one.called) || !line.state.jobs.some(({ run }) => run?.on === one.name && !run.gone)) continue;
+        givenUp.add(one.called);
+        note(`${one.name} is given up`);
+        if (now() - one.asked_at < 10 * MINUTE_MS) say(`${one.name} is given up before it was worth its start`);
+        if (!mine.state.computers.some((its) => its.project === one.project && its.phase === 'up')) say(`${one.project} has nothing left`);
+      }
       for (const one of mine.state.computers) aside.set(one.called, Math.max(aside.get(one.called) ?? 0, (one.paid_until - one.asked_at) / MINUTE_MS * one.per_minute));
     }
     for (const box of service.boxes) {
@@ -207,7 +218,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
   for (const { asks: { mark } } of nature.values()) if (!ends[mark]) say(`${mark} waits for ever`);
   for (const one of service.boxes) if (service.isThere(one)) say(`${one.comes_as.name} is left over`);
   return {
-    wrong, journal, starts: service.boxes.length, spent: service.boxes.reduce((sum, one) => sum + service.costs(one), 0), onRented: ranOn.size, most, ends, idle: [...cameUp].filter((key) => !ran.has(key)).length,
+    wrong, journal, starts: service.boxes.length, spent: service.boxes.reduce((sum, one) => sum + service.costs(one), 0), onRented: ranOn.size, most, ends, idle: [...cameUp].filter((key) => !ran.has(key)).length, givenUp: givenUp.size,
     waits: Object.fromEntries([...began].map(([mark, at]) => [mark, (at - (nature.get(mark as Mark)?.at ?? 0)) / 1000])),
   };
 }

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { rentDay, type RentMishaps } from '../../../sim/worlds/rent-days.ts';
+import { asked } from '../../../sim/things/queued.ts';
 
 const SMALL = { jobs: 32, hours: 1 };
 const DAYS: Readonly<Record<string, RentMishaps>> = {
@@ -21,6 +22,19 @@ for (const [nth, [what, mishaps]] of Object.entries(DAYS).entries()) test(`a day
   const day = await rentDay({ seed: nth + 2, ...SMALL, mishaps });
   assert.deepEqual(day.wrong, []);
   assert.ok(day.starts > 0);
+});
+/** `many` jobs of one project, typed in one minute, that only Linux can run. */
+const typedAt = (at: number, project: string, many: number, seconds: number) => Array.from({ length: many }, (_, nth) => ({
+  at, seconds, asks: asked(`${project.at(-1) ?? ''}${nth}`, { project, command: `make ${project}`, typed_on: 'Anvil', may_go: ['Anvil'], system: 'linux', limits: { minutes: 20, quiet_minutes: null }, measured: { cores: 4, memory_mb: 100, seconds } }),
+}));
+const ALONE = { own: { Anvil: { cores: 1, system: 'macos' as const } }, limits: { day: 60_000_000, month: 400_000_000 } };
+test('a day on which one project has many jobs: two others come to their turn as well, and no computer goes to and fro', async () => {
+  const day = await rentDay({ seed: 1, jobs: 0, hours: 1, ...ALONE, typed: [...typedAt(1, 'brook/a', 14, 400), ...typedAt(14, 'brook/b', 3, 400), ...typedAt(15, 'brook/c', 3, 400)] });
+  assert.deepEqual(day.wrong, []);
+  const first = (letter: string) => Math.min(...Object.entries(day.waits).flatMap(([mark, seconds]) => mark.startsWith(letter) ? [seconds] : []));
+  // Three minutes, the rest of a job, and the way up.
+  assert.ok(Math.max(first('b'), first('c')) <= 900, JSON.stringify([first('b'), first('c')]));
+  assert.deepEqual([day.givenUp, day.starts <= 6], [2, true], JSON.stringify(day.starts));
 });
 test('a day with little money, and one on which a person turns it off', async () => {
   const poor = await rentDay({ seed: 1, ...SMALL, limits: { day: 1_300_000, month: 40_000_000 } });
