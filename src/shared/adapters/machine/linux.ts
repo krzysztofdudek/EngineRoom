@@ -41,7 +41,7 @@ export async function hasCard(devices = '/dev'): Promise<boolean | 'could not as
 export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }): Machine => ({
   program: programsFor(own),
   async now() {
-    const [stat, memory, worked, limit, current, holds] = await Promise.all(['/proc/stat', '/proc/meminfo', `${GROUP}/cpu.stat`, `${GROUP}/cpu.max`, `${GROUP}/memory.current`, `${GROUP}/memory.stat`].map(said));
+    const [stat, memory, worked, limit, current, holds, queued] = await Promise.all(['/proc/stat', '/proc/meminfo', `${GROUP}/cpu.stat`, `${GROUP}/cpu.max`, `${GROUP}/memory.current`, `${GROUP}/memory.stat`, '/proc/loadavg'].map(said));
     const kilobytes = (name: string) => Number(new RegExp(`^${name}: +(\\d+)`, 'm').exec(memory ?? '')?.[1]);
     const [all, free] = [kilobytes('MemTotal') * 1024, kilobytes('MemAvailable') * 1024];
     const [user, nice, system, , , irq, softirq] = (/^cpu +([\d ]+)$/m.exec(stat ?? '')?.[1] ?? '').split(' ').map(Number);
@@ -51,7 +51,9 @@ export const machineOn = (folder: string, own: { readonly PATH: string; readonly
     // All that work here, as `busy` counts them, and not those that this program alone may use.
     const [most, each] = (limit ?? '').split(' ').map(Number);
     const processors = Math.max(1, most && each ? Math.min(cpus().length, Math.ceil(most / each)) : cpus().length);
+    // One that may use only some of the processors would count programs that run on the others.
+    const load = processors < cpus().length ? NaN : Number(queued?.split(' ')[0] ?? NaN);
     const disk = await unlessMissing(() => statfs(folder));
-    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free: disk && disk.bavail * disk.bsize, battery: await onBattery(), hot: false, inside: null, gpu: await hasCard() };
+    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free: disk && disk.bavail * disk.bsize, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, gpu: await hasCard() };
   },
 });

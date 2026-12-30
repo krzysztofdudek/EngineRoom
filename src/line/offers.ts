@@ -1,4 +1,5 @@
 export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } from './acts/hold.ts';
+export type { Brake, Braking } from './domain/brake.ts';
 export type { Computer, Facts, Group, Out, There } from './domain/computer.ts';
 export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';
 export { besideOf, meanwhileOf, newQueue, openOf, rememberedOf } from './domain/follow.ts';

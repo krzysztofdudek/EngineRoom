@@ -1,16 +1,23 @@
+import type { Braking } from '../../../src/line/offers.ts';
 import type { Ended } from '../../../src/telling/domain/ended.ts';
 import type { Record } from '../../../src/telling/ports/record.ts';
 
 const DAY_MS = 86_400_000;
 /** What lies on an invented disk. `full` refuses every line, and `tears` takes the end off the last one, as a power cut does. */
-export type Lines = Record & { full(is: boolean): void; tears(): void };
+export type Lines = Record & { full(is: boolean): void; tears(): void; /** What the brake would have done. */ readonly brakes: readonly Braking[] };
 
 export function inventedRecord(): Lines {
   let [lines, isFull]: [Ended[], boolean] = [[], false];
+  let brakes: Braking[] = [];
   return {
+    get brakes() { return brakes; },
+    async brake(change) { if (isFull) return 'not kept'; brakes.push(structuredClone(change)); return 'kept'; },
     async add(ended) { if (isFull) return 'not kept'; lines.push(structuredClone(ended)); return 'kept'; },
     async since(at) { return [...new Map(lines.filter(({ endedAt }) => endedAt >= at).map((one) => [one.job, one])).values()]; },
-    async forget(before) { lines = lines.filter(({ endedAt }) => Math.floor(endedAt / DAY_MS) >= Math.floor(before / DAY_MS)); },
+    async forget(before) {
+      const stays = (at: number) => Math.floor(at / DAY_MS) >= Math.floor(before / DAY_MS);
+      [lines, brakes] = [lines.filter(({ endedAt }) => stays(endedAt)), brakes.filter(({ at }) => stays(at))];
+    },
     full(is) { isFull = is; },
     tears() { lines.pop(); },
   };

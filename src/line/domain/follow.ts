@@ -154,5 +154,6 @@ export function keyOf(tell: Tell): string {
     case 'note': return `note ${tell.mark} ${tell.nth}`;
     case 'over': return `over ${tell.mark}`;
     case 'ended': return `ended ${tell.job.asks.mark}`;
+    case 'brake': return `brake ${tell.change.group} ${tell.change.at}`;
   }
 }

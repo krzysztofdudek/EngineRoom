@@ -255,7 +255,10 @@ export async function receiver(around: Around): Promise<Stopped> {
   const mine_ = (tells: readonly Tell[]) => tells.filter(({ to }) => to === name);
   const opens = () => onceLeft(around.here, clock, around.leaves, () => hold({
     keeper: around.keeper, clock, chance: around.chance, settings: () => DEFAULTS, of: name, queue: queue && newQueue, expects: [name],
-    tells(tells) { said_ = said_?.then(() => hears(tells)); },
+    tells(tells) {
+      for (const tell of tells) if (tell.tell === 'brake') void around.record.brake(tell.change).catch(around.faults);
+      said_ = said_?.then(() => hears(tells));
+    },
   }));
   let held = await opens();
   if (typeof held === 'string' && held !== 'held') {
@@ -883,7 +886,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
     facts = {
       ...facts, ...own, programs: programsNow(), docker: docker.works, processors, memory_short, memory_spent, battery, hot, ...gpu === 'could not ask' ? { gpu_unsure: true } : { gpu, gpu_unsure: false }, memory_mb: mb(now.memory), memory_free_mb: mb(now.memory_free),
-      disk_free_mb: now.disk_free === null ? null : mb(now.disk_free), ...await besideJobs(now),
+      load: now.load, disk_free_mb: now.disk_free === null ? null : mb(now.disk_free), ...await besideJobs(now),
     };
     return facts;
   }

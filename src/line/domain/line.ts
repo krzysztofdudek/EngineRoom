@@ -1,6 +1,7 @@
 // The state of a line, what can happen to it, and what it tells. The same three hold for the queue of many computers, for a
 // laptop alone, and for a computer whose queue is silent.
 import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.ts';
+import type { Brake, Braking } from './brake.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { Fewer, Handed, Job, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
@@ -81,6 +82,8 @@ export type Line = {
   /** All that are not over, and those that ended within a day. */
   readonly jobs: readonly Job[];
   readonly known: readonly Known[];
+  /** Groups that the brake would hold, or may soon. Nothing after a restart: their computers say their load again. */
+  readonly brakes: readonly Brake[];
   readonly queue: Queue | null;
 };
 
@@ -186,6 +189,8 @@ export type Tell =
   | { readonly tell: 'note'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly nth: number; readonly note: Note }
   | { readonly tell: 'over'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly over: NonNullable<Job['over']>; readonly minutes: number; readonly quiet_minutes: number }
   /** For the keeper of the record, once for each job, with all of it: when it was typed, got its places, began and ended, what it waited for, and what it used. */
-  | { readonly tell: 'ended'; readonly to: null; readonly job: Job };
+  | { readonly tell: 'ended'; readonly to: null; readonly job: Job }
+  /** For the keeper of the record too, once for each time that the brake would hold or let go. */
+  | { readonly tell: 'brake'; readonly to: null; readonly change: Braking };
 
 export type Step = { readonly state: Line; readonly tells: readonly Tell[]; readonly refused: Refusal | null };

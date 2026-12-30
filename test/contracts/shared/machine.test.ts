@@ -24,6 +24,7 @@ function contract(side: string, open: (lie?: readonly string[]) => Machine, skip
     assert.ok(Number.isInteger(now.processors) && now.processors > 0 && now.memory > 1e8);
     assert.ok(now.memory_held > 0 && now.memory_held < now.memory && now.memory_free > 0 && now.memory_free <= now.memory && (now.disk_free === null || now.disk_free >= 0), JSON.stringify(now));
     assert.ok(now.inside === null || (now.inside.busy >= 0 && now.inside.busy <= now.busy && now.inside.memory_held >= 0 && now.inside.memory_held < now.memory), JSON.stringify(now.inside));
+    assert.ok(now.load === null || now.load >= 0, `${now.load}`);
     assert.deepEqual([typeof now.memory_short, typeof now.memory_spent, typeof now.battery, typeof now.hot, typeof now.gpu], ['boolean', 'boolean', 'boolean', 'boolean', 'boolean']);
   });
   test(`${side} shared/machine: the time that its processors have worked grows with work, and never goes back`, { skip }, async () => {

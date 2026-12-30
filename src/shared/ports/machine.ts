@@ -18,6 +18,8 @@ export type Now = {
   readonly memory_spent: boolean;
   /** Free for this account where the jobs lie. `null`: the system did not say it. */
   readonly disk_free: number | null;
+  /** Programs that run or want to, on the average of the last minute. `null`: the system does not say it, or counts others too. */
+  readonly load: number | null;
   readonly battery: boolean; readonly hot: boolean;
   /** Whether a program that a job starts here can calculate on a graphics card. The rest of the look counts without it. */
   readonly gpu: boolean | 'could not ask';

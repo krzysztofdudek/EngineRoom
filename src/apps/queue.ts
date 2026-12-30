@@ -165,6 +165,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       if (!was) return;
       for (const tell of tells) {
         if (tell.tell === 'ended') { owed = [...owed, { job: tell.job, usual: expectedOf(was, tell.job) }]; continue; }
+        if (tell.tell === 'brake') { const { change } = tell; void inTurn('record', () => record.brake(change)); continue; }
         stir(tell.to, 'tells');
         if (tell.tell === 'over') stir(tell.to, 'output');
         // Nothing starts in a group before the one that goes on alone for it knows of the run.

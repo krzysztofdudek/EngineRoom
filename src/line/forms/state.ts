@@ -25,7 +25,7 @@ export type Row = { readonly kind: 'line'; readonly key: null; readonly holds: H
   | { readonly kind: 'computer'; readonly key: Name; readonly holds: OneComputer } | { readonly kind: 'known'; readonly key: readonly [Name, CommandWord, 'arm' | 'any']; readonly holds: Known };
 
 /** What changes with every word of a computer is not kept. It says it again before anybody asks for it. */
-const PASSING = { memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null, outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null, asleep: false };
+const PASSING = { memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null, load: null, outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null, asleep: false };
 const lasting = (facts: Facts): Facts => ({ ...facts, ...PASSING });
 const headOf = ({ holder, of, count: highest, changes, awake, jobs, queue }: Line): Head => ({
   form: FORM, holder, of, count: highest, changes, awake, jobs: jobs.map(({ asks }) => asks.mark),
@@ -91,7 +91,7 @@ export function read(first: unknown, rows: { readonly jobs: readonly unknown[]; 
   const named = new Map(jobs.all.map((job) => [job.asks.mark, job]));
   return {
     line: {
-      holder: head.holder, of: head.of, count: head.count, counted: 0, changes: head.changes ?? 0, knew: 0, had: [], awake: head.awake, listens: null, expects: [], known: known.all,
+      holder: head.holder, of: head.of, count: head.count, counted: 0, changes: head.changes ?? 0, knew: 0, had: [], awake: head.awake, listens: null, expects: [], brakes: [], known: known.all,
       computers: computers.all.map((one) => ({ ...one, ended: one.ended ?? [], heard: null, back: null, there: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, on_card: [], short_from: null, short_since: null, no_card_since: null, old_since: null })),
       jobs: head.jobs.flatMap((mark) => named.get(mark) ?? []), queue: head.queue && { silent: head.queue.silent, beside: head.queue.beside, changes: head.queue.changes, highest: head.queue.highest ?? 0, orders: [], jobs: head.queue.jobs.map((one) => ({ ...one, said: [] })) },
     },

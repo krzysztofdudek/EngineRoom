@@ -1,7 +1,7 @@
 // How the computers stand, as one reader may see it.
 import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, type Sees } from './sees.ts';
-import type { Alone, Computer, Group, Held, Money, Runs, Stands, Unusual, Waits } from './stands.ts';
+import type { Alone, Braked, Computer, Group, Held, Money, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
@@ -9,7 +9,7 @@ export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly
 /** `on` is nothing when the reader may see the job and not the computer. */
 export type SeenRuns = Omit<Runs, 'on'> & { readonly on: Name | null };
 export type SeenGroup = {
-  readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null;
+  readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null; readonly brake: Braked | null;
   readonly computers: readonly Computer[]; readonly runs: readonly SeenRuns[]; readonly hidden: Hidden;
 };
 export type SeenStands = {
@@ -25,7 +25,7 @@ function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[
   const [counted, named] = [runs.filter((one) => seenJob(sees, one) === 'counted'), seesGroup(sees, group)];
   const computers = group.computers.filter((one) => seesComputer(sees, one));
   return {
-    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null,
+    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: named ? group.brake : null,
     // Why somebody holds a computer are his own words, and may name what nobody else may see.
     held: named ? group.held.map(({ why, on, ...one }) => {
       const [out, seen] = [on ?? group.computers.map(({ name }) => name), computers.map(({ name }) => name)];

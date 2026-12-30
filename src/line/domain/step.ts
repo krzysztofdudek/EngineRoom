@@ -1,5 +1,6 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
+import { braked } from './brake.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
 import { give, whyOf, withJob, type Given } from './give.ts';
@@ -27,7 +28,7 @@ const countOf = (number: Name) => Number(number.slice(number.lastIndexOf('-') + 
 
 /** A line that nobody has held yet. `of` stands before its numbers: that of a computer whose queue is silent. `null`: plain numbers. */
 export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
-  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], queue });
+  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], queue });
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
@@ -430,7 +431,9 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   const next = moved(state, happened, now, settings);
   if (typeof next === 'string') return { state, tells: [], refused: next };
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
-  const given = give(viewOf(lackingSaid(sorted(passed(next, isNew ? happened.computer : null, now, settings), now, settings), now, settings), now, settings));
+  // Before any place is given, so that it can keep one back once it acts.
+  const { line: judged, changes } = braked(passed(next, isNew ? happened.computer : null, now, settings), now, settings);
+  const given = give(viewOf(lackingSaid(sorted(judged, now, settings), now, settings), now, settings));
   let line = given.view.line.jobs.reduce((so, { asks, run, over }) => run && !over ? parted(so, asks.mark, run.on) : so, given.view.line);
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
@@ -439,7 +442,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   }
   const all = waited({ ...given, view: { ...given.view, line } }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
-  return { state: done, tells: news(state, done, given, now, settings), refused: null };
+  return { state: done, tells: [...news(state, done, given, now, settings), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const))], refused: null };
 }
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 /** What holds now and did not hold before. */

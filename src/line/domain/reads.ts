@@ -87,7 +87,7 @@ const UNSAID = { tools: true, memory_spent: false, inside_cores: null, inside_me
 const readAll = shape<Facts>({
   system: one('linux', 'macos'), arm: flag, gpu: flag, gpu_unsure: orUnsaid(flag), cores: orNull(count), processors: count, group: orNull(shape<NonNullable<Facts['group']>>({ name, cores: count, alone: name })),
   last: flag, of_others: orNull(count), areas: orNull(names), docker: flag, tools: flag, programs: list(shape<Facts['programs'][number]>({ name, version: orNull(name) })),
-  memory_mb: orNull(amount), memory_free_mb: orNull(amount), memory_short: flag, memory_spent: flag, kept_memory: orUnsaid(shape<NonNullable<Facts['kept_memory']>>({ will_mb: amount, held_mb: amount })), disk_free_mb: orNull(amount), battery: flag, hot: flag, load_percent: orNull(amount), outside_cores: orNull(amount), outside_memory_mb: orNull(amount),
+  memory_mb: orNull(amount), memory_free_mb: orNull(amount), memory_short: flag, memory_spent: flag, kept_memory: orUnsaid(shape<NonNullable<Facts['kept_memory']>>({ will_mb: amount, held_mb: amount })), disk_free_mb: orNull(amount), battery: flag, hot: flag, load_percent: orNull(amount), load: orUnsaid(amount), outside_cores: orNull(amount), outside_memory_mb: orNull(amount),
   inside_cores: orNull(amount), inside_memory_mb: orNull(amount), used_cores: orNull(amount), used_memory_mb: orNull(amount), understands: flag, asleep: flag,
 });
 export const readFacts: Read<Facts> = (some) => typeof some === 'object' && some !== null && !Array.isArray(some) ? readAll({ ...UNSAID, ...some }) : undefined;

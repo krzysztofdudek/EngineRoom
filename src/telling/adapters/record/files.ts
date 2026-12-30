@@ -1,10 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { addLines, folder, isNoRoom, remove } from '../../../careful/files.ts';
 import type { Ended } from '../../domain/ended.ts';
+import { brakeForm } from '../../forms/brake.ts';
 import { endedForm, readEnded } from '../../forms/ended.ts';
 import type { Record } from '../../ports/record.ts';
 
 const DAY = /^(\d{4}-\d\d-\d\d)\.ndjson$/;
+/** What the brake would do lies in a file of its own for each day, so whoever reads the jobs meets nothing else. */
+const EITHER = /^(\d{4}-\d\d-\d\d)(?:\.brake)?\.ndjson$/;
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 /** A line that is no JSON was torn, and tells nothing. */
 function jsonIn(line: string): unknown {
@@ -14,14 +17,16 @@ function jsonIn(line: string): unknown {
 /** One file for each day, so that forgetting deletes whole files and never writes one anew. */
 export function recordIn(place: string): Record {
   const days = async () => { await folder(place, 0o700); return (await readdir(place)).flatMap((name) => DAY.exec(name)?.[1] ?? []).sort(); };
+  const adds = async (file: string, line: object) => {
+    try {
+      await folder(place, 0o700);
+      await addLines(`${place}/${file}.ndjson`, [JSON.stringify(line)]);
+      return 'kept';
+    } catch (error) { if (isNoRoom(error)) return 'not kept'; throw error; }
+  };
   return {
-    async add(ended) {
-      try {
-        await folder(place, 0o700);
-        await addLines(`${place}/${dayOf(ended.endedAt)}.ndjson`, [JSON.stringify(endedForm(ended))]);
-        return 'kept';
-      } catch (error) { if (isNoRoom(error)) return 'not kept'; throw error; }
-    },
+    add: (ended) => adds(dayOf(ended.endedAt), endedForm(ended)),
+    brake: (change) => adds(`${dayOf(change.at)}.brake`, brakeForm(change)),
     async since(at) {
       const all = new Map<Ended['job'], Ended>();
       for (const day of (await days()).filter((one) => one >= dayOf(at))) {
@@ -32,6 +37,9 @@ export function recordIn(place: string): Record {
       }
       return [...all.values()];
     },
-    async forget(before) { for (const day of await days()) if (day < dayOf(before)) await remove(`${place}/${day}.ndjson`); },
+    async forget(before) {
+      await folder(place, 0o700);
+      for (const name of await readdir(place)) if ((EITHER.exec(name)?.[1] ?? '9') < dayOf(before)) await remove(`${place}/${name}`);
+    },
   };
 }

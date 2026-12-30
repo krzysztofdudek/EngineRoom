@@ -139,6 +139,18 @@ export function freeOn(view: View, computer: Computer, whole = false): number {
   const { own, group } = whole ? { own: limit ?? (computer.facts.group ? Infinity : computer.facts.processors), group: groupLimit(view, computer) } : roomOf(view, computer);
   return Math.max(0, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer)));
 }
+/**
+ * All that share its processor: the cores that jobs may have there when nothing else is in the way, those that they hold, and what they
+ * and all other work use.
+ */
+export function togetherOn(view: View, computer: Computer): { readonly usual: number; readonly given: number; readonly jobs: number | null; readonly others: number | null } {
+  const all = besides(view.line, computer);
+  const its = heardOf(view, all).map(({ used, outside }) => used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
+  return {
+    usual: Math.min(groupLimit(view, computer), all.reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0)), given: usedTogether(view, computer),
+    jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null ? null : usedBeside(view, all, 'cores'),
+  };
+}
 const areEmpty = (view: View, all: readonly Computer[]) =>
   all.every((one) => heldOn(view, one.name).every((held) => !mayBeThere(view, one, held)) && strangersOn(view, one).length === 0) && stillBeside(view).length === 0;
 export const isEmpty = (view: View, computer: Computer) => areEmpty(view, besides(view.line, computer));

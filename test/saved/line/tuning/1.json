@@ -16,6 +16,11 @@
   "briefSeconds": 20,
   "briefCores": 1,
   "calmMinutes": 10,
+  "brakeLoad": 2.5,
+  "brakeSeconds": 40,
+  "easeLoad": 1.2,
+  "easeMinutes": 4,
+  "easeCoreSeconds": 90,
   "ahead": { "brook/tidebook": 0.5 },
   "setAside": { "brook/harbour": { "npm run waves": { "value": 6, "on": ["Anvil"] } } },
   "computers": {

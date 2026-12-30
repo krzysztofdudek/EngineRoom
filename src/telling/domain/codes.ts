@@ -1,4 +1,4 @@
-import { BARS, type Reason } from '../../line/offers.ts';
+import { BARS, type Braking, type Reason } from '../../line/offers.ts';
 import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
 
 // What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
@@ -54,6 +54,10 @@ export const STAYS = ['here', 'card', 'no-card', 'system', 'as-you'] as const;
 /** Whose fault it was that a job has no green result. */
 export const FAULT = ['computer', 'code'] as const;
 
+/** What the brake would do. Beside the record, in a file of its own. */
+export const BRAKE_DOES = ['brake', 'let-go'] as const satisfies readonly Braking['what'][];
+
+export type BrakeDoes = typeof BRAKE_DOES[number];
 export type How = typeof HOW[number];
 export type Because = typeof BECAUSE[number];
 export type RunEndedBy = typeof RUN_ENDED_BY[number];

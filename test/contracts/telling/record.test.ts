@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, stat, truncate } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, truncate } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -7,11 +7,13 @@ import { inventedRecord } from '../../../sim/ports/telling/record.ts';
 import { recordIn } from '../../../src/telling/adapters/record/files.ts';
 import { inOrder } from '../../../src/telling/domain/stands.ts';
 import type { Record } from '../../../src/telling/ports/record.ts';
-import { at } from '../../driver/alice.ts';
+import type { Braking } from '../../../src/line/offers.ts';
+import { brakeForm, type BrakeForm } from '../../../src/telling/forms/brake.ts';
+import { at, name } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 
 /** `tears` leaves only a part of the last line. */
-type Open = { readonly record: Record; tears(): Promise<void> };
+type Open = { readonly record: Record; tears(): Promise<void>; /** What a program finds that reads what the brake would do. */ brakes(): Promise<readonly BrakeForm[]> };
 
 function contract(side: string, open: (t: TestContext) => Promise<Open>) {
   const jobs = async (record: Record, since = 0) => (await record.since(since)).map(({ job }) => job).sort();
@@ -46,8 +48,18 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     await record.forget(at('23:59:00'));
     assert.deepEqual(await jobs(record), [2]);
   });
+  test(`${side} telling/record: what the brake would do lies beside the jobs, stays as long, and is no job`, async (t) => {
+    const { record, brakes } = await open(t);
+    const change: Braking = { what: 'brake', group: name('Desk'), at: at('10:00:00'), load: 41, processors: 10, given: 6, jobs: 3.2, others: 6.6, waiting: 4 };
+    const old = { ...change, at: change.at - 86_400_000 };
+    for (const one of [old, change]) assert.equal(await record.brake(one), 'kept');
+    await record.add(ended(1, '10:04:31'));
+    assert.deepEqual([await jobs(record), await brakes()], [[1], [brakeForm(old), brakeForm(change)]]);
+    await record.forget(at('23:59:00'));
+    assert.deepEqual([await jobs(record), await brakes()], [[1], [brakeForm(change)]]);
+  });
 }
-contract('simulated', async () => { const record = inventedRecord(); return { record, async tears() { record.tears(); } }; });
+contract('simulated', async () => { const record = inventedRecord(); return { record, async tears() { record.tears(); }, brakes: async () => record.brakes.map(brakeForm) }; });
 contract('real', async (t) => {
   const place = await mkdtemp(join(tmpdir(), 'record-'));
   t.after(() => rm(place, { recursive: true, force: true }));
@@ -57,6 +69,10 @@ contract('real', async (t) => {
       const file = join(place, 'record', (await readdir(join(place, 'record'))).at(-1) ?? '');
       const { size } = await stat(file);
       await truncate(file, size - 40);
+    },
+    async brakes() {
+      const files = (await readdir(join(place, 'record'))).filter((one) => one.endsWith('.brake.ndjson')).sort();
+      return (await Promise.all(files.map((one) => readFile(join(place, 'record', one), 'utf8')))).flatMap((text) => text.trim().split('\n')).map((one) => JSON.parse(one) as BrakeForm);
     },
   };
 });

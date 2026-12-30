@@ -5,11 +5,13 @@ import { statusFor } from '../../../src/telling/domain/status.ts';
 import { rentForm } from '../../../src/telling/forms/rented.ts';
 import { refusalForm, statusForm } from '../../../src/telling/forms/status.ts';
 import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
-import { DESK, STANDS } from '../../driver/alice.ts';
+import { brakeForm } from '../../../src/telling/forms/brake.ts';
+import { at, DESK, name, STANDS } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 import { MINUTES } from '../../driver/minutes.ts';
 import { savedOf, statusOf } from '../../driver/saved.ts';
 import lines from '../../saved/telling/ended/1.json' with { type: 'json' };
+import brakes from '../../saved/telling/brake/1.json' with { type: 'json' };
 import status from '../../saved/telling/status/1.json' with { type: 'json' };
 
 test('the status is written as its first number wrote it', () => {
@@ -45,6 +47,21 @@ test('a line of the record is written as its first number wrote it, and read bac
     assert.deepEqual(JSON.parse(JSON.stringify(endedForm(one))), lines[at]);
     assert.deepEqual(readEnded(lines[at]), one);
   }
+});
+test('a line about the brake is written as its first number wrote it', () => {
+  const desk = { group: name('Desk'), processors: 10 };
+  assert.deepEqual([
+    brakeForm({ ...desk, what: 'brake', at: at('12:10:00'), load: 41, given: 6, jobs: 3.21, others: 6.58, waiting: 4 }),
+    brakeForm({ ...desk, what: 'let-go', at: at('12:31:20'), load: null, given: 0, jobs: null, others: null, waiting: 0 }),
+  ], brakes);
+});
+test('what the brake would do stands in the status of its group, for whoever may read its name', () => {
+  const brake = { since: at('12:10:00'), load: 41, processors: 10, cores: null };
+  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake })) };
+  const { groups } = statusForm(statusFor(DESK, stands));
+  assert.deepEqual(groups[0]?.brake, { trial: true, since: '2027-04-14T12:10:00Z', load: 41, processors: 10, cores: null });
+  const blind = statusForm(statusFor({ ...DESK, areas: [], steers: false, self: name('Skiff') }, stands)).groups.filter((one) => one.name === null);
+  assert.ok(blind.length > 0 && blind.every((one) => !('brake' in one)));
 });
 test('a field that nobody knows is passed over, and a line with a wrong or a missing one is none', () => {
   const [whole] = lines as unknown as [Record<string, unknown>];

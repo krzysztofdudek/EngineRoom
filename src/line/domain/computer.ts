@@ -35,6 +35,8 @@ export type Facts = {
   readonly battery: boolean; readonly hot: boolean;
   /** For people. What the line takes off is below. */
   readonly load_percent: number | null;
+  /** Programs that run or want to, on the system's average of one minute. `null`: it does not say, or an earlier version does not. */
+  readonly load: number | null;
   /**
    * What everything there that is no job uses, as it was just measured: cores since the last word, and memory now, without what the
    * system gives back by itself. Whole systems inside it are in it, also those of its group.
@@ -51,7 +53,7 @@ export type Facts = {
 };
 export const NOTHING_KNOWN: Facts = {
   system: 'linux', arm: false, gpu: false, gpu_unsure: null, cores: null, processors: 1, group: null, last: false, of_others: null, areas: null,
-  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null,
+  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null, load: null,
   outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null,
   understands: true, asleep: false,
 };

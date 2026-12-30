@@ -1,0 +1,4 @@
+[
+  { "form": 1, "what": "brake", "group": "Desk", "at": "2027-04-14T12:10:00Z", "load_per_processor": 4.1, "processors": 10, "cores_given": 6, "cores_jobs_use": 3.2, "cores_others_use": 6.6, "jobs_waiting": 4 },
+  { "form": 1, "what": "let-go", "group": "Desk", "at": "2027-04-14T12:31:20Z", "load_per_processor": null, "processors": 10, "cores_given": 0, "cores_jobs_use": null, "cores_others_use": null, "jobs_waiting": 0 }
+]

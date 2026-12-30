@@ -1,5 +1,5 @@
 import { statfs } from 'node:fs/promises';
-import { cpus } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { start, startAsking } from '../../../careful/programs.ts';
 import { heldOnMac, isHotOnMac, isShortOnMac, isSpentOnMac, type Pages } from '../../domain/mac.ts';
@@ -48,7 +48,7 @@ export function machineOnMac(folder: string, own: { readonly PATH: string; reado
       return {
         // Of the same processors, whatever kind each of them is.
         processors: all.length, busy: all.reduce((sum, { times: { user, nice, sys, irq } }) => sum + user + nice + sys + irq, 0),
-        memory, memory_free: memory - held, memory_held: held, memory_short: isShortOnMac(short), memory_spent: isSpentOnMac(short), disk_free, battery, hot: isHotOnMac(heat, state), inside, gpu,
+        memory, memory_free: memory - held, memory_held: held, memory_short: isShortOnMac(short), memory_spent: isSpentOnMac(short), disk_free, load: loadavg()[0] ?? null, battery, hot: isHotOnMac(heat, state), inside, gpu,
       };
     },
   };

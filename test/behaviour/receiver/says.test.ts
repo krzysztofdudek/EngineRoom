@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { inventedClock } from '../../../sim/things/clock.ts';
 import { passes, passing } from '../../../sim/things/passing.ts';
+import { computerIn } from '../../../sim/things/receiving.ts';
 import { ANVIL, HANDED, name } from '../../../sim/worlds/two-computers.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isContainerNumber } from '../../../src/shared/domain/texts.ts';
 import type { Facts } from '../../../src/line/offers.ts';
 import type { OwnJob, State } from '../../../src/talk/offers.ts';
-import { COMPUTES, its, loadOf, printedBy, SCRIPT, two, typed as typedJob } from '../../driver/two.ts';
+import { COMPUTES, its, loadOf, networkless, printedBy, SCRIPT, two, typed as typedJob } from '../../driver/two.ts';
 
 const LONG = { ...SCRIPT, steps: [{ rest: 90_000 }] };
 const ofQueue = (said: readonly { readonly what: string }[]) => said.flatMap((one) => { if (one.what !== 'queue') return []; const { answers, why, system, runs_on } = one as Extract<State, { what: 'queue' }>; return [{ answers, why, system, runs_on }]; });
@@ -243,4 +245,24 @@ test('a job that ended just before the queue was silent has its result, and is n
   await place.begin();
   const over = await passing(clock, typed.over);
   assert.ok(typeof over === 'object' && 'what' in over && over.how === 'ran', JSON.stringify(over));
+});
+
+test('the load that a computer says at each look comes to the queue, and what the brake would do into the record of whoever decides', async () => {
+  const machine = () => ({ processors: 10, load: 41 });
+  const { clock, place, heron, anvil } = await two({ anvil: { machine } });
+  await passes(clock, 120_000);
+  const wanted = [{ what: 'brake', group: 'Anvil', load: 41, processors: 10 }];
+  const noted = ({ brakes }: typeof place.record) => brakes.map(({ what, group, load, processors }) => ({ what, group, load, processors }));
+  assert.deepEqual([noted(place.record), noted(anvil.record)], [wanted, []], 'once, and only where it is decided');
+  const said = await passing(clock, heron.command.status());
+  assert.ok(typeof said === 'object' && 'form' in said);
+  const { groups } = JSON.parse(new TextDecoder().decode(said.form)) as { readonly groups: readonly { readonly name: string; readonly brake?: { readonly load: number; readonly cores: number | null } }[] };
+  assert.partialDeepStrictEqual(groups.find(({ name }) => name === 'Anvil')?.brake, { load: 41, cores: null });
+
+  const later = inventedClock();
+  const lone = computerIn(networkless, later, ANVIL, { facts: { ...COMPUTES, areas: null }, script: LONG, alone: true, machine });
+  const typed = lone.types(typedJob('a1'));
+  await until(later, () => typed.states().includes('begun'));
+  await passes(later, 80_000);
+  assert.deepEqual(noted(lone.record), wanted);
 });

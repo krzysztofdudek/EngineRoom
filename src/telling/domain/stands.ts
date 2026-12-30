@@ -20,8 +20,10 @@ export type Computer = {
   /** Its graphics card, on which jobs run beside those on its cores. `null`: it has none for them. */
   readonly gpu: CardState | null;
 };
+/** What the brake would do there now. `cores`: so many for all jobs, and `null` while no new one would start. */
+export type Braked = { readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
 /** One computer, or several that share a processor. */
-export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly computers: readonly Computer[] };
+export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly computers: readonly Computer[] };
 
 /** What a job is called. A number in the queue, and `Heron-1` when the line of a computer has begun it while the queue was silent. */
 export type JobNumber = number | Name;

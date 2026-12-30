@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- `lease status` says when more programs want the processors of a computer than those can serve: `Anvil: 41 programs want its 10 processors. The brake is on trial, so jobs still start there`. A later version is to start no new job there for so long. This one starts every job as before, and only writes down when it would have held jobs back and when it would have let go, in `<day>.brake.ndjson` beside the record of ended jobs. In `lease status --json` such a group has the new field `brake`. The numbers are `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds` in `tuning.json`. The computer that keeps the queue and the one that is watched both need 0.8.0 for this.
+
+### Changed
+
+- A command that has other words each time, such as `npm test src/tides.test.ts`, never counted as measured, so each one got two cores and no memory was set aside for it. Now it counts with what the last ten runs under the same entry of the project's `lease.json` used, when that entry ends with `*`: the cores and the memory that eight of ten runs need, and the middle of their times. A command whose own words have run before counts as it did. Numbers under `setAside` in the tuning still go first, and those that you wrote only for such commands may not be needed any more. The computer where you type the command and the one that keeps the queue both need 0.8.0 for this. Going back to an older version loses only what was learned for entries.
+
+### Fixed
+
+- On Linux, while `lease guard` was on, a test run that started its browser or its servers in a session of their own could use far more than a minute of processor time beside the queue, because their time did not count. Now it counts for the run. When the run has used its minute, the guard ends the run and leaves these programs alone, because one of them may be meant to stay.
+- While `lease guard` was on, a test run that started a server for its own tests, such as `vite dev` or a script called `serve.py`, was never ended, however much processor time it used. Now such a run ends after its minute like any other. What you type as a watcher or a server, such as `npm run dev` or an `npm run test` that becomes `vitest --watch`, still goes on.
+
 ## 0.7.8 (2026-12-30)
 
 ### Added
@@ -10,13 +25,6 @@
 ### Changed
 
 - A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused. `lease check` says so when the address is missing. A field in it that nobody knows, such as a misspelt `adress`, is still refused.
-## 0.8.0
-
-### Changed
-
-- A command that has other words each time, such as `npm test src/tides.test.ts`, never counted as measured, so each one got two cores and no memory was set aside for it. Now it counts with what the last ten runs under the same entry of the project's `lease.json` used, when that entry ends with `*`: the cores and the memory that eight of ten runs need, and the middle of their times. A command whose own words have run before counts as it did. Numbers under `setAside` in the tuning still go first, and those that you wrote only for such commands may not be needed any more. The computer where you type the command and the one that keeps the queue both need 0.8.0 for this. Going back to an older version loses only what was learned for entries.
-
-## 0.7.8
 
 ### Fixed
 

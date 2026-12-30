@@ -24,6 +24,12 @@ export type OnComputer = {
   readonly briefSeconds: number; readonly briefCores: number;
   /** While its memory is short, and so long after that, a computer takes one job at a time. */
   readonly calmMinutes: number;
+  /**
+   * The brake, which is on trial. It holds after so many seconds with at least `brakeLoad` programs for each processor, and lets go after
+   * so many minutes with fewer than `easeLoad`: then one core more comes back each `easeCoreSeconds`. A computer that jobs fill well has
+   * about 1, so the lower line lies above that.
+   */
+  readonly brakeLoad: number; readonly brakeSeconds: number; readonly easeLoad: number; readonly easeMinutes: number; readonly easeCoreSeconds: number;
 };
 /** What holds for one computer alone. Each of them only narrows what it says of itself. */
 export type OfComputer = {
@@ -59,6 +65,7 @@ export const DEFAULTS: Settings = {
   everywhere: {
     minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, leaveMemoryGb: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, copies: 3,
     briefSeconds: 30, briefCores: 2, calmMinutes: 2,
+    brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
   },
 };
 export const on = ({ everywhere, some }: Settings, name: Name): OnComputer => { const its = some.get(name); return its ? { ...everywhere, ...its } : everywhere; };
@@ -75,6 +82,7 @@ export const FIELDS = {
   computer: {
     minutes: within(1, 1440), quietMinutes: within(1, 1440), silentSeconds: within(20, 3600), outsideMinutes: within(0, 120), leaveCores: within(0, 64), leaveMemoryGb: within(0, 1024), guestDiskGb: within(0, 10_000), fullDiskGb: within(0, 10_000),
     guessCores: within(1, 64), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64), calmMinutes: within(0, 15),
+    brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },
   ahead: share, setAside: within(1, 1024),

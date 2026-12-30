@@ -34,6 +34,14 @@ test('design: part 14, several computers', async () => {
   assert.equal(screen.err, '');
   assert.equal(screen.out, SHOWN);
 });
+test('design: part 14, a computer on which the brake would hold says so in one line, also a laptop alone', async () => {
+  const brake = { trial: true, since: saved.at, load: 40.7, processors: 10, cores: null };
+  const shows = async (its: object, more: object = {}) => (await types(['status'], { form: JSON.stringify({ ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], brake: its }], rented: null, unusual: [] }), time: '14:10', ...more })).screen.out;
+  const line = 'Anvil: 41 programs want its 10 processors. The brake is on trial, so jobs still start there\n';
+  assert.equal(await shows(brake), `waiting: nothing\nAnvil cpu: free\n${line}`);
+  assert.equal(await shows({ ...brake, cores: 3 }), 'waiting: nothing\nAnvil cpu: free\n', 'while the cores come back nothing is said');
+  assert.equal(await shows(brake, { mine: LONE }), line);
+});
 test('design: part 14, why no other rented computer comes is said once, in the words of lease rent, and no program hears of it', async () => {
   const no_more = { why_not: 'starts-of-the-day', aside: 0, next_cost: 0.63, must_go: null, goes_on_at: new Date(onDay('16:40')).toISOString(), stopped: null, stopped_at: null };
   const shows = async (its: object, ...flags: string[]) => (await types(['status', ...flags], { form: JSON.stringify({ ...saved, rented: { ...saved.rented, runs: [], ...its }, unusual: [] }), time: '14:10' })).screen.out;
