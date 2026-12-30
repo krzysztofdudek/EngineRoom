@@ -73,8 +73,10 @@ function onlyOwn({ only_own_jobs, computers, hidden }: Group): readonly string[]
 /** With one of these it takes no job, so its card is not called free. */
 const CLOSED: readonly NonNullable<Group['limits']>[number][] = ['short-memory', 'short-disk', 'on-battery', 'hot'];
 /** Only while no new job would start. That the cores come back one by one changes nothing yet, so nobody has to read it. */
-const brakeLine = ({ name, brake }: Group): readonly string[] => !brake || brake.cores !== null ? []
-  : [`${name ?? 'a computer of another area'}: ${many(Math.round(brake.load), 'program')} want its ${many(brake.processors, 'processor')}. The brake is on trial, so jobs still start there`];
+const brakeLines = ({ name, brake, memory_brake: memory }: Group): readonly string[] => [
+  ...!brake || brake.cores !== null ? [] : [`${name ?? 'a computer of another area'}: ${many(Math.round(brake.load), 'program')} want its ${many(brake.processors, 'processor')}. The brake is on trial, so jobs still start there`],
+  ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${gigabytes(memory.free_mb)} free of its memory. The brake for memory is on trial, so jobs still start there`],
+];
 /** The jobs on a graphics card, and the cards that are free. They stand beside those on the cores. */
 function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limits }: Group, own: OwnJobs, now: number): string[] {
   const those = runs.filter(({ gpu }) => gpu);
@@ -105,7 +107,7 @@ function groupLines(group: Group, own: OwnJobs, now: number): string[] {
     ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
-  const cards = [...cardLines(group, own, now), ...brakeLine(group)];
+  const cards = [...cardLines(group, own, now), ...brakeLines(group)];
   if (!lines.length) return [`${name} cpu: ${notes.length ? listed(notes) : 'free'}`, ...cards];
   return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...cards];
 }
@@ -147,7 +149,7 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
     return [`job ${one.number}`, what.filter((its) => its !== null).join(' '), how] as const;
   });
   const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
-  return [...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap(brakeLine)];
+  return [...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap(brakeLines)];
 }
 /** How the computers stand, as a person reads it. */
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {

@@ -35,9 +35,12 @@ export type Braking = {
 };
 const holds = (brake: Brake | undefined): boolean => !!brake && brake.since !== null && brake.cores === null;
 
-const nameOf = ({ name, facts }: Computer) => facts.group?.name ?? name;
+export const nameOf = ({ name, facts }: Computer) => facts.group?.name ?? name;
 /** A virtual machine does not see what the computer around it lacks, so only the one that stands for a group speaks for it. */
-const speaksFor = ({ name, facts }: Computer) => !isRentedName(name) && (facts.group === null || facts.group.alone === name);
+export const speaksFor = ({ name, facts }: Computer) => !isRentedName(name) && (facts.group === null || facts.group.alone === name);
+/** So many jobs wait and could run there. */
+export const waitingFor = (view: View, head: Computer): number =>
+  view.line.jobs.filter((job) => isWaiting(job) && besides(view.line, head).some((one) => !isClosedForGood(view, job, one))).length;
 
 function next(view: View, head: Computer, old: Brake | undefined): Brake | null {
   const { heard, facts: { load, processors } } = head;
@@ -73,7 +76,7 @@ export function braked(line: Line, now: Moment, settings: Settings): { readonly 
     const { given, jobs, others } = togetherOn(view, head);
     changes.push({
       what: holds(old) ? 'let-go' : 'brake', group, at: now.now, load: isLed(line) || isSilent(view, head) ? null : head.facts.load, processors: head.facts.processors, given, jobs, others,
-      waiting: line.jobs.filter((job) => isWaiting(job) && besides(line, head).some((one) => !isClosedForGood(view, job, one))).length,
+      waiting: waitingFor(view, head),
     });
   }
   return { line: brakes.length || line.brakes.length ? { ...line, brakes } : line, changes };

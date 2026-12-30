@@ -256,7 +256,10 @@ export async function receiver(around: Around): Promise<Stopped> {
   const opens = () => onceLeft(around.here, clock, around.leaves, () => hold({
     keeper: around.keeper, clock, chance: around.chance, settings: () => DEFAULTS, of: name, queue: queue && newQueue, expects: [name],
     tells(tells) {
-      for (const tell of tells) if (tell.tell === 'brake') void around.record.brake(tell.change).catch(around.faults);
+      for (const tell of tells) {
+        if (tell.tell === 'brake') void around.record.brake(tell.change).catch(around.faults);
+        if (tell.tell === 'memory') void around.record.memory(tell.change).catch(around.faults);
+      }
       said_ = said_?.then(() => hears(tells));
     },
   }));

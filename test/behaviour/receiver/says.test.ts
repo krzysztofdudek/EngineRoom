@@ -247,6 +247,25 @@ test('a job that ended just before the queue was silent has its result, and is n
   assert.ok(typeof over === 'object' && 'what' in over && over.how === 'ran', JSON.stringify(over));
 });
 
+test('the free memory that a computer says at each look comes to the queue, and what the brake for memory would do into the record of whoever decides', async () => {
+  const machine = () => ({ memory: 32 * 1024 ** 3, memory_free: 4 * 1024 ** 3 });
+  const { clock, place, heron, anvil } = await two({ anvil: { machine } });
+  await passes(clock, 60_000);
+  const holds = ({ lacks }: typeof place.record) => lacks.flatMap((one) => one.does === 'hold' ? [[one.group, one.free_mb]] : []);
+  assert.deepEqual([holds(place.record), holds(anvil.record)], [[['Anvil', 4_096]], []], 'once, and only where it is decided');
+  const said = await passing(clock, heron.command.status());
+  assert.ok(typeof said === 'object' && 'form' in said);
+  const { groups } = JSON.parse(new TextDecoder().decode(said.form)) as { readonly groups: readonly { readonly name: string; readonly memory_brake?: { readonly free_mb: number } }[] };
+  assert.equal(groups.find(({ name }) => name === 'Anvil')?.memory_brake?.free_mb, 4_096);
+
+  const later = inventedClock();
+  const lone = computerIn(networkless, later, ANVIL, { facts: { ...COMPUTES, areas: null }, script: LONG, alone: true, machine });
+  const typed = lone.types(typedJob('a1'));
+  await until(later, () => typed.states().includes('begun'));
+  await passes(later, 40_000);
+  assert.deepEqual(holds(lone.record), [['Anvil', 4_096]]);
+});
+
 test('the load that a computer says at each look comes to the queue, and what the brake would do into the record of whoever decides', async () => {
   const machine = () => ({ processors: 10, load: 41 });
   const { clock, place, heron, anvil } = await two({ anvil: { machine } });

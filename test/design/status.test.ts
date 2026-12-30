@@ -41,6 +41,12 @@ test('design: part 14, a computer on which the brake would hold says so in one l
   assert.equal(await shows(brake), `waiting: nothing\nAnvil cpu: free\n${line}`);
   assert.equal(await shows({ ...brake, cores: 3 }), 'waiting: nothing\nAnvil cpu: free\n', 'while the cores come back nothing is said');
   assert.equal(await shows(brake, { mine: LONE }), line);
+  const memory_brake = { trial: true, since: saved.at, free_mb: 4_710 };
+  const both = async (free_mb: number, its: object = {}, more: object = {}) => (await types(['status'], { form: JSON.stringify({ ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], ...its, memory_brake: { ...memory_brake, free_mb } }], rented: null, unusual: [] }), time: '14:10', ...more })).screen.out;
+  const short = 'Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there\n';
+  assert.equal(await both(4_710), `waiting: nothing\nAnvil cpu: free\n${short}`);
+  assert.equal(await both(4_710, { brake }, { mine: LONE }), `${line}${short}`, 'both stand there');
+  assert.equal(await both(900, {}, { mine: LONE }), 'Anvil: less than 1 GB is free of its memory. The brake for memory is on trial, so jobs still start there\n');
 });
 test('design: part 14, why no other rented computer comes is said once, in the words of lease rent, and no program hears of it', async () => {
   const no_more = { why_not: 'starts-of-the-day', aside: 0, next_cost: 0.63, must_go: null, goes_on_at: new Date(onDay('16:40')).toISOString(), stopped: null, stopped_at: null };

@@ -50,7 +50,7 @@ export const readBeside: Read<Beside> = listOf(record<Beside[number]>({ run: mar
 /** How often the jobs of the queue have changed, and the highest number that it has given. `null`: an earlier version does not say it. */
 export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'>;
 /** What goes to a computer. That a job ended, or what the brake would do, is for the keeper of the record alone. */
-export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' }>;
+export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' }>;
 export type Start = Extract<Tell, { tell: 'start' }>;
 export const readStart = record<Start>({ tell: oneOf('start'), to: name, mark, run: mark, number: name, cores: amount, told: count, alone: yesOrNo, gpu: yesOrNo, minutes: amount, quiet_minutes: amount, given_at: amount });
 const readKnownTell: Read<ToComputer> = either(

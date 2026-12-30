@@ -40,6 +40,8 @@ type GroupForm = {
   readonly only_own_jobs?: boolean | null;
   /** Only while the brake would hold jobs back. `trial`: it holds none. `cores`: so many for all jobs, and `null` while no new one would start. Older queues do not say it. */
   readonly brake?: { readonly trial: boolean; readonly since: Instant; readonly load: number; readonly processors: number; readonly cores: number | null };
+  /** The same of the brake for memory: only while it would hold jobs back. Older queues do not say it. */
+  readonly memory_brake?: { readonly trial: boolean; readonly since: Instant; readonly free_mb: number };
   readonly computers: readonly {
     readonly name: Name; readonly state: ComputerState; readonly since: Instant | null; readonly load_percent: number | null;
     readonly disk_free_mb: number | null; readonly memory_free_mb: number | null;
@@ -93,6 +95,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     groups: groups.map((one) => ({
       name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, only_own_jobs: one.onlyOwnJobs,
       ...one.brake && { brake: { trial: true, since: instant(one.brake.since), load: one.brake.load, processors: one.brake.processors, cores: one.brake.cores } },
+      ...one.memoryBrake && { memory_brake: { trial: true, since: instant(one.memoryBrake.since), free_mb: one.memoryBrake.freeMb } },
       computers: one.computers.map(({ name, state, since, loadPercent, diskFreeMb, memoryFreeMb, gpu }) => ({ name, state, since: orNull(since), load_percent: loadPercent, disk_free_mb: diskFreeMb, memory_free_mb: memoryFreeMb, gpu })),
       runs: runs(one.runs), hidden: { jobs: one.hidden.jobs, cores: one.hidden.cores, computers: one.hidden.computers, gpu_jobs: one.hidden.gpuJobs },
     })),

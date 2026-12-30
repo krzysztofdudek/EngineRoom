@@ -1,0 +1,5 @@
+[
+  { "form": 1, "what": "memory", "does": "hold", "group": "Desk", "at": "2027-04-14T12:10:00Z", "memory_free_mb": 4710, "memory_jobs_hold_mb": 14200, "memory_others_hold_mb": 13858, "jobs_waiting": 4 },
+  { "form": 1, "what": "memory", "does": "let-go", "group": "Desk", "at": "2027-04-14T12:14:20Z", "memory_free_mb": 12300, "memory_jobs_hold_mb": 6100, "memory_others_hold_mb": 14368, "jobs_waiting": 2, "lowest_free_mb": 3120, "held_seconds": 260 },
+  { "form": 1, "what": "memory", "does": "lowest-of-hour", "group": "Desk", "at": "2027-04-14T12:11:40Z", "lowest_free_mb": 3120 }
+]

@@ -151,6 +151,13 @@ export function togetherOn(view: View, computer: Computer): { readonly usual: nu
     jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null ? null : usedBeside(view, all, 'cores'),
   };
 }
+/** Memory that jobs hold now on all that share its processor, and that all other work holds, by what the computer itself sees free. */
+export function memoryTogether(view: View, computer: Computer): { readonly jobs: number | null; readonly others: number | null } {
+  const { memory_mb, memory_free_mb } = computer.facts;
+  const runs = heardOf(view, besides(view.line, computer)).flatMap(({ there }) => there);
+  const jobs = runs.some(({ begun, memory_mb: holds }) => begun && holds === null) ? null : runs.reduce((sum, { memory_mb: holds }) => sum + (holds ?? 0), 0);
+  return { jobs, others: jobs === null || memory_mb === null || memory_free_mb === null ? null : Math.max(0, memory_mb - memory_free_mb - jobs) };
+}
 const areEmpty = (view: View, all: readonly Computer[]) =>
   all.every((one) => heldOn(view, one.name).every((held) => !mayBeThere(view, one, held)) && strangersOn(view, one).length === 0) && stillBeside(view).length === 0;
 export const isEmpty = (view: View, computer: Computer) => areEmpty(view, besides(view.line, computer));

@@ -6,12 +6,14 @@ import { rentForm } from '../../../src/telling/forms/rented.ts';
 import { refusalForm, statusForm } from '../../../src/telling/forms/status.ts';
 import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
 import { brakeForm } from '../../../src/telling/forms/brake.ts';
+import { memoryForm } from '../../../src/telling/forms/memory.ts';
 import { at, DESK, name, STANDS } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 import { MINUTES } from '../../driver/minutes.ts';
 import { savedOf, statusOf } from '../../driver/saved.ts';
 import lines from '../../saved/telling/ended/1.json' with { type: 'json' };
 import brakes from '../../saved/telling/brake/1.json' with { type: 'json' };
+import lacks from '../../saved/telling/memory/1.json' with { type: 'json' };
 import status from '../../saved/telling/status/1.json' with { type: 'json' };
 
 test('the status is written as its first number wrote it', () => {
@@ -55,13 +57,22 @@ test('a line about the brake is written as its first number wrote it', () => {
     brakeForm({ ...desk, what: 'let-go', at: at('12:31:20'), load: null, given: 0, jobs: null, others: null, waiting: 0 }),
   ], brakes);
 });
+test('a line about the brake for memory is written as its first number wrote it', () => {
+  const group = name('Desk');
+  assert.deepEqual([
+    memoryForm({ does: 'hold', group, at: at('12:10:00'), free_mb: 4_710.3, jobs_mb: 14_200, others_mb: 13_857.7, waiting: 4 }),
+    memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, lowest_mb: 3_120, seconds: 260 }),
+    memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
+  ], lacks);
+});
 test('what the brake would do stands in the status of its group, for whoever may read its name', () => {
   const brake = { since: at('12:10:00'), load: 41, processors: 10, cores: null };
-  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake })) };
+  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake, memoryBrake: { since: at('12:11:00'), freeMb: 4_710 } })) };
   const { groups } = statusForm(statusFor(DESK, stands));
   assert.deepEqual(groups[0]?.brake, { trial: true, since: '2027-04-14T12:10:00Z', load: 41, processors: 10, cores: null });
+  assert.deepEqual(groups[0]?.memory_brake, { trial: true, since: '2027-04-14T12:11:00Z', free_mb: 4_710 });
   const blind = statusForm(statusFor({ ...DESK, areas: [], steers: false, self: name('Skiff') }, stands)).groups.filter((one) => one.name === null);
-  assert.ok(blind.length > 0 && blind.every((one) => !('brake' in one)));
+  assert.ok(blind.length > 0 && blind.every((one) => !('brake' in one) && !('memory_brake' in one)));
 });
 test('a field that nobody knows is passed over, and a line with a wrong or a missing one is none', () => {
   const [whole] = lines as unknown as [Record<string, unknown>];

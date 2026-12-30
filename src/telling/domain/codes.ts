@@ -1,4 +1,4 @@
-import { BARS, type Braking, type Reason } from '../../line/offers.ts';
+import { BARS, type Braking, type Lacking, type Reason } from '../../line/offers.ts';
 import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
 
 // What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
@@ -57,6 +57,11 @@ export const FAULT = ['computer', 'code'] as const;
 /** What the brake would do. Beside the record, in a file of its own. */
 export const BRAKE_DOES = ['brake', 'let-go'] as const satisfies readonly Braking['what'][];
 
+/** What the brake for memory would do, and the least of an hour, in the same file. */
+export const OF_MEMORY = 'memory' as const;
+export const MEMORY_DOES = ['hold', 'let-go', 'lowest-of-hour'] as const satisfies readonly Lacking['does'][];
+
+export type MemoryDoes = typeof MEMORY_DOES[number];
 export type BrakeDoes = typeof BRAKE_DOES[number];
 export type How = typeof HOW[number];
 export type Because = typeof BECAUSE[number];

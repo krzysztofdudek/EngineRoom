@@ -182,7 +182,9 @@ If the second always came from the first, a test runner that obeys it would get 
 
 **The brake is on trial** (design 14). The receiver says the load of its computer in `load`, the system's average of one minute: `/proc/loadavg` on Linux, `getloadavg` on a Mac. It is `null` where the system does not say it, and on a Linux that may use only some of its processors, because the load counts the programs on all of them. An older queue passes over the field, and an older receiver does not send it, which is unknown and holds nothing. `line/domain/brake.ts` judges each group by the member that it names as `alone`, and rented computers not at all. Only a new word of that member moves it on, so one high number does not last by itself. A receiver speaks every 20 seconds or so, and so the brake would hold at the first word after the 30 seconds. Its state is `brakes` in the line. It is not kept on the disk, because the load is said again at once after a restart. A line that follows a queue judges nothing.
 
-**Nothing that gives a place reads `brakes` yet.** They are judged in `step` before anything is given, so the step that lets the brake act only has to read them where the room of a computer is found.
+**The brake for memory** (design 14) is built the same way, in `line/domain/shortage.ts`, from `memory_free_mb` of the same member. Its state is `shortages` in the line, one for each group whose free memory is known, also while it holds nothing, because it keeps the least of the hour as well. That it let go after its longest time (`spent`) outlasts a silence, and only enough free memory ends it. What jobs hold is the sum of what each run holds now, and the rest of what is in use counts as others'.
+
+**Nothing that gives a place reads `brakes` or `shortages` yet.** They are judged in `step` before anything is given, so the step that lets a brake act only has to read them where the room of a computer is found.
 
 **When the system itself says that memory is short,** nothing begins beside other jobs for as long as it says so. On an empty group a job may begin, so a computer that is always a little short still works. When the system says that memory is spent (`memory_spent`), nothing begins at all. The quiet of `calmMinutes` follows only a shortage that lasted for 60 seconds without a break or reached `memory_spent`. A Mac with much of its memory in use is short for some seconds again and again, and a quiet after each of them would close it for good.
 
@@ -380,7 +382,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `run` | what a receiver keeps of a run beside that: its times, and why it was ended |
 | `code` | `lease.json`; a card |
 | `line` | the state of a line; the tuning |
-| `telling` | the status, for Front Desk and a watch; the record of ended jobs, whose fields keep their names and meanings; what the brake would do; `LEASE_RESULT` |
+| `telling` | the status, for Front Desk and a watch; the record of ended jobs, whose fields keep their names and meanings; what the two brakes would do; `LEASE_RESULT` |
 
 - **Two neighbouring numbers understand each other.** Both sides speak the lower one. A number grows only when a neighbour would misread the change.
 - **An unknown field is passed over.** An unknown code gets a general sentence.
@@ -397,7 +399,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/data/line`, `line.lock` | this computer's line, the jobs typed here, those that run here; its lock | the receiver |
 | `~/.oma/engine-room/data/output/` | the output of jobs, 24 hours | the receiver |
 | `~/.oma/engine-room/data/here`, `here.json`, `doors/` | the door at which commands ask; who stands behind it; the doors of workers that are just starting, and of those that wait in the person's own folder | the receiver, a worker that waits |
-| `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, and in `<day>.brake.ndjson` what the brake would have done, 90 days | the receiver |
+| `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, and in `<day>.brake.ndjson` what the two brakes would have done, 90 days | the receiver |
 | `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
 | `~/.oma/engine-room/cache/results/` | files that came back, 3 days and at most 3 GB together (the oldest go first, none in its first hour, never the newest), in a folder with the number of the job. When something of another job lies there, the mark of the job stands behind the number. Until all of them are there, they lie in a folder beside it, `.` and the mark of the job, and come to their place in one move. | the receiver |
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
@@ -486,7 +488,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **The record** has one line for each ended job: what it was, where it ran and how often it began again, how it ended, its cores and memory, and how long it waited for what. The reasons are codes, each with its seconds, and together they make up the whole wait.
 
-**What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file.
+**What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file. The brake for memory has a `tell` and a form of its own (`memory`) and writes into the same file, at each change and once for each hour.
 
 **What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`.
 
@@ -535,7 +537,7 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `talk/newest` | the number of the newest release |
 | `rent/renting` | the renting service, and the way from each rented computer to the queue |
 | `guard/heavy` | the programs of this account, which file each runs and what memory it holds, and ending one |
-| `telling/record` | the lines about ended jobs, and those about the brake |
+| `telling/record` | the lines about ended jobs, and those about the two brakes |
 | `words/terminal` | what is typed and printed |
 | `words/runs` | a command that runs without a worker; what the program under `who` prints |
 | `words/result` | the file of `LEASE_RESULT` |

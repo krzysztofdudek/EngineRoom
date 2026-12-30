@@ -10,7 +10,7 @@ import { seen, seesArea, type Sees } from './sees.ts';
 import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
-type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' }>;
+type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' }>;
 
 const MINUTE_MS = 60_000;
 /** So long a job may hold a computer that another one waits for, before that is unusual. */
@@ -60,6 +60,10 @@ function brakeOf({ brakes }: Line, group: Name): Group['brake'] {
   const its = brakes.find((one) => one.group === group);
   return its && its.since !== null ? { since: its.since, load: its.load, processors: its.processors, cores: its.cores } : null;
 }
+function memoryBrakeOf({ shortages }: Line, group: Name): Group['memoryBrake'] {
+  const its = shortages.find((one) => one.group === group);
+  return its?.held ? { since: its.held.since, freeMb: its.free_mb } : null;
+}
 function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
   const own = line.computers.filter(({ name }) => !isRentedName(name));
   const names = [...new Set(own.map(({ name, facts }) => facts.group?.name ?? name))];
@@ -76,7 +80,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     });
     return {
       name, cores: Math.min(...all.map(({ facts }) => facts.group?.cores ?? Infinity), all.reduce((sum, one) => sum + coresOf(one, settings), 0)),
-      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), brake: brakeOf(line, name), computers,
+      held: heldIn(all, now.now), limits: [...new Set(all.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(all, settings), brake: brakeOf(line, name), memoryBrake: memoryBrakeOf(line, name), computers,
     };
   });
 }
@@ -220,7 +224,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
   switch (tell.tell) {
-    case 'ended': case 'brake': return null;
+    case 'ended': case 'brake': case 'memory': return null;
     case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons) };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;

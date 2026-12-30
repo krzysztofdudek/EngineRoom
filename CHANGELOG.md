@@ -2,6 +2,10 @@
 
 ## 0.8.1
 
+### Added
+
+- `lease status` says when little memory is free on a computer: `Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there`. This brake would hold jobs back when less than 5 GB are free once, or less than 8 GB for five minutes, and let go when 10 GB were free for a minute, or after half an hour. For now it only writes down when it would have done so, in the same `<day>.brake.ndjson` as the other brake, with `"what": "memory"`. The least free memory of each hour stands there too. In `lease status --json` such a group has the new field `memory_brake`. The numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb` and `easeMemorySeconds` in `tuning.json`. The computer that keeps the queue needs 0.8.1 for this, and the one where you type `lease status` needs it for the line.
+
 ### Changed
 
 - A command of which nobody knew how much memory it takes counted with none, so several of them could start at once into the same free gigabytes. Now each counts with 2 GB until its first run was measured, unless other commands under the same entry of `lease.json` have already shown how much they take. This is only a guess: such a job waits for that memory only while other jobs run there, and for half an hour at most (`agedMinutes`), and no computer is ruled out because of it, a rented one neither. While it waits, `lease` says that there is too little free memory, and not how much the job needs. Another number can stand in `guessMemoryGb` in `tuning.json`, and 0 brings back what was before. The computer that keeps the queue needs 0.8.1 for this.

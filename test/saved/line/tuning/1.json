@@ -22,6 +22,12 @@
   "easeLoad": 1.2,
   "easeMinutes": 4,
   "easeCoreSeconds": 90,
+  "brakeMemoryOnceGb": 4,
+  "brakeMemoryGb": 7,
+  "brakeMemoryMinutes": 6,
+  "brakeMemoryMostMinutes": 20,
+  "easeMemoryGb": 12,
+  "easeMemorySeconds": 80,
   "ahead": { "brook/tidebook": 0.5 },
   "setAside": { "brook/harbour": { "npm run waves": { "value": 6, "on": ["Anvil"] } } },
   "computers": {

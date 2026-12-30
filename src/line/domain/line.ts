@@ -2,6 +2,7 @@
 // laptop alone, and for a computer whose queue is silent.
 import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Brake, Braking } from './brake.ts';
+import type { Lacking, Shortage } from './shortage.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { Fewer, Handed, Job, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
@@ -84,6 +85,8 @@ export type Line = {
   readonly known: readonly Known[];
   /** Groups that the brake would hold, or may soon. Nothing after a restart: their computers say their load again. */
   readonly brakes: readonly Brake[];
+  /** Groups whose free memory is known, for the brake for memory. Nothing after a restart either. */
+  readonly shortages: readonly Shortage[];
   readonly queue: Queue | null;
 };
 
@@ -191,6 +194,8 @@ export type Tell =
   /** For the keeper of the record, once for each job, with all of it: when it was typed, got its places, began and ended, what it waited for, and what it used. */
   | { readonly tell: 'ended'; readonly to: null; readonly job: Job }
   /** For the keeper of the record too, once for each time that the brake would hold or let go. */
-  | { readonly tell: 'brake'; readonly to: null; readonly change: Braking };
+  | { readonly tell: 'brake'; readonly to: null; readonly change: Braking }
+  /** The same of the brake for memory, and once for each hour the least that was free. */
+  | { readonly tell: 'memory'; readonly to: null; readonly change: Lacking };
 
 export type Step = { readonly state: Line; readonly tells: readonly Tell[]; readonly refused: Refusal | null };

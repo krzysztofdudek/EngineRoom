@@ -32,6 +32,12 @@ export type OnComputer = {
    * about 1, so the lower line lies above that.
    */
   readonly brakeLoad: number; readonly brakeSeconds: number; readonly easeLoad: number; readonly easeMinutes: number; readonly easeCoreSeconds: number;
+  /**
+   * The brake for memory, on trial too. It holds when less than `brakeMemoryOnceGb` is free once, or less than `brakeMemoryGb` for so many
+   * minutes, and lets go when at least `easeMemoryGb` was free for so many seconds, or when it has held for `brakeMemoryMostMinutes`.
+   */
+  readonly brakeMemoryOnceGb: number; readonly brakeMemoryGb: number; readonly brakeMemoryMinutes: number; readonly brakeMemoryMostMinutes: number;
+  readonly easeMemoryGb: number; readonly easeMemorySeconds: number;
 };
 /** What holds for one computer alone. Each of them only narrows what it says of itself. */
 export type OfComputer = {
@@ -68,6 +74,7 @@ export const DEFAULTS: Settings = {
     minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, leaveMemoryGb: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, guessMemoryGb: 2, copies: 3,
     briefSeconds: 30, briefCores: 2, calmMinutes: 2,
     brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
+    brakeMemoryOnceGb: 5, brakeMemoryGb: 8, brakeMemoryMinutes: 5, brakeMemoryMostMinutes: 30, easeMemoryGb: 10, easeMemorySeconds: 60,
   },
 };
 export const on = ({ everywhere, some }: Settings, name: Name): OnComputer => { const its = some.get(name); return its ? { ...everywhere, ...its } : everywhere; };
@@ -85,6 +92,7 @@ export const FIELDS = {
     minutes: within(1, 1440), quietMinutes: within(1, 1440), silentSeconds: within(20, 3600), outsideMinutes: within(0, 120), leaveCores: within(0, 64), leaveMemoryGb: within(0, 1024), guestDiskGb: within(0, 10_000), fullDiskGb: within(0, 10_000),
     guessCores: within(1, 64), guessMemoryGb: within(0, 1024), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64), calmMinutes: within(0, 15),
     brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
+    brakeMemoryOnceGb: within(0, 1024), brakeMemoryGb: within(0, 1024), brakeMemoryMinutes: within(0, 120), brakeMemoryMostMinutes: within(1, 1440), easeMemoryGb: within(0, 1024), easeMemorySeconds: within(0, 3600),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },
   ahead: share, setAside: within(1, 1024),
