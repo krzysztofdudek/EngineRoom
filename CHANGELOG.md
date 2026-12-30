@@ -4,7 +4,7 @@
 
 ### Added
 
-- `rented/picture` takes a script of yours as an optional third word: `rented/picture <folder of a release> <name> <script>`. It runs once on the rented computer before the picture is saved, so that the picture holds programs that your projects need. When it fails or takes more than 10 minutes, no picture is made.
+- `rented/picture` takes a script of yours as an optional third word: `rented/picture <folder of a release> <name> <script>`. It runs once on the rented computer before the picture is saved, so that the picture holds programs that your projects need. When it fails or takes more than 10 minutes, no picture is made. Put no password or key into it: what it leaves behind stays in the picture.
 - When one of the last steps of `rented/picture` on the rented computer fails, such as a connection that times out, it is tried once more before the picture is given up.
 
 ### Fixed
