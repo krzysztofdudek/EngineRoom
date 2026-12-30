@@ -172,11 +172,12 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
   readonly grows: { readonly had: number; readonly to: number } | null;
 };
 const HELD = 0.75;
-/** Those of its own words. Only when there is none, those of the entry that named it. */
-function shownOf(line: Line, { project, command, entry, needs: { arm } }: Handed): Shown | null {
+/** Those of its own words. Only when there is none, those of the entry that named it, which are a guess about this command. `sure`: no guess. */
+function shownOf(line: Line, { project, command, entry, needs: { arm } }: Handed, sure = false): Shown | null {
   const find = (words: Handed['command']) => project === null || words === null ? undefined : line.known.find((one) => one.project === project && one.command === words && one.arm === arm);
   const own = command === null ? undefined : find(command);
   if (own) return byItself(own);
+  if (sure) return null;
   const others = find(entry);
   return others ? byOthers(others) : null;
 }
@@ -203,6 +204,8 @@ function byOthers({ seconds, red_seconds, cores, given, memory_mb }: Known): Sho
   }));
   return { seconds, red_seconds, cores: used, memory_mb: usual(memory_mb), grows: used !== null && to !== null && to > used ? { had: Math.ceil(to / 2), to } : null };
 }
+/** The same as the computer where it was typed has said it. */
+const saidOf = ({ measured }: Handed, sure: boolean) => sure && measured?.guess ? null : measured;
 const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? null;
 
 /** How long it mostly runs, or nothing when nobody knows. */
@@ -212,11 +215,13 @@ export function usualSeconds(line: Line, asks: Handed): number | null {
 }
 export const expectedSeconds = ({ line, settings }: View, asks: Handed) => usualSeconds(line, asks) ?? settings.unknownSeconds;
 /** What its last runs held, when somebody has measured it. */
-export const memoryKnown = (line: Line, asks: Handed): number | null => shownOf(line, asks)?.memory_mb ?? asks.measured?.memory_mb ?? null;
-export function memoryFor(line: Line, asks: Handed): number | null {
-  const known = memoryKnown(line, asks);
+export const memoryKnown = (line: Line, asks: Handed, sure = false): number | null => shownOf(line, asks, sure)?.memory_mb ?? saidOf(asks, sure)?.memory_mb ?? null;
+export function memoryFor(line: Line, asks: Handed, sure = false): number | null {
+  const known = memoryKnown(line, asks, sure);
   return asks.needs.memory ? Math.max(known ?? 0, 7168) : known;
 }
+/** What has to be free before it starts. A guess holds nobody back who has waited for long. */
+export const memoryAwaited = (view: View, job: Job): number => memoryFor(view.line, job.asks, isAged(view, job)) ?? 0;
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
 /** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
@@ -262,8 +267,8 @@ export function withoutPrograms(view: View, computer: Computer): readonly [View,
   return [{ ...view, line: { ...view.line, computers: view.line.computers.map(without) } }, without(computer)];
 }
 /** The same as `coresSpared`, of the memory. */
-export function memorySpared(view: View, asks: Handed, computer: Computer): number {
-  const needs = memoryFor(view.line, asks) ?? 0;
+export function memorySpared(view: View, job: Job, computer: Computer): number {
+  const needs = memoryAwaited(view, job);
   if (needs === 0) return Infinity;
   const all = besides(view.line, computer);
   const [largest] = [...all].sort((a, b) => (b.facts.memory_mb ?? 0) - (a.facts.memory_mb ?? 0));
@@ -277,9 +282,9 @@ const setFor = ({ settings }: View, { project, command }: Handed, name: Name) =>
   settings.setAside.find((one) => one.project === project && command !== null && isMeant(one.command, command.split(' ')) && (one.on === null || one.on.includes(name)))?.cores;
 
 /** What it is reckoned with, a guess that it takes more included. */
-function measuredFor({ line }: View, asks: Handed): number | null {
-  const shown = shownOf(line, asks);
-  return shown?.grows?.to ?? shown?.cores ?? asks.measured?.cores ?? null;
+function measuredFor({ line }: View, asks: Handed, sure = false): number | null {
+  const shown = shownOf(line, asks, sure);
+  return shown?.grows?.to ?? shown?.cores ?? saidOf(asks, sure)?.cores ?? null;
 }
 /** Cores for a job on a computer that stands empty. None there can hold more than there are. */
 export function mostFor(view: View, asks: Handed, computer: Computer): number {
@@ -322,9 +327,9 @@ export function toldFor(view: View, asks: Handed, computer: Computer, cores: num
   const isOpen = measuredFor(view, asks) === null || !!shownOf(view.line, asks)?.grows;
   return Math.max(1, cores < wantsFor(view, asks, computer) ? cores : isHeld ? Math.min(all, isOpen ? cores : 2 * cores) : all);
 }
-/** A run of an unknown command is weighed while it runs. */
+/** A run of a command whose own words nobody has measured is weighed while it runs. */
 export const isWeighed = (view: View, asks: Handed, name: Name) =>
-  !asks.gpu && setFor(view, asks, name) === undefined && measuredFor(view, asks) === null;
+  !asks.gpu && setFor(view, asks, name) === undefined && measuredFor(view, asks, true) === null;
 export const weighed = whole;
 
 /** So coarse are the numbers of a job without names. Exact ones would show which of them were the same command. */
@@ -345,6 +350,7 @@ export function measuredFrom(now: View, asks: Handed, its: Computer): Measured |
   return {
     cores: shown.cores !== null ? wantsFor(view, asks, computer) : null,
     memory_mb: memory_mb === null ? null : Math.floor(memory_mb / STEP_MB) * STEP_MB, seconds: seconds === null ? null : Math.ceil(seconds / STEP_SECONDS) * STEP_SECONDS,
+    ...!shownOf(line, asks, true) && { guess: true },
   };
 }
 

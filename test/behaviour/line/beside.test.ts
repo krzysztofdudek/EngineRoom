@@ -5,15 +5,15 @@ import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { days, type Beside } from '../../../sim/worlds/queue-days.ts';
 import { freeOn, measuredFrom, memoryLeft, usesOf, viewOf } from '../../../src/line/domain/view.ts';
 import type { Fresh } from '../../../src/shared/domain/texts.ts';
-import type { Facts, Reason } from '../../../src/line/offers.ts';
+import { newLine, type Facts, type Line, type Reason } from '../../../src/line/offers.ts';
 
 type Its = Partial<Facts>;
 /** No spare on top, so that the numbers here are the ones that were measured. */
 const EXACT = setting({}, { outsideMinutes: 5, leaveCores: 0, leaveMemoryGb: 0 });
 const takes = (cores: number, memory_mb: number | null = null) => ({ typed_on: 'Anvil', may_go: ['Anvil'], measured: { cores, memory_mb, seconds: 60 } });
 
-function place(first: Readonly<Record<string, Its>>, settings = EXACT) {
-  const queue = hand(settings);
+function place(first: Readonly<Record<string, Its>>, settings = EXACT, start: Partial<Line> = {}) {
+  const queue = hand(settings, { ...newLine(null), ...start });
   // Jobs may have all cores of it, unless a test says that there are more.
   const all = (of: Its): Its => ({ processors: of.group?.cores ?? of.cores ?? 8, ...of });
   let its = first;
@@ -221,6 +221,29 @@ test('what a job said of its earlier runs counts for fourteen days, as what the 
   for (const [days, on] of [[13, null], [1, 'Anvil']] as const) { queue.pass(days * 86_400); queue.goes(1); assert.equal(queue.on('big'), on, `${days}`); }
 });
 
+/** One large run under an entry stands for all whose own words are new: known here, or said by the computer where a job stays at home. */
+const LARGE = { project: called('brook/tidebook'), command: 'npm test *' as never, arm: false, at: 1_000_000_000, seconds: [900], red_seconds: [], cores: [1], given: [2], memory_mb: [12_000] };
+const GUESSES = {
+  'by its entry': { typed_on: 'Anvil', may_go: ['Anvil'], command: 'npm test src/a.test.ts', entry: 'npm test *' as never },
+  'at home': { typed_on: 'Anvil', may_go: 'home', command: 'npm test src/a.test.ts', measured: { cores: 1, memory_mb: 12_000, seconds: 900, guess: true } },
+} as const;
+test('memory that only an entry suggests holds a job back beside others alone, and not when it has waited for long', () => {
+  const mac = { cores: 8, memory_mb: 16_000, outside_memory_mb: 5_000 };
+  for (const [what, guessed] of Object.entries(GUESSES)) {
+    const alone = place({ Anvil: mac }, EXACT, { known: [LARGE] });
+    alone.hands('new', guessed);
+    assert.equal(alone.on('new'), 'Anvil', `${what}: nothing runs there`);
+    const queue = place({ Anvil: mac }, EXACT, { known: [LARGE] });
+    queue.hands('other', { ...takes(1, 2_000), command: 'other' }); queue.starts('other');
+    queue.hands('new', guessed);
+    queue.hands('sure', { ...takes(1, 10_000), command: 'sure' });
+    assert.deepEqual(queue.why('new'), { on: 'Anvil', why: 'short-memory', free_mb: 9_000, needs_mb: 12_000, kept_mb: null }, what);
+    queue.goes(29);
+    assert.equal(queue.on('new'), null, what);
+    queue.goes(2);
+    assert.deepEqual([queue.on('new'), queue.on('sure')], ['Anvil', null], `${what}: what was measured is needed however long it takes`);
+  }
+});
 test('a job that has just begun has the memory of its earlier runs set aside, and one that takes more has that', () => {
   const queue = hand(EXACT);
   queue.begins('Anvil');

@@ -38,10 +38,10 @@ test('a command that stays at home gets twice as many cores when it used up its 
   assert.ok(![...place.state.rows].some((row) => row.join(' ').includes('check')), 'no name of it is there');
   assert.ok(![...place.state.rows].some(([name]) => name.startsWith('known')), 'and nothing that says which runs were the same');
 });
-test('one with new words there counts with what its entry has shown, and the queue hears nothing of the entry but the numbers', async () => {
+test('one with new words there counts with what its entry has shown, and the queue hears nothing of the entry but the numbers, and that they are a guess', async () => {
   const { place, runs } = await world({ takes: 1.5 });
   for (const mark of ['a1', 'a2']) await runs(mark, `check ${mark}`, 'check *');
-  assert.deepEqual(its(place).map(({ asks }) => asks.measured), [null, { cores: 4, memory_mb: 2_816, seconds: 120 }]);
+  assert.deepEqual(its(place).map(({ asks }) => asks.measured), [null, { cores: 4, memory_mb: 2_816, seconds: 120, guess: true }]);
   assert.ok(![...place.state.rows].some((row) => row.join(' ').includes('check')));
 });
 test('while others hold the cores there it asks for no more than it had, so that it need not wait for a guess', async () => {

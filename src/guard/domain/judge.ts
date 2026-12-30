@@ -16,8 +16,8 @@ export const [ENDS_WITHIN, PUTS_BACK_WITHIN] = [5_000, 30_000];
  * the program: a job that ends adds its own time there, and that does not count. `told`: it was ended, or noted.
  */
 export type Tree = Program & { readonly before: number; readonly used: number; readonly jobs: ReadonlyMap<number, number> | null; readonly told: boolean };
-/** `below`: what ends with it. `watches`: what was typed has become a watcher or a server. `shows`: a program above it or in it has shown that it is of no job, or the agent above it has, and nothing between them is ours. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
-export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean; readonly sessions: readonly string[] };
+/** `below`: what ends with it. `apart`: what has a session of its own below it, and so does not. `watches`: what was typed has become a watcher or a server. `shows`: a program above it or in it has shown that it is of no job, or the agent above it has, and nothing between them is ours. `sessions`: what the nearest agent above it calls its session, as a program above it or in it names it. */
+export type Stands = { readonly tree: Tree; readonly top: Seen; readonly below: readonly Seen[]; readonly apart: readonly Seen[]; readonly kind: Kind; readonly watches: boolean; readonly shows: boolean; readonly sessions: readonly string[] };
 
 export const isSame = (a: Program, b: Program): boolean => a.number === b.number && a.start === b.start;
 const NO_WAY_IN: readonly Kind[] = ['agent', 'ours', 'git', 'daemon', 'watches', 'one-file'];
@@ -65,7 +65,7 @@ function below(top: Seen, { children, kind }: Among): { readonly all: readonly S
 function becomesWatcher(top: Seen, { children, kind }: Among): boolean {
   const met = new Set([top]);
   for (const one of met) {
-    if (!['passes', 'run'].includes(kind(one)) || !onlyStarts(one.words)) continue;
+    if (!['passes', 'run', 'other'].includes(kind(one)) || !onlyStarts(one.words)) continue;
     for (const next of children.get(one.number) ?? []) {
       if (next.apart) continue;
       if (kind(next) === 'watches') return true;
@@ -95,7 +95,7 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
     const now = counted.reduce((sum, { number, own, gone }) => sum + own + (jobs ? jobs.get(number) ?? 0 : gone), 0);
     const before = was?.before ?? (isFirst ? now : 0);
     const tree = { number: top.number, start: top.start, before, used: Math.max(was?.used ?? 0, now - before), jobs, told: was?.told ?? false };
-    return { tree, top, below: all, kind, watches: becomesWatcher(top, them), shows: shows || mine.some((one) => !one.hidden) || (isFree && !isInJob), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
+    return { tree, top, below: all, apart, kind, watches: becomesWatcher(top, them), shows: shows || mine.some((one) => !one.hidden) || (isFree && !isInJob), sessions: [...new Set([...sessions, ...mine.flatMap((one) => one.sessions ?? [])])].filter((its) => !others.has(its)) };
   }
   function looks(one: Seen, shows: boolean, isFree: boolean, sessions: readonly string[], others: ReadonlySet<string>): void {
     const kind = them.kind(one);
@@ -114,19 +114,25 @@ export function standing(seen: readonly Seen[], trees: readonly Tree[], isFirst:
   return out;
 }
 
-/** The programs of a run that was asked to end, and when. */
-export type Ending = { readonly at: number; readonly asked: readonly Seen[] };
-/** What of it has to be ended by force now. What it has started since then may put something back, so that and whoever waits for it get longer. `null`: nothing of it is left. */
-export function forced({ at, asked }: Ending, seen: readonly Seen[], clock: number): readonly Seen[] | null {
+/** The programs of a run that was asked to end, and when. `apart`: what had a session of its own below them by then. */
+export type Ending = { readonly at: number; readonly asked: readonly Seen[]; readonly apart: readonly Seen[] };
+/** What of it has to be ended by force now. What it has started since then, in a session of its own too, may put something back, so that and whoever waits for it get longer. `null`: nothing of it is left. */
+export function forced({ at, asked, apart: before }: Ending, seen: readonly Seen[], clock: number): readonly Seen[] | null {
   const them = among(seen);
   const askedAs = (one: Seen) => asked.find((its) => isSame(its, one));
   const wasAsked = (one: Seen) => askedAs(one) !== undefined;
   /** It runs something else by now than what was judged. */
   const isOther = (one: Seen) => askedAs(one)?.words.join('\0') !== one.words.join('\0') && wasAsked(one);
+  /** What an older browser starts for itself puts nothing back, so only what the run itself has started counts. */
+  function waits(one: Seen): boolean {
+    const { all, apart } = below(one, them);
+    const its = new Set([one, ...all].map(({ number }) => number));
+    return !all.every(wasAsked) || apart.some((other) => its.has(other.parent) && !before.some((old) => isSame(old, other)));
+  }
   const left = seen.filter((one) => wasAsked(one) && !isOther(one) && !NOT_ITS_OWN.includes(them.kind(one)));
   if (!left.length) return null;
   if (clock - at >= PUTS_BACK_WITHIN) return [...new Set(left.flatMap((one) => [one, ...below(one, them).all]))].filter((one) => !isOther(one));
-  return clock - at < ENDS_WITHIN ? [] : left.filter((one) => below(one, them).all.every(wasAsked));
+  return clock - at < ENDS_WITHIN ? [] : left.filter((one) => !waits(one));
 }
 
 /** Longer words are cut for whoever reads them, and then nobody can hand them in as they stand. */

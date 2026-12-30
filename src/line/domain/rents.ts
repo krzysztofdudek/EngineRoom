@@ -96,7 +96,7 @@ export function neverRented({ line, settings }: View, job: Job): NeverRented | n
   if (asks.alone || asks.pair !== null) return 'needs-quiet';
   const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
   if (ends.includes('no-memory') || rents?.too_large.some(({ project, command }) => project === asks.project && command === asks.command)) return 'too-large';
-  if (rents && (memoryFor(line, asks) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
+  if (rents && (memoryFor(line, asks, true) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
   if (ends.includes('lacks')) return 'lacks-there';
   if (ends.includes('not-prepared')) return 'not-prepared-there';
   if (ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2) return 'lost-there';

@@ -8,12 +8,12 @@
 
 ### Changed
 
-- A command that has other words each time, such as `npm test src/tides.test.ts`, never counted as measured, so each one got two cores and no memory was set aside for it. Now it counts with what the last ten runs under the same entry of the project's `lease.json` used, when that entry ends with `*`: the cores and the memory that eight of ten runs need, and the middle of their times. A command whose own words have run before counts as it did. Numbers under `setAside` in the tuning still go first, and those that you wrote only for such commands may not be needed any more. The computer where you type the command and the one that keeps the queue both need 0.8.0 for this. Going back to an older version loses only what was learned for entries.
+- A command that has other words each time, such as `npm test src/tides.test.ts`, never counted as measured, so each one got two cores and no memory was set aside for it. Now it counts with what the last ten runs under the same entry of the project's `lease.json` used, when that entry ends with `*`: the cores and the memory that eight of ten runs need, and the middle of their times. This is only a guess, so a job waits for that much memory only while other jobs run there, and for half an hour at most (`agedMinutes`). No computer is ruled out because of it. A command whose own words have run before counts as it did. Numbers under `setAside` in the tuning still go first, and those that you wrote only for such commands may not be needed any more. The computer where you type the command and the one that keeps the queue both need 0.8.0 for this. Going back to an older version loses only what was learned for entries.
 
 ### Fixed
 
 - On Linux, while `lease guard` was on, a test run that started its browser or its servers in a session of their own could use far more than a minute of processor time beside the queue, because their time did not count. Now it counts for the run. When the run has used its minute, the guard ends the run and leaves these programs alone, because one of them may be meant to stay.
-- While `lease guard` was on, a test run that started a server for its own tests, such as `vite dev` or a script called `serve.py`, was never ended, however much processor time it used. Now such a run ends after its minute like any other. What you type as a watcher or a server, such as `npm run dev` or an `npm run test` that becomes `vitest --watch`, still goes on.
+- While `lease guard` was on, a test run that started a server for its own tests, such as `vite dev` or a script called `serve.py`, was never ended, however much processor time it used. Now such a run ends after its minute like any other. What you type as a watcher or a server, such as `npm run dev` or an `npm run test` that becomes `vitest --watch`, still goes on, but not a watcher that a script of your own starts, such as `node build.mjs` that becomes `tsc --watch`.
 
 ## 0.7.8 (2026-12-30)
 

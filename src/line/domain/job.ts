@@ -55,8 +55,8 @@ export type Handed = {
   /** What its last runs used, from the computer where they are known. For a job without names, which the queue cannot know again. */
   readonly measured: Measured | null;
 };
-/** Whole cores that its last runs used, the most memory they held, and the longest they took. */
-export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null };
+/** Whole cores that its last runs used, the most memory they held, and the longest they took. `guess`: these were runs of other words under its entry. */
+export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null; readonly guess?: true };
 
 /** What the system says a run has used until now. */
 export type Used = {

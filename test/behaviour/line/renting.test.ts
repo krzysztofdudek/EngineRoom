@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
-import { DEFAULTS, atRented, freeName, toRent, type Rented, type Rents } from '../../../src/line/offers.ts';
+import { DEFAULTS, atRented, freeName, newLine, toRent, type Rented, type Rents } from '../../../src/line/offers.ts';
 
 const SIZES = { default: { cores: 4, memory_mb: 7168 }, large: { cores: 8, memory_mb: 16_384 } };
 const RENTS: Rents = { sizes: SIZES, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
@@ -50,6 +50,18 @@ test('a job that found its copy in use on a rented computer may go to the next o
   for (const [end, not] of [[{ how: 'no-room', behind: [run.run] }, null], [{ how: 'no-room' }, 'lost-there']] as const) {
     const state = { ...queue.state, jobs: queue.state.jobs.map((job) => ({ ...job, run: null, before: [1, 2].map(() => ({ ...run, on, end, gone: true })) })) };
     assert.equal(toRent(state, { now: 0, awake: queue.awake, key: '' }, setting({ rents: RENTS }))[0]?.not, not);
+  }
+});
+
+test('memory that only an entry suggests keeps no job from a rented computer, and what its own runs held does', () => {
+  const known = (command: string) => ({ project: called('brook/tidebook'), command: command as never, arm: false, at: NOW, seconds: [60], red_seconds: [], cores: [1], given: [2], memory_mb: [24_000] });
+  for (const [command, not] of [['npm test *', null], ['npm test a.ts', 'too-large']] as const) {
+    const queue = hand(DEFAULTS, { ...newLine(null), known: [known(command)] });
+    queue.begins();
+    queue.says('Anvil', { system: 'linux' });
+    queue.hands('full', { typed_on: 'Anvil', command: 'full', measured: { cores: 8, memory_mb: null, seconds: 60 } });
+    queue.hands('a', { typed_on: 'Anvil', command: 'npm test a.ts', entry: 'npm test *' as never });
+    assert.equal(toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, setting({ rents: RENTS })).find(({ mark }) => mark === 'a')?.not, not, command);
   }
 });
 

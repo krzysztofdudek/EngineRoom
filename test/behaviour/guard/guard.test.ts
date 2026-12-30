@@ -125,6 +125,21 @@ test('whoever stays is ended by force after five seconds, and what puts somethin
   await passes(its.clock, 30_000);
   assert.deepEqual([its.forced, its.left()], [[14, 12, 13, 15], [CLAUDE, 11]]);
 });
+test('what a run starts in a session of its own after it was asked makes it wait, and is not ended itself', async () => {
+  const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts'), one(14, 12, 'chrome --headless', { apart: true })], { stays: () => true });
+  await passes(its.clock, 5_000);
+  assert.deepEqual([its.asked, its.forced], [[12, 13], []]);
+  its.all.push(one(15, 12, 'docker compose down', { apart: true }), one(16, 14, 'chrome --type=renderer'));
+  await passes(its.clock, 20_000);
+  assert.deepEqual(its.forced, [13], 'whoever waits for it gets longer');
+  await passes(its.clock, 15_000);
+  assert.deepEqual([its.forced, its.left()], [[13, 12], [CLAUDE, 11, 14, 15, 16]]);
+  const browser = await beside([one(12, 11, 'npm test', HEAVY), one(14, 12, 'chrome --headless', { apart: true })], { stays: () => true });
+  await passes(browser.clock, 5_000);
+  browser.all.push(one(16, 14, 'chrome --type=renderer'));
+  await passes(browser.clock, 6_000);
+  assert.deepEqual(browser.forced, [12], 'what its browser starts puts nothing back');
+});
 test('a program that got the number of another one is not ended', async () => {
   const its = await beside([one(12, 11, 'npm test', HEAVY), one(13, 12, 'node a.ts')], { stays: ({ number }) => number === 13 });
   await passes(its.clock, 5_000);
@@ -199,6 +214,11 @@ test('in doubt it ends nothing', async () => {
     ['a task becomes a watcher', 'leaves', [one(12, 11, 'npm run test', HEAVY), one(13, 12, 'sh -c text'), one(14, 13, 'node vitest --watch', HEAVY)]],
     ['a task becomes a server by another task', 'leaves', [one(12, 11, 'make test', HEAVY), one(13, 12, 'npm run test'), one(14, 13, 'bash test.sh'), one(15, 14, 'npm run dev', HEAVY)]],
     ['tasks run side by side and watch', 'leaves', [one(12, 11, 'turbo run test', HEAVY), one(13, 12, 'npm run test'), one(14, 13, 'node concurrently a b'), one(15, 14, 'node vitest --watch', HEAVY)]],
+    ['Node runs a task that becomes a watcher', 'leaves', [one(12, 11, 'node --run test', HEAVY), one(13, 12, 'sh -c text'), one(14, 13, 'node vitest --watch', HEAVY)]],
+    ['Node with options runs a task that becomes a watcher', 'leaves', [one(12, 11, 'npm test', HEAVY), one(13, 12, 'node --env-file .env --run=unit'), one(14, 13, 'node vitest --watch', HEAVY)]],
+    ['Node runs a task that becomes a harness', 'ends', [one(12, 11, 'node --run test', HEAVY), one(13, 12, 'node shots.mjs --run test'), one(14, 13, 'node vite dev')]],
+    ['wireit becomes a watcher', 'leaves', [one(12, 11, 'npm test', HEAVY), one(13, 12, 'node /tidebook/node_modules/wireit/bin/wireit.js'), one(14, 13, 'node vitest --watch', HEAVY)]],
+    ['lerna becomes a watcher', 'leaves', [one(12, 11, 'npm test', HEAVY), one(13, 12, 'node /tidebook/node_modules/lerna/dist/cli.js run test'), one(14, 13, 'npm run test'), one(15, 14, 'node vitest --watch', HEAVY)]],
     ['only the agent shows its environment', 'ends', HIDES],
     ['only the agent shows it, and a shell is between', 'ends', [one(12, 11, 'bash all.sh', HIDDEN), one(13, 12, 'bash test.sh', { ...HEAVY, ...HIDDEN })]],
     ['nothing shows it', 'leaves', HIDES, { its: HIDDEN }],

@@ -306,6 +306,21 @@ test('an entry gets more cores only when more than two of ten runs show that the
   assert.ok(given.every((cores) => cores <= 4) && given.slice(10).filter((cores) => cores === 4).length <= 10, given.join(' '));
 });
 
+test('no computer is out of the question because of memory that only the entry suggests, but one that has it comes first', () => {
+  const queue = underEntry();
+  queue.run(1, { memory_mb: 24_000 });
+  const mac = { system: 'macos', memory_mb: 16_384, memory_free_mb: 14_000 } as const;
+  const asks = { command: 'tools/check new', ...ENTRY, typed_on: 'Heron' };
+  const only = queueOf({ Heron: mac, Anvil: {} }, DEFAULTS, queue.state);
+  only.hands('a', { ...asks, system: 'macos' });
+  assert.equal(only.on('a'), 'Heron');
+  only.hands('b', { command: 'large', system: 'macos', ...measured(1, 24_000) });
+  assert.equal(only.job('b').over?.how, 'did-not-run', 'what was measured still counts');
+  const both = queueOf({ Heron: { ...mac, cores: 12 }, Anvil: { memory_free_mb: 30_000 } }, DEFAULTS, queue.state);
+  both.hands('a', { ...asks, typed_on: 'Gable' });
+  assert.equal(both.on('a'), 'Anvil');
+});
+
 test('what an entry has shown is forgotten after the same time as a command', () => {
   const queue = underEntry();
   queue.run(1);
@@ -324,6 +339,18 @@ test('an unknown command is weighed while it runs, and only as far as there is r
   assert.deepEqual([queue.runOf('a').cores, queue.runOf('b').cores], [4, 3], 'what was measured before stays');
   queue.pass(10); queue.says('Anvil', {}, [queue.there('a', { core_seconds: 990 }), queue.there('b')]);
   assert.equal(queue.runOf('a').cores, 5);
+});
+
+test('a command whose own words nobody has measured is weighed, whatever its entry suggests', () => {
+  const queue = underEntry();
+  for (let nth = 0; nth < 5; nth += 1) queue.run(1);
+  queue.hands('a', { command: 'tools/check large', ...ENTRY });
+  queue.hands('home', { may_go: 'home', typed_on: 'Anvil', measured: { cores: 1, memory_mb: null, seconds: null, guess: true } });
+  queue.starts('a'); queue.starts('home');
+  const [first] = [queue.runOf('a').cores];
+  assert.ok(first <= 2);
+  queue.pass(100); queue.says('Anvil', { cores: 16, processors: 16 }, [queue.there('a', { core_seconds: 700 }), queue.there('home', { core_seconds: 500 })]);
+  assert.deepEqual([queue.runOf('a').cores, queue.runOf('home').cores], [7, 5]);
 });
 
 test('a job that waits for cores hears how many it needs, and none are free where so many jobs run as may', () => {

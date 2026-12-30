@@ -59,7 +59,7 @@ export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault 
       if (!named.has(askedOf(top))) named.set(askedOf(top), isWholePath(top.folder) && await isNamed(top.folder, wordsOf(top.words)));
       return kind === 'run' || named.get(askedOf(top)) === true;
     }
-    async function ends({ top, below, tree, sessions }: Stands): Promise<boolean> {
+    async function ends({ top, below, apart, tree, sessions }: Stands): Promise<boolean> {
       if (now.how === null) return false;
       const [typed, ended] = [typedAs(top), now.how === 'on'];
       const noted: Noted = {
@@ -71,7 +71,7 @@ export function guard({ heavy, clock, kept, keeps, isNamed, system, says, fault 
       const all = [top, ...below];
       if (signals() && !await heavy.says(top, says(noted))) unsaid = [...unsaid, { at: clock.awake(), sessions, noted }];
       for (const one of all) if (signals()) await heavy.end(one, 'ask');
-      if (signals()) endings = [...endings, { at: clock.awake(), asked: all }];
+      if (signals()) endings = [...endings, { at: clock.awake(), asked: all, apart }];
       return true;
     }
 

@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayRunOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, strangersOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -96,7 +96,7 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   }
   if (asks.needs.arm && !facts.arm) return bar(computer, 'chip');
   if (asks.gpu && !facts.gpu) return bar(computer, computer.no_card_since !== null && view.now.awake - computer.no_card_since >= NO_CARD_MS ? 'gpu' : 'looks-for-card');
-  const memory = memoryFor(view.line, asks) ?? 0;
+  const memory = memoryFor(view.line, asks, true) ?? 0;
   if (facts.memory_mb !== null && facts.memory_mb < memory && view.line.computers.some((one) => one.facts.memory_mb !== null && one.facts.memory_mb >= memory)) return bar(computer, 'memory');
   // An older computer of the same name has lost nothing here.
   const came = isRented ? cameAt(view.settings, name, view.now.now) : -Infinity;
@@ -158,23 +158,26 @@ function wouldTake(view: View, job: Job, computer: Computer): boolean {
 /**
  * No job starts without the memory that it needs, or everything on the computer would get slow. Where the system says that memory is
  * short, none starts beside another one. A computer that is always a little short still runs them one after the other.
+ * What only an entry suggests is a guess, and it falls only when runs end: so it holds a job back beside others alone, and not for long.
  */
 function lacksMemory(view: View, job: Job, computer: Computer): Reason | null {
   const kept = memoryKept(view, computer);
-  // Beside a program of the person that leaves nothing there is no room for a job of which nobody knows the memory either.
-  const needs = memoryFor(view.line, job.asks) || (kept > 0 ? 1 : 0);
   const isEmptyThere = isEmpty(view, computer);
+  const isSure = isEmptyThere || isAged(view, job);
+  const awaited = memoryFor(view.line, job.asks, isSure);
+  // Beside a program of the person that leaves nothing there is no room for a job of which nobody knows the memory either.
+  const needs = awaited || (kept > 0 ? 1 : 0);
   const isShort = lately(view, computer).some(({ memory_short, memory_spent }) => memory_spent || (memory_short && !isEmptyThere));
   if (needs === 0 && !isShort) return null;
   const left = memoryLeft(view, computer);
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough || memoryKnown(view.line, job.asks) === null ? null : memoryFor(view.line, job.asks), kept_mb: isForPerson ? Math.round(kept) : null };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough || memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null };
 }
 /** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
 export const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>
-  !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= (memoryFor(view.line, job.asks) ?? 0);
+  !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= memoryAwaited(view, job);
 /** Whoever has a lower turn gets the job first. No two step back for each other. */
 export const turnOf = (view: View, job: Job, { name, facts }: Computer) => (wentSilent(view, job, name) ? 2 : 0) + (facts.last ? 1 : 0);
 /** Another one is there for it, so this one steps back. One that is busy, or lacks the memory for now, is there too, however long that lasts. */
@@ -301,9 +304,9 @@ function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
  * for which it waits, and it could begin beside this job.
  */
 export function isSpared(view: View, job: Job, on: Computer, { job: first, computer: { name } }: Kept): boolean {
-  const memory = memoryFor(view.line, job.asks) ?? 0;
+  const memory = memoryAwaited(view, job);
   const [computer] = view.line.computers.filter((one) => one.name === name);
-  if (!computer || on.name === name || coresFor(view, job, on) > coresSpared(view, first.asks, computer) || (memory > 0 && memory > memorySpared(view, first.asks, computer))) return false;
+  if (!computer || on.name === name || coresFor(view, job, on) > coresSpared(view, first.asks, computer) || (memory > 0 && memory > memorySpared(view, first, computer))) return false;
   const later = without(view, runsOn(view, besides(view.line, computer)));
   const its = { run: job.asks.mark, mark: job.asks.mark, begun: true, cores: coresFor(view, job, on), alone: job.asks.alone, gpu: job.asks.gpu, most_seconds: 0, core_seconds: null, memory_mb: null };
   const then = { ...later, line: { ...later.line, computers: later.line.computers.map((one) => one.name === on.name ? { ...one, there: [...one.there, its] } : one) } };

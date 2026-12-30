@@ -9,7 +9,11 @@ const [mark, name, command] = [text(isMark), text(isName), text(isCommandWord)];
 const names = list(name);
 const system = one('any', 'linux', 'macos');
 const programs = list(shape<Program>({ name, least: orNull(name) }));
-export const readMeasured = shape<Measured>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
+const readNumbers = shape<Required<Omit<Measured, 'guess'>>>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
+export const readMeasured: Read<Measured> = (some) => {
+  const numbers = readNumbers(some);
+  return numbers && (some as Partial<Measured>).guess === true ? { ...numbers, guess: true } : numbers;
+};
 
 export const readHanded: Read<Handed> = shape<Handed>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),

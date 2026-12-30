@@ -46,6 +46,11 @@ function programOf(path: string): string {
 /** What somebody would type for it. A program that gave itself a name has one word for all of them. */
 export const wordsOf = (words: readonly string[]): readonly string[] => words.slice(1).some((word) => word !== '') ? words : (words[0] ?? '').split(' ');
 
+/** Those that come before the script. */
+function optionsOf(rest: readonly string[]): readonly string[] {
+  const until = rest.findIndex((word, at) => !word.startsWith('-') && !isValuedInNode(rest[at - 1] ?? ''));
+  return until < 0 ? rest : rest.slice(0, until);
+}
 type Read = { readonly name: string; readonly path: string; readonly rest: readonly string[] };
 /** The program that somebody meant: not `node` but the script that it runs. Nothing, when it runs a text or only itself. */
 function readOf(words: readonly string[]): Read | null {
@@ -53,10 +58,7 @@ function readOf(words: readonly string[]): Read | null {
   const name = nameOf(first);
   const [isNode, isPython] = [NODES.test(name), PYTHONS.test(name)];
   if (!isNode && !isPython && !INTERPRETERS.test(name) && !(['bun', 'deno'].includes(name) && /[./]/.test(rest[0] ?? ''))) return { name: programOf(first), path: first, rest };
-  if (isNode && rest.includes('--test')) {
-    const until = rest.findIndex((word, at) => !word.startsWith('-') && !isValuedInNode(rest[at - 1] ?? ''));
-    if (until < 0 || rest.indexOf('--test') < until) return { name: 'node --test', path: '', rest: rest.filter((word) => word !== '--test') };
-  }
+  if (isNode && optionsOf(rest).includes('--test')) return { name: 'node --test', path: '', rest: rest.filter((word) => word !== '--test') };
   for (let at = 0; at < rest.length; at += 1) {
     const word = rest[at] as string;
     if (isPython && word === '-m') return { name: rest[at + 1] ?? '', path: '', rest: rest.slice(at + 2) };
@@ -143,11 +145,13 @@ export function kindOf(words: readonly string[]): Kind {
 }
 
 /** These run the tasks of a project by `npm` and the like. */
-const TASK_RUNNERS = /^(?:turbo|nx)$/;
+const TASK_RUNNERS = /^(?:turbo|nx|lerna|wireit)$/;
+/** So does Node itself. */
+const isNodeRun = ([first = '', ...rest]: readonly string[]) => NODES.test(nameOf(first)) && optionsOf(rest).some((word) => /^--run(?:=|$)/.test(word));
 /** Whether a program only starts what somebody typed or wrote down as a task. A test tool does work of its own, and what it starts is only its help. */
 export function onlyStarts(words: readonly string[]): boolean {
   const name = readOf(words)?.name ?? '';
-  return [SHELLS, PASSES, MANAGERS, MAKERS, TASK_RUNNERS].some((those) => those.test(name));
+  return isNodeRun(wordsOf(words)) || [SHELLS, PASSES, MANAGERS, MAKERS, TASK_RUNNERS].some((those) => those.test(name));
 }
 
 const READS_A_SCRIPT = /^(?:sh|bash|zsh|dash|ksh|fish|node|nodejs|bun|deno|tsx|ts-node|ruby|perl|python[\d.]*)$/;
