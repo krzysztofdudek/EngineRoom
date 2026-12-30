@@ -184,7 +184,7 @@ A green job adds these three lines to its own output: its number, which code it 
 lease: job 412 is number 1 in the queue, takes the first free computer, usually runs 50 s. When this command is cut: lease wait 412
 ```
 
-The usual time comes from green runs of exactly the same words; without one this line says when the job is ended. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
+The usual time comes from green runs of exactly the same words, or else from the last ten green ones of the entry in the project's settings that names the command (part 7), the middle of them. Without either this line says when the job is ended. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
 
 **The last line says how it ended:**
 
@@ -355,7 +355,7 @@ The command says so when the job begins:
 lease: job 614 runs on 1 core instead of 3, because the others are in use. It takes longer that way, so it may run for 90 min instead of 30
 ```
 
-**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed. A command that never ran has no such number yet, so it starts. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
+**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed, or, when these words never ran, what others under the same entry with `*` did (part 7). With neither there is no such number yet, so it starts. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
 
 ```
 lease: job 615 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, and Anvil has Linux
@@ -678,6 +678,8 @@ A project needs no settings. With them its agents type less, its files come back
 **A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.oma/engine-room/config/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.oma/engine-room/config/projects/example.com/osprey/booking.json`.
 
 `lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
+
+**A command with other words each time,** such as `npm test src/tides.test.ts`, is not unknown when its entry ends with `*` and others have run under it. Until its own words have run, it counts with what the last ten runs under that entry show: as many cores and as much memory as eight of ten need, so that the largest one does not set the number for all and most still fit (of fewer than five runs, the most), and the middle of their times. A run that used up its cores counts there as if it had needed twice as many, until three of the ten had more than it. So a single greedy command does not raise the number for the others. All this is forgotten 14 days after the last run, as with the words of a command.
 
 What failed last can go first: a test runner that prints `LEASE_RED: <name>` for each red test finds the names in the variable `LEASE_RED_LAST` the next time. Each stands on a line of its own. That holds for the same command in the same folder within a day, and not with `--again` or `--alone`.
 

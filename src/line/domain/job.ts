@@ -18,6 +18,8 @@ export type Handed = {
   readonly project: Name | null;
   /** The command as it was typed, for people, and to know its last runs by. */
   readonly command: CommandWord | null;
+  /** The entry with a star in the settings of the project that named it. It is as private as the words. `null` also from an older version. */
+  readonly entry: CommandWord | null;
   /** `--as` and `--what`. */
   readonly title: Name | null; readonly what: Name | null;
   readonly folder: WholePath | null; readonly tree: CommitNumber | null;

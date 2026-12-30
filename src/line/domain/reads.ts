@@ -12,7 +12,7 @@ const programs = list(shape<Program>({ name, least: orNull(name) }));
 export const readMeasured = shape<Measured>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
 
 export const readHanded: Read<Handed> = shape<Handed>({
-  mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), title: orNull(name), what: orNull(name),
+  mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
   seen_outside: one('nothing', 'counts', 'all'), runs: one('copy', 'asked', 'card'), no_job: flag, agent: orNull(mark), system,

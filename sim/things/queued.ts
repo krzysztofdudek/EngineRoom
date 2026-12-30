@@ -10,7 +10,7 @@ export const facts = (some: Partial<Facts> = {}): Facts => ({
 export function asked(mark: string, some: Partial<Omit<Handed, 'mark' | 'typed_on' | 'project' | 'command' | 'may_go'>> & { readonly typed_on?: string; readonly project?: string | null; readonly command?: string; readonly may_go?: readonly string[] | 'home' } = {}): Handed {
   const { typed_on = 'Heron', project = 'brook/tidebook', command = 'npm test', may_go = ['Heron', 'Anvil', 'Gable', 'Kettle', 'Skiff'], ...rest } = some;
   return {
-    typed_at: 0, gpu: false, title: null, what: null, folder: null, tree: null, area: null, client: false, seen_outside: 'all', runs: 'copy', no_job: false, agent: null, system: 'any',
+    typed_at: 0, gpu: false, entry: null, title: null, what: null, folder: null, tree: null, area: null, client: false, seen_outside: 'all', runs: 'copy', no_job: false, agent: null, system: 'any',
     needs: { programs: [], arm: false, memory: false, docker: false }, limits: { minutes: null, quiet_minutes: null }, rent: 'default', gap: null, same: null, exactly: null,
     landing: false, short: false, alone: false, pair: null, again: false, now: false, measured: null, ...rest,
     mark: mark as Mark, typed_on: called(typed_on), project: project === null ? null : called(project), command: command as CommandWord,

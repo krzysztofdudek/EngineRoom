@@ -19,11 +19,11 @@ async function world({ takes = 5, holds = () => 3_000, exits = 0, ...more }: { r
   its = await two({ script: { ...SCRIPT, steps: [...SCRIPT.steps, { rest: 90_000 }], exit: exits }, anvil: { facts: COMPUTES, suffers: 'disturbed', uses, ...more } });
   const { clock, anvil } = its;
   await passes(clock, 10_000);
-  const types = (mark: string, command = 'check') => {
+  const types = (mark: string, command = 'check', entry: string | null = null) => {
     const { found, picture, ...rest } = typed(mark);
-    return anvil.types({ ...rest, found: { ...found, may_go: 'home', job: { ...found.job, command: [command as never] } }, picture: picture && { ...picture, may_go: 'home' } });
+    return anvil.types({ ...rest, found: { ...found, may_go: 'home', kind: { ...found.kind, command: entry as never }, job: { ...found.job, command: command.split(' ') as never } }, picture: picture && { ...picture, may_go: 'home' } });
   };
-  return { ...its, types, async runs(mark: string, command?: string) { const over = await passing(clock, types(mark, command).over); return typeof over === 'object' && 'how' in over && over.how; } };
+  return { ...its, types, async runs(mark: string, command?: string, entry?: string) { const over = await passing(clock, types(mark, command, entry).over); return typeof over === 'object' && 'how' in over && over.how; } };
 }
 const knownBy = (anvil: { readonly state: { readonly rows: ReadonlyMap<string, string> } }) => [...anvil.state.rows].filter(([name]) => name.startsWith('known')).map(([, text]) => JSON.parse(text));
 
@@ -37,6 +37,12 @@ test('a command that stays at home gets twice as many cores when it used up its 
   assert.deepEqual(measured[4], { cores: 5, memory_mb: 2_816, seconds: 120 });
   assert.ok(![...place.state.rows].some((row) => row.join(' ').includes('check')), 'no name of it is there');
   assert.ok(![...place.state.rows].some(([name]) => name.startsWith('known')), 'and nothing that says which runs were the same');
+});
+test('one with new words there counts with what its entry has shown, and the queue hears nothing of the entry but the numbers', async () => {
+  const { place, runs } = await world({ takes: 1.5 });
+  for (const mark of ['a1', 'a2']) await runs(mark, `check ${mark}`, 'check *');
+  assert.deepEqual(its(place).map(({ asks }) => asks.measured), [null, { cores: 4, memory_mb: 2_816, seconds: 120 }]);
+  assert.ok(![...place.state.rows].some((row) => row.join(' ').includes('check')));
 });
 test('while others hold the cores there it asks for no more than it had, so that it need not wait for a guess', async () => {
   const { clock, anvil, runs, types } = await world();

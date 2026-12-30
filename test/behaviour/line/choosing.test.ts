@@ -1,8 +1,9 @@
 // Which computer gets a job, and what is said when none does.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { called, hand, setting } from '../../../sim/things/queued.ts';
+import { asked, called, hand, setting } from '../../../sim/things/queued.ts';
 import { isOlder } from '../../../src/line/domain/bars.ts';
+import { memoryFor, memoryKnown, usualSeconds } from '../../../src/line/domain/view.ts';
 import { DEFAULTS, newLine, type Facts, type Reason, type Whom } from '../../../src/line/offers.ts';
 
 type Asks = Parameters<ReturnType<typeof hand>['hands']>[1];
@@ -249,6 +250,68 @@ test('a number of cores for a command with a star holds for whatever follows, an
   const given = (command: string, more: Asks = {}) => { const queue = queueOf({ Anvil: {} }, setting({ setAside })); queue.hands('a', { command, ...more }); return queue.runOf('a').cores; };
   assert.deepEqual(['tools/check --only slow one two', './tools/check --only fast', 'tools/check', 'make waves', 'make waves high', 'tools/checks'].map((one) => given(one)), [1, 6, 6, 3, 2, 2]);
   assert.equal(given('make waves', { project: name('osprey/booking') }), 2, 'the same command of another project is another one');
+});
+
+const ENTRY = { entry: 'tools/check *' as never };
+/** Other words each time, all under one entry. Each run works on so many cores, or on all that it is held to when those are fewer. */
+function underEntry(settings = DEFAULTS) {
+  const queue = queueOf({ Anvil: { cores: 16, processors: 16 } }, settings);
+  let nth = 0;
+  return Object.assign(queue, {
+    run(takes: number, { memory_mb = 100, seconds = 100, ...asks }: Asks & { readonly memory_mb?: number; readonly seconds?: number } = {}) {
+      const mark = `under ${nth += 1}`;
+      queue.hands(mark, { command: `tools/check ${nth}`, ...ENTRY, ...asks });
+      const { cores } = queue.runOf(mark);
+      queue.starts(mark); queue.pass(seconds); queue.all();
+      queue.ends(mark, { how: 'ran', exit: 0 }, { core_seconds: Math.min(takes, cores) * seconds, memory_mb }); queue.all();
+      return cores;
+    },
+    known: (command: string) => queue.state.known.find((one) => one.command === command),
+  });
+}
+
+test('a command whose words are new is reckoned by the last ten runs under its entry, and one that has run by its own', () => {
+  const queue = underEntry(setting({ setAside: [{ project: name('brook/tidebook'), command: 'tools/check wide' as never, cores: 12, on: null }] }));
+  // Two of ten took much more than the others, and one of the others came first.
+  queue.run(8, { command: 'tools/check wide', memory_mb: 20_000, seconds: 900 });
+  for (const seconds of [100, 110, 120, 130]) queue.run(1.2, { memory_mb: 1_000, seconds });
+  queue.run(8, { command: 'tools/check wide', memory_mb: 20_000, seconds: 900 });
+  for (const seconds of [140, 150, 160, 170]) queue.run(1.2, { memory_mb: 1_000, seconds });
+  const { state } = queue;
+  assert.deepEqual([queue.known('tools/check *')?.cores.length, queue.known('tools/check wide')?.cores], [10, [8, 8]]);
+  const next = (asks: Asks) => {
+    const other = queueOf({ Anvil: { cores: 16, processors: 16 } }, DEFAULTS, state);
+    other.hands('a', asks); other.hands('b', { command: 'last', alone: true });
+    return [other.runOf('a').cores, memoryKnown(other.state, other.job('a').asks), usualSeconds(other.state, other.job('a').asks)];
+  };
+  assert.deepEqual(next({ command: 'tools/check new', ...ENTRY }), [2, 1_000, 150]);
+  assert.deepEqual(next({ command: 'tools/check wide', ...ENTRY }), [8, 20_000, 900], 'its own words count first');
+  assert.deepEqual(next({ command: 'tools/check new' }), [2, null, null], 'the guess, when no entry named it');
+  for (const other of [{ project: 'osprey/booking' }, needs({ arm: true })]) assert.equal(memoryKnown(state, asked('a', { command: 'tools/check new', ...ENTRY, ...other })), null);
+  assert.equal(memoryFor(state, asked('a', { command: 'tools/check new', ...ENTRY, ...needs({ memory: true }) })), 7_168);
+  assert.equal(usualSeconds(state, asked('a', { command: 'tools/check new', ...ENTRY, short: true })), 60);
+});
+
+test('an entry gets more cores only when more than two of ten runs show that they use them', () => {
+  const wide = underEntry();
+  const climbs = Array.from({ length: 12 }, () => wide.run(7));
+  assert.deepEqual([climbs.slice(0, 3), Math.max(...climbs)], [[2, 4, 8], 16], climbs.join(' '));
+  const mixed = underEntry();
+  for (let nth = 0; nth < 40; nth += 1) {
+    const cores = mixed.run(nth % 10 === 9 ? 16 : 0.5);
+    assert.ok(cores <= 2, `one greedy command among ten: ${cores} at ${nth}`);
+  }
+  const exact = underEntry();
+  const given = Array.from({ length: 40 }, () => exact.run(2));
+  assert.ok(given.every((cores) => cores <= 4) && given.slice(10).filter((cores) => cores === 4).length <= 10, given.join(' '));
+});
+
+test('what an entry has shown is forgotten after the same time as a command', () => {
+  const queue = underEntry();
+  queue.run(1);
+  assert.equal(queue.state.known.length, 2);
+  queue.pass(14 * 86_400 + 1); queue.all();
+  assert.deepEqual(queue.state.known, []);
 });
 
 test('an unknown command is weighed while it runs, and only as far as there is room', () => {

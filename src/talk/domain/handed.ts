@@ -1,5 +1,6 @@
 // A job as the command hands it in, and as much of it as another computer may hear.
 import { fault } from '../../shared/domain/fault.ts';
+import { isMeant } from '../../shared/domain/named.ts';
 import { readMeasured, type Handed, type Measured, type Program, type System } from '../../line/offers.ts';
 import {
   isAddress, isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isSum, isVariable, isWholePath,
@@ -137,13 +138,21 @@ export const readHandIn: Read<HandIn> = (some) => {
 export const staysHome = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): boolean => found.may_go === 'home' || picture?.may_go === 'home';
 
 const wordOf = (one: Word) => typeof one === 'string' ? one : `${one.before ?? ''}${one.brought}`;
+/**
+ * The entry that named a job, when it has a star. It says no more than the words of the command do: a file that was taken along has
+ * another name in those, and an entry with the old one is left out.
+ */
+function entryOf({ kind: { command }, job }: Found): CommandWord | null {
+  const its = command?.trim() ?? '';
+  return its === '*' || (its.endsWith(' *') && isMeant(its, job.command.map(wordOf))) ? command : null;
+}
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
   const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture } = job;
   const { project, area, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
   const command = word(found.job.command.map(wordOf).join(' ')) ?? null;
   return {
-    mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, ...typed, tree: picture?.tree ?? null, area, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
+    mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
     runs: found.runs, system: found.system, needs, limits, rent, gap, same, exactly: remember && picture ? picture.exactly : null, measured,
   };
 }
@@ -156,10 +165,10 @@ const NUMBERS = {
   measured: orNull(readMeasured),
 } as const;
 const NAMES = {
-  project: orNull(name), command: orNull(word), title: orNull(name), what: orNull(name), tree: orNull(commit), area: orNull(name), client: ofClient, may_go: awayOnly(mayGo),
+  project: orNull(name), command: orNull(word), entry: orUnsaid(word), title: orNull(name), what: orNull(name), tree: orNull(commit), area: orNull(name), client: ofClient, may_go: awayOnly(mayGo),
   seen_outside: oneOf('nothing', 'counts', 'all'), needs: FOUND.needs, rent: FOUND.rent, gap: FOUND.gap, same: orNull(mark), exactly: orNull(mark), pair: orNull(name), agent: orNull(mark),
 } as const;
-const UNNAMED = { project: null, command: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
+const UNNAMED = { project: null, command: null, entry: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
 function awayOnly(read: Read<MayGo>): Read<Exclude<MayGo, 'home'>> { return (some) => { const may = read(some); return may === 'home' ? undefined : may; }; }
 
 type Alone = Omit<Handed, keyof typeof UNNAMED | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };

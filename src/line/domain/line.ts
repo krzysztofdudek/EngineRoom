@@ -14,7 +14,7 @@ export type Moment = {
   readonly key: Fresh | '';
 };
 
-/** What the last runs of a command used. Three of each count. */
+/** What the last runs of a command used, three of each. The same of an entry with a star in the settings, under its text: there ten of each count. */
 export type Known = {
   readonly project: Name; readonly command: CommandWord;
   /** Whether it needs a processor of that kind. The same words then are another command. */

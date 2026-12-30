@@ -24,7 +24,7 @@ test('the line of an older program is read whole, and written again the same, wi
   const found = of(rows);
   assert.ok(found && found !== 'newer');
   assert.equal(found.wrong, 0);
-  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), JSON.parse(JSON.stringify(rows), (_, value) => value?.asks ? { ...value, refused: null } : value?.facts ? { ...value, facts: { ...value.facts, kept_memory: null } } : value?.how === 'did-not-run' ? { ...value, stays: null } : value));
+  assert.deepEqual(Object.fromEntries(changed(null, found.line).puts.map((row) => [nameOf(row), JSON.parse(JSON.stringify(row.holds))])), JSON.parse(JSON.stringify(rows), (_, value) => value?.asks ? { ...value, refused: null, asks: { ...value.asks, entry: null } } : value?.facts ? { ...value, facts: { ...value.facts, kept_memory: null } } : value?.how === 'did-not-run' ? { ...value, stays: null } : value));
   assert.deepEqual(changed(found.line, found.line), { puts: [], drops: [] });
 });
 

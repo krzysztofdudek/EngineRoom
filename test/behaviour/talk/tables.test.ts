@@ -14,7 +14,7 @@ import { readTells } from '../../../src/talk/domain/said.ts';
 import { spoken } from '../../../src/talk/domain/spoken.ts';
 import { readOver as readKept } from '../../../src/line/domain/reads.ts';
 import { readOver, readReason, readRefusal, readState } from '../../../src/talk/domain/told.ts';
-import { asksOf, COMPUTER_DEFAULTS as DEFAULTS, forQueue, knownFrom, readComputer, staysHome, type ComputerSettings } from '../../../src/talk/offers.ts';
+import { asksOf, COMPUTER_DEFAULTS as DEFAULTS, forQueue, knownFrom, readComputer, staysHome, type ComputerSettings, type HandIn } from '../../../src/talk/offers.ts';
 
 const HOME = given(isWholePath, '/home/alice');
 const read = (file: object | string, before?: ComputerSettings) => {
@@ -252,6 +252,20 @@ test('of a job that stays at home the queue hears numbers, and it cannot be said
   assert.equal(readHandUp({ asks: { ...asks, may_go: 'home' }, work: null }), undefined);
   assert.equal(readHandUp({ ...writeHandUp(up), work: null }), undefined);
   assert.equal(name('Heron'), HERON);
+});
+
+test('the entry with a star that named a job goes with its words, and never further or with more than they say', () => {
+  const as = (entry: string | null, words: HandIn['found']['job']['command'], from = HANDED) => ({ ...from, found: { ...from.found, kind: { command: entry as never, name: null }, job: { ...from.found.job, command: words } } });
+  const entryOf = (job: HandIn) => asksOf(job, HERON, 1_000, null).entry;
+  const words = ['tools/check', '--files', 'a file.ts'] as never;
+  for (const entry of ['tools/check *', './tools/check --files *', "tools/check --files 'a file.ts' *", '*']) assert.equal(entryOf(as(entry, words)), entry);
+  for (const entry of [null, 'tools/check --files "a file.ts"']) assert.equal(entryOf(as(entry, words)), null, `${entry}`);
+  assert.equal(entryOf(as('sh /tmp/of-alice/probe.sh *', ['sh', { brought: '0/probe.sh' }] as never)), null, 'the words do not say where that file lies');
+  const up = (job: HandIn) => writeHandUp(forQueue(job, asksOf(job, HERON, 1_000, null)));
+  assert.equal(readHandUp(up(as('tools/check *', words)))?.asks.entry, 'tools/check *');
+  assert.ok(!JSON.stringify(up(as('tools/check *', words, AT_HOME))).includes('tools'));
+  const { entry: _, ...older } = asksOf(HANDED, HERON, 1_000, null);
+  assert.equal(readHandUp({ ...up(HANDED), asks: older })?.asks.entry, null, 'an older version does not say it');
 });
 
 test('what is red stands on a line of its own, once, and without what is meant for a terminal', () => {

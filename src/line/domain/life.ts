@@ -1,5 +1,5 @@
 // What becomes of a job and of its runs.
-import type { Mark, Name } from '../../shared/domain/texts.ts';
+import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { withJob } from './give.ts';
@@ -101,13 +101,19 @@ export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Use
   return resulted(isLate || job.run.used ? next : learned(next, whole, { ...run, seconds: run.begun === null ? null : (now.awake - run.begun) / 1000 }, end, now), whole, run, end, now);
 }
 
-/** Its last three runs say how long a command takes and what it needs. */
+/** The last three runs of a command say how long it takes and what it needs, and the last ten of an entry what an unknown command under it does. */
 export function learned(line: Line, job: Job, run: Pick<Run, 'cores' | 'wants' | 'told' | 'used'> & { readonly seconds: number | null }, end: Result, now: Moment): Line {
-  const { project, command, needs: { arm } } = job.asks;
+  const { project, command, entry } = job.asks;
   const { seconds } = run;
   if (project === null || command === null || end.how !== 'ran' || seconds === null || run.told === 0 || run.cores < run.wants) return line;
+  const next = remembered(line, job, project, command, 3, { ...run, seconds }, end, now);
+  return entry === null || entry === command ? next : remembered(next, job, project, entry, 10, { ...run, seconds }, end, now);
+}
+function remembered(line: Line, job: Job, project: Name, command: CommandWord, runs: number, run: Pick<Run, 'cores' | 'used'> & { readonly seconds: number }, end: Result, now: Moment): Line {
+  const { needs: { arm } } = job.asks;
+  const { seconds } = run;
   const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
-  const last = (numbers: readonly number[] | undefined, one: number | null, most = 3) => one === null ? numbers ?? [] : [...numbers ?? [], one].slice(-most);
+  const last = (numbers: readonly number[] | undefined, one: number | null, most = runs) => one === null ? numbers ?? [] : [...numbers ?? [], one].slice(-most);
   const green = isGreen(job, end);
   const known: Known = {
     project, command, arm, at: now.now,

@@ -10,6 +10,13 @@
 ### Changed
 
 - A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused. `lease check` says so when the address is missing. A field in it that nobody knows, such as a misspelt `adress`, is still refused.
+## 0.8.0
+
+### Changed
+
+- A command that has other words each time, such as `npm test src/tides.test.ts`, never counted as measured, so each one got two cores and no memory was set aside for it. Now it counts with what the last ten runs under the same entry of the project's `lease.json` used, when that entry ends with `*`: the cores and the memory that eight of ten runs need, and the middle of their times. A command whose own words have run before counts as it did. Numbers under `setAside` in the tuning still go first, and those that you wrote only for such commands may not be needed any more. The computer where you type the command and the one that keeps the queue both need 0.8.0 for this. Going back to an older version loses only what was learned for entries.
+
+## 0.7.8
 
 ### Fixed
 
