@@ -1,6 +1,10 @@
 /** A state is a set of rows, each a text under a name. What the names and the texts mean is for whoever keeps them. */
 export type Rows = ReadonlyMap<string, string>;
-export type Change = { readonly puts: Rows; readonly drops: readonly string[] };
+export type Change = {
+  readonly puts: Rows; readonly drops: readonly string[];
+  /** What was dropped held a secret, so as far as it can be done nothing of it stays readable in the file. */
+  readonly wipes?: boolean;
+};
 export type Kept = {
   /** What lay there. */
   readonly rows: Rows;

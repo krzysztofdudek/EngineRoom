@@ -15,7 +15,7 @@ export type Packed = { readonly files: readonly Files[]; readonly behind: readon
 /** Whether the system shows a program of a run, by its name and its temporary folder. In doubt it does. */
 export type Shows = (run: Mark, tmp: string) => Promise<'yes' | 'no' | 'could not ask'>;
 
-/** Hears of a copy that is to go. `isShut`: this account cannot delete what a container has left in it. */
+/** Hears of a copy that is to go. `isShut`: this account cannot delete what a container has left in it. A temporary folder is named only so. */
 export type Goes = (folder: string, mayHaveContainers: boolean, isShut?: boolean) => Promise<unknown>;
 
 /** Hears of a run whose worker is gone and which had a door to Docker, before anything of it goes. */

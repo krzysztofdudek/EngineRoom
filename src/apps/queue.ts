@@ -2,9 +2,9 @@
 // calls nobody. Every move is kept first and told after that.
 import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
 import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
-import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting } from '../rent/offers.ts';
+import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting, type ServiceKeyFile } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
-import { isMark, isName, isWholePath, type Bytes, type FileName, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
+import { isMark, isName, isServiceKey, isWholePath, type Bytes, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../shared/domain/texts.ts';
 import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shared/domain/together.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
@@ -21,7 +21,9 @@ export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> 
   readonly self: () => Name | null;
   /** Who may ask, besides the rented ones: whoever has a key here. */
   readonly keyed: { has(name: Name): boolean; drops(name: Name): Promise<'gone' | 'could not ask'> };
-  /** The renting service, with the key that a person has given for it. */
+  /** Where the key lies that a person has given for the renting service. It is read each time that the service is asked something. */
+  readonly service_key: ServiceKeyFile;
+  /** The renting service, with that key. */
   readonly renting: (key: () => Promise<string | null>) => Renting;
 };
 export type AtLine = {
@@ -118,12 +120,13 @@ const formOf = (some: object) => new TextEncoder().encode(JSON.stringify(some));
 
 /** What the keys of the kept rows of renting begin with. The first word of any other names what it is, and the second a job or a run. */
 const RENT = 'rent';
-const SERVICE_KEY = `${RENT} service`;
+/** Up to 0.7.7 the key of the renting service lay here. */
+const OLD_KEY = `${RENT} service`;
 /** A rented computer is a stranger's. It says nothing of others, types no jobs, and shares a processor with nobody. */
 const alone = ({ meanwhile: _, ...look }: Look): Look => ({ ...look, meanwhile: [], facts: { ...look.facts, group: null, last: false, of_others: null, areas: [] } });
 
 /** Holds the line from the last kept state on, and answers. */
-export async function holdLine({ shelf, store, judge, record, self, keyed, renting, tuning: file, ...holds }: Around, stir: OpenWire['stir']): Promise<AtLine | Exclude<Awaited<ReturnType<typeof hold>>, Holding>> {
+export async function holdLine({ shelf, store, judge, record, self, keyed, renting, service_key, tuning: file, ...holds }: Around, stir: OpenWire['stir']): Promise<AtLine | Exclude<Awaited<ReturnType<typeof hold>>, Holding>> {
   const { clock } = holds;
   /** Nothing when the file cannot be read, and then all stays as it was. */
   async function tunedNow(before: Tuned): Promise<Tuned | undefined> {
@@ -171,8 +174,18 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   if (typeof held === 'string') return held;
   const holding = held;
   was = holding.state;
-  const serviceKey = () => holding.beside.get(SERVICE_KEY) ?? null;
-  const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(async () => serviceKey()), tuning: () => rentTuned.tuning, settings });
+  const serviceKey = async () => { const lies = await service_key.read(); return typeof lies === 'string' ? null : lies.key(); };
+  const writesKey = (key: ServiceKey) => inTurn('service key', () => service_key.write(key));
+  /** Takes the key out of the state, and only once a file is there, so that a cut in between loses none. What cannot be done now is tried again with the next tick. */
+  const movesKey = () => inTurn('service key', async () => {
+    const old = holding.beside.get(OLD_KEY);
+    if (old === undefined) return;
+    const lies = await service_key.read();
+    if (lies === 'could not ask' || (lies === 'absent' && isServiceKey(old) && await service_key.write(old) !== 'kept')) return;
+    await holding.keep({ drops: [OLD_KEY], wipes: true });
+  });
+  await movesKey();
+  const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(serviceKey), tuning: () => rentTuned.tuning, settings });
   let isOver = false;
 
   async function move(happened: Happened, more?: { readonly puts: ReadonlyMap<string, string> }): Promise<Refusal | null> {
@@ -473,9 +486,9 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   /** What a person orders about rented computers. The answer waits a moment for what the service says. */
   async function orders(order: RentOrder): Promise<Refusal | null> {
     const { limits, stopped } = renter.state;
-    if (order.do === 'limit' && order.key === null && (serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');
+    if (order.do === 'limit' && order.key === null && (await serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');
     if ((order.do === 'on' || order.do === 'size') && !limits) return no('no-limit');
-    if (order.do === 'limit' && order.key !== null) { const kept = await holding.keep({ puts: new Map([[SERVICE_KEY, order.key]]) }); if (kept !== 'kept') return notOrdered(kept); }
+    if (order.do === 'limit' && order.key !== null) { const kept = await writesKey(order.key); if (kept !== 'kept') return notOrdered(kept === 'no-room' ? kept : 'fault'); }
     const how = await renter.order(order.do === 'limit' ? { do: order.do, limits: { day: order.day, month: order.month } } : order);
     if (how !== 'kept') return notOrdered(how);
     // The service hears of it now, and not with the next look at the clock.
@@ -597,6 +610,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     async tick() {
       await tunes();
       if (renter.state.limits && clock.awake() - read >= TIDY_MS) { read = clock.awake(); void readsAreas(); }
+      await movesKey();
       if (await renter.tick() === 'another-holder') isOver = true;
       await move({ what: 'time' }); await writeOwed();
       await refuses(); await forgets();
@@ -676,13 +690,13 @@ export async function queue({ wire, here, computer, keys, keys_in, code, ...arou
   return { computers, wrong, over: over.promise, async close() { shut(); await held.close(); } };
 }
 
-export type Starts = { readonly folder: WholePath; readonly line: WholePath; readonly tuning: WholePath; readonly computer: WholePath; readonly keys_in: WholePath; readonly host: string; readonly port: number; readonly system: Name };
+export type Starts = { readonly folder: WholePath; readonly line: WholePath; readonly tuning: WholePath; readonly computer: WholePath; readonly keys_in: WholePath; readonly service_key: WholePath; readonly host: string; readonly port: number; readonly system: Name };
 /**
  * What the program was started with: the folder of what it keeps, and the address and the port of its door. What a person writes lies in
  * the same place as on every other computer, below `home`. `system` is what the system calls this computer.
  */
 export function startsWith([folder = '', host = '', port = '', ...more]: readonly string[], home: WholePath, called: string): Starts | 'wrong arguments' {
-  const [line, tuning, computer, keys_in, system] = [`${folder}/line`, `${home}/.oma/engine-room/config/tuning.json`, `${home}/.oma/engine-room/config/computer.json`, `${home}/.oma/engine-room/config/keys`, called.split('.')[0] || 'this computer'];
-  if (!isWholePath(folder) || !isWholePath(line) || !isWholePath(tuning) || !isWholePath(computer) || !isWholePath(keys_in) || !host || !/^\d{1,5}$/.test(port) || +port > 65_535 || !isName(system) || more.length) return 'wrong arguments';
-  return { folder, line, host, port: +port, system, tuning, computer, keys_in };
+  const [line, tuning, computer, keys_in, service_key, system] = [`${folder}/line`, `${home}/.oma/engine-room/config/tuning.json`, `${home}/.oma/engine-room/config/computer.json`, `${home}/.oma/engine-room/config/keys`, `${home}/.oma/engine-room/config/boat-key`, called.split('.')[0] || 'this computer'];
+  if (!isWholePath(folder) || !isWholePath(line) || !isWholePath(tuning) || !isWholePath(computer) || !isWholePath(keys_in) || !isWholePath(service_key) || !host || !/^\d{1,5}$/.test(port) || +port > 65_535 || !isName(system) || more.length) return 'wrong arguments';
+  return { folder, line, host, port: +port, system, tuning, computer, keys_in, service_key };
 }

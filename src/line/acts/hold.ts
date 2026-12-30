@@ -22,7 +22,7 @@ export type Holds = {
   tells(tells: readonly Tell[]): void;
 };
 /** What somebody else keeps beside the line: texts under names of their own, which the line never reads. */
-export type Beside = { readonly puts?: ReadonlyMap<string, string>; readonly drops?: readonly string[] };
+export type Beside = { readonly puts?: ReadonlyMap<string, string>; readonly drops?: readonly string[]; /** Nothing of what goes may stay readable. */ readonly wipes?: boolean };
 export type Moved = { readonly refused: Refusal | 'no-room' | 'another-holder' | null; readonly tells: readonly Tell[] };
 export type Holding = {
   readonly state: Line;
@@ -90,7 +90,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     }
     for (const [name, text] of more.puts ?? []) all.set(`${BESIDE}${name}`, text);
     for (const name of more.drops ?? []) goes.push(`${BESIDE}${name}`);
-    const how = all.size === 0 && goes.length === 0 ? 'kept' : await kept.keep({ puts: all, drops: goes });
+    const how = all.size === 0 && goes.length === 0 ? 'kept' : await kept.keep({ puts: all, drops: goes, ...more.wipes && { wipes: true } });
     if (how === 'another-holder') isOver = true;
     if (how !== 'kept') return how;
     lies = next;

@@ -141,6 +141,79 @@ test('a key that the service refuses stops renting, and the next limit asks for 
   assert.ok(right && 'stopped' in right && right.stopped === null && right.why_not === null);
 });
 
+const OLD = 'beside rent service';
+const OTHER = 'another-key-EXAMPLE';
+const stopped = async (queue: Queue) => { const now = await rents(queue, KETTLE, null); assert.ok(now && 'stopped' in now); return now.stopped; };
+
+test('the key lies in its file alone, and nothing that the queue keeps, tells or answers holds it', async () => {
+  const queue = await full();
+  await queue.types(HERON, job('j1', may));
+  await queue.later(60_000);
+  const { state, service_key } = queue.place;
+  assert.equal(service_key.text, `${SERVICE_KEY}\n`);
+  const form = await queue.asks.rent(KETTLE, null);
+  assert.ok('form' in form);
+  const all = [...[...state.rows].flat(), read(form.form), JSON.stringify([await queue.status(KETTLE), await queue.report(KETTLE), queue.stirred])];
+  assert.ok(all.every((one) => !one.includes(SERVICE_KEY)));
+});
+
+test('a key that is written into the file counts without an order: at the first limit, and after the service has refused another one', async () => {
+  const queue = await desk({ self: KETTLE });
+  const { service_key } = queue.place;
+  service_key.puts(`  ${SERVICE_KEY}\n\n`);
+  const first = await rents(queue, KETTLE, { ...LIMIT, key: null });
+  assert.ok(first && 'stopped' in first && first.stopped === null);
+  service_key.puts(OTHER);
+  await queue.later(600_000);
+  assert.equal(await stopped(queue), 'refuses-key');
+  service_key.puts(SERVICE_KEY);
+  await queue.later(60_000);
+  assert.equal(await stopped(queue), null);
+});
+
+test('without a file that holds a key and is closed to others nothing is rented, and the queue says that the key is refused', async () => {
+  for (const spoils of [(at: Queue['place']['service_key']) => at.puts(null), (at) => at.puts(''), (at) => at.puts('two words'), (at) => at.puts(SERVICE_KEY, true), (at) => at.fails('could not ask')] satisfies ((at: Queue['place']['service_key']) => void)[]) {
+    const queue = await full();
+    spoils(queue.place.service_key);
+    await queue.later(600_000);
+    await queue.types(HERON, job('j1', may));
+    await queue.later(60_000);
+    assert.deepEqual([await stopped(queue), queue.place.service.boxes.length], ['refuses-key', 0]);
+    assert.deepEqual(await rents(queue, KETTLE, { ...LIMIT, key: null }), { refused: 'needs-key' });
+  }
+});
+
+test('a key that cannot be written changes no limit', async () => {
+  for (const [how, refused] of [['no-room', 'not-kept'], ['could not ask', 'rent-fault']] as const) {
+    const queue = await desk({ self: KETTLE });
+    queue.place.service_key.fails(how);
+    assert.deepEqual(await rents(queue, KETTLE, LIMIT), { refused });
+    assert.deepEqual([await rents(queue, KETTLE, null), queue.place.service_key.text], [null, null]);
+  }
+});
+
+test('a key that an older version has left in the state moves into the file, and goes from the state only when it lies there', async () => {
+  const queue = await full();
+  const { state, service_key } = queue.place;
+  const older = () => state.puts(new Map([...state.rows, [OLD, SERVICE_KEY]]));
+  older();
+  service_key.puts(null);
+  service_key.fails('no-room');
+  await queue.again();
+  assert.deepEqual([state.rows.get(OLD), service_key.text], [SERVICE_KEY, null]);
+  service_key.fails(null);
+  await queue.later(10_000);
+  assert.deepEqual([state.rows.has(OLD), service_key.text], [false, `${SERVICE_KEY}\n`]);
+  older();
+  service_key.puts(OTHER);
+  await queue.again();
+  assert.deepEqual([state.rows.has(OLD), service_key.text], [false, OTHER], 'a file that is there holds');
+  older();
+  service_key.fails('could not ask');
+  await queue.again();
+  assert.ok(state.rows.has(OLD), 'nobody knows whether a file is there');
+});
+
 test('whoever orders waits ten seconds at the most for a service that does not answer', async () => {
   let isSlow = true;
   const queue = await desk({ self: KETTLE, service: (now) => invented({ now, waits: () => isSlow ? new Promise(() => {}) : Promise.resolve() }) });

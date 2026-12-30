@@ -20,6 +20,7 @@ import { inventedRecord } from '../ports/telling/record.ts';
 import { chanceOf } from './chance.ts';
 import type { Clock } from './clock.ts';
 import { invented } from '../ports/rent/renting.ts';
+import { inventedServiceKey } from '../ports/rent/service-key.ts';
 import { given } from '../worlds/one-job.ts';
 import { personOf } from './person.ts';
 import { allOf, inPieces } from './talking.ts';
@@ -37,6 +38,7 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   const starts = startsWith(['/home/alice/.oma/engine-room/data/queue', '127.0.0.1', '4600'], '/home/alice' as WholePath, 'gable.example');
   if (starts === 'wrong arguments') throw new Error(starts);
   const [KEYS, COMPUTER, TUNING] = ['keys', 'computer.json', 'tuning.json'].map((name) => `/home/alice/.oma/engine-room/config/${name}`) as [WholePath, WholePath, WholePath];
+  const service_key = inventedServiceKey();
   const files = new Map<WholePath, string>();
   let [hasKeys, isFixed] = [true, false];
   const settingsAt = (path: WholePath) => inventedSettings(() => files.get(path) ?? 'absent', (text) => { files.set(path, text); });
@@ -47,12 +49,12 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
     const { offer, ...its } = service.renting;
     return { offer, begins_from: its.begins_from, rent: (one) => lets(() => its.rent(one)), list: () => lets(its.list), end: (called) => lets(() => its.end(called)), spent: () => lets(its.spent) };
   };
-  const around = (): Around => ({ renting, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: () => true, drops: async () => 'gone' } });
+  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: () => true, drops: async () => 'gone' } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
   const atDoor = (): AtDoor => { const { expects: _, judge: __, self: ___, keyed: ____, ...more } = around(); return { ...more, code, wire: net.queue, here: doorway.receiver(doorway.next()), keys, keys_in: starts.keys_in, computer: settingsAt(starts.computer) }; };
-  return { person, service, state, shelf, store, record, net, around, port, tunes(written: string) { files.set(TUNING, written); },
+  return { person, service, service_key, state, shelf, store, record, net, around, port, tunes(written: string) { files.set(TUNING, written); },
     /** Who looks at code from now on. */
     judges(next: Judge | 'could not ask') { judge = async () => next; },
     begin: (more: Partial<AtDoor> = {}) => queue({ ...atDoor(), ...more }),

@@ -140,7 +140,7 @@ rm -r ~/.oma/engine-room
 
 While a job or a command that waits still runs on this computer, nothing goes, and `--remove` says so. `--remove --with-jobs` ends them first.
 
-On a computer that has joined a queue (part 9) type `lease leave` first. On the one that keeps it, `--remove` says first how many others are in it. Then it ends the rented computers and deletes the queue, with the record, the limits of money and the key of the renting service. The others go on with a line of their own, but each command there waits half a minute for the queue until `lease leave` is typed.
+On a computer that has joined a queue (part 9) type `lease leave` first. On the one that keeps it, `--remove` says first how many others are in it. Then it ends the rented computers and deletes the queue, with the record and the limits of money. The key of the renting service stays in `~/.oma/engine-room/config/boat-key`, as all that lies in that folder. The others go on with a line of their own, but each command there waits half a minute for the queue until `lease leave` is typed.
 
 When a rented computer may be left, `--remove` stops before anything goes, because without the queue nobody would end it and it costs money:
 
@@ -151,7 +151,7 @@ Nobody knows whether a computer is still rented, because the queue does not answ
 
 The second one names what is wrong: the queue does not answer, renting could not be switched off, the state of the queue was damaged once and it began a new one, or this version of Engine Room cannot rent.
 
-Where nobody has ever given the key of a renting service, nothing is asked.
+Where nobody has ever set a limit of money, nothing is asked.
 
 ---
 
@@ -1124,7 +1124,9 @@ lease: before code may leave, this computer looks through it, one project at a t
 
 *With one computer, or without renting, there is nothing here for you.*
 
-When your own computers are full, `lease` can rent Linux computers by the minute, once a person has set a limit on the computer that keeps the queue. It knows one renting service. The first time, the command names that service, asks for its key, and keeps the key in a file that only your account there can read.
+When your own computers are full, `lease` can rent Linux computers by the minute, once a person has set a limit on the computer that keeps the queue. It knows one renting service. The first time, the command names that service, asks for its key, and keeps the key in a file that only your account there can read, `~/.oma/engine-room/config/boat-key`.
+
+That file holds the key alone on one line. When it is there already, the command does not ask. You can also write it yourself, for example after the service has refused the key. The queue reads it before each word to the service, so another key counts within about a minute, and nothing has to be typed or restarted. A file that is missing or empty, holds no key, is a link or is open to other accounts (`chmod 600` closes it) counts like a key that the service refuses: nothing is rented.
 
 ```
 $ lease rent limit 6.00 40.00

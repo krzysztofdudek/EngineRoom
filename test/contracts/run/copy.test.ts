@@ -1143,6 +1143,34 @@ real('clears all the rest of a dead run and every other one, whatever stands in 
   assert.deepEqual(runs.filter((_, nth) => stays[nth]).map(({ name }) => name).filter((name) => name !== 'tmp'), [], 'only of a folder that nobody can name something stays');
 });
 
+real('has Docker give back the temporary folder of a run that it cannot delete, at its end and at a later tidying', async (t) => {
+  const computer = await onDisk(t, copiesIn);
+  const { home, worker, now } = computer;
+  // Stands for the files of another account: `rm` gets to the end of this path, and Node does not.
+  const shut = (tmp: string) => { execFileSync('sh', ['-c', 'cd "$1" && n=$(printf %0200d 0) && for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do mkdir $n && cd -P ./$n || exit 1; done', 'sh', tmp]); t.after(() => { execFileSync('rm', ['-rf', tmp]); }); };
+  const asked: string[] = [];
+  const docker = (answers: 'done' | 'could not ask') => async (folder: string, mayHaveContainers: boolean, isShut?: boolean) => {
+    if (folder.startsWith(home)) return answers;
+    asked.push(`${folder} ${mayHaveContainers} ${isShut}`);
+    if (answers === 'done') execFileSync('sh', ['-c', 'rm -rf "$1"/0*', 'sh', folder]);
+    return answers;
+  };
+  const runs = async () => (await readdir(`${home}/runs`)).filter((one) => !one.endsWith('.lock'));
+
+  const first = worker();
+  const { tmp } = await first.begin(RUN) as { tmp: string };
+  shut(tmp);
+  await first.drop(RUN, docker('done'));
+  assert.deepEqual([asked.splice(0), await runs(), await stat(tmp).then(() => 'there', () => 'gone')], [[`${tmp} true true`], [], 'gone']);
+
+  const left = await dead(computer, NEXT);
+  shut(left);
+  await worker().tidy(now(), docker('could not ask'), nobody);
+  assert.deepEqual([asked.splice(0), await runs()], [[`${left} true true`], [NEXT]], 'all stays for the next tidying');
+  await worker().tidy(now(), docker('done'), nobody);
+  assert.deepEqual([asked, await runs(), await stat(left).then(() => 'there', () => 'gone')], [[`${left} true true`], [], 'gone']);
+});
+
 real('deletes and ends nothing that only a damaged note names, and leaves a lock without a folder for a day', async (t) => {
   const computer = await onDisk(t, copiesIn);
   const { home, worker, now, passes, puts } = computer;

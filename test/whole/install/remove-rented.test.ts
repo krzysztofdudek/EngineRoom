@@ -22,7 +22,7 @@ const OLDER = 'lease: lease rent is not in this version yet. Nothing changed';
 const NO_ANSWER = 'the queue does not answer';
 const nobody = (why: string) => `Engine Room: Nobody knows whether a computer is still rented, because ${why}. The site of boat.dev shows it. When none is left there, type --remove --nothing-rented`;
 
-/** What a queue keeps on its disk before and after a person has given the first limit, and with it the key of the service. */
+/** What a queue keeps on its disk before and after a person has given the first limit, which asks for the key of the service. */
 async function kept(): Promise<{ readonly before: Rows; readonly after: Rows }> {
   const queue = await desk({ self: KETTLE });
   const before = new Map(queue.place.state.rows);
@@ -50,7 +50,7 @@ const removes = async (at: Home, ...more: readonly string[]) => {
   return { exit, last: out.trim().split('\n').at(-1), out, asked: at.asked().filter((words) => words === ASKED).length, stands: at.has(LINE) && at.lies().length > 0 && !at.asked().some((words) => /disable|bootout/.test(words)) };
 };
 
-about('--remove asks nobody about rented computers where no key of the service was ever given', async (at, keeps) => {
+about('--remove asks nobody about rented computers where no limit was ever set', async (at, keeps) => {
   await keeps((await kept()).before);
   const { exit, asked } = await removes(at);
   assert.deepEqual([exit, asked, at.lies()], [0, 0, []]);
@@ -62,6 +62,12 @@ about('--remove has the rented computers ended before the queue goes', async (at
   assert.deepEqual([exit, asked, at.lies()], [0, 1, []]);
   const all = at.asked();
   assert.ok(all.indexOf(ASKED) < all.findIndex((words) => /disable|bootout/.test(words)), all.join('\n'));
+});
+about('--remove asks about rented computers also where only an older version has left its key in the state', async (at, keeps) => {
+  await keeps(new Map([...(await kept()).before, ['beside rent service', SERVICE_KEY]]));
+  at.put('rents', `0 ${off()}`);
+  const { exit, asked } = await removes(at);
+  assert.deepEqual([exit, asked, at.lies()], [0, 1, []]);
 });
 about('--remove stops before anything goes while a rented computer may be left, and names it', async (at, keeps) => {
   await keeps((await kept()).after);
@@ -83,7 +89,7 @@ about('--remove stops when nobody can say what is rented, and goes on once a per
   const { exit } = await removes(at, '--nothing-rented', '--with-jobs');
   assert.deepEqual([exit, at.lies()], [0, []]);
 });
-about('--remove takes no state for one without a key when it cannot read it, or when an older one lies aside', async (at, keeps) => {
+about('--remove takes no state for one that never rented when it cannot read it, or when an older one lies aside', async (at, keeps) => {
   at.put(LINE, 'this is no state');
   at.put('rents', `1 lease: ${NO_ANSWER}. Nothing changed`);
   assert.deepEqual([(await removes(at)).last, at.has(LINE)], [nobody(NO_ANSWER), true]);

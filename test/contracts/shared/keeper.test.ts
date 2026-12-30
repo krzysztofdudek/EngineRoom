@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, copyFile, mkdtemp, open, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
@@ -83,6 +83,16 @@ function contract(side: string, place: () => Promise<Place>) {
     assert.deepEqual([next.was, has(next.rows)], ['there', { a: '1' }]);
     await next.close();
   });
+  about('what goes for good is gone, and the rest stays', async ({ keeper }) => {
+    const kept = await opened(keeper);
+    await kept.keep(change({ a: '1', b: '2' }));
+    assert.equal(await kept.keep({ ...change({ c: '3' }, 'b'), wipes: true }), 'kept');
+    assert.deepEqual(has(await kept.copy()), { a: '1', c: '3' });
+    await kept.close();
+    const next = await opened(keeper);
+    assert.deepEqual([next.was, has(next.rows)], ['there', { a: '1', c: '3' }]);
+    await next.close();
+  });
   about('without room it keeps nothing of a change, and all that was there', async (at) => {
     const kept = await opened(at.keeper);
     await kept.keep(change({ a: '1', b: '2' }));
@@ -119,6 +129,19 @@ contract('real', async () => {
     shuts: (now) => chmod(`${at}state`, now ? 0 : 0o600),
     aside: async () => (await readdir(folder)).filter((name) => `${folder}/${name}`.startsWith(`${at}state.damaged-`) && !name.endsWith('-wal')).length,
   };
+});
+
+test('real keeper: nothing of what goes for good can be read in the file or beside it, while the state is open', async () => {
+  const path = join(folder, 'wiped');
+  const kept = await opened(sqliteKeeper(given(isWholePath, path)));
+  const lies = async () => { let found = 0; for (const name of await readdir(folder)) if (name.startsWith('wiped') && !name.endsWith('.lock') && (await readFile(join(folder, name))).includes('a-secret-EXAMPLE')) found += 1; return found; };
+  await kept.keep(change({ m: 'a-secret-EXAMPLE' }));
+  // The pages are divided, so the row moves and leaves its bytes behind.
+  for (let nth = 0; nth < 60; nth += 1) await kept.keep(change({ [`${nth % 2 ? 'a' : 'z'} ${nth}`]: 'x'.repeat(900) }));
+  assert.ok(await lies() > 0);
+  await kept.keep({ ...change({}, 'm'), wipes: true });
+  assert.deepEqual([await lies(), (await kept.copy()).size], [0, 60]);
+  await kept.close();
 });
 
 test('real keeper: a state that is damaged in its middle is not taken for a whole one', async () => {
