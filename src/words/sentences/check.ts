@@ -44,6 +44,7 @@ function line({ code, of }: Wrong, { checked: { form, faults, number } }: Of<'ch
 export function check(said: Of<'check'>): string {
   const { version, whole, wrong, computers } = said.checked.form;
   const kept = computers?.length ? `. This computer keeps the queue, with keys for ${many(computers.length, 'computer')}: ${listed(computers.map(({ name }) => name))}` : '';
-  if (whole) return `lease: the installation here is whole, version ${version}${kept}`;
-  return wrong.map((one) => `lease: ${line(one, said)}`).join('\n');
+  const lines = whole ? [`the installation here is whole, version ${version}${kept}`] : wrong.map((one) => line(one, said));
+  if (said.checked.unaddressed) lines.push('this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address');
+  return lines.map((one) => `lease: ${one}`).join('\n');
 }

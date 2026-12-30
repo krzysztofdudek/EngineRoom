@@ -112,6 +112,13 @@ export function knownFrom(said: { readonly text: string } | 'absent' | 'could no
   const misspelt = settings.server ? undefined : wrong.find(({ why }) => why === 'no-such-field');
   return { settings, faults: wrong, unsure: wrong.find(({ field }) => field === 'server') ?? misspelt ?? null };
 }
+/** A `server` that stands there without an `address`. It counts as none, and `lease check` says that it does. */
+export function lacksAddress(written: string): boolean {
+  const said = fieldsOf(parsed(written));
+  if (!said || (said.form !== undefined && said.form !== FORM)) return false;
+  const server = fieldsOf(said.server);
+  return server !== undefined && !Object.hasOwn(server, 'address');
+}
 /** The same file for a computer that asks no queue any more. Nothing when it is no file that anybody can read. */
 export function withoutQueue(written: string): string | undefined {
   const said = fieldsOf(parsed(written));

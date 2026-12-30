@@ -1,15 +1,15 @@
 // Looks at what is installed on this computer, and starts, restarts and changes nothing.
 import { isName, isWholePath, type WholePath } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { knownFrom, type KeyFiles, type Peek, type SettingsFile, type ToOwnQueue } from '../../talk/offers.ts';
+import { knownFrom, lacksAddress, type KeyFiles, type Peek, type SettingsFile, type ToOwnQueue } from '../../talk/offers.ts';
 import { judged, type ComputerKey, type Found, type Unusable } from '../domain/check.ts';
 import type { Check } from '../forms/check.ts';
 import type { Installed } from '../ports/installed.ts';
 import type { Fault } from '../../talk/offers.ts';
 
 export type ToCheck = { readonly home: WholePath; readonly memory: number; readonly installed: Installed; readonly settings: SettingsFile; readonly keys: KeyFiles; readonly receiver: Peek; readonly queue: ToOwnQueue };
-/** `faults` and `number`, that of the receiver's program, are for the lines that a person reads. */
-export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null };
+/** `faults`, `number`, that of the receiver's program, and `unaddressed`, see `lacksAddress`, are for the lines that a person reads. */
+export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean };
 
 const UNUSABLE = { 'open-to-others': 'open-to-others', 'no-key': 'not-32-bytes', 'not-its-own': 'same-as-another', 'could not ask': 'unread' } as const satisfies Record<string, Unusable>;
 
@@ -23,7 +23,9 @@ async function computers(keys: KeyFiles, folder: WholePath): Promise<NonNullable
 }
 
 export async function checked({ home, memory, installed, settings, keys, receiver, queue }: ToCheck): Promise<Checked> {
-  const { settings: its, faults } = knownFrom(await settings.read(), home, memory);
+  const said = await settings.read();
+  const { settings: its, faults } = knownFrom(said, home, memory);
+  const unaddressed = typeof said === 'object' && lacksAddress(said.text);
   const laid = await installed.laid();
   const kept = await installed.keepsQueue();
   const { server } = its;
@@ -43,5 +45,5 @@ export async function checked({ home, memory, installed, settings, keys, receive
     receiver: typeof peeked === 'object' ? { version: running, trouble: peeked.trouble, queue: peeked.queue } : peeked,
   });
   const all = kept === 'could not ask' && !wrong.some(({ code }) => code === 'could-not-ask') ? [...wrong, { code: 'could-not-ask' as const, of: null }] : wrong;
-  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number };
+  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed };
 }

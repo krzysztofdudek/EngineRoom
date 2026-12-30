@@ -18,7 +18,7 @@ export type NoLine = 'no-answer' | 'not-kept' | Extract<CannotBegin['why'], 'new
 /** What a check found, as far as a sentence speaks of it. */
 export type Looked = {
   readonly form: { readonly version: Name | null; readonly receiver_version: Name | null; readonly whole: boolean; readonly wrong: readonly Wrong[]; readonly computers: readonly ComputerKey[] | null };
-  readonly faults: readonly Fault[]; readonly number: number | null;
+  readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean;
 };
 
 export type LeaveWhy = 'no-queue' | 'keeps-none' | 'file' | 'not-kept' | 'has-jobs' | 'still-there' | 'not-heard-yet' | 'keeps-queue';

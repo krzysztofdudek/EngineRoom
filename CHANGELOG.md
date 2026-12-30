@@ -9,7 +9,7 @@
 
 ### Changed
 
-- A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused.
+- A `server` without an `address` in `computer.json`, such as `"server": {}`, now means that this computer asks no queue, as when `server` is missing. Before, the installer refused such a file, and `lease check` called it wrong. An address that is wrong is still refused. `lease check` says so when the address is missing.
 
 ### Fixed
 

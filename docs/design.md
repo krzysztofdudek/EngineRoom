@@ -104,7 +104,7 @@ The sum of what arrives is checked as always. The installer ends with 3 when it 
 
 ### Is it whole?
 
-`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole.
+`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole. A `server` without an `address` is said in one more line, `lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address`, which changes neither the exit code nor the form of `--json`.
 
 ```
 $ lease check

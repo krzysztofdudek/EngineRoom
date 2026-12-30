@@ -35,6 +35,19 @@ test('one laptop alone without services is whole, with a receiver and without on
   assert.deepEqual(await wrong({ peeked: { number: null, trouble: null, queue: null } }), []);
   for (const server of ['{}', '{"key_file":"~/.oma/engine-room/config/key"}']) assert.deepEqual(await wrong({ settings: `{"server":${server}}`, key: 'absent' }), [], 'one without an address names no queue');
 });
+test('a server without an address is said in one more line, and changes neither the exit code nor the form', async () => {
+  const LINE = 'lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address\n';
+  const WHOLE_LINE = 'lease: the installation here is whole, version 1.0.0\n';
+  for (const [settings, more] of [['{"server":{}}', LINE], ['{"server":{"key_file":"~/.oma/engine-room/config/key"}}', LINE], ['{}', ''], ['absent', '']] as const) {
+    const there = () => look({ settings, key: 'absent' });
+    const [read, asked] = [await types(['check'], { checked: there }), await types(['check', '--json'], { checked: there })];
+    assert.deepEqual([read.exit, read.screen.shown], [0, WHOLE_LINE + more], settings);
+    assert.deepEqual([asked.exit, JSON.parse(asked.screen.out)], [0, { form: 1, ...(await there()).form }], settings);
+  }
+  const broken = await types(['check'], { checked: () => look({ settings: '{"server":{}}', peeked: 'silent' }) });
+  assert.equal(broken.exit, 1);
+  assert.ok(broken.screen.shown.endsWith(LINE) && broken.screen.shown.split('\n').length === 3, broken.screen.shown);
+});
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);
   assert.deepEqual(await wrong({ laid: { laid: 'incomplete' }, settings: '{"cores":"many"}' }), ['program-incomplete', 'settings-wrong cores']);
@@ -58,7 +71,7 @@ test('a check prints one line for each thing with what to do, or the form, and e
   assert.equal(not.exit, 1);
   assert.equal(not.screen.shown, 'lease: what is installed is not all there. Type the first command of the installation again, with --from an older release if the newest does not mend it\n'
     + 'lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does\n');
-  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null }) });
+  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false }) });
   const SAY = ['the program that runs the jobs here is of 0.9.0, and 1.0.0 is installed. Restart this computer', 'the queue cannot use the key file of Anvil: it is open to others, so close it with chmod 600'];
   assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, { ...saved, wrong: saved.wrong.map((one, at) => ({ ...one, say: SAY[at] })) }]);
   const there = () => look({ settings: '{"cores":"many","colour":"red"}', peeked: 'silent', laid: { laid: 'incomplete' } });

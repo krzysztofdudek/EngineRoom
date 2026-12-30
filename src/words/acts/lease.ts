@@ -101,7 +101,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       const checked = await parts.check();
       if (what.json) {
         const { wrong, ...form } = writtenCheck(checked.form);
-        const sentence = (one: typeof wrong[number]) => speaks.say({ say: 'check', checked: { ...checked, form: { ...checked.form, wrong: [one] } } }).replace(/^lease: /, '');
+        const sentence = (one: typeof wrong[number]) => speaks.say({ say: 'check', checked: { ...checked, unaddressed: false, form: { ...checked.form, wrong: [one] } } }).replace(/^lease: /, '');
         await shown.form(new TextEncoder().encode(JSON.stringify({ ...form, wrong: wrong.map((one) => ({ ...one, say: sentence(one) })) })));
       }
       else await shown.answer({ say: 'check', checked });
