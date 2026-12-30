@@ -1,7 +1,7 @@
 // Why a computer does not take a job now.
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer } from './computer.ts';
-import { BARS, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
+import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
 import { isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
@@ -10,6 +10,7 @@ import { besides, coresFor, coresSpared, expectedSeconds, freeOn, heldOn, isAged
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
+const aloneOf = ({ number, asks: { project } }: Job, since: number | null): Alone => ({ number, project, since });
 
 /** So long the code of a job may be on its way before nobody steps back any more for a computer that waits for it. */
 const CODE_MOST_MS = 600_000;
@@ -274,8 +275,9 @@ export function isSpared(view: View, job: Job, on: Computer, { job: first, compu
   return reason === null || reason.why === 'code-on-its-way';
 }
 /** Whether it would hold up a place that is kept in its group. `but`: those of which it is known that it does not. */
-export const holdsUp = (view: View, job: Job, computer: Computer, kept: readonly Kept[], but: (one: Kept) => boolean = () => false) =>
-  kept.some((one) => one.job !== job && besides(view.line, computer).includes(one.computer) && !but(one) && !isSpared(view, job, computer, one));
+export const holdsUp = (...its: Parameters<typeof heldUpBy>) => heldUpBy(...its).length > 0;
+const heldUpBy = (view: View, job: Job, computer: Computer, kept: readonly Kept[], but: (one: Kept) => boolean = () => false) =>
+  kept.filter((one) => one.job !== job && besides(view.line, computer).includes(one.computer) && !but(one) && !isSpared(view, job, computer, one));
 
 /** What nobody has heard of it yet. */
 function unheard(job: Job, computer: Computer): Reason | null {
@@ -312,12 +314,12 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const count = held.length + strangersOn(view, computer).length;
   const group = besides(view.line, computer);
   const isAlone = isEmpty(view, computer);
-  const isQuiet = stillBeside(view).some(({ alone }) => alone) || group.some((one) => heldOn(view, one.name).some(({ job: { asks: other } }) => other.alone && wantsQuietOn(view.line, other, one.name, computer))
-    || (strangerWantsQuietOn(one, computer) && strangersOn(view, one).some(({ alone }) => alone)));
+  const [quiet] = group.flatMap((one) => heldOn(view, one.name).filter(({ job: { asks: other } }) => other.alone && wantsQuietOn(view.line, other, one.name, computer)));
+  const isQuiet = quiet !== undefined || stillBeside(view).some(({ alone }) => alone) || group.some((one) => strangerWantsQuietOn(one, computer) && strangersOn(view, one).some(({ alone }) => alone));
   const hasCard = () => stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => heldOn(view, one.name).some((other) => other.job.asks.gpu) || strangersOn(view, one).some(({ gpu }) => gpu));
   const unknown = unheard(job, computer);
   if (unknown) return unknown;
-  if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return bar(computer, 'needs-quiet');
+  if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return { on: name, why: 'needs-quiet', alone: quiet ? aloneOf(quiet.job, quiet.run.begun_at ?? quiet.run.given_at) : null };
   // As they share a processor they share its card.
   if (asks.gpu && hasCard()) return bar(computer, 'gpu-busy');
   const short = lacksMemory(view, job, computer);
@@ -342,7 +344,9 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
       return cores(view, computer, needs, free, most === null ? null : { jobs: null, cores: most });
     }
   }
-  if (!(asks.gpu && facts.cores !== null) && holdsUp(view, job, computer, kept, (one) => mayFill(view, job, name, one))) return bar(computer, 'kept-for-another');
+  const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, name, one));
+  const first = up.find((one) => one.job.asks.alone);
+  if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, null) : null };
   // Last, so that nothing else stands in the way of a job that only waits for this.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
   return null;

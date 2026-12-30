@@ -809,7 +809,15 @@ Where several computers share a processor (part 11), the one that their group na
 lease: this job wanted quiet, but jobs of another area ran on the same processor meanwhile. What it measured may be too slow for that reason alone
 ```
 
-When the queue does not answer, such an order holds at once on the computer where it was typed, and the queue hears it when it is back: a pause with what is left of its time, and its end too. A program may type the end of its pause so soon that it arrives before the beginning. Then that pause does not begin, and `lease out` says so and ends with 1.
+**Whoever waits because of such a job reads which one it is,** its project, and since when it runs, in the waiting command and in `lease status`:
+
+```
+lease: job 498 waits: no computer can run it now: Anvil runs job 495 of brook/harbour alone since 14:03
+```
+
+When the computer is only kept for that job, because it has waited for long, the line says `Anvil is kept for job 495 of brook/harbour, which wants nothing beside it`. Of a job that the reader may not see it says `a job of another computer`, and since when it runs.
+
+When the queue does not answer, an order of `lease out` or `lease in` holds at once on the computer where it was typed, and the queue hears it when it is back: a pause with what is left of its time, and its end too. A program may type the end of its pause so soon that it arrives before the beginning. Then that pause does not begin, and `lease out` says so and ends with 1.
 
 **A job names a system, never a computer.** `linux`, `macos` or `any` is all it says. Each computer with that system may get it when the card of its area names that computer, whoever typed it and wherever. A computer that should do less says so itself, in `~/.oma/engine-room/config/computer.json`:
 
@@ -1377,7 +1385,7 @@ These are all codes of this form:
 | `what`, in `unusual` (part 14) | `computer-silent`, `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
-**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. The codes of `why` there come in three groups.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `since` is `null` while the computer is only kept for it, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
 
 For this job it stays so:
 

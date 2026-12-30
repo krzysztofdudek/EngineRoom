@@ -44,7 +44,7 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   return {
     at, maySteer: sees.steers,
     groups: groups.filter(({ cores }) => cores > 0).map((group) => groupSeen(sees, stands, group, runs)),
-    waits: waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)) })),
+    waits: waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => its.alone && seenJob(sees, its.alone) !== 'whole' ? { ...its, alone: { ...its.alone, number: null, project: null } } : its) })),
     waitsHidden: waits.filter((one) => seenJob(sees, one) === 'counted').length,
     rented: money && { ...money, areas: money.areas.filter((area) => seesArea(sees, area)), runs: onRented.filter((one) => seenJob(sees, one) === 'whole'), hidden: onRented.filter((one) => seenJob(sees, one) === 'counted').length },
     unusual: unusual.filter(({ what }) => money || (what !== 'money-ends' && what !== 'renting-stopped')).map((one) => one.computer === null || calls(sees, stands, one.computer) ? one : { ...one, computer: null }),

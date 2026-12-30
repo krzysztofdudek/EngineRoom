@@ -50,6 +50,7 @@ test('a job on a graphics card that the reader may not see is counted there, and
   assert.deepEqual([gable?.computers, gable?.hidden], [[], { jobs: 1, cores: 0, computers: 1, gpu_jobs: 1 }]);
   assert.deepEqual([told(GABLE, { groups, runs: [its] }).groups[2]?.computers[0]?.gpu, told(GABLE, { groups, runs: [its] }).groups[2]?.hidden.gpu_jobs], ['works', 0]);
 });
+const OWN_WORK = { ...CLIENT, area: OWN };
 const ANVIL: Sees = { self: name('Anvil'), areas: [OWN], steers: false };
 test('work without an area is counted for everybody but the computer where it was typed', () => {
   const [stays, next] = [500, 501].map((number) => job(number, 'Anvil', null, null, '12:01:00', { area: null, stays: true })) as [Job, Job];
@@ -60,12 +61,18 @@ test('work without an area is counted for everybody but the computer where it wa
 test('what was typed on a computer is shown there whatever its card says, and shows nothing else of that area', () => {
   for (const outside of ['nothing', 'counts'] as const) {
     const theirs = (number: number, typedOn: string) => job(number, typedOn, name('osprey/booking'), name('Booking form'), '12:07:00', { ...CLIENT, outside });
-    const more = { runs: [runs(theirs(510, 'Anvil'), 'Gable', '12:07:05', 1), runs(theirs(511, 'Gable'), 'Gable', '12:07:05', 2)], waits: [waits(theirs(512, 'Anvil'), 0, { why: 'one-computer-only', on: name('Gable'), reasons: [{ on: name('Gable'), why: 'cores', program: null, tuned: null, keptMb: null, cores: { needs: 4, free: 1 } }] }), waits(theirs(513, 'Gable'), 1)] };
+    const more = { runs: [runs(theirs(510, 'Anvil'), 'Gable', '12:07:05', 1), runs(theirs(511, 'Gable'), 'Gable', '12:07:05', 2)], waits: [waits(theirs(512, 'Anvil'), 0, { why: 'one-computer-only', on: name('Gable'), reasons: [{ on: name('Gable'), why: 'cores', program: null, tuned: null, keptMb: null, alone: null, cores: { needs: 4, free: 1 } }] }), waits(theirs(513, 'Gable'), 1)] };
     const { groups, waiting, waiting_hidden } = told(ANVIL, more);
     assert.deepEqual(groups.flatMap((one) => one.runs.map(({ number }) => number)), [510]);
     assert.deepEqual(groups[2], { ...groups[2], name: null, given: 3, computers: [], held: null, limits: null, only_own_jobs: null, hidden: outside === 'counts' ? { jobs: 1, cores: 2, computers: 1, gpu_jobs: 0 } : { jobs: 0, cores: 0, computers: 1, gpu_jobs: 0 } });
     assert.deepEqual([waiting.map(({ number, on, reasons }) => [number, on, reasons]), waiting_hidden], [[[512, null, []]], outside === 'counts' ? 1 : 0]);
   }
+});
+test('which job wants nothing beside it is told as far as the reader may see that job, and since when to everybody', () => {
+  const alone = (typedOn: string, whose: typeof OWN_WORK | typeof CLIENT) => ({ ...whose, typedOn: name(typedOn), number: 510, project: name('osprey/booking'), since: at('12:07:05') });
+  const of = (its: ReturnType<typeof alone>) => told(ANVIL, { waits: [waits(job(512, 'Anvil', name('brook/tidebook'), null, '12:08:00'), 0, { reasons: [{ on: name('Anvil'), why: 'needs-quiet', program: null, tuned: null, keptMb: null, cores: null, alone: its }] })] }).waiting[0]?.reasons[0]?.alone;
+  const [whole, hidden] = [{ number: 510, project: 'osprey/booking', since: '2027-04-14T12:07:05Z' }, { number: null, project: null, since: '2027-04-14T12:07:05Z' }];
+  assert.deepEqual([of(alone('Heron', OWN_WORK)), of(alone('Gable', CLIENT)), of(alone('Anvil', CLIENT))], [whole, hidden, whole]);
 });
 test('a job that the reader may see, on a computer that they may not, says no name of that computer', () => {
   const [mine, group] = [runs(job(510, 'Anvil', name('brook/tidebook'), null, '12:07:00'), 'Gable', '12:07:05', 1), STANDS.groups.find((one) => one.name === 'Gable')];

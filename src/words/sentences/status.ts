@@ -43,7 +43,7 @@ function waitsFor(one: Waits): string {
   if (cores !== null) return cores;
   if (system !== 'any') return `, waits for a computer with ${called(system)}`;
   switch (why) {
-    case 'no-free-cores': case 'no-free-mac': return gpu ? ', waits for a free graphics card' : one.reasons.some(({ tuned }) => tuned) && !one.reasons.some(isFull) ? ', waits for a place' : ', waits for free cores';
+    case 'no-free-cores': case 'no-free-mac': return gpu ? ', waits for a free graphics card' : one.reasons.some(({ tuned, alone }) => tuned || alone) && !one.reasons.some(isFull) ? ', waits for a place' : ', waits for free cores';
     case 'one-computer-only': return on === null ? ', waits for the only computer that can run it' : `, waits for ${on}`;
     case 'after-other-work': return ', waits for the jobs before it';
     case 'needs-quiet': return ', waits until nothing else runs';
@@ -53,9 +53,9 @@ function waitsFor(one: Waits): string {
   }
 }
 /** Computer by computer, so that a person sees what they could do about it. */
-function inTheWay({ reasons, why, on }: Waits): string {
+function inTheWay({ reasons, why, on }: Waits, now: number): string {
   const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && one.kept_mb));
-  return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one)}`))})` : '';
+  return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one, now)}`))})` : '';
 }
 const LIMITED: Readonly<Record<NonNullable<Group['limits']>[number], string>> = {
   'short-memory': 'short of memory', 'short-disk': 'short of disk', 'on-battery': 'on battery', hot: 'too hot', 'only-landings': 'only landings now', 'one-at-a-time': 'one job at a time',
@@ -121,9 +121,9 @@ function unusual({ what: code, computer, since }: Status['unusual'][number], ren
 }
 
 /** On a laptop alone one job waits for the other, unless something else is in the way. */
-function until({ reasons }: Waits, running: readonly Runs[]): string {
+function until({ reasons }: Waits, running: readonly Runs[], now: number): string {
   const other = beside(reasons).filter(({ why }) => why !== 'one-at-a-time');
-  if (other.length) return `: this computer ${joined(other.map(barely))}`;
+  if (other.length) return `: this computer ${joined(other.map((one) => barely(one, now)))}`;
   return running.length ? `, until ${joined(running.map(({ number }) => `job ${number}`))} ends` : '';
 }
 const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
@@ -133,7 +133,7 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
   const running = groups.flatMap(({ runs }) => runs);
   const rows = [
     ...running.map((one) => ({ one, how: `${one.state === 'starts' ? 'starts' : 'runs'} for ${long((now - Date.parse(one.since)) / 1000)}` })),
-    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${until(one, running)}` })),
+    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${until(one, running, now)}` })),
   ].map(({ one, how }) => {
     const [mine, title] = [own.get(String(one.number)), titleOf(one, own)];
     const what = [title === null ? null : `"${title}"`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.project];
@@ -152,7 +152,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...wrong,
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
-    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one)}`),
+    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one, now)}`),
     ...groups.flatMap((one) => groupLines(one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),

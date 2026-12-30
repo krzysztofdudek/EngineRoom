@@ -21,6 +21,7 @@ const reasonOf = (why: CouldNot, on = HERON): Reason => {
     case 'busy-beside': return { on, why, free: 1, needs: 3, uses: 8, of: 10, spare: 1 };
     case 'short-memory': return { on, why, free_mb: 3072, needs_mb: 6144, kept_mb: null };
     case 'with-its-pair': return { on, why, pair: ANVIL };
+    case 'needs-quiet': case 'kept-for-another': return { on, why, alone: null };
     case 'group-waits': return { on, why, head: ANVIL };
     case 'only-own-jobs': return { on, why, free_mb: 22_000 };
     default: return { on, why };
@@ -55,6 +56,14 @@ test('each code has its words: at once when only somebody can change it, else af
     assert.equal(await saysAfter(1_000, reasonOf(why)), passes ? undefined : line, why);
     assert.equal(await saysAfter(61_000, reasonOf(why)), line, why);
   }
+});
+test('the job that wants nothing beside it is named, with its project as far as it may be known, and since when it runs', async () => {
+  const says = async (why: 'needs-quiet' | 'kept-for-another', number: string | null, project: string | null, since: number | null) =>
+    (await saysAfter(61_000, { on: HERON, why, alone: { number: number === null ? null : nameOf(number), project: project === null ? null : nameOf(project), since } }))?.split('run it now: Heron ')[1];
+  assert.equal(await says('needs-quiet', '412', 'brook/tidebook', onDay('09:12')), 'runs job 412 of brook/tidebook alone since 09:12');
+  assert.equal(await says('needs-quiet', '412', null, onDay('09:12')), 'runs job 412 alone since 09:12');
+  assert.equal(await says('needs-quiet', null, null, onDay('09:12')), 'runs a job of another computer alone since 09:12');
+  assert.equal(await says('kept-for-another', '412', 'brook/tidebook', null), 'is kept for job 412 of brook/tidebook, which wants nothing beside it');
 });
 test('how much there is, how much the job needs, and only what is known', async () => {
   const says = async (reason: Reason) => (await saysAfter(61_000, reason))?.split('run it now: Heron ')[1];

@@ -7,7 +7,7 @@ import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type
 import type { Ended, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesArea, type Sees } from './sees.ts';
-import { numberOf, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
+import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended is for the record alone. */
 type ToReader = Exclude<Tell, { readonly tell: 'ended' }>;
@@ -104,14 +104,21 @@ const WHY: Readonly<Record<Of['waited'][number]['why'], { readonly status: WhyWa
   'needs-quiet': { status: 'needs-quiet', record: 'needs-quiet' }, 'starts-now': { status: 'starts-now', record: 'starts-now' },
   'nobody-can': { status: 'nobody-takes-work', record: 'nobody-can' }, listens: { status: null, record: 'queue-listens' }, 'code-on-its-way': { status: null, record: 'code-on-its-way' },
 };
-const notThere = (one: Reason): readonly NotThere[] => {
+/** A number that stands for no job of this line is told to nobody. */
+function aloneIn(line: Line, one: Reason): Alone | null {
+  if ((one.why !== 'needs-quiet' && one.why !== 'kept-for-another') || !one.alone) return null;
+  const { number, project, since } = one.alone;
+  const asks = line.jobs.find((job) => job.number === number)?.asks;
+  return { area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project, since };
+}
+const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one) }] : [];
 };
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {
   const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
-  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark) ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere) }] : [];
+  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark) ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
@@ -205,6 +212,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesArea(sees, areaOf(one.facts))); };
   const reasonsFor = (reasons: readonly Reason[]) => reasons.filter((one) => hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair)))
     .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
+        : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone && !known(one.alone.number) ? { ...one, alone: { ...one.alone, number: null, project: null } }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
   switch (tell.tell) {
     case 'ended': return null;

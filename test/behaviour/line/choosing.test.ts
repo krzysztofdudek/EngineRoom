@@ -574,6 +574,21 @@ test('a measurement runs alone, on a computer that nobody else wants, and its pa
   assert.deepEqual([queue.on('e'), queue.job('e').notes.at(-1)], ['Anvil', { note: 'without-its-pair', number: '2', on: 'Gable' }]);
 });
 
+test('whoever waits because of a measurement hears which one it is and since when it runs, and the measurement itself hears of no other', () => {
+  const queue = queueOf({ Anvil: {} });
+  const alone = (mark: string) => { const [one] = reasons(queue, mark); return one && 'alone' in one ? [one.why, one.alone] : one?.why; };
+  queue.hands('a'); queue.hands('m', { alone: true });
+  assert.deepEqual(alone('m'), ['needs-quiet', null], 'only an ordinary job is in its way');
+  for (let nth = 0; nth < 70; nth += 1) { queue.pass(30); queue.all(); }
+  queue.hands('b', { command: 'other' });
+  const { number } = queue.job('m');
+  assert.deepEqual(alone('b'), ['kept-for-another', { number, project: 'brook/tidebook', since: null }]);
+  queue.ends('a'); queue.all();
+  assert.equal(queue.on('m'), 'Anvil');
+  queue.starts('m'); queue.all();
+  assert.deepEqual(alone('b'), ['needs-quiet', { number, project: 'brook/tidebook', since: queue.runOf('m').begun_at }]);
+});
+
 test('a measurement waits while others want the computer, but not for ever', () => {
   const queue = queueOf({ Anvil: { cores: 2 } });
   queue.hands('a'); queue.hands('m', { alone: true });

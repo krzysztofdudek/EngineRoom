@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
 
@@ -40,7 +40,7 @@ export const readRun = shape<Run>({
 const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: whole, usual_seconds: orNull(amount) });
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
-const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair'].includes(code)) as readonly Bar[];
+const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'].includes(code)) as readonly Bar[];
 export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }),
   shape<Extract<Reason, { why: 'busy-beside' }>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
@@ -48,6 +48,7 @@ export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),
   shape<Extract<Reason, { why: 'group-waits' }>>({ on: name, why: one('group-waits'), head: orUnsaid(name) }),
   shape<Extract<Reason, { why: 'with-its-pair' }>>({ on: name, why: one('with-its-pair'), pair: name }),
+  shape<Extract<Reason, { why: 'needs-quiet' | 'kept-for-another' }>>({ on: name, why: one('needs-quiet', 'kept-for-another'), alone: orUnsaid(shape<Alone>({ number: orNull(name), project: orNull(name), since: orNull(whole) })) }),
   shape<Extract<Reason, { why: 'system' }>>({ on: name, why: one('system'), has: one('linux', 'macos') }),
   shape<Extract<Reason, { why: 'out' | 'silent' }>>({ on: name, why: one('out', 'silent'), since: orNull(whole) }),
   shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),

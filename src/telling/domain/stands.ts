@@ -39,7 +39,9 @@ export type Job = Whose & {
 };
 export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; readonly state: JobState };
 /** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free, and `tuned` what the tuning holds that computer to, when only that is in the way. `keptMb`: so much memory is kept for the person's own work there, when only that is. */
-export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; readonly keptMb: number | null };
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; readonly keptMb: number | null; readonly alone: Alone | null };
+/** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
+export type Alone = Whose & { readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };
 export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; readonly startsAbout: number | null };
 
 export type Money = {

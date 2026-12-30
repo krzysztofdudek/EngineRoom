@@ -51,7 +51,7 @@ const SAID: readonly Reason['why'][] = ['one-at-a-time', 'cores'];
 type Renting = Extract<State, { what: 'waits' }>['renting'];
 const GOES_WELL: readonly Renting[] = [null, 'soon', 'comes'];
 /** The same reasons with other numbers are no news, and neither is a rented computer that comes as it should, or a laptop that wakes for a moment all night. */
-const keyOf = (reasons: readonly Reason[], renting: Renting) => JSON.stringify([...reasons.map((one) => [one.on, one.why === 'just-back' ? 'silent' : one.why, one.why === 'cores' ? one.needs : 0, one.why === 'cores' ? one.tuned : one.why === 'short-memory' && one.kept_mb !== null]), GOES_WELL.includes(renting) ? '' : renting]);
+const keyOf = (reasons: readonly Reason[], renting: Renting) => JSON.stringify([...reasons.map((one) => [one.on, one.why === 'just-back' ? 'silent' : one.why, one.why === 'cores' ? one.needs : one.why === 'needs-quiet' || one.why === 'kept-for-another' ? one.alone?.number ?? 0 : 0, one.why === 'cores' ? one.tuned : one.why === 'short-memory' && one.kept_mb !== null]), GOES_WELL.includes(renting) ? '' : renting]);
 
 /** Says why a job waits, when it is time for it. Asked with each news and once when the minute is over. */
 export function whyItWaits(told: Told, awake: number, now: number): Next {

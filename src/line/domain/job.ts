@@ -202,6 +202,8 @@ export type Reason = { readonly on: Name } & (
   | { readonly why: 'only-own-jobs'; readonly free_mb: number }
   /** The computer that ran what it is to be compared with. */
   | { readonly why: 'with-its-pair'; readonly pair: Name }
+  /** `alone`: the job that wants nothing beside it, while it runs or the computer is kept for it. `null`: this job wants quiet itself, or nobody has said which one does. */
+  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null }
   | { readonly why: 'system'; readonly has: 'linux' | 'macos' }
   | { readonly why: 'out' | 'silent'; readonly since: number | null }
   | { readonly why: 'lacks'; readonly program: Name; readonly least: Name | null; readonly has: Name | null }
@@ -213,6 +215,8 @@ export const BARS = {
   away: ['out', 'silent', 'just-back', 'no-tools', 'docker', 'old-version', 'on-battery', 'hot', 'short-disk', 'only-own-jobs', 'group-waits'],
   busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'with-its-pair', 'not-heard-yet'],
 } as const;
-export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair'>;
+export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another'>;
+/** What the reader may not see is `null`. `since`: when it began there, on the clock on the wall. `null`: it waits. */
+export type Alone = { readonly number: Name | null; readonly project: Name | null; readonly since: number | null };
 /** A job that holds cores there. What the reader may not see is `null`. */
 export type Holds = { readonly number: Name | null; readonly project: Name | null; readonly cores: number; readonly runs_seconds: number; readonly usual_seconds: number | null };

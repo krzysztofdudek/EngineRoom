@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Bar, type Fewer, type HeldTo, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Fewer, type HeldTo, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -39,9 +39,11 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'lacks'; readonly program: Name; readonly least: Name | null; readonly has: Name | null }
   /** The computer that ran what this job is to be compared with. */
   | { readonly why: 'with-its-pair'; readonly pair: Name }
+  /** `alone`: the job that wants nothing beside it, while it runs or the computer is kept for it. `null`: this job wants quiet itself, or an older queue has not said which one does. */
+  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null }
   | { readonly why: Bar | 'other' }
 );
-const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair'];
+const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'];
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type State =
@@ -183,6 +185,7 @@ export const readReason: Read<Reason> = known<Reason>('why', {
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),
   'group-waits': record<With<Reason, 'why', 'group-waits'>>({ on, why: oneOf('group-waits'), head: orUnsaid(name) }),
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),
+  ...same(['needs-quiet', 'kept-for-another'], record<With<Reason, 'why', 'needs-quiet'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ number: orNull(name), project: orNull(name), since: orNull(amount) })), null) })),
   system: record<With<Reason, 'why', 'system'>>({ on, why: oneOf('system'), has: oneOf('linux', 'macos') }),
   ...same(['out', 'silent'], since),
   lacks: record<With<Reason, 'why', 'lacks'>>({ on, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name) }),

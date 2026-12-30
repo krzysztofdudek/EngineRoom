@@ -7,7 +7,7 @@ import { called, gigabytes, joined, many, sinceTime } from './pieces.ts';
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 const FOR_PERSON = "kept for the person's own work there";
 export const ONLY_OWN = 'takes only its own jobs';
-const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
+const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another', string>> = {
   chip: 'has another processor', memory: 'has too little memory', docker: 'has no Docker that works', gpu: 'has no graphics card for jobs',
   'may-not-go': 'may not get this code', 'no-jobs': 'runs no jobs', 'no-tools': NO_TOOLS,
   'lost-twice': 'has lost this job twice', 'not-prepared': 'could not prepare the copy', 'takes-no-others': 'runs only what was typed on it',
@@ -24,7 +24,13 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair', string>> = {
 const GB = 1024;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null; readonly alone?: Alone | null };
+type Alone = { readonly number: string | number | null; readonly project: string | null; readonly since: string | number | null };
+/** Which job wants nothing beside it. One that has not begun has the computer kept for it. */
+function quietFor({ number, project, since }: Alone, now: number): string {
+  const which = number === null ? 'a job of another computer' : `job ${number}${project === null ? '' : ` of ${project}`}`;
+  return since === null ? `is kept for ${which}, which wants nothing beside it` : `runs ${which} alone${sinceTime(typeof since === 'string' ? Date.parse(since) : since, now)}`;
+}
 const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Bare): boolean => why === 'cores' && !tuned;
@@ -48,12 +54,14 @@ function because(reason: Reason, now: number): string {
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
     case 'lacks': return reason.program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${reason.program}${reason.least === null ? '' : ` ${reason.least} or newer`}${reason.has === null ? '' : ` (it has ${reason.has})`}`;
     case 'no-tools': return `${NO_TOOLS} ("xcode-select --install" there brings them)`;
+    case 'needs-quiet': case 'kept-for-another': return reason.alone ? quietFor(reason.alone, now) : BARS[reason.why];
     case 'other': return NOT_NOW;
     default: return BARS[reason.why];
   }
 }
 /** The same without the numbers. */
-export function barely({ why, program, tuned, kept_mb }: Bare & { readonly program: string | null }): string {
+export function barely({ why, program, tuned, kept_mb, alone }: Bare & { readonly program: string | null }, now: number): string {
+  if (alone) return quietFor(alone, now);
   switch (why) {
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
