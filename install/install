@@ -562,17 +562,18 @@ ends_jobs() {
 # A program and whatever it has started, and those in turn.
 below() { ps -axo pid=,ppid= | awk -v from="$1" '{ by[$1] = $2 } END { for (one in by) { up = one; while (up > 1 && up != from) up = by[up]; if (up == from) print one } }'; }
 
-# Nothing is rented without the key of the renting service, and the queue keeps that with its state. A state that was damaged lies aside,
-# and the one that the queue has begun then knows nothing of a key, or of a computer, from before.
+# Nothing is rented before a person has set a limit, and the queue keeps that with its state. Up to 0.7.7 the key of the renting service
+# lay there too. The file of the key says nothing here, because a person can take it away while a computer is rented. A state that was
+# damaged lies aside, and the one that the queue has begun then knows nothing of a limit, or of a computer, from before.
 may_have_rented() {
   its="$state/queue/line" aside=$(find "$state/queue" -maxdepth 1 -name 'line.damaged-*' 2>/dev/null | head -n 1)
   [ -e "$its" ] || [ -n "$aside" ] || return 1
-  key=$("$root/$(current)/node" -e '
+  signs=$("$root/$(current)/node" -e '
     const { DatabaseSync } = require("node:sqlite");
     const file = new DatabaseSync(process.argv[1], { readOnly: true, timeout: 5000 });
-    console.log(file.prepare("SELECT count(*) AS keys FROM rows WHERE name = ?").get("beside rent service").keys);
-  ' "$its" 2>/dev/null) || key=unknown
-  [ "$key" = 0 ] || return 0
+    console.log(file.prepare("SELECT count(*) AS signs FROM rows WHERE name IN (?, ?)").get("beside rent", "beside rent service").signs);
+  ' "$its" 2>/dev/null) || signs=unknown
+  [ "$signs" = 0 ] || return 0
   [ -n "$aside" ] || return 1
   nobody_knows 'the state of the queue was damaged once, and it began a new one'
 }

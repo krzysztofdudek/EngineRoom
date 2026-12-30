@@ -385,10 +385,10 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
 | `~/.oma/engine-room/cache/compiled/` | what Node has made of the files of the program, so that a command starts quickly, until the next version | the command |
 | `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
-| `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10) and `keys/`, a file for each computer and program that may ask it | the person, `lease join`, `lease share`, `lease key`, whoever tunes; the installer the key of the computer that keeps the queue |
+| `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10), `keys/`, a file for each computer and program that may ask it, and `boat-key`, the key of the renting service | the person, `lease join`, `lease share`, `lease key`, `lease rent limit`, whoever tunes; the installer the key of the computer that keeps the queue |
 | `~/.oma/engine-room/program/` | the program, a folder for each version; `current`; `start` and `lease`, which start what `current` names; `before` (part 7) | the installer |
 | `~/.local/bin/lease` | a link to that `lease`. Another program of this name stays, and the installer says how to replace it. | the installer |
-| `~/.oma/engine-room/data/queue/`, the queue's folder | the shared line, the record, 90 days, output, files, packages, code on its way, money, the key of the renting service | the queue |
+| `~/.oma/engine-room/data/queue/`, the queue's folder | the shared line, the record, 90 days, output, files, packages, code on its way, money | the queue |
 | `~/.oma/engine-room/data/queue/here`, `here.json` | the door of the queue for its own computer, for orders about renting alone, and who stands behind it; only this account can open it | the queue |
 
 Only the person's account can read these folders.
@@ -442,7 +442,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 ## 11. Rented computers
 
-`rent` decides in the same way as `line`, from the state, the moment and the money. The port `renting` has five words: what a new one begins from, rent one, list them, end one, what was spent. To rent one again under a name that is there gives it more time.
+`rent` decides in the same way as `line`, from the state, the moment and the money. The port `renting` has five words: what a new one begins from, rent one, list them, end one, what was spent. To rent one again under a name that is there gives it more time. The port `service-key` is the file with the key of the service. It is read before each word to the service, and what is read stays nowhere. Up to 0.7.7 the key lay in the state of the queue. A queue that finds it there writes the file when there is none, takes the key out of the state only after that, and has SQLite write the state anew without the old bytes.
 
 - **The name comes first.** The queue makes up the name of a computer, keeps it, and then rents. If the answer is lost, the list of the service shows the name. A computer in that list that the queue does not know is ended.
 - **A new one begins from the public release, or from a kept picture.** The adapter reads the name of the picture from a file before each renting. With one, the computer runs the copy of the release that lies in the picture, which `rented/picture` put there. A file that is wrong rents nothing, as `no-room`: the service was not asked, so no computer can be left behind.

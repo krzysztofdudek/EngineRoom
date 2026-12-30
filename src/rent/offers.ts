@@ -5,4 +5,5 @@ export { NOTHING_RENTED, TUNING, type Computer, type Listed, type NoStarts, type
 export { nextToRent, whyNot, type WhyNot } from './domain/step.ts';
 export { read as readTuning } from './forms/tuning.ts';
 export type { Renting, Wanted } from './ports/renting.ts';
+export type { ServiceKeyFile } from './ports/service-key.ts';
 export { rentedNow, type Rented } from './domain/stands.ts';
