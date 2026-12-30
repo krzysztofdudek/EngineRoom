@@ -355,13 +355,15 @@ The command says so when the job begins:
 lease: job 614 runs on 1 core instead of 3, because the others are in use. It takes longer that way, so it may run for 90 min instead of 30
 ```
 
-**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed, or, when these words never ran, what others under the same entry with `*` did (part 7). That second number is only a guess: it holds the job back while other jobs run there, but for half an hour at most (`agedMinutes`), and it rules out no computer, a rented one neither. With neither number, or after that time, it starts like any command that nobody knows. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
+**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed, or, when these words never ran, what others under the same entry with `*` did (part 7). That second number is only a guess: it holds the job back while other jobs run there, but for half an hour at most (`agedMinutes`), and it rules out no computer, a rented one neither. When nobody has either number, it counts with 2 GB (`guessMemoryGb` in the tuning, 0 for none) until its first run was measured, so that several unknown ones do not start into the same free memory. That is a guess too and holds it back no more than the other one. After that time the job starts, whatever is free. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
 
 ```
 lease: job 615 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, and Anvil has Linux
 ```
 
-The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status` says since when the job waits, and for what:
+When only the 2 GB stand in the way, it says `has too little free memory` and no number, because nobody knows what the job needs.
+
+The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, or the 2 GB of an unknown one, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status` says since when the job waits, and for what:
 
 ```
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
@@ -677,7 +679,7 @@ A project needs no settings. With them its agents type less, its files come back
 
 **A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.oma/engine-room/config/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.oma/engine-room/config/projects/example.com/osprey/booking.json`.
 
-`lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
+`lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores and counts with 2 GB, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
 
 **A command with other words each time,** such as `npm test src/tides.test.ts`, is not unknown when its entry ends with `*` and others have run under it. Until its own words have run, it counts with what the last ten runs under that entry show: as many cores and as much memory as eight of ten need, so that the largest one does not set the number for all and most still fit (of fewer than five runs, the most), and the middle of their times. A run that used up its cores counts there as if it had needed twice as many, until three of the ten had more than it. So a single greedy command does not raise the number for the others. All this is a guess about the new words. So the run is still weighed after a minute, and gets the cores that it really uses, as far as they are free. What was learned is forgotten 14 days after the last run, as with the words of a command.
 

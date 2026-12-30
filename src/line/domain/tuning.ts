@@ -18,6 +18,8 @@ export type OnComputer = {
   readonly outsideMinutes: number; readonly leaveCores: number; readonly leaveMemoryGb: number;
   /** Cores for a command that never ran. */
   readonly guessCores: number;
+  /** Memory for a command of which nobody knows it. 0: it counts with none. */
+  readonly guessMemoryGb: number;
   /** So many jobs of one project at once, because each copy holds its own packages. */
   readonly copies: number;
   /** A command that is always over within so many seconds waits for no more cores than these. */
@@ -63,7 +65,7 @@ export type Settings = {
 export const DEFAULTS: Settings = {
   agedMinutes: 30, unknownSeconds: 120, fillSeconds: 120, ahead: new Map(), setAside: [], some: new Map(), computers: new Map(), rents: null,
   everywhere: {
-    minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, leaveMemoryGb: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, copies: 3,
+    minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, leaveMemoryGb: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, guessMemoryGb: 2, copies: 3,
     briefSeconds: 30, briefCores: 2, calmMinutes: 2,
     brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
   },
@@ -81,7 +83,7 @@ export const FIELDS = {
   whole: { agedMinutes: within(1, 1440), unknownSeconds: within(1, 86_400), fillSeconds: within(0, 86_400) },
   computer: {
     minutes: within(1, 1440), quietMinutes: within(1, 1440), silentSeconds: within(20, 3600), outsideMinutes: within(0, 120), leaveCores: within(0, 64), leaveMemoryGb: within(0, 1024), guestDiskGb: within(0, 10_000), fullDiskGb: within(0, 10_000),
-    guessCores: within(1, 64), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64), calmMinutes: within(0, 15),
+    guessCores: within(1, 64), guessMemoryGb: within(0, 1024), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64), calmMinutes: within(0, 15),
     brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },

@@ -1155,7 +1155,7 @@ export const FAULTS = [
   { what: 'new jobs take the turn of an old one beside other work', at: BAR, swap: [" || (reason.why === 'busy-beside' && isAged(view, job)))", ')'], tests: [BESIDE] },
   { what: 'a job waits until twice its memory is free', at: BAR, swap: ['left >= needs;', 'left >= needs * 2;'], tests: [DAYS_OF_LINE] },
   { what: 'memory that a job will still fill counts as free', at: VIEW, swap: ['sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held)', 'sum'], tests: [BESIDE] },
-  { what: 'a job that takes more memory than before is not seen', at: VIEW, swap: ['Math.max(memoryFor(view.line, held.job.asks) ?? 0, usesMemory(view, held))', 'memoryFor(view.line, held.job.asks) ?? 0'], tests: [BESIDE] },
+  { what: 'a job that takes more memory than before is not seen', at: VIEW, swap: ['Math.max(memoryOn(view, held.job.asks, held.run.on), usesMemory(view, held))', 'memoryOn(view, held.job.asks, held.run.on)'], tests: [BESIDE] },
   { what: 'a full disk keeps a job for ever', at: BAR, swap: ['(guest || !isStuck(view, job)) && free', 'free'], tests: [BACK] },
   { what: 'a computer whose disk is getting full takes the jobs of others', at: 'src/line/domain/bars.ts', swap: ['free < its.guestDiskGb * 1024', 'free < 0'], tests: ['test/behaviour/line/choosing.test.ts'] },
   { what: 'a computer whose disk is getting full does not run what was typed there', at: 'src/line/domain/bars.ts', swap: ['if (guest && !isRented && free', 'if (!isRented && free'], tests: ['test/behaviour/line/choosing.test.ts'] },

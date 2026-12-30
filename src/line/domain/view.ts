@@ -220,12 +220,14 @@ export function memoryFor(line: Line, asks: Handed, sure = false): number | null
   const known = memoryKnown(line, asks, sure);
   return asks.needs.memory ? Math.max(known ?? 0, 7168) : known;
 }
-/** What has to be free before it starts. A guess holds nobody back who has waited for long. */
-export const memoryAwaited = (view: View, job: Job): number => memoryFor(view.line, job.asks, isAged(view, job)) ?? 0;
+/** What it counts with on a computer: so much as the tuning guesses when nobody knows. `sure`: without any guess. */
+export const memoryOn = ({ line, settings }: View, asks: Handed, name: Name, sure = false): number => memoryFor(line, asks, sure) ?? (sure ? 0 : on(settings, name).guessMemoryGb * 1024);
+/** What has to be free before it starts there. A guess holds nobody back who has waited for long. */
+export const memoryAwaited = (view: View, job: Job, computer: Computer): number => memoryOn(view, job.asks, computer.name, isAged(view, job));
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
-/** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
-const memoryOf = (view: View, held: Held) => Math.max(memoryFor(view.line, held.job.asks) ?? 0, usesMemory(view, held));
+/** What its earlier runs held, or a guess, is set aside for it from the start, or what it holds when that is more. */
+const memoryOf = (view: View, held: Held) => Math.max(memoryOn(view, held.job.asks, held.run.on), usesMemory(view, held));
 /** What programs of the person on these will still take, or hold. */
 const keptOn = (view: View, all: readonly Computer[], what: 'will_mb' | 'held_mb') => heardOf(view, all).reduce((sum, { facts }) => sum + (facts.kept_memory?.[what] ?? 0), 0);
 /** Both together, there and in its group. 0: none runs. */
@@ -268,7 +270,7 @@ export function withoutPrograms(view: View, computer: Computer): readonly [View,
 }
 /** The same as `coresSpared`, of the memory. */
 export function memorySpared(view: View, job: Job, computer: Computer): number {
-  const needs = memoryAwaited(view, job);
+  const needs = memoryAwaited(view, job, computer);
   if (needs === 0) return Infinity;
   const all = besides(view.line, computer);
   const [largest] = [...all].sort((a, b) => (b.facts.memory_mb ?? 0) - (a.facts.memory_mb ?? 0));

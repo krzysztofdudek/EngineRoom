@@ -12,6 +12,7 @@
   "guestDiskGb": 40,
   "fullDiskGb": 3,
   "guessCores": 3,
+  "guessMemoryGb": 4,
   "copies": 4,
   "briefSeconds": 20,
   "briefCores": 1,

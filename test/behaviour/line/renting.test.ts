@@ -65,6 +65,16 @@ test('memory that only an entry suggests keeps no job from a rented computer, an
   }
 });
 
+test('memory that nobody knows keeps no job from a rented computer, however much the tuning guesses', () => {
+  const settings = setting({ rents: RENTS }, { guessMemoryGb: 24 });
+  const queue = hand(settings);
+  queue.begins();
+  queue.says('Anvil', { system: 'linux' });
+  queue.hands('full', { typed_on: 'Anvil', command: 'full', measured: { cores: 8, memory_mb: null, seconds: 60 } });
+  queue.hands('a', { typed_on: 'Anvil', command: 'new' });
+  assert.equal(toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, settings).find(({ mark }) => mark === 'a')?.not, null);
+});
+
 /** Anvil runs something that fills it, and Kettle computes only when no other one does. `rents` can be changed between two moves. */
 function withRents(first: Partial<Rents>) {
   const settings = { ...setting({}), rents: { ...RENTS, ...first } as Rents };
