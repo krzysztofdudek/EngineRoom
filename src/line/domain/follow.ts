@@ -5,7 +5,7 @@ import { withJob } from './give.ts';
 import type { Job, Note, Run } from './job.ts';
 import { ended, jobOf, learned } from './life.ts';
 import type { AtQueue, Had, Happened, HeldBeside, Line, Meanwhile, Moment, Queue, RunBeside, Tell } from './line.ts';
-import { heldOn, isOwn, isSilent, strangersOn, besides, limitsOf, strangerWantsQuietOn, viewOf, wantsQuietOn } from './view.ts';
+import { heldOn, isOwn, isSilent, strangersOn, besides, limitsOf, strangerWantsQuietOn, takenBy, takenByStranger, viewOf, wantsQuietOn } from './view.ts';
 import type { Settings } from './tuning.ts';
 
 /** A queue that has not answered yet. */
@@ -136,8 +136,8 @@ export function besideOf(state: Line, name: Name, now: Moment, settings: Setting
   if (!computer) return [];
   return besides(view.line, computer).filter((one) => one !== computer).flatMap((one) => {
     const left = (run: Run, job: Job) => Math.max(0, limitsOf(view.settings, job.asks, run).minutes * 60 - (run.begun === null ? 0 : view.now.awake - run.begun) / 1000);
-    const strange = isSilent(view, one) ? [] : strangersOn(view, one).map(({ run, cores, gpu, alone, most_seconds }) => ({ run, cores, gpu, alone: alone && strangerWantsQuietOn(one, computer), seconds: most_seconds }));
-    return [...heldOn(view, one.name).map(({ job, run }) => ({ run: run.run, cores: run.cores, gpu: job.asks.gpu, alone: job.asks.alone && wantsQuietOn(view.line, job.asks, one.name, computer), seconds: Math.ceil(left(run, job)) })), ...strange];
+    const strange = isSilent(view, one) ? [] : strangersOn(view, one).map((its) => ({ run: its.run, cores: takenByStranger(one, its), gpu: its.gpu, alone: its.alone && strangerWantsQuietOn(one, computer), seconds: its.most_seconds }));
+    return [...heldOn(view, one.name).map(({ job, run }) => ({ run: run.run, cores: takenBy(one, { job, run }), gpu: job.asks.gpu, alone: job.asks.alone && wantsQuietOn(view.line, job.asks, one.name, computer), seconds: Math.ceil(left(run, job)) })), ...strange];
   });
 }
 

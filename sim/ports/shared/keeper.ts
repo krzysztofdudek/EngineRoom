@@ -5,6 +5,7 @@ export function shelfForState() {
   let rows: Rows | null = null;
   let [holder, held, damaged, newer, full, shut] = [0, 0, false, false, false, false];
   let tooMuch: string | null = null;
+  let [stuck, wipes] = [false, 0];
   const aside: (Rows | null)[] = [];
   const keeper: Keeper = {
     async open() {
@@ -28,6 +29,7 @@ export function shelfForState() {
           rows = next;
           return 'kept';
         },
+        async wipe() { wipes += 1; return holder === mine && !stuck; },
         copy: async () => rows ?? new Map(),
         close: async () => { if (held === mine) held = 0; },
       };
@@ -44,6 +46,10 @@ export function shelfForState() {
     isFull(now: boolean) { full = now; },
     /** There is room for all but rows with this in their name. */
     lacksRoomFor(rows: string | null) { tooMuch = rows; },
+    /** There is room for each change, and none to write the whole file anew. */
+    cannotWipe(now: boolean) { stuck = now; },
+    /** So often somebody wanted it written anew. */
+    get wipes() { return wipes; },
     /** An older copy is put in its place. */
     puts(older: Rows) { rows = older; },
     get rows(): Rows { return rows ?? new Map(); },

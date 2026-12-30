@@ -400,9 +400,9 @@ installs() {
   if [ -n "$old" ] && [ "$old" != "$version" ] && is_on "$QUEUE"; then newer_queue; else points "$version"; fi
   if [ -n "$door" ]; then
     service "$QUEUE" 'keeps the queue' queue.log queue "'$state/queue'" "$door"
-    starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
+    starts_queue || queue_not=yes
   elif [ "$old" = "$version" ] && is_on "$QUEUE" && ! runs "$QUEUE"; then
-    starts_queue || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
+    starts_queue || queue_not=yes
   fi
   if [ -n "$asks" ]; then
     service "$RECEIVER" 'runs the jobs of this computer' receiver.log receiver
@@ -420,6 +420,7 @@ installs() {
   trap - EXIT PIPE
   tells
   tells_codex
+  [ -z "$queue_not" ] || stop "the queue was not ready within 2 minutes. What it said stands in $state/queue.log"
 }
 
 tells() {
@@ -429,7 +430,7 @@ tells() {
     say 'A job runs on a copy of your code, in your account, and can do whatever you can: lease help trust'
     say ''
   elif [ "$old" = "$version" ]; then say "Engine Room $version is here already$newest."
-  elif is_on "$QUEUE"; then say "Engine Room $version is here instead of $old, and the queue runs it since $(date +%H:%M). Jobs went on meanwhile."
+  elif is_on "$QUEUE" && [ -z "$queue_not" ]; then say "Engine Room $version is here instead of $old, and the queue runs it since $(date +%H:%M). Jobs went on meanwhile."
   else say "Engine Room $version is here instead of $old. Jobs went on meanwhile."; fi
   [ -z "$key_says" ] || say "$key_says"
   [ -z "$comes_not" ] || say "The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in $state/receiver.log"
@@ -620,7 +621,7 @@ removes() {
 }
 
 main() {
-  door= with_jobs= nothing_rented= held= stays_not= begun= comes_not= key_says= chosen=
+  door= with_jobs= nothing_rented= held= stays_not= begun= queue_not= comes_not= key_says= chosen=
   places
   if [ "${1-}" = --remove ]; then
     for one in "$@"; do

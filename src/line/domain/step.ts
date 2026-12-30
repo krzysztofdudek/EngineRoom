@@ -92,6 +92,9 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   // From nothing on: what a run needs to begin is a peak too.
   const onCard = ({ run, core_seconds }: There) => {
     const [cores, passed] = [old?.on_card.find((one) => one.run === run)?.cores, now.awake - (old?.heard ?? now.awake)];
+    // To a new holder that peak is long over, and what the run has used since it began is the best that anybody knows.
+    const lasted = cores === undefined && old?.heard === null ? now.now - (findRun(line, name, run)?.run.begun_at ?? now.now) : 0;
+    if (lasted > 0 && core_seconds !== null) return { run, cores: Math.min(facts.processors, core_seconds * 1000 / lasted) };
     if (cores === undefined || core_seconds === null || passed <= 0) return { run, cores: cores ?? 0 };
     const more = core_seconds - (old?.there.find((one) => one.run === run)?.core_seconds ?? 0);
     return { run, cores: Math.min(facts.processors, average(cores, Math.max(0, more) * 1000 / passed) ?? 0) };

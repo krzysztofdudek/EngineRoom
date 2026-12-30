@@ -143,6 +143,9 @@ test('a key that the service refuses stops renting, and the next limit asks for 
 
 const OLD = 'beside rent service';
 const OTHER = 'another-key-EXAMPLE';
+const OWED = 'beside rent wipe';
+/** The version before has left its key in the state, and the queue begins on that. */
+async function older(queue: Queue, key: string = SERVICE_KEY) { const { state } = queue.place; state.puts(new Map([...state.rows, [OLD, key]])); await queue.again(); }
 const stopped = async (queue: Queue) => { const now = await rents(queue, KETTLE, null); assert.ok(now && 'stopped' in now); return now.stopped; };
 
 test('the key lies in its file alone, and nothing that the queue keeps, tells or answers holds it', async () => {
@@ -192,26 +195,56 @@ test('a key that cannot be written changes no limit', async () => {
   }
 });
 
-test('a key that an older version has left in the state moves into the file, and goes from the state only when it lies there', async () => {
+test('a key that an older version has left in the state takes the place of whatever the file holds, and goes from the state only then', async () => {
   const queue = await full();
   const { state, service_key } = queue.place;
-  const older = () => state.puts(new Map([...state.rows, [OLD, SERVICE_KEY]]));
-  older();
-  service_key.puts(null);
-  service_key.fails('no-room');
-  await queue.again();
-  assert.deepEqual([state.rows.get(OLD), service_key.text], [SERVICE_KEY, null]);
-  service_key.fails(null);
-  await queue.later(10_000);
-  assert.deepEqual([state.rows.has(OLD), service_key.text], [false, `${SERVICE_KEY}\n`]);
-  older();
+  for (const [text, open] of [[null, false], ['', false], ['two words', false], [OTHER, false], [SERVICE_KEY, true]] as const) {
+    service_key.puts(text, open);
+    await older(queue);
+    assert.deepEqual([state.rows.has(OLD), service_key.text, 'key' in Object(await service_key.file.read())], [false, `${SERVICE_KEY}\n`, true], `${text}`);
+  }
   service_key.puts(OTHER);
+  await older(queue, 'two words');
+  assert.deepEqual([state.rows.has(OLD), service_key.text], [false, OTHER], 'what is no key only goes');
+});
+
+test('while the key cannot move into its file the one in the state is used, and a new one takes the place of both', async () => {
+  for (const how of ['no-room', 'could not ask'] as const) {
+    const queue = await full();
+    const { state, service_key } = queue.place;
+    service_key.puts(null);
+    service_key.fails(how);
+    await older(queue);
+    await queue.later(600_000);
+    assert.deepEqual([state.rows.get(OLD), service_key.text, await stopped(queue)], [SERVICE_KEY, null, null], how);
+    service_key.fails(null);
+    await queue.later(10_000);
+    assert.deepEqual([state.rows.has(OLD), service_key.text], [false, `${SERVICE_KEY}\n`]);
+    service_key.fails(how);
+    await older(queue, OTHER);
+    service_key.fails(null);
+    await rents(queue, KETTLE, LIMIT);
+    await queue.later(10_000);
+    assert.deepEqual([state.rows.has(OLD), service_key.text], [false, `${SERVICE_KEY}\n`], 'the older one does not come back');
+  }
+});
+
+test('a file that cannot be written anew without the key is tried again each hour and at each start', async () => {
+  const queue = await full();
+  const { state } = queue.place;
+  state.cannotWipe(true);
+  await older(queue);
+  const tried = state.wipes;
+  assert.deepEqual([state.rows.has(OLD), state.rows.get(OWED), tried], [false, '', 1]);
+  await queue.later(10_000); await queue.later(10_000);
+  assert.equal(state.wipes, tried, 'not with every look at the clock');
   await queue.again();
-  assert.deepEqual([state.rows.has(OLD), service_key.text], [false, OTHER], 'a file that is there holds');
-  older();
-  service_key.fails('could not ask');
-  await queue.again();
-  assert.ok(state.rows.has(OLD), 'nobody knows whether a file is there');
+  assert.equal(state.wipes, tried + 1);
+  state.cannotWipe(false);
+  await queue.later(3_600_000);
+  assert.deepEqual([state.wipes, state.rows.has(OWED)], [tried + 2, false]);
+  await queue.later(3_600_000);
+  assert.equal(state.wipes, tried + 2, 'and it is done');
 });
 
 test('whoever orders waits ten seconds at the most for a service that does not answer', async () => {

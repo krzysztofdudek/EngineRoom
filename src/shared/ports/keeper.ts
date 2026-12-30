@@ -1,10 +1,6 @@
 /** A state is a set of rows, each a text under a name. What the names and the texts mean is for whoever keeps them. */
 export type Rows = ReadonlyMap<string, string>;
-export type Change = {
-  readonly puts: Rows; readonly drops: readonly string[];
-  /** What was dropped held a secret, so as far as it can be done nothing of it stays readable in the file. */
-  readonly wipes?: boolean;
-};
+export type Change = { readonly puts: Rows; readonly drops: readonly string[] };
 export type Kept = {
   /** What lay there. */
   readonly rows: Rows;
@@ -15,6 +11,8 @@ export type Kept = {
    * what lay there is as it was. `another-holder`: somebody else has begun to keep this state, so whoever hears it ends.
    */
   keep(change: Change): Promise<'kept' | 'no-room' | 'another-holder'>;
+  /** Has nothing that was dropped until now stay readable in the file. `false`: it may still, for example because the disk lacks the room to write the file anew. */
+  wipe(): Promise<boolean>;
   /** All that lies there now, for whoever wants to look at it. Nobody else opens the file. */
   copy(): Promise<Rows>;
   close(): Promise<void>;

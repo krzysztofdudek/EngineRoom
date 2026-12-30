@@ -414,7 +414,7 @@ Only the person's account can read these folders.
 
 The queue gives a result from memory only while it has the output, so for such a job it has none to give.
 
-**The state is one SQLite file for each line.** SQLite comes with Node. It is here for a write that happens whole or not at all. On a Mac it needs the setting `fullfsync`, or a kept move can be gone after a power cut. The rest of the program sees the port `keeper`: keep this move, or say why not; and give me a copy.
+**The state is one SQLite file for each line.** SQLite comes with Node. It is here for a write that happens whole or not at all. On a Mac it needs the setting `fullfsync`, or a kept move can be gone after a power cut. The rest of the program sees the port `keeper`: keep this move, or say why not; have nothing that has gone stay readable in the file; and give me a copy. When the file cannot be written anew for that, the queue tries it again each hour and at each start.
 
 | What goes wrong | What happens |
 |---|---|

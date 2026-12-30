@@ -22,7 +22,7 @@ export type Holds = {
   tells(tells: readonly Tell[]): void;
 };
 /** What somebody else keeps beside the line: texts under names of their own, which the line never reads. */
-export type Beside = { readonly puts?: ReadonlyMap<string, string>; readonly drops?: readonly string[]; /** Nothing of what goes may stay readable. */ readonly wipes?: boolean };
+export type Beside = { readonly puts?: ReadonlyMap<string, string>; readonly drops?: readonly string[] };
 export type Moved = { readonly refused: Refusal | 'no-room' | 'another-holder' | null; readonly tells: readonly Tell[] };
 export type Holding = {
   readonly state: Line;
@@ -36,6 +36,8 @@ export type Holding = {
   move(happened: Happened, beside?: Beside): Promise<Moved>;
   /** Keeps something without a move. */
   keep(beside: Beside): Promise<'kept' | 'no-room' | 'another-holder'>;
+  /** Has nothing that is gone stay readable. `false`: it may still. */
+  wipe(): Promise<boolean>;
   standing(computer: Name): readonly Tell[];
   /** What the others with its processor run. It goes with `standing` in the answer to a computer. */
   neighbours(computer: Name): ReturnType<typeof besideOf>;
@@ -90,7 +92,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     }
     for (const [name, text] of more.puts ?? []) all.set(`${BESIDE}${name}`, text);
     for (const name of more.drops ?? []) goes.push(`${BESIDE}${name}`);
-    const how = all.size === 0 && goes.length === 0 ? 'kept' : await kept.keep({ puts: all, drops: goes, ...more.wipes && { wipes: true } });
+    const how = all.size === 0 && goes.length === 0 ? 'kept' : await kept.keep({ puts: all, drops: goes });
     if (how === 'another-holder') isOver = true;
     if (how !== 'kept') return how;
     lies = next;
@@ -117,6 +119,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     was: opened.was === 'there' && !found && lay.size > 0 ? 'damaged' : opened.was, wrong: found?.wrong ?? 0,
     move,
     keep: (more) => inTurn(() => write(state, more)),
+    wipe: () => inTurn(async () => !isOver && await kept.wipe()),
     standing: (computer) => standing(state, computer, { now: clock.now(), awake: state.awake, key: '' }, settings()),
     neighbours: (computer) => besideOf(state, computer, { now: clock.now(), awake: state.awake, key: '' }, settings()),
     measured: (asks, facts, there) => measuredAtHome(state, asks, facts, there, { now: clock.now(), awake: state.awake, key: '' }, settings()),

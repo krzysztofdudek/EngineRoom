@@ -404,6 +404,21 @@ about('the same version typed again starts a queue that does not run, and leaves
   assert.deepEqual(at.state(), [...OLD, ...OLD]);
 });
 
+about('a queue that does not start keeps no receiver from starting, and the installer says so at its end', async (at) => {
+  at.offers('1.0.0');
+  await at.types(QUEUE);
+  at.put(at.version('1.0.0/src/slow'), '');
+  at.put(COMPUTER, ASKS);
+  for (const words of [[], QUEUE]) {
+    at.stopsQueue();
+    at.losesReceiver();
+    const { exit, out } = await at.types(words);
+    assert.deepEqual([exit, at.has(at.service(RECEIVER)), at.has('.oma/engine-room/data/here')], [1, true, true], out);
+    assert.match(out, /^Engine Room: the queue was not ready within 2 minutes\. What it said stands in .*queue\.log\n$/m);
+    assert.match(out, /queue\.log\n$/, 'the last line');
+  }
+});
+
 about('a computer.json without a queue brings no service', async (at) => {
   at.offers('1.0.0');
   for (const text of ['{"cores":2}', '{"server":{}}', '{"server":{"key_file":"~/.oma/engine-room/config/key"}}']) {

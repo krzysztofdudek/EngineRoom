@@ -404,6 +404,31 @@ test('the cores that a job on the graphics card uses are given to no other job w
   assert.equal(queue.on('b'), 'Anvil', 'they come back at once');
 });
 
+test('the others of a group hear what a job on the graphics card uses, also when the queue does not know that job', () => {
+  const group = { cores: 10, outside_cores: 0, group: { name: called('Desk'), cores: 10, alone: called('Heron') } };
+  const queue = withCard({ Anvil: group, Heron: group });
+  queue.goes(30, 4);
+  assert.deepEqual(queue.beside('Heron').map(({ cores, gpu }) => [cores, gpu]), [[4, true]]);
+  const there = (core_seconds: number) => [{ run: 'r7' as never, mark: 'own' as never, begun: true, cores: 0, alone: false, gpu: true, most_seconds: 900, core_seconds, memory_mb: null }];
+  const strange = hand(EXACT);
+  strange.begins('Anvil', 'Heron');
+  strange.says('Heron', group);
+  for (let at = 0; at < 180; at += 1) { strange.pass(10); strange.says('Anvil', { ...group, gpu: true }, there(at * 30)); }
+  assert.deepEqual(strange.beside('Heron').map(({ cores }) => cores), [3]);
+});
+
+test('after a restart of the queue a job on the graphics card counts at once with what it has used on average', () => {
+  const queue = withCard({ Anvil: { cores: 10, outside_cores: 0 } });
+  queue.goes(30, 4);
+  const again = hand(EXACT, { ...queue.state, computers: queue.state.computers.map((one) => ({ ...one, heard: null, there: [], on_card: [] })) });
+  again.pass(5_400);
+  again.begins('Anvil');
+  again.says('Anvil', { processors: 10, gpu: true, cores: 10, outside_cores: 0 }, [again.there('card', { core_seconds: 28_800 })]);
+  again.hands('a', takes(8));
+  const [waits] = again.stands('Anvil').filter((tell) => tell.tell === 'waits');
+  assert.deepEqual([again.on('a'), waits?.tell === 'waits' && waits.reasons.map((one) => one.why === 'cores' && one.free)], [null, [6]]);
+});
+
 test('a short peak of a job on the graphics card changes nothing, also when it has just begun', () => {
   const queue = withCard({ Anvil: { cores: 10, outside_cores: 0 } });
   queue.goes(1 / 6, 8);

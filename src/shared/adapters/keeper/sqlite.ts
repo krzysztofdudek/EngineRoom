@@ -18,11 +18,8 @@ export const sqliteKeeper = (path: WholePath, mostBytes = MOST_BYTES): Keeper =>
       if (typeof file === 'string') { its.free(); return file; }
       return {
         rows: file.rows(), was: file.was,
-        keep: async ({ puts, drops, wipes }) => {
-          const how = file.keep(puts, drops);
-          if (how === 'kept' && wipes) file.wipe();
-          return how;
-        },
+        keep: async ({ puts, drops }) => file.keep(puts, drops),
+        wipe: async () => file.wipe(),
         copy: async () => file.rows(),
         // The state first, or for a moment two programs could have it.
         close: async () => { file.close(); its.free(); },

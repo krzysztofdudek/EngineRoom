@@ -122,6 +122,10 @@ const formOf = (some: object) => new TextEncoder().encode(JSON.stringify(some));
 const RENT = 'rent';
 /** Up to 0.7.7 the key of the renting service lay here. */
 const OLD_KEY = `${RENT} service`;
+/** The key has gone from the rows, and its bytes may still lie in the file of the state. */
+const OWES_WIPE = `${RENT} wipe`;
+/** So long until the file is written anew once more, when that could not be done. */
+const WIPES_AGAIN_MS = 60 * MINUTE_MS;
 /** A rented computer is a stranger's. It says nothing of others, types no jobs, and shares a processor with nobody. */
 const alone = ({ meanwhile: _, ...look }: Look): Look => ({ ...look, meanwhile: [], facts: { ...look.facts, group: null, last: false, of_others: null, areas: [] } });
 
@@ -174,15 +178,25 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   if (typeof held === 'string') return held;
   const holding = held;
   was = holding.state;
-  const serviceKey = async () => { const lies = await service_key.read(); return typeof lies === 'string' ? null : lies.key(); };
-  const writesKey = (key: ServiceKey) => inTurn('service key', () => service_key.write(key));
-  /** Takes the key out of the state, and only once a file is there, so that a cut in between loses none. What cannot be done now is tried again with the next tick. */
+  const keyInFile = async () => { const lies = await service_key.read(); return typeof lies === 'string' ? null : lies.key(); };
+  /** The key that the version before used, as long as it has not moved into the file. */
+  const oldKey = () => { const old = holding.beside.get(OLD_KEY); return old !== undefined && isServiceKey(old) ? old : null; };
+  const serviceKey = async () => oldKey() ?? keyInFile();
+  let wiped = -Infinity;
+  const dropsOldKey = async () => {
+    if (!holding.beside.has(OLD_KEY)) return 'kept';
+    wiped = -Infinity;
+    return holding.keep({ puts: new Map([[OWES_WIPE, '']]), drops: [OLD_KEY] });
+  };
+  /** The older one in the state goes too, or it would take the place of this one. */
+  const writesKey = (key: ServiceKey) => inTurn('service key', async () => { const how = await service_key.write(key); return how === 'kept' ? dropsOldKey() : how; });
+  /** Takes the key out of the state, and only once it can be read in its file, so that a cut in between loses none. What cannot be done now is tried again with a later tick. */
   const movesKey = () => inTurn('service key', async () => {
-    const old = holding.beside.get(OLD_KEY);
-    if (old === undefined) return;
-    const lies = await service_key.read();
-    if (lies === 'could not ask' || (lies === 'absent' && isServiceKey(old) && await service_key.write(old) !== 'kept')) return;
-    await holding.keep({ drops: [OLD_KEY], wipes: true });
+    const old = oldKey();
+    if (old === null || (await service_key.write(old) === 'kept' && await keyInFile() === old)) await dropsOldKey();
+    if (!holding.beside.has(OWES_WIPE) || clock.awake() - wiped < WIPES_AGAIN_MS) return;
+    wiped = clock.awake();
+    if (await holding.wipe()) await holding.keep({ drops: [OWES_WIPE] });
   });
   await movesKey();
   const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(serviceKey), tuning: () => rentTuned.tuning, settings });

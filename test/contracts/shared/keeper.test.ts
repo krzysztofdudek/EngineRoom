@@ -86,7 +86,8 @@ function contract(side: string, place: () => Promise<Place>) {
   about('what goes for good is gone, and the rest stays', async ({ keeper }) => {
     const kept = await opened(keeper);
     await kept.keep(change({ a: '1', b: '2' }));
-    assert.equal(await kept.keep({ ...change({ c: '3' }, 'b'), wipes: true }), 'kept');
+    await kept.keep(change({ c: '3' }, 'b'));
+    assert.equal(await kept.wipe(), true);
     assert.deepEqual(has(await kept.copy()), { a: '1', c: '3' });
     await kept.close();
     const next = await opened(keeper);
@@ -139,7 +140,8 @@ test('real keeper: nothing of what goes for good can be read in the file or besi
   // The pages are divided, so the row moves and leaves its bytes behind.
   for (let nth = 0; nth < 60; nth += 1) await kept.keep(change({ [`${nth % 2 ? 'a' : 'z'} ${nth}`]: 'x'.repeat(900) }));
   assert.ok(await lies() > 0);
-  await kept.keep({ ...change({}, 'm'), wipes: true });
+  await kept.keep(change({}, 'm'));
+  assert.equal(await kept.wipe(), true);
   assert.deepEqual([await lies(), (await kept.copy()).size], [0, 60]);
   await kept.close();
 });

@@ -94,7 +94,7 @@ Engine Room 1.0.0 is here instead of 1.1.0. Jobs went on meanwhile.
 [0]
 ```
 
-That is how somebody goes back to an older version. From 0.7.6 to one before it, go back only when `lease status` shows no job that runs or waits: the older version cannot read files that are still on their way home, and their job would never end. The same version typed again starts the services of this computer that are laid and do not run. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
+That is how somebody goes back to an older version. From 0.7.6 to one before it, go back only when `lease status` shows no job that runs or waits: the older version cannot read files that are still on their way home, and their job would never end. The same version typed again starts the services of this computer that are laid and do not run. When the queue is not ready within 2 minutes, the installer does the rest all the same, says so in its last line and ends with 1. In a queue the installer waits until the program that runs the jobs is ready, so `lease check` can be typed right behind it. After a minute it waits no longer, says so, and ends with 0 all the same:
 
 ```
 The program that runs the jobs of this computer was not ready within a minute. It may still come, and lease check says whether it has. What it said stands in /home/carol/.oma/engine-room/data/receiver.log
@@ -1128,7 +1128,7 @@ lease: before code may leave, this computer looks through it, one project at a t
 
 When your own computers are full, `lease` can rent Linux computers by the minute, once a person has set a limit on the computer that keeps the queue. It knows one renting service. The first time, the command names that service, asks for its key, and keeps the key in a file that only your account there can read, `~/.oma/engine-room/config/boat-key`.
 
-That file holds the key alone on one line. When it is there already, the command does not ask. You can also write it yourself, for example after the service has refused the key. The queue reads it before each word to the service, so another key counts within about a minute, and nothing has to be typed or restarted. A file that is missing or empty, holds no key, is a link or is open to other accounts (`chmod 600` closes it) counts like a key that the service refuses: nothing is rented.
+That file holds the key alone on one line. When it is there already, the command does not ask. You can also write it yourself, for example after the service has refused the key. The queue reads it before each word to the service, so another key counts within about a minute, and nothing has to be typed or restarted. When the queue of 0.7.7 or before has left its key in its state, that key takes the place of whatever the file holds, and counts until it lies there. Otherwise a file that is missing or empty, holds no key, is a link or is open to other accounts (`chmod 600` closes it) counts like a key that the service refuses: nothing is rented.
 
 ```
 $ lease rent limit 6.00 40.00

@@ -44,6 +44,7 @@ case "$*" in
   '--user restart engine-room.queue.service') rm -f "$HOME/stopped"; begins ;;
   '--user is-active --quiet engine-room.queue.service') [ ! -e "$HOME/stopped" ] ;;
   '--user restart engine-room.receiver.service') receives ;;
+  '--user is-active --quiet engine-room.receiver.service') [ -e "$HOME/number" ] ;;
   '--user show -p MainPID --value engine-room.receiver.service') cat "$HOME/number" ;;
 esac
 `;
@@ -128,6 +129,8 @@ export function home(system: System = HERE) {
     path, put, types,
     /** The service of the queue ends, and nobody starts it. */
     stopsQueue: () => { if (system === 'macos') rmSync(path('taken/engine-room.queue')); else put('stopped', ''); },
+    /** The receiver ends, and its service is taken away. */
+    losesReceiver: () => { for (const one of ['number', '.oma/engine-room/data/here', 'taken/engine-room.receiver', system === 'macos' ? 'Library/LaunchAgents/engine-room.receiver.plist' : '.config/systemd/user/engine-room.receiver.service']) rmSync(path(one), { force: true }); },
     /** From now on this is the newest release. */
     offers(version: string, kind: Kind = 'good', parts: readonly string[] = ['shared/domain', 'talk/domain'], plugin = 'as it was') {
       rmSync(path('from'), { recursive: true, force: true });
