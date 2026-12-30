@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.6
+
+### Added
+
+- `rented/picture` takes a script of yours as an optional third word: `rented/picture <folder of a release> <name> <script>`. It runs once on the rented computer before the picture is saved, so that the picture holds programs that your projects need. When it fails or takes more than 10 minutes, no picture is made.
+
 ## 0.7.5 (2026-12-30)
 
 ### Fixed

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Keeps a picture of a rented computer at the renting service, with Engine Room on it already. A person types it on the computer
-# that keeps the queue:  rented/picture <folder of a release> <name>
+# that keeps the queue:  rented/picture <folder of a release> <name> [<script>]
 # It rents one computer for half an hour at most, and ends it however this ends.
 set -euo pipefail
 umask 077
@@ -12,8 +12,9 @@ FILES=(begin install release engine-room-linux-x64.tar.gz)
 say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 stop() { say "Stopped: $*" >&2; exit 1; }
 
-[ $# = 2 ] || stop 'type: rented/picture <folder of a release> <name>'
-folder=$1 name=$2
+[ $# = 2 ] || [ $# = 3 ] || stop 'type: rented/picture <folder of a release> <name> [<script>]'
+folder=$1 name=$2 script=${3-}
+[ $# = 2 ] || { [ -f "$script" ] && [ -r "$script" ]; } || stop "$script is no file that can be read"
 # What the service takes as a name.
 [[ $name =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || stop 'a name has 1 to 63 small letters, digits and dashes, and does not begin with a dash'
 case $name in latest | tree | pull | rm | save | current | self | new) stop "the service keeps the name $name for itself" ;; esac
@@ -130,6 +131,17 @@ tar -C "$folder" -cf - "${FILES[@]}" | "${in[@]}" "mkdir -p ~/$THERE && tar -xf 
 "${in[@]}" "sed -i 's|^FROM=.*|FROM=\"file://\$HOME/$THERE\"|' ~/$THERE/begin ~/$THERE/install" </dev/null
 say 'Installing Engine Room there.'
 "${in[@]}" "bash ~/$THERE/begin" </dev/null
+if [ -n "$script" ]; then
+  say 'Running your script there, for 10 minutes at most.'
+  began=$SECONDS code=0
+  # The output goes through a file: a program that the script leaves running would hold ssh open beyond any limit.
+  "${in[@]}" 'd=$(mktemp -d) && cat >$d/script && : >$d/out || exit 1
+    timeout -k 10 600 bash $d/script </dev/null >$d/out 2>&1 &
+    tail -n +1 -f --pid=$! $d/out; wait $!; c=$?; rm -rf $d; exit $c' <"$script" |
+    while IFS= read -r line || [ -n "$line" ]; do say "$line"; done || code=$?
+  [ $((SECONDS - began)) -lt 600 ] || stop 'your script took more than 10 minutes'
+  [ "$code" = 0 ] || stop "your script ended with code $code"
+fi
 say 'Checking what lies there.'
 "${in[@]}" '~/.local/bin/lease help >/dev/null' </dev/null || stop 'lease does not run there'
 "${in[@]}" 'test ! -e ~/.oma/engine-room/config/key && test ! -e ~/.oma/engine-room/config/computer.json' </dev/null || stop 'a key or a computer.json lies there'
