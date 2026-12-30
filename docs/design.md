@@ -863,6 +863,12 @@ lease: this code belongs to brook/letters, whose files never leave their compute
 [2]
 ```
 
+When Kettle does take part in its own queue, both sides of its key lie on it: the file that `key_file` in its `computer.json` names, and `~/.oma/engine-room/config/keys/Kettle`. The installer makes that key, each time that it is typed with `--queue <address> <port>` and neither side is there. It needs `name`, and `address` and `key_file` under `server`; without them it makes none and says nothing. When only one side is there, it changes neither, goes on and says at its end:
+
+```
+The key of this computer for its own queue lies in /home/carol/.oma/engine-room/config/key, and /home/carol/.oma/engine-room/config/keys/Kettle is missing. Both have to hold the same, and neither was changed.
+```
+
 **A newer version** comes when somebody types the first command of part 1 again, a person or an agent. The computer that keeps the queue goes first, and there it prints:
 
 ```

@@ -329,6 +329,8 @@ Where the service is installed, a command starts none. It has systemd or launchd
 
 **The computer that keeps the queue goes first.** The installer stops the queue there, and lays a copy of its state aside with the number of its version (`before`). What people write, in `~/.oma/engine-room/config/`, is not in that copy. The newer queue is ready when it says in its log that it holds the state and its door is open. When it does not say so within two minutes, the one before starts again with that copy. A copy that still lies there tells the next installer that the last one broke off, and it goes back in the same way first.
 
+**Its own key** the installer makes with `--queue`, before a service starts: 32 bytes of `/dev/urandom`. They lie whole as `keys/.new-key` first, then come to each side in one move, and only then does `.new-key` go. So the next run finishes what a cut left, and a key that lies there already is never replaced.
+
 ## 8. What computers say to each other
 
 **A receiver asks, and the queue answers.** The queue never calls a computer. To a rented one it opens the way, and there too it only answers (part 11). An answer may wait up to 20 seconds for news, so a new job arrives at once.
@@ -383,7 +385,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/cache/code/` | code on its way to a job, 3 days | the command, the receiver |
 | `~/.oma/engine-room/cache/compiled/` | what Node has made of the files of the program, so that a command starts quickly, until the next version | the command |
 | `~/.oma/engine-room/cache/jobs/`, the jobs' folder | copies, 24 hours after the last job and 6 hours while less than 40 GB are free, with at most 6 GB for all of them, and a second copy of a folder as soon as nobody works in it and less than 30 GB are free; packages that came with a job, a week; the history of a repository, a week without use; a folder for each run | workers |
-| `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10) and `keys/`, a file for each computer and program that may ask it | the person, `lease join`, `lease share`, `lease key`, whoever tunes |
+| `~/.oma/engine-room/config/` | the key to the queue; `computer.json` (part 10); settings of projects that may not get a file; where the queue is kept, `tuning.json` (part 10) and `keys/`, a file for each computer and program that may ask it | the person, `lease join`, `lease share`, `lease key`, whoever tunes; the installer the key of the computer that keeps the queue |
 | `~/.oma/engine-room/program/` | the program, a folder for each version; `current`; `start` and `lease`, which start what `current` names; `before` (part 7) | the installer |
 | `~/.local/bin/lease` | a link to that `lease`. Another program of this name stays, and the installer says how to replace it. | the installer |
 | `~/.oma/engine-room/data/queue/`, the queue's folder | the shared line, the record, 90 days, output, files, packages, code on its way, money, the key of the renting service | the queue |
