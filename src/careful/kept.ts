@@ -47,6 +47,8 @@ export type State = {
   readonly was: 'there' | 'new' | 'damaged';
   rows(): Rows;
   keep(puts: Rows, drops: readonly string[]): 'kept' | 'no-room' | 'another-holder';
+  /** Has nothing that was dropped stay readable in the file or beside it. */
+  wipe(): void;
   close(): void;
 };
 /** The number of how the rows lie in the file. What a row says has numbers of its own. */
@@ -105,6 +107,10 @@ function opened(path: string, mostBytes: number, was: State['was']): State | 'ne
           if (isFull(error)) return 'no-room';
           throw error;
         }
+      },
+      wipe() {
+        // SQLite leaves the bytes of old rows in its pages, also of those that it has moved. Writing the file anew leaves them out.
+        try { file.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* It can lack the room. The change itself is kept, and what nobody can write anew stays. */ }
       },
       close: () => file.close(),
     };

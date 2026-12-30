@@ -8,6 +8,7 @@ import { cardsOn } from '../code/adapters/cards/disk.ts';
 import { foldersOf } from '../code/adapters/folder/git.ts';
 import { endOf } from '../passage/adapters/end/wire.ts';
 import { pictureIn, rentingAt } from '../rent/adapters/renting/service.ts';
+import { serviceKeyAt } from '../rent/adapters/service-key/file.ts';
 import { waysBySsh } from '../rent/adapters/renting/ssh.ts';
 import { realChance } from '../shared/adapters/chance/node.ts';
 import { realClock } from '../shared/adapters/clock/node.ts';
@@ -37,7 +38,7 @@ const program = fileURLToPath(new URL('../..', import.meta.url));
 const starts = startsWith(process.argv.slice(2), home, hostname());
 if (typeof starts === 'string') ends(starts, 2);
 else {
-  const { folder, line, tuning, computer, keys_in, host, port, system } = starts;
+  const { folder, line, tuning, computer, keys_in, service_key, host, port, system } = starts;
   await placeAt(folder);
   const clock = process.platform === 'darwin' ? clockThatRests() : realClock;
   const store = await storesIn(`${folder}/code`, clock);
@@ -51,7 +52,7 @@ else {
   closes = ways.close;
   const held = store === 'no git' ? store : await queue({
     renting: (key) => rentingAt({ key, clock, starts_from: pictureIn(`${home}/.oma/engine-room/config/rented-from`), release: basename(program), ways }),
-    tuning: settingsAt(tuning), computer: settingsAt(computer), keys: keyFiles, keys_in, clock, chance: realChance, keeper: sqliteKeeper(line), shelf: shelfIn(`${folder}/shelf`), store, code, record: recordIn(`${folder}/record`),
+    service_key: serviceKeyAt(service_key), tuning: settingsAt(tuning), computer: settingsAt(computer), keys: keyFiles, keys_in, clock, chance: realChance, keeper: sqliteKeeper(line), shelf: shelfIn(`${folder}/shelf`), store, code, record: recordIn(`${folder}/record`),
     here: hereIn({ folder, endOf, began: process.platform === 'darwin' ? beganOnMac : beganOnLinux, own: process.pid }),
     wire: keyedWire({ host, port, endOf, chance: realChance, hangs: (at) => says({ hangs: at }) }),
   });
