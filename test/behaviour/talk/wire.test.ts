@@ -331,6 +331,20 @@ test('a file goes up and comes down as it was', async () => {
   assert.deepEqual(await passing(clock, anvil.fileDown({ mark: JOB, run: RUN, nth: 1 })), { refused: 'not-there' });
 });
 
+test('files go up and come down together, and only whoever says that it could send several hears that it may', async () => {
+  const { clock, kept, anvil, end } = await network();
+  const file = { mark: JOB, run: RUN, nth: 0, name: given(isFileName, 'report/1.html'), length: 9_000, runs: false };
+  const also = [{ name: given(isFileName, 'report/2.html'), length: 40, runs: true, size: 1_000 }];
+  assert.equal(await passing(clock, anvil.fileUp({ ...file, several: true }, inPieces(row(3_000)))), 'takes several');
+  assert.equal(await passing(clock, anvil.fileUp({ ...file, also }, inPieces(row(3_000)))), 'kept');
+  assert.deepEqual([...kept.files.values()], [{ file: { ...file, also }, bytes: row(3_000) }]);
+  const down = await passing(clock, end(HERON).fileDown({ mark: JOB, run: RUN, nth: 0, several: true }));
+  assert.ok(typeof down === 'object' && 'file' in down);
+  assert.deepEqual([down.file, await passing(clock, allOf(down.bytes))], [{ ...file, also }, row(3_000)]);
+  // Others with more bytes than there are cannot be told apart, so nobody answers.
+  assert.equal(await passing(clock, anvil.fileUp({ ...file, also: [{ ...also[0] as typeof also[number], size: 3_001 }] }, inPieces(row(3_000)))), 'no answer');
+});
+
 test('a job goes up with everything another computer needs, and the one that runs it asks for its work', async () => {
   const { clock, kept, anvil, end } = await network();
   assert.deepEqual(await passing(clock, end(HERON).handIn(JOB_UP)), { number: '412', wants: ['code'], has: [] });

@@ -318,7 +318,7 @@ export const FAULTS = [
   { what: 'that the worker was told to end is forgotten, seen by a world', at: KEPT, swap: ['begun, ending, at, containers,', 'begun, ending: false, at, containers,'], tests: [...VANISHING] },
   { what: 'a file counts although it was not kept', at: ANSWER, swap: ["return kept === 'kept' ? {", 'return kept ? {'], tests: [...VANISHING] },
   { what: 'half a file counts', at: ANSWER, swap: ["if (await come.rest() === 'gone') return 'gone';", 'await come.rest();'], tests: [JUDGING] },
-  { what: 'a file that bring does not name is kept', at: ANSWER, swap: ['next.again || !brings(job.bring, said.name)', 'next.again'], tests: [...VANISHING] },
+  { what: 'a file that bring does not name is kept', at: ANSWER, swap: ['all.filter(({ name }) => brings(job.bring, name))', 'all'], tests: [...VANISHING] },
   { what: 'the container is not kept', at: ANSWER, swap: ["await keeps.container(said.number) !== 'kept'", 'false'], tests: [...VANISHING] },
   { what: 'the result is whole one file early', at: PROGRESS, swap: ['files.came === ended.files', 'files.came >= ended.files - 1'], tests: [...VANISHING] },
   // Answers.
@@ -334,7 +334,7 @@ export const FAULTS = [
   { what: 'what nobody read stays in the way', at: CALL, swap: ["if (answer && await answer.rest() === 'gone') return 'gone';", ''], tests: [JUDGING] },
   { what: 'bytes that broke off look whole', at: MESSAGE, swap: ["if (broken) yield 'gone' as const;", ''], tests: [JUDGING] },
   { what: 'begin may follow a copy that is not ready', at: `${C}place.ts`, swap: ['if (!said.ready) return undefined;', ''], tests: [JUDGING] },
-  { what: 'a file goes by another way to write its name', at: `${C}files.ts`, swap: [' && isWritten(said.name)', ''], tests: [LYING] },
+  { what: 'a file goes by another way to write its name', at: `${C}files.ts`, swap: [' && isWritten(some)', ''], tests: [LYING] },
   { what: 'a worker at work takes a second job', at: `${C}ask.ts`, swap: ["return heard.do === 'go-on' && isCount(heard.at) ? { form, do: 'go-on', at: heard.at } : undefined;", "if (heard.do === 'go-on') return isCount(heard.at) ? { form, do: 'go-on', at: heard.at } : undefined;"], tests: [JUDGING] },
   // Names and texts.
   { what: 'a star passes no folder below', at: `${D}brings.ts`, swap: ['if (places.has(end)) return true;\n  }\n  return false;', '}\n  return places.has(end);'], tests: [BRINGS] },

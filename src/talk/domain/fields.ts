@@ -47,6 +47,20 @@ export const record = <T extends object>(reads: Reads<T>): Read<T> => (some) => 
   return out as T;
 };
 
+/** The same with fields that came later. Whoever does not say one of them is read as before, without it. */
+export const withLater = <T extends object, M extends object>(read: Read<T>, reads: Reads<M>): Read<T & Partial<M>> => (some) => {
+  const [out, said] = [read(some), fieldsOf(some)];
+  if (!out || !said) return undefined;
+  const more: Record<string, unknown> = {};
+  for (const [name, its] of Object.entries(reads) as [string, Read<unknown>][]) {
+    if (!Object.hasOwn(said, name)) continue;
+    const value = its(said[name]);
+    if (value === undefined) return undefined;
+    more[name] = value;
+  }
+  return { ...out, ...more } as T & Partial<M>;
+};
+
 /** The first that takes it. */
 export const either = <T extends readonly Read<unknown>[]>(...reads: T): Read<Exclude<ReturnType<T[number]>, undefined>> => (some) => {
   for (const read of reads) {

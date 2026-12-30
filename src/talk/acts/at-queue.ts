@@ -1,6 +1,7 @@
 import type { End } from '../../passage/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { isMark, type Bytes, type Mark, type Name } from '../../shared/domain/texts.ts';
+import { partsOf } from '../../shared/domain/together.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder } from '../domain/asked.ts';
@@ -166,7 +167,9 @@ export async function openWire(wire: Wire, clock: Clock, chance: Chance, keyOf: 
       }
       case 'file-up': {
         const said = QUESTIONS['file-up'](json);
-        return said ? done(await answers.fileUp(from, said, bytes)) : 'nothing';
+        if (!said || !partsOf(said, said.also ?? [], bytes.size)) return 'nothing';
+        const kept = done(await answers.fileUp(from, said, bytes));
+        return said.several && 'word' in kept ? { ...kept, said: { several: true } } : kept;
       }
       case 'file-down': {
         const said = QUESTIONS['file-down'](json);

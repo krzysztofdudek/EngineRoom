@@ -251,8 +251,8 @@ test('a call while another one waits for its answer is a defect', async () => {
   await assert.rejects(link.report({ what: 'nothing' }), { name: 'Fault' });
 });
 
-test('a newer worker hears the lower number', async () => {
-  assert.match(await asks(receives({}).end, message('ask', { form: 2 })), /^{"form":1,"do":"run"/);
+test('a worker of another version hears the lower number', async () => {
+  for (const [says, hears] of [[3, 2], [2, 2], [1, 1]]) assert.ok((await asks(receives({}).end, message('ask', { form: says }))).startsWith(`{"form":${hears},"do":"run"`), `${says}`);
 });
 
 test('nothing is answered before it is kept', async () => {

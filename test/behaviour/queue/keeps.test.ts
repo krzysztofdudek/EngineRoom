@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ANVIL, commit, HANDED, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
-import { inPieces } from '../../../sim/things/talking.ts';
+import { allOf, inPieces } from '../../../sim/things/talking.ts';
 import { CODE, desk, type Start } from '../../driver/desk.ts';
 import { FACTS, job, LAPTOP, on, read, text } from '../../driver/way.ts';
 
@@ -26,6 +26,34 @@ test('a run is over only when all of its output and its files are here', async (
   assert.deepEqual(await overOf(queue, 'j1'), ['ran']);
   assert.equal(await queue.ends(ANVIL, run, 8, { files: { count: 1 } }), 'kept');
   assert.equal((await queue.report(HERON)).length, 1);
+});
+
+test('files that came together or one by one go out together or one by one, each with its own bytes', async () => {
+  const queue = await desk();
+  await queue.types(HERON, job('j1'));
+  const run = await only(queue);
+  const of = { mark: run.mark, run: run.run };
+  const its = (nth: number) => ({ name: name(`${nth}.txt`) as never, length: nth, runs: nth === 2 });
+  const up = (nth: number, bytes: string, ...also: readonly (readonly [number, number])[]) => queue.asks.fileUp(ANVIL, { ...of, nth, ...its(nth), ...also.length && { also: also.map(([one, size]) => ({ ...its(one), size })) } }, inPieces(text(bytes)));
+  const down = async (nth: number, several = true) => {
+    const said = await queue.asks.fileDown(HERON, { ...of, nth, several });
+    if ('refused' in said) return said.refused;
+    const bytes = await allOf(said.bytes);
+    return [[said.file.nth, said.file.name, said.file.length, said.file.runs], said.file.also?.map(({ name: one, size }) => [one, size]) ?? [], bytes === 'gone' ? bytes : read(bytes)];
+  };
+  assert.equal(await up(0, 'a'), 'kept');
+  assert.equal(await up(1, 'bbccc', [2, 3], [3, 0]), 'kept');
+  assert.equal(await up(5, 'f'), 'kept');
+  assert.deepEqual(await queue.ends(ANVIL, run, 0, { files: { count: 6 } }), { refused: 'not-there' }, 'the fifth one has not come');
+  assert.deepEqual(await down(0), [[0, '0.txt', 0, false], [['1.txt', 2], ['2.txt', 3], ['3.txt', 0]], 'abbccc']);
+  assert.deepEqual([await down(2, false), await down(4)], [[[2, '2.txt', 2, true], [], 'ccc'], 'not-there']);
+  // The same once more changes nothing, and neither does one of them that comes by itself, as from a computer that went back to an older version.
+  assert.equal(await up(1, 'bbccc', [2, 3], [3, 0]), 'kept');
+  assert.equal(await up(1, 'bb'), 'kept');
+  assert.equal(await up(4, 'ee'), 'kept');
+  await queue.again();
+  assert.equal(await queue.ends(ANVIL, run, 0, { files: { count: 6 } }), 'kept');
+  assert.deepEqual(await down(0), [[0, '0.txt', 0, false], [['1.txt', 2], ['2.txt', 3], ['3.txt', 0], ['4.txt', 2], ['5.txt', 1]], 'abbccceef']);
 });
 
 test('output that comes twice or overlaps is there once, and a gap is not filled with anything', async () => {

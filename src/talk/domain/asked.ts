@@ -1,6 +1,7 @@
 // What is asked beside handing in and looking: to steer, to fetch and to bring.
 import { isCommitNumber, isFileName, isMark, isName, isServiceKey, type CommitNumber, type FileName, type Mark, type Name, type ServiceKey } from '../../shared/domain/texts.ts';
-import { amount, count, either, listOf, oneOf, orNull, record, text, yesOrNo, type Read } from './fields.ts';
+import type { Also } from '../../shared/domain/together.ts';
+import { amount, count, either, listOf, oneOf, orNull, record, text, withLater, yesOrNo, type Read } from './fields.ts';
 import { readFiles, readWhich, type Files, type Piece, type Which } from './told.ts';
 
 /** What a person types to steer. `of` names a computer or a group, and is `null` for the computer where it was typed. */
@@ -43,9 +44,10 @@ export type OutputUp = Piece & { readonly mark: Mark };
 export type OutputDown = { readonly mark: Mark; readonly run: Mark; readonly at: number };
 /** Nothing comes after the end. Before it the run may still print. */
 export type AllPrinted = { readonly printed: number; readonly files: Files | null };
-/** One file of a result, packed with gzip. `nth` counts from 0. `length` is that of the unpacked file, and `runs` whether it can be run. */
-export type FileUp = { readonly mark: Mark; readonly run: Mark; readonly nth: number; readonly name: FileName; readonly length: number; readonly runs: boolean };
-export type FileDown = { readonly mark: Mark; readonly run: Mark; readonly nth: number };
+/** One file of a result, packed with gzip. `nth` counts from 0. `length` is that of the unpacked file, and `runs` whether it can be run. Those in `also` have the next numbers, and their bytes come behind it. `several`: whoever sends it could send more at once. */
+export type FileUp = { readonly also?: readonly Also[]; readonly several?: boolean; readonly mark: Mark; readonly run: Mark; readonly nth: number; readonly name: FileName; readonly length: number; readonly runs: boolean };
+/** `several`: whoever asks takes the files behind it too, as many as go together. A queue that does not know the word sends one. */
+export type FileDown = { readonly several?: boolean; readonly mark: Mark; readonly run: Mark; readonly nth: number };
 
 const mark = text(isMark), name = text(isName), of = orNull(name), has = listOf(text(isCommitNumber));
 export const readOutOrIn: Read<OutOrIn> = either(
@@ -67,5 +69,6 @@ export const readCodeDown = record<CodeDown>({ mark, what, has });
 export const readOutputUp = record<OutputUp>({ mark, run: mark, from: oneOf('out', 'err', 'prepare', 'programs', 'files'), at: count });
 export const readOutputDown = record<OutputDown>({ mark, run: mark, at: count });
 export const readAllPrinted = record<AllPrinted>({ printed: count, files: orNull(readFiles) });
-export const readFileUp = record<FileUp>({ mark, run: mark, nth: count, name: text(isFileName), length: count, runs: yesOrNo });
-export const readFileDown = record<FileDown>({ mark, run: mark, nth: count });
+const file = { name: text(isFileName), length: count, runs: yesOrNo };
+export const readFileUp: Read<FileUp> = withLater(record<Omit<FileUp, 'also' | 'several'>>({ mark, run: mark, nth: count, ...file }), { also: listOf(record<Also>({ ...file, size: count })), several: yesOrNo });
+export const readFileDown: Read<FileDown> = withLater(record<Omit<FileDown, 'several'>>({ mark, run: mark, nth: count }), { several: yesOrNo });

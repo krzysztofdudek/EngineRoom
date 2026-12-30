@@ -29,7 +29,7 @@ export type Around = {
 /** One worker, from the moment the system has started it on a connection. */
 export async function worker(life: Life, end: End, around: Around): Promise<void> {
   const link = calls(end);
-  const asked = await link.ask({ form: FORM });
+  const asked = await link.ask({ form: around.script.speaks ?? FORM });
   if (typeof asked !== 'string' && asked.do === 'pass-on') {
     const old = await life.step(() => around.knock(asked.run));
     if (old) await passedOn(end, heldBy(life, old));
@@ -48,7 +48,7 @@ export async function waiting(life: Life, hang: (comes: (end: End) => void) => (
     if (!next) { await life.step(() => came.length ? undefined : new Promise<void>((resolve) => { wake = resolve; })); continue; }
     const end = heldBy(life, next);
     const link = calls(end);
-    const asked = await link.ask({ form: FORM });
+    const asked = await link.ask({ form: around.script.speaks ?? FORM });
     if (typeof asked === 'string') { end.close(); continue; }
     shuts();
     for (const one of came) one.close();
@@ -101,7 +101,7 @@ async function atWork(life: Life, first: Calls, firstEnd: End, run: Mark, second
       end = next;
       next = undefined;
       link = calls(end);
-      const heard = await link.ask({ form: FORM, run });
+      const heard = await link.ask({ form: around.script.speaks ?? FORM, run });
       if (typeof heard === 'string') continue;
       if (heard.do === 'go-on') { reported = heard.at; return; }
       stops = true;
@@ -191,5 +191,9 @@ async function atWork(life: Life, first: Calls, firstEnd: End, run: Mark, second
   if (script.packs) { await life.step(() => clock.until(clock.now() + (script.packs as number))); await report(owed); }
   const how = script.noRoom ? 'no-room' : mayGo(files) ? files.length : 'too-large';
   await report(() => ({ what: 'ended', exit: script.exit, files: how }));
-  if (typeof how === 'number') for (const file of files) await said(() => link.files(file));
+  for (let rest = typeof how === 'number' ? files : []; rest.length && !stops;) {
+    let count = 0;
+    await said(() => { count = link.together(rest); return link.files(...rest.slice(0, count) as [Files, ...Files[]]); });
+    rest = rest.slice(count);
+  }
 }

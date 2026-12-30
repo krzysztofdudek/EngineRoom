@@ -17,7 +17,7 @@ import type { Left } from '../forms/left.ts';
 import type { Brought } from '../forms/taken.ts';
 import { newTyped, type Typed } from '../forms/typed.ts';
 import type { AtReceiver } from './at-receiver.ts';
-import { fileOf, LATE_AFTER, LATER, newBrings, type Pull } from './brings.ts';
+import { fileOn, LATE_AFTER, LATER, newBrings, type Pull } from './brings.ts';
 import { lastOf, outputOf } from './last.ts';
 import type { ToQueue } from './to-queue.ts';
 
@@ -200,7 +200,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     let count = 0;
     for (const file of came) {
       const at = `${folder}/${homes.get(file.name)}`;
-      const bytes = homes.has(file.name) && isWholePath(at) ? await shelf.get(fileOf(run, file.nth)) : 'nothing';
+      const bytes = homes.has(file.name) && isWholePath(at) ? await fileOn(shelf, run, file.nth, file.lies) : 'nothing';
       if (bytes === 'nothing' || !isWholePath(at)) continue;
       const how = await disk.unpack(at, { ...file, bytes });
       if (how === 'no room') return { left: 'no-room' };

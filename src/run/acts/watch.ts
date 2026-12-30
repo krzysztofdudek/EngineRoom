@@ -58,7 +58,7 @@ export async function watch(job: Job, known: Watched, holds: Holds, opens: Opens
   const keeps: Keeps = {
     output: async (printed) => tell(await holds.output(printed)),
     cut: async (at) => tell(await holds.cut(at)),
-    file: async (file) => tell(await holds.file(file)),
+    file: async (file, parts) => tell(await holds.file(file, parts)),
     container: async (number) => tell(await holds.container(number)),
     progress, fetched: holds.fetched,
     async place() {

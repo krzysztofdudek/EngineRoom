@@ -1,5 +1,6 @@
 import type { Bell } from '../../shared/domain/bell.ts';
 import type { Mark } from '../../shared/domain/texts.ts';
+import { partsOf, type Lies } from '../../shared/domain/together.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Shelf } from '../../shared/ports/shelf.ts';
 import { follows } from '../domain/output.ts';
@@ -9,8 +10,10 @@ import { outputOf } from './last.ts';
 import type { ToQueue } from './to-queue.ts';
 
 const filesOf = (run: Mark) => `runs/${run}/files`;
-/** Where each file of a run lies on the shelf. */
-export const fileOf = (run: Mark, nth: number) => `${filesOf(run)}/${nth}`;
+/** Where the bytes of one message lie on the shelf, which begins with the file of this number and has so many in all. */
+export const fileOf = (run: Mark, nth: number, all = 1) => `${filesOf(run)}/${nth}${all > 1 ? `-${all}` : ''}`;
+/** One file of a run, wherever it lies there. */
+export const fileOn = (shelf: Pick<Shelf, 'get'>, run: Mark, nth: number, lies?: Lies) => shelf.get(lies ? fileOf(run, lies.first, lies.all) : fileOf(run, nth), lies);
 
 const SECOND = 1_000;
 /** So long after a refusal that may pass the same is asked again. */
@@ -106,15 +109,16 @@ export function newBrings({ queue, shelf, clock, isFull, fills }: AroundBrings):
     await cleared;
     const came: Came[] = [];
     for (let nth = 0; nth < count;) {
-      const said = await queue.fileDown({ mark, run, nth });
+      const said = await queue.fileDown({ mark, run, nth, several: true });
       if (said === 'no answer') { await rest(SECOND); continue; }
-      if (!('refused' in said)) {
-        const how = await shelf.put(fileOf(run, nth), said.bytes);
+      const parts = 'refused' in said ? undefined : partsOf(said.file, said.file.also ?? [], said.bytes.size);
+      if (parts && !('refused' in said)) {
+        const how = await shelf.put(fileOf(run, nth, parts.length), said.bytes);
         if (how === 'no room') return how;
         if (how === 'gone') { await rest(SECOND); continue; }
-        came.push({ ...said.file, nth });
+        for (const [index, { name, length, runs, at, size }] of parts.entries()) came.push({ name, length, runs, nth: nth + index, lies: { first: nth, all: parts.length, at, size } });
       }
-      nth += 1;
+      nth += parts?.length ?? 1;
     }
     return came;
   }

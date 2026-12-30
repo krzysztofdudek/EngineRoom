@@ -5,10 +5,10 @@ import type { Heavy } from '../../src/guard/offers.ts';
 import type { Facts } from '../../src/line/offers.ts';
 import type { From, Job } from '../../src/passage/offers.ts';
 import type { Noted, Uses } from '../../src/run/offers.ts';
-import { isWholePath, type ContainerNumber, type Mark, type Name } from '../../src/shared/domain/texts.ts';
+import { isWholePath, type Bytes, type ContainerNumber, type Mark, type Name } from '../../src/shared/domain/texts.ts';
 import type { Kept } from '../../src/shared/ports/keeper.ts';
 import type { Now } from '../../src/shared/ports/machine.ts';
-import { toQueue, toReceiver, type HandIn, type Here, type Look, type Refusal, type ToQueue, type Wire } from '../../src/talk/offers.ts';
+import { toQueue, toReceiver, type FileDown, type FileUp, type HandIn, type Here, type Look, type Refusal, type ToQueue, type Wire } from '../../src/talk/offers.ts';
 import { cardsIn } from '../ports/code/cards.ts';
 import { folderOn } from '../ports/code/folder.ts';
 import { inventedHeavy } from '../ports/guard/heavy.ts';
@@ -67,6 +67,8 @@ export type Computer = {
   readonly outputAfter?: number;
   /** What the queue says no to, asked each time that it is asked something. A question can be held here. */
   readonly refuses?: (word: keyof ToQueue) => Refusal['refused'] | null | Promise<null>;
+  /** It or the queue is of a version that knows only one file at a time. */
+  readonly oneByOne?: boolean;
   /** For so long somebody has the system hold every worker there still. */
   readonly frozen?: { readonly from: number; readonly until: number };
   /** Those of its areas whose jobs never leave it. */
@@ -102,7 +104,7 @@ function livedBy<T extends object>(life: Life, port: T): T {
 }
 const wireOf = (life: Life, wire: Wire): Wire => ({ ...wire, async knock() { const end = await life.step(() => wire.knock(), true); return typeof end === 'string' ? end : heldBy(life, end); } });
 
-export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
+export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
   const [state, shelf, groups, doors] = [shelfForState(), inventedShelf(clock.now), new Map() as Groups, inventedDoors()];
   const disk = inventedDisk((bytes) => bytes.join(' '), clock.now);
   const record = inventedRecord();
@@ -128,7 +130,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
     const refused = await refuses(word);
     return refused ? { refused } : (of[word] as (...given: never[]) => unknown)(...given);
   } }) : queue;
-  const asks = (queue: ToQueue) => ({ ...queue, look(look: Look, isTaken?: boolean) { tells?.(look.facts); return queue.look(look, isTaken); }, ...outputAfter && { async outputDown(asks: Parameters<typeof queue.outputDown>[0]) { const said = await queue.outputDown(asks); await clock.until(clock.now() + outputAfter); return said; } } });
+  const asks = (queue: ToQueue) => ({ ...queue, look(look: Look, isTaken?: boolean) { tells?.(look.facts); return queue.look(look, isTaken); }, ...oneByOne && { fileUp({ several: _, ...file }: FileUp, bytes: Bytes) { return queue.fileUp(file, bytes); }, fileDown({ several: _, ...file }: FileDown) { return queue.fileDown(file); } }, ...outputAfter && { async outputDown(asks: Parameters<typeof queue.outputDown>[0]) { const said = await queue.outputDown(asks); await clock.until(clock.now() + outputAfter); return said; } } });
   const port = clockOf(clock);
   const slow = (its: ReturnType<typeof inventedMachine>) => ({ ...its, ...measures && { async now() { await clock.until(clock.now() + measures); return its.now(); } } });
   const way = net.from(name, ways);

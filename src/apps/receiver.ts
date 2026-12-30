@@ -8,6 +8,7 @@ import { handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, re
 import { newBell } from '../shared/domain/bell.ts';
 import { usedBetween, type Counted } from '../shared/domain/used.ts';
 import { rowOf, type Row } from '../shared/domain/row.ts';
+import { inOne, roomTogether } from '../shared/domain/together.ts';
 import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../shared/domain/volumes.ts';
 import type { Chance } from '../shared/ports/chance.ts';
@@ -16,7 +17,7 @@ import type { Disk } from '../shared/ports/disk.ts';
 import type { Machine, Now } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, DAY, fileOf, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
+import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
 import { endedOf, expectedOf, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
@@ -576,12 +577,18 @@ export async function receiver(around: Around): Promise<Stopped> {
         return 'kept';
       },
       async container(number) { const { containers } = one.row.now; return containers.includes(number) || await one.row.change({ containers: [...containers, number] }) ? 'kept' : 'not kept'; },
-      async file({ name: its, length, runs: canRun, bytes }) {
-        const { files } = one.row.now;
-        const old = files.findIndex((file) => file.name === its);
-        const nth = old < 0 ? files.length : old;
-        if (await shelf.put(fileOf(run, nth), bytes) !== 'kept') return 'not kept';
-        return await one.row.change({ files: files.toSpliced(nth, 1, { name: its, length, runs: canRun }) }) ? 'kept' : 'not kept';
+      async file({ bytes, also = [] }, parts) {
+        const files = [...one.row.now.files];
+        const known = new Map(files.map(({ name: its }, nth) => [its, nth]));
+        const nthOf = (its: Brought['name']) => known.get(its) ?? files.length;
+        const [first, all] = [nthOf(parts[0]?.name as Brought['name']), 1 + also.length];
+        if (await shelf.put(fileOf(run, first, all), bytes) !== 'kept') return 'not kept';
+        for (const { name: its, length, runs: canRun, at, size } of parts) {
+          const nth = nthOf(its);
+          known.set(its, nth);
+          files[nth] = { name: its, length, runs: canRun, ...all > 1 && { lies: { first, all, at, size } } };
+        }
+        return await one.row.change({ files }) ? 'kept' : 'not kept';
       },
       fetched: (said) => fetched(one, said),
       place: async () => ({ do: 'begin', processes: Math.max(1, one.row.now.start.told) }),
@@ -693,9 +700,30 @@ export async function receiver(around: Around): Promise<Stopped> {
       const { over, files } = one.row.now;
       const isCut = over !== null && isOfFull(over.end);
       const printed = isCut ? { printed: at } : {};
-      for (const [nth, file] of files.entries()) {
-        const bytes = await shelf.get(fileOf(run, nth));
-        if (bytes !== 'nothing' && !await asked(() => far.fileUp({ mark, run, nth, ...file }, bytes)) && isCut) return { ...printed, files: { left: 'no-room' } };
+      let takesSeveral = false;
+      for (let nth = 0; nth < files.length;) {
+        const some: { readonly file: Brought; readonly bytes: Bytes }[] = [];
+        const fits = roomTogether();
+        for (const file of files.slice(nth)) {
+          const bytes = await fileOn(shelf, run, nth + some.length, file.lies);
+          if (bytes === 'nothing' || !fits({ name: file.name, size: bytes.size })) break;
+          some.push({ file, bytes });
+          if (!takesSeveral) break;
+        }
+        const [first] = some;
+        if (!first) { nth += 1; continue; }
+        let count = 0;
+        const sends = async () => {
+          // A queue that gave no answer may be another one now, which takes one at a time.
+          const [, ...more] = takesSeveral ? some : [first];
+          const also = more.map(({ file: { name: its, length, runs: canRun }, bytes: { size } }) => ({ name: its, length, runs: canRun, size }));
+          const { name: its, length, runs: canRun } = first.file;
+          const said = await far.fileUp({ mark, run, nth, name: its, length, runs: canRun, several: true, ...also.length && { also } }, inOne([first, ...more].map(({ bytes }) => bytes)));
+          [takesSeveral, count] = [said === 'takes several', 1 + more.length];
+          return said;
+        };
+        if (!await asked(sends) && isCut) return { ...printed, files: { left: 'no-room' } };
+        nth += count;
       }
       return printed;
     }

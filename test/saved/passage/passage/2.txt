@@ -1,0 +1,68 @@
+ask 10 0
+{"form":2}
+ask 674 0
+{"form":2,"do":"run","run":"m4k2x8s1","copy":"c07be1d4","code":{"store":"51be09aa","work":"3f9c21d83f9c21d83f9c21d83f9c21d83f9c21d8","head":"e41b7702e41b7702e41b7702e41b7702e41b7702","brought":"7ad05c137ad05c137ad05c137ad05c137ad05c13","branches":[{"name":"main","commit":"9a0c55e19a0c55e19a0c55e19a0c55e19a0c55e1"}]},"packages":null,"prepare":{"text":"npm ci","again_for":["package-lock.json"]},"keep":["node_modules"],"command":["npm","run","e2e","--","--say=\"it's here\"",{"brought":"0/probe.sh"},{"before":"--config=","brought":"1/config.json"}],"folder":"","variables":["CI=1"],"docker":true,"bring":["report/*","$TMPDIR/logs-*"],"seconds":1200,"leaves_nothing":false}
+report 96 0
+{"what":"container","number":"4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d4be1c07d"}
+report 14 0
+{"do":"go-on"}
+fetch 66 0
+{"what":"code","has":["9a0c55e19a0c55e19a0c55e19a0c55e19a0c55e1"]}
+fetch 14 64
+{"do":"go-on"}
+IyB2MiBnaXQgYnVuZGxlCgABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLw==
+report 42 18
+{"what":"printed","from":"prepare","at":0}
+YWRkZWQgMTIgcGFja2FnZXMK
+report 14 0
+{"do":"go-on"}
+place 14 0
+{"ready":true}
+place 13 0
+{"do":"wait"}
+report 18 0
+{"what":"nothing"}
+report 14 0
+{"do":"go-on"}
+place 14 0
+{"ready":true}
+place 28 0
+{"do":"begin","processes":4}
+report 39 7
+{"what":"printed","from":"out","at":18}
+b2sgMSDwnw==
+report 14 0
+{"do":"go-on"}
+report 39 3
+{"what":"printed","from":"out","at":25}
+kJ8K
+report 14 0
+{"do":"go-on"}
+report 39 9
+{"what":"printed","from":"err","at":28}
+bm90IG9rIDIK
+report 12 0
+{"do":"end"}
+report 44 15
+{"what":"printed","from":"programs","at":37}
+bm9kZSBzZXJ2ZXIuanMK
+report 12 0
+{"do":"end"}
+report 26 0
+{"what":"over","by":"cut"}
+report 12 0
+{"do":"end"}
+report 37 0
+{"what":"ended","exit":143,"files":3}
+report 14 0
+{"do":"go-on"}
+files 102 85
+{"name":"report/deep/1.html","length":63,"runs":false,"also":[["$TMPDIR/logs-1/again.sh",21,true,41]]}
+H4sIAAAAAAAC/7MpsDNUyE9TMFIoSCwuTk2x0S+w47IhWhAAQ5Wi5T8AAAAfiwgAAAAAAAL/U1bUT8rM0y/O4EpNzshXSExPzMzjAgCm/UqnFQAAAA==
+files 14 0
+{"do":"go-on"}
+files 52 38
+{"name":"report/tides.txt","length":18,"runs":false}
+H4sIAAAAAAAC/8vJL1coyUxJVUgsUTA0sDI25AIANB+w4RIAAAA=
+files 14 0
+{"do":"go-on"}

@@ -35,6 +35,13 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     assert.equal(await shelf.put('code/m1', comes(0)), 'kept');
     assert.equal(await read(shelf, 'code/m1'), '');
   });
+  test(`${side} shared/shelf: gives a part of what lies there, and nothing when it is shorter than that`, async (t) => {
+    const { shelf } = await open(t);
+    await shelf.put('code/m1', comes(9, 'one', 'two', 'six'));
+    const part = async (at: number, size: number) => { const bytes = await shelf.get('code/m1', { at, size }); if (bytes === 'nothing') return bytes; let out = ''; for await (const piece of bytes.pieces()) out += new TextDecoder().decode(piece as Uint8Array); return [bytes.size, out]; };
+    assert.deepEqual([await part(0, 3), await part(2, 5), await part(8, 1), await part(9, 0), await part(4, 0)], [[3, 'one'], [5, 'etwos'], [1, 'x'], [0, ''], [0, '']]);
+    assert.deepEqual([await part(8, 2), await part(10, 0)], ['nothing', 'nothing']);
+  });
   test(`${side} shared/shelf: what broke off is not there, and what was there stays`, async (t) => {
     const { shelf } = await open(t);
     assert.equal(await shelf.put('code/m1', comes(6, 'one', 'gone')), 'gone');

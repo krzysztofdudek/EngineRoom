@@ -6,7 +6,9 @@ import type { Script } from '../worlds/one-job.ts';
 import { inventedBytes, lookedAt } from './bytes.ts';
 import type { Clock } from './clock.ts';
 import { sizeOf, storeOf } from './disk.ts';
+import type { Bytes } from '../../src/shared/domain/texts.ts';
 import { heldBy, type Life } from './life.ts';
+import { allOf } from './talking.ts';
 import { another, type Disk, type Run } from './line.ts';
 
 export type Beside = {
@@ -54,9 +56,13 @@ async function oneRun(life: Life, beside: Beside, run: Run): Promise<boolean> {
       return 'kept';
     }),
     container: (number) => life.step(() => { beside.said('notes a container'); if (beside.room() !== 'all') return 'not kept'; run.containers.add(number); return 'kept'; }),
-    async file(file) {
-      const how = await lookedAt(10 + script.made.findIndex(({ name }) => name === file.name), file.bytes);
-      return life.step(() => { beside.said('notes a file'); return beside.room() === 'all' ? store.file(file, how) : 'not kept'; });
+    async file({ bytes }, parts) {
+      const all = await allOf(bytes);
+      const looked = await Promise.all(parts.map(async ({ name, length, runs, at, size }) => {
+        const its: Bytes = { size, async *pieces() { if (all === 'gone') yield all; else if (size) yield all.subarray(at, at + size); } };
+        return { file: { name, length, runs, bytes: its }, how: await lookedAt(10 + script.made.findIndex((one) => one.name === name), its) };
+      }));
+      return life.step(() => { beside.said('notes a file'); return beside.room() === 'all' && looked.map(({ file, how }) => store.file(file, how)).every((how) => how === 'kept') ? 'kept' : 'not kept'; });
     },
     fetched: async ({ what }) => ({ do: 'go-on', bytes: what === 'code' ? { ...inventedBytes(1, script.code - (script.codeLacks ?? 0)), size: script.code } : inventedBytes(2, script.packages) }),
     async place() { waited += 1; return waited > script.waits ? { do: 'begin', processes: script.processes } : { do: 'wait' }; },

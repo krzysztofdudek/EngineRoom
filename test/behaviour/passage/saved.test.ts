@@ -19,7 +19,8 @@ const JOB: Job = {
   folder: given(isFolderName, ''), variables: [given(isVariable, 'CI=1')],
   docker: true, bring: [file('report/*'), file('$TMPDIR/logs-*')], seconds: 1200, leaves_nothing: false,
 };
-const EXCHANGE = exchangeOf(FORM);
+/** The same exchange in both numbers. In the second the first two files come together, and one more by itself. */
+const EXCHANGES = [1, 2].map((form) => ({ form, exchange: exchangeOf(form) }));
 const bytesOf = (bytes: Uint8Array): Bytes => ({ size: bytes.length, async *pieces() { if (bytes.length) yield bytes; } });
 async function all(bytes: Bytes): Promise<number[]> {
   const out: number[] = [];
@@ -39,17 +40,19 @@ async function read(end: End, size: number): Promise<number[]> {
 const signs = (bytes: Iterable<number>) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
 const same = (heard: readonly number[], kept: Message) => assert.equal(signs(heard), signs(kept.wire));
 
-test('the worker\'s end says the kept calls byte by byte, and understands the kept answers', async () => {
+for (const { form, exchange: EXCHANGE } of EXCHANGES) test(`form ${form}: the worker's end says the kept calls byte by byte, and understands the kept answers`, async () => {
   const [mine, theirs] = invented((most) => 1 + chanceOf(most)(most));
   const receiver = (async () => {
     for (const { call, answer: said } of EXCHANGE) { same(await read(theirs, call.wire.length), call); assert.equal(await theirs.write(said.wire), 'written'); }
   })();
   const link = calls(mine);
-  const files = (at: number, name: string, length: number, runs: boolean): Files => ({ name: file(name), length, runs, bytes: bytesOf(EXCHANGE[at]?.call.bytes as Uint8Array) });
+  const sent = Buffer.concat(EXCHANGE.filter(({ call }) => call.word === 'files').map(({ call }) => call.bytes));
+  const files = (name: string, length: number, runs: boolean, from: number, to?: number): Files => ({ name: file(name), length, runs, bytes: bytesOf(sent.subarray(from, to)) });
   const says = (text: string | Uint8Array) => bytesOf(typeof text === 'string' ? new TextEncoder().encode(text) : text);
   const fish = new TextEncoder().encode('ok 1 \u{1f41f}\n');
 
-  assert.deepEqual(await link.ask({ form: FORM }), { form: 1, do: 'run', ...JOB });
+  // Whoever speaks the second number hears the first one from a receiver of before.
+  assert.deepEqual(await link.ask({ form }), { form, do: 'run', ...JOB });
   assert.deepEqual(await link.report({ what: 'container', number: given(isContainerNumber, '4be1c07d'.repeat(8)) }), { do: 'go-on' });
   const fetched = await link.fetch({ what: 'code', has: [commit('9a0c55e1')] });
   assert.ok(typeof fetched === 'object' && fetched.do === 'go-on');
@@ -63,9 +66,11 @@ test('the worker\'s end says the kept calls byte by byte, and understands the ke
   assert.deepEqual(await link.report({ what: 'printed', from: 'err', at: 28, bytes: says('not ok 2\n') }), { do: 'end' });
   assert.deepEqual(await link.report({ what: 'printed', from: 'programs', at: 37, bytes: says('node server.js\n') }), { do: 'end' });
   assert.deepEqual(await link.report({ what: 'over', by: 'cut' }), { do: 'end' });
-  assert.deepEqual(await link.report({ what: 'ended', exit: 143, files: 2 }), { do: 'go-on' });
-  assert.deepEqual(await link.files(files(13, 'report/deep/1.html', 63, false)), { do: 'go-on' });
-  assert.deepEqual(await link.files(files(14, '$TMPDIR/logs-1/again.sh', 21, true)), { do: 'go-on' });
+  assert.deepEqual(await link.report({ what: 'ended', exit: 143, files: form + 1 }), { do: 'go-on' });
+  const [page, script, tides] = [files('report/deep/1.html', 63, false, 0, 44), files('$TMPDIR/logs-1/again.sh', 21, true, 44, 85), files('report/tides.txt', 18, false, 85)];
+  assert.equal(link.together([page, script]), form);
+  if (form === 1) for (const one of [page, script]) assert.deepEqual(await link.files(one), { do: 'go-on' });
+  else { assert.deepEqual(await link.files(page, script), { do: 'go-on' }); assert.deepEqual(await link.files(tides), { do: 'go-on' }); }
   await receiver;
 });
 
@@ -75,7 +80,7 @@ test('a job of which nobody says whether it may leave something leaves nothing',
   assert.deepEqual([heard(JOB), heard(unsaid), heard({ ...unsaid, leaves_nothing: 'no' })], [false, true, undefined]);
 });
 
-test('the receiver\'s end answers the kept calls byte by byte, and keeps all that they say', async () => {
+for (const { form, exchange: EXCHANGE } of EXCHANGES) test(`form ${form}: the receiver's end answers the kept calls byte by byte, and keeps all that they say`, async () => {
   const [mine, theirs] = invented((most) => 1 + chanceOf(most)(most));
   const kept = { over: null as Over | null, by: null as By | null, containers: [] as string[], printed: [] as [string, string][], files: [] as [string, number, boolean, number[]][] };
   const answers = [{ do: 'wait' as const }, { do: 'begin' as const, processes: 4 }];
@@ -85,11 +90,12 @@ test('the receiver\'s end answers the kept calls byte by byte, and keeps all tha
     cut: async () => 'kept',
     async progress({ over, by }) { [kept.over, kept.by] = [over, by]; return 'kept'; },
     async container(number) { kept.containers.push(number); return 'kept'; },
-    async file({ name, length, runs, bytes }) { kept.files.push([name, length, runs, await all(bytes)]); return 'kept'; },
+    async file({ bytes }, parts) { const its = await all(bytes); for (const { name, length, runs, at, size } of parts) kept.files.push([name, length, runs, its.slice(at, at + size)]); return 'kept'; },
     fetched: async (said) => { assert.deepEqual(said, { what: 'code', has: [commit('9a0c55e1')] }); return { do: 'go-on', bytes: bytesOf(EXCHANGE[2]?.answer.bytes as Uint8Array) }; },
     place: async () => answers.shift() ?? { do: 'leave' },
     goesOn: () => goesOn.shift() ?? 'go-on',
   };
+  const sent = EXCHANGE.filter(({ call }) => call.word === 'files').flatMap(({ call }) => [...call.bytes]);
   const receiver = answer(mine, JOB, NEW, keeps);
   for (const { call, answer: said } of EXCHANGE) { await theirs.write(call.wire); same(await read(theirs, said.wire.length), said); }
   assert.equal((await receiver).how, 'over');
@@ -97,6 +103,6 @@ test('the receiver\'s end answers the kept calls byte by byte, and keeps all tha
   assert.deepEqual(kept, {
     over: 'whole', by: 'cut', containers: ['4be1c07d'.repeat(8)],
     printed: [['prepare', 'added 12 packages\n'], ['out', 'ok 1 \xf0\x9f'], ['out', '\x90\x9f\n'], ['err', 'not ok 2\n'], ['programs', 'node server.js\n']],
-    files: [['report/deep/1.html', 63, false, [...EXCHANGE[13]?.call.bytes ?? []]], ['$TMPDIR/logs-1/again.sh', 21, true, [...EXCHANGE[14]?.call.bytes ?? []]]],
+    files: [['report/deep/1.html', 63, false, sent.slice(0, 44)], ['$TMPDIR/logs-1/again.sh', 21, true, sent.slice(44, 85)], ...form === 2 ? [['report/tides.txt', 18, false, sent.slice(85)]] : []],
   });
 });

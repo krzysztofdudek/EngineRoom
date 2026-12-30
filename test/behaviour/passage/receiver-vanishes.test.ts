@@ -32,6 +32,15 @@ test('a receiver that vanishes before any of its steps comes back to the same jo
   assert.equal(anew, 1, 'only between keeping that the run goes out and saying so is it lost');
 });
 
+test('a worker of before brings its files one by one, also when its receiver vanishes meanwhile', async () => {
+  const script = { ...PLAIN, speaks: 1 };
+  const [before, now] = [await twice({ script }), await twice({})];
+  const calls = ({ journal }: typeof now) => journal.filter((line) => / hears files /.test(line)).length;
+  assert.deepEqual([calls(before), calls(now)], [PLAIN.made.length, 1]);
+  const steps = before.steps.receivers[0] as number;
+  for (let at = steps - 20; at <= steps; at += 1) whole(await live({ script, trouble: { receivers: [at] } }), script, `vanished at ${at}`);
+});
+
 test('two files of one name, one of the copy and one of TMPDIR, both come', async () => {
   const names = ['out/a.txt', '$TMPDIR/out/a.txt'];
   const script = { ...PLAIN, job: { ...PLAIN.job, bring: ['out/*', '$TMPDIR/out/*'].map((name) => given(isFileName, name)) }, made: names.map((name, at) => ({ name, packed: 10 + at, length: 20 + at, runs: false, meant: true })) };

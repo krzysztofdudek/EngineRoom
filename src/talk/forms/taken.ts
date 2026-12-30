@@ -1,6 +1,7 @@
 import type { RunEnd, Used } from '../../line/offers.ts';
 import { isContainerNumber, isFileName, type ContainerNumber, type FileName } from '../../shared/domain/texts.ts';
-import { amount, count, listOf, orNull, record, text, yesOrNo } from '../domain/fields.ts';
+import type { Lies } from '../../shared/domain/together.ts';
+import { amount, count, listOf, orNull, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { readWork, type Work } from '../domain/handed.ts';
 import { readUsed } from '../../line/offers.ts';
 import { readRunEnd, readStart, type Start } from '../domain/said.ts';
@@ -8,7 +9,8 @@ import { readFiles, type Files } from '../domain/told.ts';
 
 /** The number of a run as the computer keeps it that has taken it, from its place until a day after its end. */
 export const FORM = 1;
-export type Brought = { readonly name: FileName; readonly length: number; readonly runs: boolean };
+/** Without `lies` it lies by itself. */
+export type Brought = { readonly name: FileName; readonly length: number; readonly runs: boolean; readonly lies?: Lies };
 export type Taken = {
   readonly start: Start;
   /** Nothing until the queue has said it, and for a job that was typed here. */
@@ -26,7 +28,7 @@ export const newTaken = (start: Start): Taken => ({ start, work: null, ends: fal
 
 export const readTaken = record<Taken & { readonly form: typeof FORM }>({
   form: (some) => some === FORM ? FORM : undefined, start: readStart, work: orNull(readWork), ends: yesOrNo, containers: listOf(text(isContainerNumber)),
-  files: listOf(record<Brought>({ name: text(isFileName), length: count, runs: yesOrNo })),
+  files: listOf(withLater(record<Omit<Brought, 'lies'>>({ name: text(isFileName), length: count, runs: yesOrNo }), { lies: record<Lies>({ first: count, all: count, at: count, size: count }) })),
   over: orNull(record<NonNullable<Taken['over']>>({ end: readRunEnd, used: orNull(readUsed), printed: count, files: orNull(readFiles) })),
   up: yesOrNo, told_at: orNull(amount),
 });

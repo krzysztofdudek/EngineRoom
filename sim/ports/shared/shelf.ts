@@ -24,10 +24,12 @@ export function inventedShelf(now: () => number): Shelves {
       things.set(name, { changed: now(), bytes: whole });
       return 'kept';
     },
-    async get(name) {
+    async get(name, part) {
       const one = things.get(name);
       if (!one || !('bytes' in one)) return 'nothing';
-      const { bytes } = one;
+      const { at, size } = part ?? { at: 0, size: one.bytes.length };
+      if (at + size > one.bytes.length) return 'nothing';
+      const bytes = one.bytes.subarray(at, at + size);
       return { size: bytes.length, async *pieces() { if (bytes.length) yield bytes; } };
     },
     async add(name, from: From, bytes) {

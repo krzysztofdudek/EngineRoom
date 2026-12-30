@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.6
+
+### Fixed
+
+- Files that a job on another computer brought back came one at a time, so a folder of 5,000 small files could take six minutes on its way, however small it was. Small files now travel together, and what such a folder needs goes by its size. For this the computer that runs the job, the one that keeps the queue and the one where you typed the command need 0.7.6. With an older one among them the files come as slowly as before on its part of the way.
+
 ## 0.7.5 (2026-12-30)
 
 ### Fixed

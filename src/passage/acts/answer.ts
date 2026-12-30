@@ -1,7 +1,8 @@
 import { isBytes, type ContainerNumber } from '../../shared/domain/texts.ts';
+import { partsOf, type Part } from '../../shared/domain/together.ts';
 import { LARGEST as ASK, readAsk, type Asked, type Job } from '../calls/ask.ts';
 import { LARGEST as FETCH, readFetch, type Fetch, type Fetched } from '../calls/fetch.ts';
-import { LARGEST, LARGEST_UNPACKED, readFiles, type Files, type Taken } from '../calls/files.ts';
+import { alsoIn, LARGEST, LARGEST_UNPACKED, readFiles, type Files, type Taken } from '../calls/files.ts';
 import { readPlace, type Placed } from '../calls/place.ts';
 import { readReport, type Reported } from '../calls/report.ts';
 import { brings } from '../domain/brings.ts';
@@ -24,8 +25,8 @@ export type Keeps = {
   progress(kept: Kept): Promise<Done>;
   /** One that is there already is no news. */
   container(number: ContainerNumber): Promise<Done>;
-  /** A file that `bring` names, under a name that nobody has checked against a disk. It counts once `progress` says so, and until then the same name may come again and takes its place. One that breaks off leaves nothing behind, because nobody counts its bytes. */
-  file(file: Files): Promise<Done>;
+  /** The bytes of one message, and in `parts` each file of it that `bring` names, under a name that nobody has checked against a disk. They count once `progress` says so, and until then the same names may come again and take their place. Bytes that break off leave nothing behind, because nobody counts them. */
+  file(file: Files, parts: readonly Part[]): Promise<Done>;
   fetched(said: Fetch): Promise<Fetched>;
   /** The copy is ready: may the command begin? Nobody asks once `goesOn` says `end`, so whoever keeps the limit of the job and its withdrawal looks there, and not here. */
   place(): Promise<Placed>;
@@ -153,9 +154,11 @@ const HEAR: Readonly<Record<Line['word'], Hear>> = {
   },
   async files({ json, line, come, job, progress, turn, keeps }) {
     const said = readFiles(json, come.bytes);
-    const next = said ? filing(progress, turn, { name: said.name, length: said.length, packed: line.json + line.bytes }, { packed: LARGEST, unpacked: LARGEST_UNPACKED }) : 'wrong';
-    if (!said || next === 'wrong') return 'wrong';
-    const kept = next.again || !brings(job.bring, said.name) ? 'kept' : await keeps.file(said);
+    const all = said && partsOf(said, alsoIn(said), line.bytes);
+    const next = all ? filing(progress, turn, { name: said.name, count: all.length, length: all.reduce((sum, { length }) => sum + length, 0), packed: line.json + line.bytes }, { packed: LARGEST, unpacked: LARGEST_UNPACKED }) : 'wrong';
+    if (!all || next === 'wrong') return 'wrong';
+    const parts = next.again ? [] : all.filter(({ name }) => brings(job.bring, name));
+    const kept = parts.length ? await keeps.file(said, parts) : 'kept';
     if (await come.rest() === 'gone') return 'gone';
     return kept === 'kept' ? { progress: next.progress, turn: next.turn, answer: { do: 'go-on' } } : 'stopped';
   },
