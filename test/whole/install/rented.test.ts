@@ -17,6 +17,18 @@ function opened(t: TestContext) {
   // Nobody here becomes the administrator: it only notes what it was asked for.
   at.put('stands-in/sudo', '#!/bin/sh\necho "$*" >>"$HOME/sudo"\n[ "$1" != tee ] || cat >"$HOME/ssh"\n', 0o755);
   at.put('begin', readFileSync('rented/begin', 'utf8').replace(/^FROM=.*$/m, `FROM='file://${at.path('newest')}'`));
+  // For so many looks the home lies on a FUSE mount. Each second somebody notes whether anything of Engine Room was there, and from which folder it was asked.
+  at.put('stands-in/stat', `#!/bin/bash
+[ "$1" = -f ] || exec /usr/bin/stat "$@"
+left=$(cat "$HOME/looks" 2>/dev/null || echo 0)
+echo look >>"$HOME/looked"
+if [ "$left" -gt 0 ]; then echo "$((left - 1))" >"$HOME/looks"; echo 65735546; else echo ef53; fi
+`, 0o755);
+  // The begin of a kept picture lies in that home, and there another file can take its place.
+  at.put('stands-in/sleep', `#!/bin/bash
+echo "$1 $([ -e "$HOME/.oma" ] && echo there || echo none) $PWD" >>"$HOME/slept"
+yes 'exit 9' | head -n 2000 >"$HOME/begin"
+`, 0o755);
   const begins = (variables: Readonly<Record<string, string>>) => spawnSync('bash', [at.path('begin')], { encoding: 'utf8', env: { PATH: `${at.path('stands-in')}:${process.env.PATH}`, HOME: at.path('.'), SHELL: '/bin/bash', ...variables } });
   return { at, begins };
 }
@@ -41,6 +53,24 @@ test('real installer: without a name it makes the picture, on which one begins l
   assert.deepEqual([at.has(at.service('engine-room.receiver')), at.has('.oma/engine-room/config'), at.lies().includes('1.0.0')], [false, false, true]);
   assert.equal(begins(COMES).status, 0);
   assert.ok(at.has(at.service('engine-room.receiver')));
+});
+test('real installer: a new rented computer lays nothing while its home is still a FUSE mount', { skip }, (t) => {
+  for (const looks of [0, 1, 40, 297]) for (const variables of [COMES, {}]) {
+    const { at, begins } = opened(t);
+    at.put('looks', `${looks}\n`);
+    const { status, stderr } = begins(variables);
+    assert.equal(status, 0, `${looks}: ${stderr}`);
+    assert.equal(at.has(at.service('engine-room.receiver')), variables === COMES);
+    // Two more looks, so that nothing begins while one mount is gone and the next is not there yet.
+    assert.deepEqual(at.has('slept') ? readFileSync(at.path('slept'), 'utf8').trim().split('\n') : [], Array(looks && looks + 2).fill('1 none /'), `${looks}`);
+  }
+});
+test('real installer: a new rented computer whose home stays a FUSE mount ends after five minutes and says why', { skip }, (t) => {
+  const { at, begins } = opened(t);
+  at.put('looks', '100000\n');
+  const { status, stderr } = begins(COMES);
+  assert.deepEqual([status, stderr], [1, `engine-room: ${at.path('.')} was no settled disk after 5 minutes: it is still a FUSE mount, or was one until just now. Nothing was installed.\n`]);
+  assert.deepEqual([at.has('.oma'), at.has(at.service('engine-room.receiver')), readFileSync(at.path('slept'), 'utf8').trim().split('\n').length], [false, false, 300]);
 });
 test('the file that names a kept picture holds one name, or nothing is rented', async (t) => {
   const at = home('linux');

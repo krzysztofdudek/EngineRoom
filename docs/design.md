@@ -1187,7 +1187,7 @@ Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 [0]
 ```
 
-The second line says how many there may be at most, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
+The second line says how many there may be at most, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. A new one is coming up until its home lies on its own disk, because the renting service first shows a kept picture from afar and swaps the disk under what runs there; after five minutes without that it runs nothing, and is given back as one that never came. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 

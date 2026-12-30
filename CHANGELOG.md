@@ -7,6 +7,10 @@
 - `rented/picture` takes a script of yours as an optional third word: `rented/picture <folder of a release> <name> <script>`. It runs once on the rented computer before the picture is saved, so that the picture holds programs that your projects need. When it fails or takes more than 10 minutes, no picture is made.
 - When one of the last steps of `rented/picture` on the rented computer fails, such as a connection that times out, it is tried once more before the picture is given up.
 
+### Fixed
+
+- A job on a rented computer that had just come from a kept picture could lose its files or its way to Docker in the middle of its work, for example with `Cannot connect to the Docker daemon`. The renting service swaps the disk under such a computer soon after it has started. Engine Room is now installed there only after that, so no job runs before it. A picture made with an earlier version has to be made anew with `rented/picture`.
+
 ## 0.7.5 (2026-12-30)
 
 ### Fixed

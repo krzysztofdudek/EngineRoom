@@ -8,26 +8,51 @@ umask 077
 
 FROM='https://github.com/krzysztofdudek/EngineRoom/releases/latest/download'
 its="$HOME/.oma/engine-room/config"
+FUSE=65735546
+LOOKS=300
 
-# When the network breaks, the SSH server here has to see it as soon as the queue does: the way that is gone holds the address
-# where the next one is to answer. A way that is open already keeps what it began with, so this comes first.
-printf 'ClientAliveInterval 5\nClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/00-engine-room.conf >/dev/null
-sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
+# With a kept picture the renting service first shows the home through a FUSE mount and fetches it meanwhile. Then it takes that mount
+# away, and whatever runs with a folder or a file there keeps the old one. For a moment neither may be there, so one look is not enough.
+settles() {
+  local looks right=0 need=1 kind
+  for ((looks = 0; looks < LOOKS; looks++)); do
+    kind="$(stat -f -c %t "$HOME" 2>/dev/null)" || kind=none
+    if [ "$kind" = "$FUSE" ] || [ "$kind" = none ] || [ ! -w "$HOME" ]; then right=0 need=3; else right=$((right + 1)); fi
+    [ "$right" -lt "$need" ] || return 0
+    sleep 1
+  done
+  echo "engine-room: $HOME was no settled disk after 5 minutes: it is still a FUSE mount, or was one until just now. Nothing was installed." >&2
+  return 1
+}
 
-if [ -n "${ENGINE_ROOM_KEY:-}" ]; then
-  mkdir -p "$its"
-  # Each two letters are one byte of the key.
-  printf "$(sed 's/../\\x&/g' <<<"$ENGINE_ROOM_KEY")" >"$its/key"
-  printf '{ "form": 1, "name": "%s", "cores": %s, "server": { "address": "%s", "key_file": "%s" } }\n' "$ENGINE_ROOM_NAME" "$(nproc)" "$ENGINE_ROOM_QUEUE" "$its/key" >"$its/computer.json"
-  unset ENGINE_ROOM_KEY
-fi
+# This file may lie in that home itself, so all of it is read before anything of it runs.
+main() {
+  cd /
 
-# The receiver is a service of this account, and nobody signs in here for long.
-sudo loginctl enable-linger "$(id -un)"
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-for _ in $(seq 60); do
-  if systemctl --user show-environment >/dev/null 2>&1; then break; fi
-  sleep 1
-done
-umask 022
-curl -fsSL --retry 5 --retry-all-errors "$FROM/install" | sh
+  # When the network breaks, the SSH server here has to see it as soon as the queue does: the way that is gone holds the address
+  # where the next one is to answer. A way that is open already keeps what it began with, so this comes first.
+  printf 'ClientAliveInterval 5\nClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/00-engine-room.conf >/dev/null
+  sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
+
+  settles
+
+  if [ -n "${ENGINE_ROOM_KEY:-}" ]; then
+    mkdir -p "$its"
+    # Each two letters are one byte of the key.
+    printf "$(sed 's/../\\x&/g' <<<"$ENGINE_ROOM_KEY")" >"$its/key"
+    printf '{ "form": 1, "name": "%s", "cores": %s, "server": { "address": "%s", "key_file": "%s" } }\n' "$ENGINE_ROOM_NAME" "$(nproc)" "$ENGINE_ROOM_QUEUE" "$its/key" >"$its/computer.json"
+    unset ENGINE_ROOM_KEY
+  fi
+
+  # The receiver is a service of this account, and nobody signs in here for long.
+  sudo loginctl enable-linger "$(id -un)"
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  for _ in $(seq 60); do
+    if systemctl --user show-environment >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  umask 022
+  curl -fsSL --retry 5 --retry-all-errors "$FROM/install" | sh
+}
+
+main; exit
