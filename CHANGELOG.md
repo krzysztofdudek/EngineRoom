@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.6
+## 0.7.6 (2026-12-30)
 
 ### Before you upgrade
 
