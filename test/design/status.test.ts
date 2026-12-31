@@ -34,18 +34,15 @@ test('design: part 14, several computers', async () => {
   assert.equal(screen.err, '');
   assert.equal(screen.out, SHOWN);
 });
-test('design: part 14, a computer on which the brake would hold says so in one line, also a laptop alone', async () => {
+test('design: part 14, a computer on which the brake for memory holds says so in one line, also a laptop alone, and the load is only for programs', async () => {
   const brake = { trial: true, since: saved.at, load: 40.7, processors: 10, cores: null };
-  const shows = async (its: object, more: object = {}) => (await types(['status', '--all'], { form: JSON.stringify({ ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], brake: its }], rented: null, unusual: [] }), time: '14:10', ...more })).screen.out;
-  const line = 'Anvil: 41 programs want its 10 processors. The brake is on trial, so jobs still start there\n';
-  assert.equal(await shows(brake), `waiting: nothing\nAnvil cpu: free\n${line}`);
-  assert.equal(await shows({ ...brake, cores: 3 }), 'waiting: nothing\nAnvil cpu: free\n', 'while the cores come back nothing is said');
-  assert.equal(await shows(brake, { mine: LONE }), line);
+  const shows = async (its: object) => (await types(['status', '--all'], { form: JSON.stringify({ ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], brake: its }], rented: null, unusual: [] }), time: '14:10' })).screen.out;
+  assert.equal(await shows(brake), 'waiting: nothing\nAnvil cpu: free\n');
   const memory_brake = { trial: true, since: saved.at, free_mb: 4_710 };
   const both = async (free_mb: number, its: object = {}, more: object = {}) => (await types(['status', '--all'], { form: JSON.stringify({ ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], ...its, memory_brake: { ...memory_brake, free_mb } }], rented: null, unusual: [] }), time: '14:10', ...more })).screen.out;
   const short = 'Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there\n';
   assert.equal(await both(4_710), `waiting: nothing\nAnvil cpu: free\n${short}`);
-  assert.equal(await both(4_710, { brake }, { mine: LONE }), `${line}${short}`, 'both stand there');
+  assert.equal(await both(4_710, { brake }, { mine: LONE }), short);
   const acting = { ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], memory_brake: { trial: false, since: new Date(onDay('14:03')).toISOString(), free_mb: 4_710 } }], rented: null, unusual: [] };
   assert.equal((await types(['status', '--all'], { form: JSON.stringify(acting), time: '14:10' })).screen.out, 'waiting: nothing\nAnvil cpu: free\nAnvil: only 4 GB of its memory are free. The brake for memory has let no new job start there since 14:03\n');
   assert.equal(await both(900, {}, { mine: LONE }), 'Anvil: less than 1 GB is free of its memory. The brake for memory is on trial, so jobs still start there\n');

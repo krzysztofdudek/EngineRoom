@@ -77,9 +77,7 @@ function onlyOwn({ only_own_jobs, computers, hidden }: Group): readonly string[]
 }
 /** With one of these it takes no job, so its card is not called free. */
 const CLOSED: readonly NonNullable<Group['limits']>[number][] = ['short-memory', 'short-disk', 'on-battery', 'hot'];
-/** Only while no new job would start. That the cores come back one by one changes nothing yet, so nobody has to read it. */
-const brakeLines = ({ name, brake, memory_brake: memory, last_resort: last }: Group, now: number): readonly string[] => [
-  ...!brake || brake.cores !== null ? [] : [`${name ?? 'a computer of another area'}: ${many(Math.round(brake.load), 'program')} want its ${many(brake.processors, 'processor')}. The brake is on trial, so jobs still start there`],
+const brakeLines = ({ name, memory_brake: memory, last_resort: last }: Group, now: number): readonly string[] => [
   ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${memory.trial ? `${gigabytes(memory.free_mb)} free of its memory. The brake for memory is on trial, so jobs still start there`
     : `${gigabytes(memory.free_mb).replace(/ (is|are)$/, ' of its memory $1')} free. The brake for memory has let no new job start there${sinceTime(Date.parse(memory.since), now)}`}`],
   ...!last ? [] : [`${name ?? 'a computer of another area'}: a job was ended ${atTime(Date.parse(last.at), now)} as a last resort, because ${last.memory_free_mb < 1024 ? '' : 'only '}${inGigabytes(last.memory_free_mb)} of memory and ${inGigabytes(last.disk_free_mb)} of the disk were free. It held ${inGigabytes(last.held_mb)} of memory`],

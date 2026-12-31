@@ -1,7 +1,7 @@
 // The brake on trial: when it would hold a computer back, when it would let go, and that it changes nothing.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { called, facts, hand, setting } from '../../../sim/things/queued.ts';
+import { called, facts, hand } from '../../../sim/things/queued.ts';
 import { readFacts, type Facts, type Settings } from '../../../src/line/offers.ts';
 
 type Its = Readonly<Record<string, Partial<Facts>>>;
@@ -56,10 +56,6 @@ test('while the cores come back, a load between the lines stops that, and a high
   queue.goes(300, anvil(17));
   assert.deepEqual(queue.cores(), [2]);
   assert.deepEqual([queue.goes(40, anvil(30)).map(({ what }) => what), queue.cores()], [['brake'], [null]]);
-});
-test('a lower line above the upper one counts as the same, so it does not swing', () => {
-  const queue = place(anvil(25), setting({}, { easeLoad: 9, easeMinutes: 0 }));
-  assert.deepEqual(queue.goes(600).map(({ what }) => what), ['brake']);
 });
 
 test('in a group only the one that stands for it counts, and when that one is silent or does not say its load nothing is judged', () => {

@@ -30,7 +30,7 @@ export type Found = {
   readonly may_go: MayGo; readonly seen_outside: 'nothing' | 'counts' | 'all'; readonly runs: 'copy' | 'asked' | 'card';
   readonly system: System;
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
-  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
+  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };
   readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
   readonly remember: boolean; readonly gap: number | null; readonly rent: 'no' | 'default' | 'large';
   /** Not there when an earlier version typed it. */
@@ -97,6 +97,7 @@ export type HandUp = { readonly asks: Handed; readonly work: Work | null; readon
 
 const name = text(isName), mark = text(isMark), commit = text(isCommitNumber), file = text(isFileName), folder = text(isFolderName), word = text(isCommandWord);
 const minutes = orNull(amount);
+const readLimits: Read<Handed['limits']> = withLater<Omit<Handed['limits'], 'cores'>, { readonly cores: number }>(record({ minutes, quiet_minutes: minutes }), { cores: count });
 const mayGo = either(oneOf('home'), record<Exclude<MayGo, 'home'>>({ computers: listOf(name), rented: yesOrNo }));
 const system = oneOf('any', 'linux', 'macos'), resource = oneOf('cpu', 'gpu'), runs = oneOf('copy', 'asked', 'card');
 
@@ -124,7 +125,7 @@ const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => record<Job
 const FOUND = {
   project: name, repository: orNull(text(isAddress)), in_repository: orUnsaid(yesOrNo), area: orNull(name), of_client: ofClient, may_go: mayGo, seen_outside: oneOf('nothing', 'counts', 'all'), runs, system,
   needs: record<Found['needs']>({ programs: listOf(record<Program>({ name, least: orNull(name) })), arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }),
-  limits: record<Found['limits']>({ minutes, quiet_minutes: minutes }), kind: record<Found['kind']>({ command: orNull(word), name: orNull(name) }),
+  limits: readLimits, kind: record<Found['kind']>({ command: orNull(word), name: orNull(name) }),
   remember: yesOrNo, gap: orNull(count), rent: oneOf('no', 'default', 'large'), same: mark, copy: orNull(mark),
 } as const;
 type Rentable = Required<Pick<Handed, 'to_rented'>>;
@@ -180,7 +181,7 @@ export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: 
 /** Of a job that stays at home these are all the fields there are. */
 const NUMBERS = {
   mark, typed_on: name, typed_at: amount, gpu: yesOrNo, runs, system,
-  needs: record<Omit<Handed['needs'], 'programs'>>({ arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }), limits: record<Handed['limits']>({ minutes, quiet_minutes: minutes }),
+  needs: record<Omit<Handed['needs'], 'programs'>>({ arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }), limits: readLimits,
   landing: yesOrNo, short: yesOrNo, alone: yesOrNo, again: yesOrNo, now: yesOrNo, no_job: yesOrNo,
   measured: orNull(readMeasured),
 } as const;

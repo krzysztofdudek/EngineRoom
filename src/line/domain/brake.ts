@@ -6,7 +6,6 @@ import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
 import { isRentedName } from './rents.ts';
-import { on } from './tuning.ts';
 import { besides, isSilent, isWaiting, togetherOn, type View } from './view.ts';
 
 /** One group whose load is high, or was high until a moment ago. Times are those of the line, but for `since`. */
@@ -33,6 +32,10 @@ export type Braking = {
   /** Jobs that wait and could run there. */
   readonly waiting: number;
 };
+/** It holds after so long with at least so many programs for each processor. A computer that jobs fill well has about 1, so the lower line lies above that. */
+const [HIGH, HIGH_MS] = [2, 30_000];
+/** Under this for so long it lets go, and then one core more comes back each minute. */
+const [LOW, LOW_MS, CORE_MS] = [1.5, 3 * 60_000, 60_000];
 const holds = (brake: Brake | undefined): boolean => !!brake && brake.since !== null && brake.cores === null;
 
 export const nameOf = ({ name, facts }: Computer) => facts.group?.name ?? name;
@@ -48,15 +51,14 @@ function next(view: View, head: Computer, old: Brake | undefined): Brake | null 
   if (load === null || heard === null || isSilent(view, head)) return null;
   const { usual, given } = togetherOn(view, head);
   if (usual === 0) return null;
-  const { brakeLoad, brakeSeconds, easeLoad, easeMinutes, easeCoreSeconds } = on(view.settings, head.name);
   const each = load / processors;
-  const high_from = each >= brakeLoad ? old?.high_from ?? heard : null;
-  const low_from = each < Math.min(easeLoad, brakeLoad) ? old?.low_from ?? heard : null;
+  const high_from = each >= HIGH ? old?.high_from ?? heard : null;
+  const low_from = each < LOW ? old?.low_from ?? heard : null;
   const so: Brake = { since: null, cores: null, stepped: heard, ...old, group: nameOf(head), load, processors, high_from, low_from };
-  if (high_from !== null && heard - high_from >= brakeSeconds * 1000) return holds(old) ? so : { ...so, since: view.now.now, cores: null };
+  if (high_from !== null && heard - high_from >= HIGH_MS) return holds(old) ? so : { ...so, since: view.now.now, cores: null };
   if (so.since === null) return high_from === null ? null : so;
   if (low_from === null) return so;
-  const comes = so.cores === null ? heard - low_from >= easeMinutes * 60_000 : heard - Math.max(so.stepped, low_from) >= easeCoreSeconds * 1000;
+  const comes = so.cores === null ? heard - low_from >= LOW_MS : heard - Math.max(so.stepped, low_from) >= CORE_MS;
   if (!comes) return so;
   const cores = (so.cores ?? given) + 1;
   return cores >= usual ? null : { ...so, cores, stepped: heard };

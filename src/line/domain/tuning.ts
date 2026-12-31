@@ -27,12 +27,6 @@ export type OnComputer = {
   /** A command that is always over within so many seconds waits for no more cores than these. */
   readonly briefSeconds: number; readonly briefCores: number;
   /**
-   * The brake, which is on trial. It holds after so many seconds with at least `brakeLoad` programs for each processor, and lets go after
-   * so many minutes with fewer than `easeLoad`: then one core more comes back each `easeCoreSeconds`. A computer that jobs fill well has
-   * about 1, so the lower line lies above that.
-   */
-  readonly brakeLoad: number; readonly brakeSeconds: number; readonly easeLoad: number; readonly easeMinutes: number; readonly easeCoreSeconds: number;
-  /**
    * With less than both free the computer ends its largest job, as a last resort. For the memory never more than a tenth of what the
    * computer has. 0 in either: it never does.
    */
@@ -86,7 +80,6 @@ export const DEFAULTS: Settings = {
   everywhere: {
     minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, copies: 3,
     briefSeconds: 30, briefCores: 2,
-    brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
     lastMemoryGb: 3, lastDiskGb: 15, room: 'by-limits',
   },
 };
@@ -104,7 +97,6 @@ export const FIELDS = {
   computer: {
     minutes: within(1, 1440), quietMinutes: within(1, 1440), silentSeconds: within(20, 3600), outsideMinutes: within(0, 120), leaveCores: within(0, 64), guestDiskGb: within(0, 10_000), fullDiskGb: within(0, 10_000),
     guessCores: within(1, 64), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64),
-    brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
     lastMemoryGb: within(0, 1024), lastDiskGb: within(0, 10_000), room: one('by-limits', 'by-use'),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound'), person: either<number | 'never'>(within(1, 1440), one('never')) },
@@ -116,8 +108,12 @@ export const FIELDS = {
 export const GONE = [
   'leaveMemoryGb', 'cardSpareGb', 'guessMemoryGb', 'guessCardMemoryGb', 'calmMinutes',
   'memoryBrake', 'brakeMemoryOnceGb', 'brakeMemoryGb', 'brakeMemoryMinutes', 'brakeMemoryMostMinutes', 'easeMemoryGb', 'easeMemorySeconds',
+  'brakeLoad', 'brakeSeconds', 'easeLoad', 'easeMinutes', 'easeCoreSeconds',
 ] as const;
 export type Gone = (typeof GONE)[number];
+/** Fields that say nothing of a computer where what is really used decides. A `cores` of 0 does. */
+const LIMITS = ['cores', 'jobs', 'leaveCores', 'outsideMinutes', 'guessCores', 'briefSeconds', 'briefCores', 'setAside'] as const;
+export type Limit = (typeof LIMITS)[number];
 
 /** One value of the file. `path` leads to it, such as `computers`, `Anvil`, `cores`. */
 export type Entry = {
@@ -156,4 +152,17 @@ export function settingsAt({ entries }: Tuned, now: number): Settings {
     else for (const name of those) if (some.get(name)?.[first as keyof OnComputer] === undefined || !entries.some(({ path }) => path[0] === 'computers' && path[1] === name && path[2] === first)) put(some, name, first, value);
   }
   return { ...DEFAULTS, ...whole, everywhere: { ...DEFAULTS.everywhere, ...everywhere }, some, computers, ahead, setAside };
+}
+/** Which limits of the file say nothing now, each once: every computer for which they stand has its room by what is really used. */
+export function idleIn(tuned: Tuned, now: number): readonly Limit[] {
+  const settings = settingsAt(tuned, now);
+  const isByUse = (name: Name) => on(settings, name).room === 'by-use';
+  const isEverywhere = settings.everywhere.room === 'by-use' && [...settings.some.keys()].every(isByUse);
+  const its = tuned.entries.map(({ path, value, then, on: those }) => {
+    const isOwn = path[0] === 'computers';
+    const field = LIMITS.find((one) => one === path[isOwn ? 2 : 0]);
+    const isIdle = isOwn ? isByUse(path[1] as Name) : those?.every(isByUse) ?? isEverywhere;
+    return { field, isIdle: isIdle && !(field === 'cores' && (value === 0 || then === 0)) };
+  });
+  return LIMITS.filter((name) => { const those = its.filter(({ field }) => field === name); return those.length > 0 && those.every(({ isIdle }) => isIdle); });
 }

@@ -597,7 +597,7 @@ function sparedBy(view: View, job: Job, computer: Computer, count: Count): numbe
 
 /** A program whose average is a little over a number of cores needs no other one. */
 const whole = (cores: number) => Math.max(1, Math.ceil(cores - 0.15));
-const setFor = ({ settings }: View, { project, command }: Handed, name: Name) => settings.rooms?.has(name) ? undefined
+const setFor = ({ settings }: View, { project, command, limits }: Handed, name: Name) => settings.rooms?.has(name) ? limits.cores
   : settings.setAside.find((one) => one.project === project && command !== null && isMeant(one.command, command.split(' ')) && (one.on === null || one.on.includes(name)))?.cores;
 
 /** Cores that its runs show there: what they usually use, or the most of the last ones. */
@@ -616,7 +616,7 @@ export function mostFor(view: View, asks: Handed, computer: Computer): number {
   const { guessCores, briefSeconds, briefCores } = on(view.settings, computer.name);
   const shown = shownOf(view, asks);
   const measured = measuredFor(view, asks, computer.name);
-  if (room) return Math.max(1, Math.min(measured === null ? UNKNOWN_CORES : whole(measured), limitOf(view.settings, computer) || computer.facts.processors, groupLimit(view, computer)));
+  if (room) return Math.max(1, Math.min(setFor(view, asks, computer.name) ?? (measured === null ? UNKNOWN_CORES : whole(measured)), limitOf(view.settings, computer) || computer.facts.processors, groupLimit(view, computer)));
   const longest = mostOf([...shown?.seconds ?? [], ...shown?.red_seconds ?? []]);
   const isBrief = asks.short || (longest !== null && longest <= briefSeconds);
   const cores = setFor(view, asks, computer.name) ?? (measured === null ? guessCores : isBrief ? Math.min(briefCores, whole(measured)) : whole(measured));

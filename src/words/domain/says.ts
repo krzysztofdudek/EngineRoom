@@ -1,6 +1,6 @@
 // Every sentence by its code, with the names and numbers that it needs. src/words/sentences/ makes the lines.
 import type { Found, MayGo, Note, Picture, Refused, Stays, Step, System } from '../../code/offers.ts';
-import type { Gone, LastResort } from '../../line/offers.ts';
+import type { Gone, LastResort, Limit } from '../../line/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
@@ -19,7 +19,7 @@ export type NoLine = 'no-answer' | 'not-kept' | Extract<CannotBegin['why'], 'new
 /** What a check found, as far as a sentence speaks of it. */
 export type Looked = {
   readonly form: { readonly version: Name | null; readonly receiver_version: Name | null; readonly whole: boolean; readonly wrong: readonly Wrong[]; readonly computers: readonly ComputerKey[] | null };
-  readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly gone: readonly Gone[];
+  readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly gone: readonly Gone[]; readonly idle: readonly Limit[];
 };
 
 export type LeaveWhy = 'no-queue' | 'keeps-none' | 'file' | 'not-kept' | 'has-jobs' | 'still-there' | 'not-heard-yet' | 'keeps-queue';

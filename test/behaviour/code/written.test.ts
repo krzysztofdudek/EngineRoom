@@ -21,7 +21,7 @@ test('a saved card and saved settings read as they always did', () => {
   assert.ok('settings' in read);
   const { not_secret, history, jobs } = read.settings as Settings;
   assert.deepEqual([not_secret, history, jobs.length], [['test/keys/*'], [], 3]);
-  const none = { variables: [], volumes: [], quiet_minutes: null, remember: true, gap: null, needs: [] };
+  const none = { variables: [], volumes: [], quiet_minutes: null, cores: null, remember: true, gap: null, needs: [] };
   const npm = { prepare: { text: 'npm ci', again_for: ['package-lock.json'] }, keep: ['node_modules'] };
   assert.deepEqual(jobs, [
     { ...none, ...npm, command: 'npm test *', name: 'Unit tests', system: 'any', programs: [{ name: 'node', least: '24' }], bring: [], minutes: null, rent: null },
@@ -183,7 +183,7 @@ test('each field of the settings is judged by itself, and all that is wrong come
   const table: readonly (readonly [object, string])[] = [
     [{ command: '' }, 'wrong-value command 1 text'], [{ command: 'git push' }, 'acts-outside command 1'], [{ prepare: 'npm ci && npm publish' }, 'acts-outside prepare 1'], [{ needs: ['gpu'] }, 'wrong-value needs 1 needs'],
     [{ programs: ['node>24'] }, 'wrong-value programs 1 texts'], [{ programs: ['node>=24', '/opt/tides/bin/tides>=3'] }, 'version-of-path programs 1'], [{ keep: ['*'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['.'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['.git'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['../x'] }, 'wrong-value keep 1 folders-inside'],
-    [{ bring: ['/etc/passwd'] }, 'wrong-value bring 1 files-that-come'], [{ env: { 'A B': 'x' } }, 'wrong-value env 1 variables'], [{ env: { A: 1 } }, 'wrong-value env 1 variables'], [{ minutes: 601 }, 'wrong-value minutes 1 minutes'], [{ quietMinutes: 1.5 }, 'wrong-value quietMinutes 1 minutes'],
+    [{ bring: ['/etc/passwd'] }, 'wrong-value bring 1 files-that-come'], [{ env: { 'A B': 'x' } }, 'wrong-value env 1 variables'], [{ env: { A: 1 } }, 'wrong-value env 1 variables'], [{ minutes: 601 }, 'wrong-value minutes 1 minutes'], [{ quietMinutes: 1.5 }, 'wrong-value quietMinutes 1 minutes'], [{ cores: 0 }, 'wrong-value cores 1 cores'], [{ cores: 65 }, 'wrong-value cores 1 cores'],
     [{ remember: 'no' }, 'wrong-value remember 1 yes-or-no'], [{ gap: 0 }, 'wrong-value gap 1 exit-code'], [{ gap: 124 }, 'wrong-value gap 1 exit-code'], [{ rent: 'huge' }, 'wrong-value rent 1 rent'], [{ rent: 'default' }, 'wrong-value rent 1 rent'], [{ rentSize: 'large' }, 'no-such-field rentSize 1'], [{ name: 'x'.repeat(61) }, 'wrong-value name 1 short-text'],
     [{ programs: ['docker'], system: 'macos' }, 'wrong-value system 1 system'], [{ env: { A: `gh${'p_'}${'Ab3'.repeat(12)}` } }, 'looks-like-password env 1'],
   ];

@@ -44,8 +44,8 @@ export type Handed = {
   readonly agent: Mark | null;
   readonly system: System;
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
-  /** Nothing where the tuning decides. */
-  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
+  /** Nothing where the tuning decides. `cores`: those that its project asks for. An older version does not say them. */
+  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };
   /** What an older version goes by. `rentOf` says what holds. */
   readonly rent: 'no' | 'default' | 'large';
   /** What the project says of rented computers. An older version does not say it, and then only what `rent` names goes there. */

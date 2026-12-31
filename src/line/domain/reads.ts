@@ -23,7 +23,7 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | 'also'>, Required<Pick
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
   seen_outside: one('nothing', 'counts', 'all'), runs: one('copy', 'asked', 'card'), no_job: flag, agent: orNull(mark), system,
   needs: shape<Handed['needs']>({ programs, arm: flag, memory: flag, docker: flag }),
-  limits: shape<Handed['limits']>({ minutes: orNull(amount), quiet_minutes: orNull(amount) }),
+  limits: withLater<Omit<Handed['limits'], 'cores'>, { readonly cores: number }>(shape<Omit<Handed['limits'], 'cores'>>({ minutes: orNull(amount), quiet_minutes: orNull(amount) }), 'cores', count),
   rent: one('no', 'default', 'large'), gap: orNull(count), same: orNull(mark), exactly: orNull(mark),
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
 }), 'to_rented', readToRented);

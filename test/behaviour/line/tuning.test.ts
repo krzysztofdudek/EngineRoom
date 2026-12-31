@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
-import { DEFAULTS, goneIn, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
+import { DEFAULTS, goneIn, idleLimits, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
 import { FIELDS, GONE } from '../../../src/line/domain/tuning.ts';
 import { tuningOf } from '../../driver/saved.ts';
 
@@ -19,7 +19,7 @@ test('every field has a line in the example, and does what it says', () => {
   const settings = settingsAt(all, at);
   assert.deepEqual(settings, {
     agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
-    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, lastMemoryGb: 2, lastDiskGb: 25, room: 'by-limits' },
+    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, lastMemoryGb: 2, lastDiskGb: 25, room: 'by-limits' },
     some: new Map([[ANVIL, { quietMinutes: 9 }], [GABLE, { quietMinutes: 7, room: 'by-use' }]]),
     computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound', gives: { shared: 60, full: 90 }, person: 15 }], [GABLE, { takes: 'own', person: 'never' }]]),
   });
@@ -95,4 +95,20 @@ test('a field of an earlier version that has no meaning any more is no fault, ch
   const { form, ...all } = file;
   assert.deepEqual([form, tuned(all)], [1, tuned({ agedMinutes: 20, computers: { Anvil: { cores: 4 } } })]);
   for (const some of [undefined, 'text', [], { form: 1 }, { computers: ['calmMinutes'] }, { ahead: { calmMinutes: 1 } }]) assert.deepEqual(goneIn(some), [], JSON.stringify(some));
+});
+test('a limit that says nothing any more, because what is really used decides wherever it stands, is named, and no cores until an hour is none of them', () => {
+  const ANVIL_BY_USE = { room: 'by-use' };
+  const idle = (some: object) => idleLimits({ form: 1, ...some }, at);
+  const limits = { leaveCores: 2, briefCores: 1, setAside: { 'brook/harbour': { make: 4 } } };
+  for (const [some, expected] of [
+    [limits, []], [{ ...limits, room: 'by-use' }, ['leaveCores', 'briefCores', 'setAside']],
+    [{ ...limits, room: 'by-use', computers: { Gable: { room: 'by-limits' } } }, []],
+    [{ ...limits, computers: { Anvil: { ...ANVIL_BY_USE, jobs: 3, cores: 6 }, Gable: { cores: 2 } } }, ['jobs']],
+    [{ leaveCores: { value: 2, on: ['Anvil'] }, computers: { Anvil: ANVIL_BY_USE } }, ['leaveCores']],
+    [{ computers: { Anvil: { ...ANVIL_BY_USE, cores: 0 } } }, []],
+    [{ computers: { Anvil: { ...ANVIL_BY_USE, cores: { value: 0, until: '2027-04-14T22:00:00Z', then: 6 } } } }, []],
+    [{ computers: { Anvil: { room: { value: 'by-use', until: '2027-04-14T19:00:00Z', then: 'by-limits' }, jobs: 3 } } }, []],
+    [{ room: 'by-use', copies: 2, minutes: 40 }, []],
+  ] as const) assert.deepEqual(idle(some), expected, JSON.stringify(some));
+  for (const some of [undefined, 'text', []]) assert.deepEqual(idleLimits(some, at), []);
 });

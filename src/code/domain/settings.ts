@@ -10,13 +10,14 @@ export type Named = {
   readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly bring: readonly FileName[]; readonly variables: readonly Variable[];
   /** Docker volumes that jobs share and that stay. */
   readonly volumes: readonly VolumeName[];
-  readonly minutes: number | null; readonly quiet_minutes: number | null; readonly remember: boolean; readonly gap: number | null;
+  readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores: number | null; readonly remember: boolean; readonly gap: number | null;
   /** `no`: it cannot work on a rented computer. `null`: it does not say. */
   readonly rent: 'no' | 'default' | 'large' | null;
 };
 export type Settings = { readonly not_secret: readonly FileName[]; readonly history: readonly FolderName[]; readonly jobs: readonly Named[] };
 
 const LONGEST = 600;
+const WIDEST = 64;
 /** Above this a number says how the program was ended, and not what it found. */
 const EXITS = 124;
 const STAR = /[*?[\]!\\]/;
@@ -36,7 +37,7 @@ const volume = (json: unknown) => typeof json === 'string' && isVolumeName(json)
 const lists = <T>(one: (json: unknown) => T | undefined) => (json: unknown) => listOf(json, one);
 const variables = (json: unknown) => isObject(json) ? listOf(Object.entries(json).map(([name, value]) => typeof value === 'string' ? `${name}=${value}` : null), (one) => typeof one === 'string' && isVariable(one) ? one : undefined) : undefined;
 
-const FIELDS = ['command', 'name', 'system', 'needs', 'programs', 'prepare', 'prepareAgainFor', 'keep', 'volumes', 'bring', 'env', 'minutes', 'quietMinutes', 'remember', 'gap', 'rent'];
+const FIELDS = ['command', 'name', 'system', 'needs', 'programs', 'prepare', 'prepareAgainFor', 'keep', 'volumes', 'bring', 'env', 'minutes', 'quietMinutes', 'cores', 'remember', 'gap', 'rent'];
 const OUTER = ['form', 'notSecret', 'history', 'jobs'];
 const field = (name: string) => isName(name) ? name : null;
 
@@ -85,6 +86,7 @@ export function settingsOf(said: { readonly [field: string]: unknown }): { reado
       variables: take(json, 'env', variables, 'variables', [], where),
       minutes: take(json, 'minutes', minutes, 'minutes', null, where),
       quiet_minutes: take(json, 'quietMinutes', minutes, 'minutes', null, where),
+      cores: take(json, 'cores', (one) => Number.isInteger(one) && (one as number) > 0 && (one as number) <= WIDEST ? one as number : undefined, 'cores', null, where),
       remember: take(json, 'remember', yes, 'yes-or-no', true, where),
       rent: take(json, 'rent', rent, 'rent', null, where),
       gap: take(json, 'gap', (one) => Number.isInteger(one) && (one as number) > 0 && (one as number) < EXITS ? one as number : undefined, 'exit-code', null, where),

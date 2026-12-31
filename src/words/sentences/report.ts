@@ -83,6 +83,7 @@ const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'
   ['  env', 'variables and their values, never a secret'],
   ['  minutes', 'how long it may run, when 30 is too short'],
   ['  quietMinutes', 'how long it may do nothing, when 5 is too short'],
+  ['  cores', 'how many cores it gets, for a command that takes all it is told and is no faster for it. Without it they are measured'],
   ['  remember', 'false: a green result is not given again, because it depends on more than the code'],
   ['  gap', 'an exit code that does not count as red: it did its work and found something'],
   ['  rent', 'false: this command cannot work on a rented computer, because it needs your own network or a file outside the repository, for example. It says nothing of who may see the code: the card of the area does. In the entry * it counts for nothing. "large": a rented computer with 8 cores, at twice the price', 'several'],

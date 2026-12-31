@@ -46,7 +46,7 @@ export type Wrong = {
 /** What a field takes, for the sentence about it. */
 export type Wants =
   | 'text' | 'short-text' | 'texts' | 'object' | 'system' | 'needs' | 'files-inside' | 'folders-inside' | 'files-that-come' | 'branches' | 'variables'
-  | 'volumes' | 'minutes' | 'yes-or-no' | 'exit-code' | 'rent' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside';
+  | 'volumes' | 'minutes' | 'cores' | 'yes-or-no' | 'exit-code' | 'rent' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside';
 
 /** A program and the least version of it, `node>=24`. */
 export type Program = { readonly name: Name; readonly least: Name | null };
@@ -79,7 +79,7 @@ export type Found = {
   readonly system: System;
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
   /** Nothing where the tuning decides. */
-  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
+  readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };
   /** The command as the settings of the project name it, and what they call it. */
   readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
   /** `repository`: `lease.json` in it. `computer`: the same file outside of it. */

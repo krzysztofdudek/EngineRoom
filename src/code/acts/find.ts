@@ -68,7 +68,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const what = {
     project: projectOf(theirs.repository, repository?.main ?? from.top), repository: theirs.repository, in_repository: repository !== null, area: area?.name ?? null, ...together([area]), system,
     needs: { programs: [...named?.programs.filter(({ name }) => name !== 'docker') ?? [], ...volumes.length ? [{ name: KNOWS_VOLUMES, least: null }] : []], arm: needs('arm'), memory: needs('memory'), docker: named?.programs.some(({ name }) => name === 'docker') ?? false },
-    limits: { minutes: asked.minutes ?? named?.minutes ?? null, quiet_minutes: named?.quiet_minutes ?? null },
+    limits: { minutes: asked.minutes ?? named?.minutes ?? null, quiet_minutes: named?.quiet_minutes ?? null, ...named?.cores && { cores: named.cores } },
     kind: { command: named?.command ?? null, name: named?.name ?? null }, settings: by, ...named_by.behind_folder && settings_at !== undefined && { settings_at },
     remember: named?.remember ?? false, gap: named?.gap ?? null, rent, to_rented: says, same: folder.sum(JSON.stringify([from.top, inside, words])),
   } as const;

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
+import { readJob } from '../../../src/line/domain/reads.ts';
 import { modeOn } from '../../../src/line/domain/room.ts';
 import { besides, freeOn, viewOf } from '../../../src/line/domain/view.ts';
 import { DEFAULTS, newLine, type Facts, type Known, type Settings } from '../../../src/line/offers.ts';
@@ -153,6 +154,16 @@ test('a rented computer and one that says otherwise keep their limits', () => {
   const settings = setting({ some: new Map([[called('Anvil'), { room: 'by-limits' }]]) }, { room: 'by-use' });
   assert.equal(room({}, { settings }).free(), 4);
   assert.equal(room({}, { settings: setting({ some: new Map([[called('Anvil'), { room: 'by-use' }]]) }) }).free(), 11);
+});
+test('cores that a project asks for in its settings go before what was measured, and an older version that does not say them costs nothing', () => {
+  const asks = { limits: { minutes: null, quiet_minutes: null, cores: 2 } };
+  const known = [ran('run a', [6, 6, 6])];
+  assert.equal(room({}, { known }).begins('a', 6), 6);
+  const day = room({}, { known });
+  assert.deepEqual([day.begins('a', 2, asks), day.queue.job('a').run?.told], [2, 2]);
+  assert.equal(room({}, { known, settings: DEFAULTS }).begins('a', 2, asks), 4, 'not where the limits decide');
+  const { asks: handed } = day.queue.job('a');
+  assert.deepEqual([readJob(JSON.parse(JSON.stringify(day.queue.job('a'))))?.asks.limits, handed.limits], [asks.limits, asks.limits]);
 });
 
 test('while T3 answers late nothing new begins on that processor, for half an hour at the most', () => {

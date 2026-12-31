@@ -1,7 +1,7 @@
 // The file by which the queue is tuned. It holds only what differs from the defaults, and each value is judged by itself.
 import { isCommandWord, isName, type Name } from '../../shared/domain/texts.ts';
 import { list, text } from '../domain/read.ts';
-import { FIELDS, GONE, type Entry, type Gone, type Tuned, type Wrong } from '../domain/tuning.ts';
+import { FIELDS, GONE, idleIn, UNTUNED, type Entry, type Gone, type Limit, type Tuned, type Wrong } from '../domain/tuning.ts';
 
 export const FORM = 1;
 const LONG = ['value', 'until', 'then', 'because', 'on'];
@@ -67,5 +67,7 @@ export function goneIn(some: unknown): readonly Gone[] {
   const names = new Set([all, ...computers.map(([, its]) => fieldsOf(its) ?? [])].flat().map(([name]) => name));
   return GONE.filter((name) => names.has(name));
 }
+/** The limits in it that say nothing at that moment, because what is really used decides wherever they stand. */
+export const idleLimits = (some: unknown, now: number): readonly Limit[] => idleIn(read(some, UNTUNED) ?? UNTUNED, now);
 const first = ([one]: readonly unknown[]): Name => one as Name;
 const readerOf = (all: Readonly<Record<string, (one: unknown) => Entry['value'] | undefined>>, name: unknown) => typeof name === 'string' && Object.hasOwn(all, name) ? all[name] : undefined;
