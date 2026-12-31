@@ -231,7 +231,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
       area: asks.area, outside: asks.seen_outside, mark: asks.mark, project: asks.project, command: commandOf(asks), what: asks.what, title: asks.title, system: asks.system, landing: asks.landing,
       folder: null, thread: null, loose: null, typedOn: asks.typed_on, limitMinutes: asks.limits.minutes, needs: needsOf(asks), expectedSeconds: usual,
       waited: waitedOf(job, now.awake), ...job.held && { heldBy: heldFor(job, now.awake) },
-      runs: runs.map((one): Try => ({ on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
+      runs: runs.map((one): Try => ({ run: one.run, on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
       coresTold: last?.told ?? null, coresUsed: last?.used && lasted > 0 ? Math.round(last.used.core_seconds / lasted * 10) / 10 : null, cpuSeconds: last?.used?.core_seconds ?? null, memoryMb: last?.used?.memory_mb ?? null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
       ...'exit' in over && over.last_resort && { lastResort: over.last_resort },

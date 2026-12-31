@@ -49,9 +49,16 @@ test('a refusal is written as its example says', () => {
 
 test('a line of the record is written as its first number wrote it, and read back the same', () => {
   for (const [at, one] of [ended(412, '10:04:31'), AT_HOME].entries()) {
-    assert.deepEqual(JSON.parse(JSON.stringify(endedForm(one))), lines[at]);
-    assert.deepEqual(readEnded(lines[at]), one);
+    const written = JSON.parse(JSON.stringify(endedForm(one)));
+    assert.deepEqual(readEnded(written), one);
+    const first = written.runs ? { ...written, runs: written.runs.map(({ run, ...its }: { run: unknown }) => its) } : written;
+    assert.deepEqual(first, lines[at], 'and what came later stands beside the old fields');
   }
+});
+test('each run in the record has what its programs had in LEASE_RUN, and null when an older queue wrote it down', () => {
+  const runsOf = (some: unknown) => { const one = readEnded(some); return one?.known && JSON.parse(JSON.stringify(endedForm(one))).runs.map(({ run }: { run: unknown }) => run); };
+  assert.deepEqual(runsOf(endedForm(ended(412, '10:04:31'))), ['r1p5s8w2', 'r1p5s8w3']);
+  assert.deepEqual(runsOf(lines[0]), [null, null]);
 });
 test('a line about the brake is written as its first number wrote it', () => {
   const desk = { group: name('Desk'), processors: 10 };
@@ -97,7 +104,7 @@ test('what the brake would do stands in the status of its group, for whoever may
 });
 test('a field that nobody knows is passed over, and a line with a wrong or a missing one is none', () => {
   const [whole] = lines as unknown as [Record<string, unknown>];
-  assert.deepEqual(readEnded({ ...whole, later: 'something' }), ended(412, '10:04:31'));
+  assert.deepEqual(readEnded({ ...whole, later: 'something' }), readEnded(whole));
   for (const key of Object.keys(whole).filter((one) => one !== 'fault' && one !== 'area')) {
     assert.equal(readEnded({ ...whole, [key]: { wrong: 'yes' } }), undefined, key);
     assert.equal(readEnded(Object.fromEntries(Object.entries(whole).filter(([other]) => other !== key))), undefined, key);

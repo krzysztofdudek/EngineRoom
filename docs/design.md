@@ -1808,6 +1808,8 @@ Each job has these fields too:
 
 `lease report --json --since 2027-04-14T00:00:00Z` prints one line for each job that ended since then, for whoever measures the queue. New fields may come, and a field that is there keeps its meaning.
 
+**Each run** under `runs` has `run`, the id that its programs had in `LEASE_RUN` and that `lease status --json` showed while it ran. So a program that kept the id finds its own job in the record. A run that a queue from before 0.11.0 wrote down has `null`.
+
 **What held a job while it waited** stands there under `held_by`, also for a job that ended without having begun:
 
 ```json

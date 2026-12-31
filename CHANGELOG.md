@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+### Added
+
+- `lease report --json` says for each run of a job, in the new field `run`, what its programs had in `LEASE_RUN`. A program that keeps this value finds its own job in the record. The value is there for runs that ended on a queue with 0.11.0 or newer. Older ones have `null`.
+
 ## 0.10.0 (2026-12-31)
 
 ### Before you upgrade

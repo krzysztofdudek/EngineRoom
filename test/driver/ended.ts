@@ -12,8 +12,8 @@ export const KNOWN: Known = {
     { why: 'no-free-cores', seconds: 20, on: name('Anvil') },
   ],
   runs: [
-    { on: name('Heron'), givenAt: at('10:01:00'), begunAt: null, endedAt: at('10:02:00'), cores: 2, endedBy: 'computer-silent' },
-    { on: name('Anvil'), givenAt: at('10:02:20'), begunAt: at('10:02:25'), endedAt: at('10:04:30'), cores: 4, endedBy: 'itself' },
+    { run: given(isMark, 'r1p5s8w2'), on: name('Heron'), givenAt: at('10:01:00'), begunAt: null, endedAt: at('10:02:00'), cores: 2, endedBy: 'computer-silent' },
+    { run: given(isMark, 'r1p5s8w3'), on: name('Anvil'), givenAt: at('10:02:20'), begunAt: at('10:02:25'), endedAt: at('10:04:30'), cores: 4, endedBy: 'itself' },
   ],
   coresTold: 4, coresUsed: 3.2, cpuSeconds: 400, memoryMb: 1_800, how: 'ran', exit: 1, because: null, stays: null, hereAfterFence: false,
   fromMemory: null, runsWith: null, tree: TREE, commandSum: COMMAND,

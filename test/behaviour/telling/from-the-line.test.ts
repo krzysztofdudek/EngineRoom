@@ -144,8 +144,8 @@ test('the record: every try with its place, its start and its end, and each seco
   const { known, ...bare } = endedOf(ENDED, NOW, 120);
   assert.deepEqual(bare, { job: 412, coresSetAside: 4, typedAt: ago(600).wall, startedAt: ago(290).wall, endedAt: ago(40).wall });
   assert.deepEqual(known?.runs, [
-    { on: 'Heron', givenAt: ago(500).wall, begunAt: null, endedAt: ago(400).wall, cores: 4, endedBy: 'computer-silent' },
-    { on: 'Anvil', givenAt: ago(300).wall, begunAt: ago(290).wall, endedAt: ago(40).wall, cores: 4, endedBy: 'itself' },
+    { run: LOST.run, on: 'Heron', givenAt: ago(500).wall, begunAt: null, endedAt: ago(400).wall, cores: 4, endedBy: 'computer-silent' },
+    { run: DONE.run, on: 'Anvil', givenAt: ago(300).wall, begunAt: ago(290).wall, endedAt: ago(40).wall, cores: 4, endedBy: 'itself' },
   ]);
   assert.deepEqual(known?.waited, [{ why: 'no-free-cores', on: 'Heron', seconds: 100 }, { why: 'no-free-mac', on: null, seconds: 70 }, { why: 'starts-now', on: null, seconds: 30 }]);
   assert.deepEqual([known?.cpuSeconds, known?.coresUsed, known?.memoryMb, known?.expectedSeconds, known?.command, known?.exit], [800, 3.2, 1_800, 120, 'npm test', 1]);

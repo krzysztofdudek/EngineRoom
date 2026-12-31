@@ -13,8 +13,8 @@ export type HeldFor = {
   readonly why: HoldsBack; readonly on: Name | null; readonly fromAt: number; readonly seconds: number; readonly freeCores: number | null; readonly needsCores: number | null;
   readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null; /** So many rows were made into this one. */ readonly joined?: number;
 };
-/** `begunAt` is null for a run whose command never began. */
-export type Try = { readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
+/** `run` is what its programs had in `LEASE_RUN`: null when an older queue wrote it down. `begunAt` is null for a run whose command never began. */
+export type Try = { readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 
 /** What is written down of every job, also of one that never left its computer. */
 export type Counted = { readonly job: JobNumber; readonly coresSetAside: number | null; readonly typedAt: number; readonly startedAt: number | null; readonly endedAt: number };

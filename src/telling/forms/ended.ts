@@ -16,7 +16,8 @@ type HeldForm = {
   readonly why: HoldsBack; readonly on: Name | null; readonly from_at: Instant; readonly seconds: number; readonly free_cores: number | null; readonly needs_cores: number | null;
   readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null; readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; /** So many entries were made into this one. */ readonly joined?: number;
 };
-type RunForm = { readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
+/** `run`: what its programs had in `LEASE_RUN`, as `lease status --json` shows it while it runs. `null`: an older queue wrote it down. */
+type RunForm = { readonly run: Mark | null; readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
 type Whole = Bare & {
   readonly mark: Mark; readonly area: Name; readonly seen_outside: SeenOutside; readonly project: Name; readonly command: CommandWord | null; readonly what: Name | null; readonly title: Name | null;
   readonly system: System; readonly landing: boolean; readonly folder: Sum | null; readonly thread: Sum | null; readonly loose: boolean | null;
@@ -41,7 +42,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     ...bare, mark: known.mark, area: known.area, seen_outside: known.outside, project: known.project, command: known.command, what: known.what, title: known.title,
     system: known.system, landing: known.landing, folder: known.folder, thread: known.thread, loose: known.loose,
     typed_on: known.typedOn, limit_minutes: known.limitMinutes, needs: known.needs, expected_seconds: known.expectedSeconds, waited: known.waited,
-    runs: known.runs.map(({ on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
+    runs: known.runs.map(({ run, on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ run, on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
     from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.lastResort && { last_resort: known.lastResort },
@@ -50,7 +51,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
 }
 
 const called = (some: unknown) => isNumber(some) ? some : undefined;
-const readTry = objectOf((one) => every<Try>({ on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }));
+const readTry = objectOf((one) => every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }));
 const readNobody = objectOf((one) => every<Nobody>({ on: text(isName)(one.on), why: code(COULD_NOT)(one.why) }));
 const readWaited = objectOf((one) => {
   const [part, nobody] = [every<Waited>({ why: code(WAITED_FOR)(one.why), seconds: count(one.seconds), on: or(text(isName))(one.on) }), list(readNobody)(one.nobody)];
