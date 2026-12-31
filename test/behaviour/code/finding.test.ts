@@ -42,6 +42,17 @@ test('what cannot be a job is refused, and says what stands in its way', async (
   assert.deepEqual(await refusal(typed, computer), { refused: 'could-not-ask', what: 'git' });
 });
 
+test('a word at whose place no file can ever lie is a word, however long it is', async () => {
+  const computer = alice();
+  await tidebook(computer, { 'a.ts': 'a' });
+  await computer.puts({ 'notes/mine.txt': 'mine' });
+  await computer.links('round', '/home/alice/round');
+  const long = 'q'.repeat(300);
+  for (const word of [long, `--name=${long}`, `./${long}`, `../${long}`, `/${long}`, `${'deep/'.repeat(900)}a`, `/tmp/${'deep/'.repeat(900)}a`, 'a.ts/b', '../notes/mine.txt/b', '/home/alice/notes/mine.txt/b', '/home/alice/round', '../round/b']) {
+    assert.deepEqual((await finds(typing(computer), computer, ['echo', word])).job.command, ['echo', word], word.slice(0, 30));
+  }
+});
+
 test('the volumes that a project names go with its job, as something that older versions hand on and look for', async () => {
   const computer = alice();
   const jobOf = async (more: object, command = ['npm', 'test']) => {

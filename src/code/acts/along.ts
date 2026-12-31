@@ -81,12 +81,12 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
     if (isWhole && isOfSystem(whole) && !isIn(whole, here.home) && !isIn(whole, at.top) && !isTemporary(whole, here)) { out.push(keeps); continue; }
     const lies = await folder.lies(whole);
     if (lies === 'could not ask') { if (isWhole || isIn(whole, at.top)) return refuse('cannot-read', whole); out.push(keeps); continue; }
-    if (lies === 'not there') {
+    if (lies === 'not there' || lies === 'no path') {
       // What it writes there would stay on another computer.
-      if ((isWhole || path.startsWith('../')) && !isIn(whole, at.top)) return refuse('not-there', whole);
+      if (lies === 'not there' && (isWhole || path.startsWith('../')) && !isIn(whole, at.top)) return refuse('not-there', whole);
       const names = await namesPlace(word, null);
       if (names) return refuse('names-a-place', names);
-      const own = isWhole ? text(`${before}${relative(at.folder, whole)}`) : keeps;
+      const own = isWhole && isIn(whole, at.top) ? text(`${before}${relative(at.folder, whole)}`) : keeps;
       out.push(own ?? keeps);
       continue;
     }

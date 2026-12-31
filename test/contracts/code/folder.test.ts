@@ -419,6 +419,9 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     const lies = await folder.lies(path('x/deep'));
     assert.deepEqual(typeof lies !== 'string' && [lies.path, lies.kind], [path('x/deep'), 'folder']);
     assert.equal(await folder.lies(path('x/none')), 'not there');
+    await computer.links('x/round', path('x/again'));
+    await computer.links('x/again', path('x/round'));
+    for (const name of [`x/${'q'.repeat(300)}`, 'x/a.ts/b', 'x/link/b', 'x/round', 'x/again/b']) assert.equal(await folder.lies(path(name)), 'no path', name.slice(0, 20));
     assert.deepEqual(await folder.text(path('x/a.ts'), 4), { text: 'four' });
     assert.deepEqual([await folder.text(path('x/a.ts'), 3), await folder.text(path('x/none'), 9), await folder.text(path('x/shut'), 9), await folder.text(path('x/deep'), 9)], ['too large', 'not there', 'could not ask', 'could not ask']);
     assert.deepEqual([await folder.light(path('x'), { files: 9, bytes: 99 }), await folder.light(path('x'), { files: 2, bytes: 99 }), await folder.light(path('x'), { files: 9, bytes: 3 })], ['light', 'too large', 'too large']);

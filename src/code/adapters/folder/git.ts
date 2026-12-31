@@ -437,7 +437,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     sum(text) { const sum = createHash('sha256').update(text).digest('hex').slice(0, 24); if (!isMark(sum)) throw fault('a sum has a sign that no mark has'); return sum; },
     where,
     async lies(path) {
-      const real = await there(realpath(path));
+      const real = await there(realpath(path).catch((error: unknown) => { if (['ENAMETOOLONG', 'ENOTDIR', 'ELOOP'].includes(codeOf(error))) return null; throw error; }));
+      if (real === null) return 'no path';
       if (real === 'not there' || real === 'could not ask') return real;
       const it = await there(stat(real));
       if (typeof it === 'string') return it;

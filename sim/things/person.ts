@@ -80,6 +80,16 @@ export function leadsTo(person: Person, path: string, deep = 0): string | null {
   }
   return at === '' ? '/' : person.files.has(at) || folderAt(person, at) || person.repositories.has(at.replace(/\/\.git$/, '')) ? at : null;
 }
+/** A name longer than a disk takes, a way through a file, or one round in links. */
+export function isNoPath(person: Person, path: string): boolean {
+  const parts = path.split('/').filter((name) => name !== '');
+  if (parts.some((name) => name.length > 255)) return true;
+  return parts.some((_, place) => {
+    const at = `/${parts.slice(0, place + 1).join('/')}`;
+    if (person.files.get(at)?.leads !== undefined) { const seen = new Set<string>(); for (let one: string | undefined = at; one !== undefined;) { if (seen.has(one)) return true; seen.add(one); const leads: string | undefined = person.files.get(one)?.leads; one = leads?.startsWith('/') ? leads : leads && `${one.slice(0, one.lastIndexOf('/'))}/${leads}`; } }
+    return place < parts.length - 1 && person.files.has(leadsTo(person, at) ?? '');
+  });
+}
 export const mainOf = (person: Person, top: string): string => person.repositories.get(top)?.main ?? top;
 export const repositoryOf = (person: Person, path: string): string | null => [...person.repositories.keys()].filter((top) => isIn(path, top)).toSorted((a, b) => b.length - a.length)[0] ?? null;
 

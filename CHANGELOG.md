@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- A command with a word of 256 characters or more, such as a long text without a space, did not run: `lease` took the word for the path of a file and refused it. Now it stays a word. So does a path that is longer than the system takes, or that goes through a file or round in links.
 - A working copy that `git worktree` had made of a client's repository counted as your own when it lay in a folder of yours, so its code could go to other computers. Now the cards are asked about the repository itself too, and about a repository around it.
 
 ## 0.9.4 (2026-12-31)

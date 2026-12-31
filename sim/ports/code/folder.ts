@@ -5,7 +5,7 @@ import { ALIKE_FROM } from '../../../src/code/domain/strangers.ts';
 import { look, lookForValues } from '../../../src/code/offers.ts';
 import type { Folder, Part, Repository, ToTake, Where } from '../../../src/code/ports/folder.ts';
 import { isFileName, isFolderName, isSum, isWholePath, type CommitNumber, type FileName, type Mark, type WholePath } from '../../../src/shared/domain/texts.ts';
-import { blobOf, commit, digits, filesBelow, folderAt, isIgnored, leadsTo, linesBack, mainOf, markOf, printedOf, repositoryOf, treeOf, type Files, type Person, type Thing } from '../../things/person.ts';
+import { blobOf, commit, digits, filesBelow, folderAt, isIgnored, isNoPath, leadsTo, linesBack, mainOf, markOf, printedOf, repositoryOf, treeOf, type Files, type Person, type Thing } from '../../things/person.ts';
 import { given } from '../../worlds/one-job.ts';
 
 const LOOKS_MOST = 5;
@@ -92,6 +92,7 @@ export function folderOn(person: Person): Folder {
     sum: markOf,
     where: async (at) => where(at),
     async lies(at) {
+      if (isNoPath(person, at)) return 'no path';
       const real = leadsTo(person, at);
       if (real === null) return 'not there';
       const thing = person.files.get(real);

@@ -51,8 +51,8 @@ export type Folder = {
   sum(text: string): Mark;
   /** `could not ask` also when a repository is there and Git will not say which. It never becomes "in no repository". */
   where(path: WholePath): Promise<Where | 'could not ask' | 'not there'>;
-  /** Where a path really leads, through every link, and what stands there. */
-  lies(path: WholePath): Promise<Lies | 'could not ask' | 'not there'>;
+  /** Where a path really leads, through every link, and what stands there. `no path`: nothing can ever stand there, because it is longer than the system takes, or goes through a file or round in links. */
+  lies(path: WholePath): Promise<Lies | 'could not ask' | 'not there' | 'no path'>;
   text(path: WholePath, most: number): Promise<{ readonly text: string } | 'not there' | 'too large' | 'could not ask'>;
   /** Those of these names that Git ignores. */
   ignored(from: Repository, names: readonly FileName[]): Promise<readonly FileName[] | 'could not ask'>;
