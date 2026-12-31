@@ -225,7 +225,7 @@ function otherOn(view: View, one: Computer, throughout = false): number {
   return throughout ? most : Math.min(most, besideOn(view, one, (its, of) => its.minute?.[of] ?? its.facts[`${of}_cores`]));
 }
 /** The most cores of its last words. */
-const mostLately = (view: View, computer: Computer) => Math.max(besideNow(view, computer), ...computer.lately.map(({ cores }) => cores));
+const mostLately = once((view, computer: Computer) => Math.max(besideNow(view, computer), ...computer.lately.map(({ cores }) => cores)));
 /** The same, and what stays free beside it. */
 function taken(view: View, all: readonly Computer[], what: 'cores' | 'memory_mb', least: number, spare: (one: Computer) => number, sum = usedBeside(view, all, what)): number {
   return sum < least ? 0 : sum + Math.max(...heardOf(view, all).map(spare));
@@ -257,6 +257,7 @@ function roomBy(view: View, computer: Computer, throughout: boolean): { readonly
   };
 }
 const roomOf = once((view, computer: Computer) => roomBy(view, computer, false));
+const roomThroughout = once((view, computer: Computer) => roomBy(view, computer, true));
 /** What the others with the same processor still run, for a line that decides by itself while the queue is silent. */
 export const stillBeside = ({ line, now }: View) => (line.queue?.beside ?? []).filter(({ until }) => now.awake < until);
 /** Cores that jobs hold on all that share its processor. */
@@ -279,7 +280,7 @@ function unheld(view: View, computer: Computer, { own, group }: ReturnType<typeo
 /** One job may always begin on a processor where none runs, when a whole core is free there. */
 const isOpenAlone = (view: View, computer: Computer, free: number) => roomAt(view, computer) !== undefined && free + REST >= 1 && isEmpty(view, computer);
 /** Those of them that work beside the jobs has left free during all of the last words. What begins sooner than its turn would let it takes no others, or it would take those of a person in each pause. */
-export const freeThroughout = (view: View, computer: Computer): number => limitOf(view.settings, computer) === 0 ? 0 : unheld(view, computer, roomBy(view, computer, true));
+export const freeThroughout = (view: View, computer: Computer): number => limitOf(view.settings, computer) === 0 ? 0 : unheld(view, computer, roomThroughout(view, computer));
 /** The ceiling that is reached first there: that of the computer, or that of its group for all of them. `null`: nobody has set one. */
 export const ceilingOf = once((view, computer: Computer): Ceiling | null => {
   const all = besides(view.line, computer);
