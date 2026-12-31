@@ -42,10 +42,24 @@ export function worker({ cwd, env = {}, holds, silent = SILENT_MS, slow = () => 
   };
 }
 
-/** `times`: what each test took last, by file and name order. With `firstRed` nothing begins any more once one is red. */
-export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, most, clock, firstRed = false }) {
+/** By file, the numbers of the tests of which `is` says yes to their name and the reason to skip them. It runs none. */
+export async function lists({ files, cwd, env, is }) {
+  const its = worker({ cwd, env });
+  const all = new Map();
+  try {
+    for (const file of files) {
+      const { tests, gone, broken } = await its.asks({ do: 'list', file });
+      if (!tests) throw new Error(`${file} does not say its tests: ${gone ?? broken}`);
+      const those = new Set(tests.flatMap((one, nth) => is(one) ? [nth] : []));
+      if (those.size) all.set(file, those);
+    }
+  } finally { its.kill(); }
+  return all;
+}
+/** `times`: what each test took last, by file and name order. `chosen`: by file, the numbers of the only tests to run. With `firstRed` nothing begins any more once one is red. */
+export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, most, clock, chosen, firstRed = false }) {
   const cost = (file) => (times[file] ?? [100]).reduce((sum, ms) => sum + ms, 0);
-  const open = files.toSorted((a, b) => cost(b) - cost(a)).map((file) => ({ file, next: 0, count: Infinity, broken: false }));
+  const open = files.toSorted((a, b) => cost(b) - cost(a)).map((file) => ({ file, next: 0, count: chosen ? Math.max(...chosen.get(file)) + 1 : Infinity, broken: false }));
   const left = ({ file, next }) => (times[file] ?? []).slice(next).reduce((sum, ms) => sum + ms, 0);
   const [told, broken, ended] = [[], [], []];
   const isOver = () => firstRed && (broken.length > 0 || told.some((one) => one.ok === false));
@@ -70,6 +84,7 @@ export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, mo
     for (let one = pick(); one && !isOver(); one = pick()) {
       const nth = one.next;
       one.next += 1;
+      if (chosen && !chosen.get(one.file).has(nth)) continue;
       ran.add(one.file);
       const answer = await its.asks({ do: 'run', file: one.file, nth, most, clock });
       if (answer.gone || answer.broken) {
@@ -78,7 +93,7 @@ export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, mo
         if (answer.gone) { its = begins(); ran = new Set(); }
         continue;
       }
-      one.count = answer.count;
+      if (!chosen) one.count = answer.count;
       if (answer.late?.length) broken.push({ files: [one.file], why: `something that a test left behind failed after it: ${answer.late.join('\n')}` });
       if (answer.name !== undefined) told.push({ ...answer, nth, said: its.said() });
       if (answer.isSpoiled) { await closes(); its = begins(); ran = new Set(); }

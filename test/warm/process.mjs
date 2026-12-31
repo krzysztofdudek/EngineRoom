@@ -161,6 +161,9 @@ async function run({ file, nth, most, clock }) {
   if (left.length) error ??= new Error(`it leaves this behind for the next test: ${left.join(', ')}`);
   return { ...out, ok: error === null, ms: performance.now() - from, stood: performance.eventLoopUtilization(began).idle, programs: programs - before, ...error && { why: why(error) }, late: late.splice(0).map(why), ...isSpoiled && { isSpoiled } };
 }
+async function list({ file }) {
+  try { return { tests: (await loaded(file)).tests.map(({ name, skip }) => ({ name, skip })) }; } catch (error) { return { broken: why(error) }; }
+}
 let faults = 0;
 /**
  * Plants a fault, runs these tests until one of them is red, and takes the fault out again. The changed file and all that leads to it are
@@ -213,7 +216,7 @@ async function measures() {
   measured = (then.user + then.system) / 1000;
 }
 for (let nth = 0; nth < 4; nth += 1) await measures();
-const deeds = { run, judge, ends };
+const deeds = { run, list, judge, ends };
 process.on('message', async ({ do: what, slow: times, ...asked }) => { slow = times ?? 1; if (what === undefined) return; process.send(await deeds[what](asked)); if (what === 'run') await measures(); });
 // Whoever gives the tests is gone, so nobody hears any more how they end.
 process.once('disconnect', () => process.exit(1));

@@ -5,6 +5,8 @@
 //                                      but for each file that was green here while all that it reads stood as it does now
 //   … --all                            these too
 //   node test/real.mjs <test file>…    these alone
+//   … --in-container                   only the tests that need a namespace of their own, in a container with everything for them, on a Linux with
+//                                      Docker that gives this account none. test/container/ says how. These are the ones that a run names as not run
 //   … --services                       on a Mac also those that lay short services with launchd, each named engine-room-trial
 // It ends with 1 when something is wrong, and with 3 when all that ran is right but this system did not let every test run.
 // Others may run beside it: a job of the person's own queue has written down which folder is its own. Any other folder that is not from here
@@ -16,9 +18,10 @@ import { existsSync, globSync, readdirSync, readFileSync, realpathSync, writeFil
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inContainer } from './container/run.mjs';
 import { greens, reachedBy } from './warm/green.mjs';
 import { pace } from './warm/pace.mjs';
-import { runs } from './warm/pool.mjs';
+import { lists, runs } from './warm/pool.mjs';
 
 /** So long a test may take on a calm computer, by the clock. On one that is slower just now it gets as much longer, as test/warm/pace.mjs measures. */
 const TEST_HANGS_MS = 40_000;
@@ -28,9 +31,12 @@ const FOR_A_CORE = 3;
 const GOES_MS = 60_000;
 const root = fileURLToPath(new URL('../', import.meta.url));
 const services = process.argv.includes('--services');
-const given = process.argv.slice(2).filter((word) => !['--services', '--all'].includes(word));
-const files = globSync('test/{contracts,whole}/{run,code,talk,words,shared,queue,install,guard}/*.test.ts', { cwd: root }).filter((file) => readFileSync(join(root, file), 'utf8').includes('NOT_REAL') && (!given.length || given.includes(file))).sort();
+/** So test/container/start.sh calls it. */
+const apart = process.argv.includes('--in-this-container');
+const given = process.argv.slice(2).filter((word) => !['--services', '--all', '--in-container', '--in-this-container'].includes(word));
+let files = globSync('test/{contracts,whole}/{run,code,talk,words,shared,queue,install,guard}/*.test.ts', { cwd: root }).filter((file) => readFileSync(join(root, file), 'utf8').includes('NOT_REAL') && (!given.length || given.includes(file))).sort();
 if (!files.length || given.some((file) => !files.includes(file))) { console.log('this run holds no such file'); process.exit(1); }
+if (process.argv.includes('--in-container')) process.exit(await inContainer(given));
 
 const began = performance.now();
 /** Everything of these tests carries the name of its folder, wherever it stands. */
@@ -58,16 +64,20 @@ const noNamespace = tried.status === 0 ? '' : `this system gives this account no
 /** Docker asks AppArmor for its own profile before it starts a container, and a system that shows the profiles to nobody but its administrator ends it there. */
 const [guards, profiles] = ['/sys/module/apparmor/parameters/enabled', '/sys/kernel/security/apparmor/profiles'];
 const hidden = noNamespace || !existsSync(guards) || !readFileSync(guards, 'utf8').startsWith('Y') || !existsSync('/sys/kernel/security/apparmor') ? { status: 0 } : spawnSync('unshare', ['-rm', 'cat', profiles], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+const APART = 'needs a namespace of its own';
 const noContainer = hidden.status === 0 ? '' : `a Docker of its own can start no container here, because this system does not show it the profiles of AppArmor (${(hidden.error?.message ?? hidden.stderr).trim().split('\n')[0]})`;
 const env = { ENGINE_ROOM_NO_CONTAINER: noContainer, ENGINE_ROOM_NO_NAMESPACE: noNamespace, ENGINE_ROOM_RUN: 'real', ENGINE_ROOM_SERVICES: services ? 'yes' : 'no', TESTS_LEAVE_OUT: 'simulated ', NODE_COMPILE_CACHE: MODULES };
+/** By file, the numbers of the tests that a computer without a namespace leaves out. None of their code runs for that. */
+const chosen = apart ? await lists({ files, cwd: root, env: { ...env, ENGINE_ROOM_NO_CONTAINER: APART, ENGINE_ROOM_NO_NAMESPACE: APART }, is: ({ skip }) => skip === APART }) : undefined;
+if (chosen) files = files.filter((file) => chosen.has(file));
 const green = greens(root, services ? 'services' : 'real');
-const asBefore = new Map(given.length || process.argv.includes('--all') || process.env.PLANTED ? [] : files.flatMap((file) => { const its = green.told(file); return its ? [[file, its]] : []; }));
+const asBefore = new Map(apart || given.length || process.argv.includes('--all') || process.env.PLANTED ? [] : files.flatMap((file) => { const its = green.told(file); return its ? [[file, its]] : []; }));
 const anew = files.filter((file) => !asBefore.has(file));
 const atOnce = Math.min(FOR_A_CORE * cores, anew.reduce((all, file) => all + (known[file]?.filter((ms) => ms > 0).length ?? Infinity), 0));
 const measured = await pace();
 let slowest = 1;
 const slow = () => { const now = measured.now(); slowest = Math.max(slowest, now); return now; };
-const { told, broken, ended } = await runs({ files: anew, jobs: atOnce, cwd: root, env, times: known, clock: TEST_HANGS_MS, slow, firstRed: Boolean(process.env.PLANTED) });
+const { told, broken, ended } = await runs({ files: anew, jobs: atOnce, cwd: root, env, chosen, times: known, clock: TEST_HANGS_MS, slow, firstRed: Boolean(process.env.PLANTED) });
 await measured.ends();
 const times = {};
 for (const { file, nth, ms } of told) (times[file] ??= [])[nth] = Math.ceil(ms ?? 0);
@@ -75,7 +85,7 @@ try { writeFileSync(TIMES, JSON.stringify({ ...known, ...Object.fromEntries(Obje
 const reached = reachedBy(ended);
 /** Not run because of this system alone, so on another day or another computer it does run. */
 const isRefused = ({ skipped, because }) => Boolean(skipped && because && [noNamespace, noContainer].includes(because));
-if (!process.env.PLANTED) for (const file of anew) {
+if (!process.env.PLANTED && !apart) for (const file of anew) {
   const its = told.filter((one) => one.file === file);
   const isGood = its.every((one) => (one.ok || one.skipped) && !isRefused(one)) && !broken.some((one) => one.files.includes(file)) && !ended.some((one) => one.left.length && one.files.includes(file));
   if (isGood) green.keep(file, reached(file), its.map(({ said, why, late, ...one }) => one));
@@ -134,5 +144,5 @@ console.log(`time: ${files.map((file) => ({ file, ms: took.reduce((all, one) => 
 console.log(`longest: ${took.toSorted((a, b) => b.ms - a.ms).slice(0, 25).map(({ name, ms }) => `${seconds(ms)} ${name}`).join(' · ')}`);
 if (!sum) console.log('FAULT not one real test was run');
 const isRed = !sum || red || left.length > 0 || stay.length > 0;
-if (refused.length) console.log(`${isRed ? 'NOT ALL' : 'NOT GREEN, though all that ran is right'}: ${refused.length} tests have not run, and they have to run on a computer that lets them`);
+if (refused.length) console.log(`${isRed ? 'NOT ALL' : 'NOT GREEN, though all that ran is right'}: ${refused.length} tests have not run, and they have to run on a computer that lets them${apart ? '' : ', or here with --in-container where this account may use Docker'}`);
 process.exitCode = isRed ? 1 : refused.length ? 3 : 0;
