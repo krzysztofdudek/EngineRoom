@@ -33,6 +33,10 @@ export type Facts = {
   readonly kept_memory: { readonly will_mb: number; readonly held_mb: number } | null;
   readonly disk_free_mb: number | null;
   readonly battery: boolean; readonly hot: boolean;
+  /** For so many whole minutes nobody has been at it, and 0 while somebody is. `null`: it cannot tell, or an earlier version does not. */
+  readonly untouched_minutes: number | null;
+  /** How T3 answers there and on the systems inside it, by their names: `on` is `null` for itself, and `ms` when no answer came. `null`: nobody has looked. */
+  readonly t3: readonly { readonly on: Name | null; readonly ms: number | null; readonly late: boolean }[] | null;
   /** For people. What the line takes off is below. */
   readonly load_percent: number | null;
   /** Programs that run or want to, on the system's average of one minute. `null`: it does not say, or an earlier version does not. */
@@ -53,7 +57,7 @@ export type Facts = {
 };
 export const NOTHING_KNOWN: Facts = {
   system: 'linux', arm: false, gpu: false, gpu_unsure: null, cores: null, processors: 1, group: null, last: false, of_others: null, areas: null,
-  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null, load: null,
+  docker: false, tools: true, programs: [], memory_mb: null, memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, untouched_minutes: null, t3: null, load_percent: null, load: null,
   outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null,
   understands: true, asleep: false,
 };

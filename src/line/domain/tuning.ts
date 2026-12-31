@@ -1,6 +1,6 @@
 // Every field that whoever tunes the queue may change, with its default. The file holds only what differs from these.
 import type { CommandWord, Name } from '../../shared/domain/texts.ts';
-import { one, type Read } from './read.ts';
+import { either, one, type Read } from './read.ts';
 import type { Rents } from './rents.ts';
 
 /** What holds on one computer. */
@@ -48,7 +48,13 @@ export type OfComputer = {
   readonly jobs?: number;
   /** `own`: only what was typed there. `bound`: only landings and what can run nowhere else. */
   readonly takes?: 'all' | 'own' | 'bound';
+  /** Of all cores of its processor jobs count for at most so many per cent, while somebody is there or while nobody is. */
+  readonly gives?: { readonly shared?: number; readonly full?: number };
+  /** After so many minutes without a touch nobody is there. `never`: nobody ever sits at it. */
+  readonly person?: number | 'never';
 };
+/** What holds of these two when nothing is said. */
+export const [GIVES, PERSON_MINUTES] = [{ shared: 70, full: 100 }, 10] as const;
 /** What holds now. */
 export type Settings = {
   /** Whatever has waited for so long goes before all but the landings. */
@@ -96,9 +102,10 @@ export const FIELDS = {
     brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
     lastMemoryGb: within(0, 1024), lastDiskGb: within(0, 10_000),
   },
-  only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },
+  only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound'), person: either<number | 'never'>(within(1, 1440), one('never')) },
+  gives: { shared: within(10, 100), full: within(10, 100) },
   ahead: share, setAside: within(1, 1024),
-} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly ahead: Read<number>; readonly setAside: Read<number> };
+} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil' | 'gives'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly gives: { readonly [K in keyof typeof GIVES]: Read<number> }; readonly ahead: Read<number>; readonly setAside: Read<number> };
 
 /** Fields for a computer that had a meaning in an earlier version. They are passed over, so that a person can go back to it, and `lease check` names them. */
 export const GONE = [
@@ -109,7 +116,7 @@ export type Gone = (typeof GONE)[number];
 
 /** One value of the file. `path` leads to it, such as `computers`, `Anvil`, `cores`. */
 export type Entry = {
-  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound';
+  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound' | 'never';
   /** From this moment of the wall clock on `then` holds. */
   readonly until: number | null;
   /** The last value that was to stay. `null`: the default. */
@@ -128,11 +135,12 @@ export function settingsAt({ entries }: Tuned, now: number): Settings {
   const [some, computers, ahead] = [new Map<Name, Partial<OnComputer>>(), new Map<Name, OfComputer>(), new Map<Name, number>()];
   const setAside: Settings['setAside'][number][] = [];
   const put = <T extends object>(where: Map<Name, T>, name: Name, field: string, value: Entry['value']) => { where.set(name, { ...where.get(name), [field]: value } as T); };
-  for (const { path: [first = '', second = '', third = ''], value: its, until, then, on: those } of entries) {
+  for (const { path: [first = '', second = '', third = '', fourth = ''], value: its, until, then, on: those } of entries) {
     const value = until !== null && now >= until ? then : its;
     if (value === null) continue;
     if (first === 'computers' && third === 'cores' && value === 0 && until !== null && now < until && then !== 0) put(computers, second as Name, 'noCoresUntil', until);
-    if (first === 'computers') put<OnComputer | OfComputer>(third in FIELDS.only ? computers as Map<Name, OfComputer> : some as Map<Name, OnComputer>, second as Name, third, value);
+    if (first === 'computers' && third === 'gives') computers.set(second as Name, { ...computers.get(second as Name), gives: { ...computers.get(second as Name)?.gives, [fourth]: value } });
+    else if (first === 'computers') put<OnComputer | OfComputer>(third in FIELDS.only ? computers as Map<Name, OfComputer> : some as Map<Name, OnComputer>, second as Name, third, value);
     else if (first === 'ahead' || first === 'setAside' || first in FIELDS.whole) {
       if (typeof value !== 'number') continue;
       if (first === 'ahead') ahead.set(second as Name, value);

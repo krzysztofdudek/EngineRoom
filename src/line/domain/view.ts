@@ -5,6 +5,7 @@ import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
 import type { Ceiling, Fewer, Handed, Job, Measured, NoCores, Run } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
+import { isSilent } from './room.ts';
 import { of, on, type Settings } from './tuning.ts';
 
 export type Held = { readonly job: Job; readonly run: Run };
@@ -66,8 +67,7 @@ const isIn = (names: readonly Name[], name: Name) => names.some((one) => one.toL
 /** Its card names the computers, and nothing else keeps it from them. A card that names none leaves it where it was typed. */
 export const mayRunOn = ({ typed_on, may_go }: Handed, name: Name) => may_go === 'home' || may_go.computers.length === 0 ? typed_on === name : isIn(may_go.computers, name);
 
-export const isSilent = ({ line, now, settings }: View, computer: Computer) =>
-  computer.facts.asleep || (computer.heard === null ? line.listens === null : now.awake - computer.heard > on(settings, computer.name).silentSeconds * 1000);
+export { isSilent };
 
 /** All that share its processor, itself among them. */
 export const besides = (line: Line, computer: Computer): readonly Computer[] => {

@@ -21,6 +21,8 @@ export type Now = {
   /** Programs that run or want to, on the average of the last minute. `null`: the system does not say it, or counts others too. */
   readonly load: number | null;
   readonly battery: boolean; readonly hot: boolean;
+  /** So long nobody has been at this computer, 0 while somebody is. `null`: it cannot tell. It never asks the person for a permission. */
+  readonly untouched: number | null;
   /** Whether a program that a job starts here can calculate on a graphics card. The rest of the look counts without it. */
   readonly gpu: boolean | 'could not ask';
   /**

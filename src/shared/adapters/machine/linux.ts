@@ -1,6 +1,9 @@
 import { access, constants, readdir, readFile, statfs } from 'node:fs/promises';
 import { cpus } from 'node:os';
+import { start } from '../../../careful/programs.ts';
 import { heldIn, workedIn } from '../../domain/group.ts';
+import { seatedIn, seatOf, untouchedBy } from '../../domain/presence.ts';
+import type { Clock } from '../../ports/clock.ts';
 import type { Machine } from '../../ports/machine.ts';
 import { programsFor } from './programs.ts';
 
@@ -42,8 +45,23 @@ export async function hasCard(devices = '/dev'): Promise<boolean | 'could not as
   } catch { /* A system out of breath lists nothing now and then, and that is no word about its card. */ return 'could not ask'; }
 }
 
+/** So long the system may take to say whether a session is idle. */
+const ANSWERS = 2_000;
+/**
+ * So long nobody has been there. Where no session has a screen, nobody can be. Its own programs say when a session is idle, and they are
+ * started only where there is one. Without the folder of its sessions a system says nothing about people.
+ */
+export async function untouchedOn(now: () => number, sessions = '/run/systemd/sessions', asks = '/usr/bin/loginctl'): Promise<number | null | 'could not ask'> {
+  try {
+    const names = (await readdir(sessions)).filter((one) => !one.endsWith('.ref'));
+    const files = await Promise.all(names.map(async (name) => ({ name, text: await said(`${sessions}/${name}`) ?? '' })));
+    const seated = await Promise.all(seatedIn(files).map((one) => start(asks, ['show-session', one, '-p', 'IdleHint', '-p', 'IdleSinceHint', '-p', 'LockedHint'], ANSWERS)));
+    return untouchedBy(seated.map(({ out }) => seatOf(out, now())));
+  } catch { /* Whoever cannot look has seen nobody and nothing. */ return 'could not ask'; }
+}
+
 /** `folder`: where the jobs lie. `own`: the variables with which a job looks for its programs. */
-export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }): Machine => ({
+export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }, { now }: Pick<Clock, 'now'>): Machine => ({
   program: programsFor(own),
   async room() {
     try {
@@ -63,7 +81,7 @@ export const machineOn = (folder: string, own: { readonly PATH: string; readonly
     const processors = Math.max(1, most && each ? Math.min(cpus().length, Math.ceil(most / each)) : cpus().length);
     // One that may use only some of the processors would count programs that run on the others.
     const load = processors < cpus().length ? NaN : Number(queued?.split(' ')[0] ?? NaN);
-    const disk_free = await freeAt(folder);
-    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, gpu: await hasCard() };
+    const [disk_free, untouched] = [await freeAt(folder), await untouchedOn(now)];
+    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, untouched: untouched === 'could not ask' ? null : untouched, gpu: await hasCard() };
   },
 });

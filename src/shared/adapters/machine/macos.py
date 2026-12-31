@@ -1,6 +1,6 @@
 # Says how a Mac is at this moment, for the receiver beside it: one line for each line it hears. It sums up and names nobody.
 # The numbers of what it asks are those of mach/host_info.h, mach/vm_statistics.h, sys/proc_info.h, sys/resource.h and sys/codesign.h.
-import ctypes, json, plistlib, struct, subprocess, sys
+import ctypes, json, os, plistlib, struct, subprocess, sys
 AT = '/System/Library/Frameworks/'
 lib, c = ctypes.CDLL('/usr/lib/libproc.dylib'), ctypes.CDLL(None)
 io, cf = (ctypes.CDLL(f'{AT}{one}.framework/{one}') for one in ('IOKit', 'CoreFoundation'))
@@ -73,11 +73,52 @@ def guests():
 def inside():
     try: return guests()
     except Exception: return None
+# Whether somebody is at this Mac: since when nothing was touched, whether the screen is locked, and whether a program keeps it on. These
+# registers are open to every program, so the system asks the person for nothing. What is touched in another session is somebody else's.
+U, YES = 0x08000100, ctypes.c_int64
+for function, gives, takes in (
+    (cf.CFStringCreateWithCString, P, [P, ctypes.c_char_p, ctypes.c_uint32]), (cf.CFGetTypeID, ctypes.c_ulong, [P]), (cf.CFArrayGetTypeID, ctypes.c_ulong, []), (cf.CFBooleanGetTypeID, ctypes.c_ulong, []),
+    (cf.CFNumberGetTypeID, ctypes.c_ulong, []), (cf.CFArrayGetCount, ctypes.c_long, [P]), (cf.CFArrayGetValueAtIndex, P, [P, ctypes.c_long]), (cf.CFDictionaryGetValue, P, [P, P]),
+    (cf.CFBooleanGetValue, ctypes.c_bool, [P]), (cf.CFNumberGetValue, ctypes.c_bool, [P, ctypes.c_long, P]), (io.IORegistryGetRootEntry, ctypes.c_uint32, [ctypes.c_uint32]),
+    (io.IOServiceMatching, P, [ctypes.c_char_p]), (io.IOServiceGetMatchingService, ctypes.c_uint32, [ctypes.c_uint32, P]), (io.IORegistryEntryCreateCFProperty, P, [ctypes.c_uint32, P, P, ctypes.c_uint32]),
+    (io.IOPMCopyAssertionsStatus, ctypes.c_int, [ctypes.POINTER(P)])): function.restype, function.argtypes = gives, takes
+HOLD = ('PreventUserIdleDisplaySleep', 'NoDisplaySleepAssertion')
+names = {one: cf.CFStringCreateWithCString(None, one.encode(), U) for one in ('HIDIdleTime', 'IOConsoleUsers', 'IOConsoleLocked', 'kCGSSessionUserIDKey', 'kCGSSessionOnConsoleKey', 'CGSSessionScreenIsLocked', *HOLD)}
+root, touched = io.IORegistryGetRootEntry(0), io.IOServiceGetMatchingService(0, io.IOServiceMatching(b'IOHIDSystem'))
+def plain(value):
+    kind, found = cf.CFGetTypeID(value) if value else None, YES()
+    if kind == cf.CFBooleanGetTypeID(): return bool(cf.CFBooleanGetValue(value))
+    return found.value if kind == cf.CFNumberGetTypeID() and cf.CFNumberGetValue(value, 4, ctypes.byref(found)) else None
+def told(entry, name, read):
+    value = io.IORegistryEntryCreateCFProperty(entry, names[name], None, 0) if entry else None
+    try: return read(value) if value else None
+    finally:
+        if value: cf.CFRelease(value)
+def mine(all):
+    if cf.CFGetTypeID(all) != cf.CFArrayGetTypeID(): return None
+    for one in (cf.CFArrayGetValueAtIndex(all, at) for at in range(cf.CFArrayGetCount(all))):
+        user, shown, locked = (plain(cf.CFDictionaryGetValue(one, names[key])) for key in ('kCGSSessionUserIDKey', 'kCGSSessionOnConsoleKey', 'CGSSessionScreenIsLocked'))
+        if user == os.getuid() and shown is True: return dict(locked=locked)
+    return None
+def held():
+    levels = P()
+    if io.IOPMCopyAssertionsStatus(ctypes.byref(levels)) != 0 or not levels: return None
+    try:
+        found = [plain(one) for one in (cf.CFDictionaryGetValue(levels, names[key]) for key in HOLD) if one]
+        return True if any(found) else None if None in found else False
+    finally: cf.CFRelease(levels)
+def seat():
+    try:
+        own, idle = told(root, 'IOConsoleUsers', mine), told(touched, 'HIDIdleTime', plain)
+        if own is None: return None
+        locked = True if own['locked'] is True else False if told(root, 'IOConsoleLocked', plain) is False else None
+        return dict(idle_ms=None if idle is None or idle < 0 else idle // 10**6, locked=locked, display_held=held())
+    except Exception: return None
 def room(): return dict(memory=number(b'hw.memsize', ctypes.c_uint64), pages=pages())
 def look():
     heavy = pressure()
     return dict(room(), short=number(b'kern.memorystatus_vm_pressure_level', ctypes.c_int),
-        battery=battery(), heat=heavy, state=state() if heavy == 2 else None, inside=inside())
+        battery=battery(), heat=heavy, state=state() if heavy == 2 else None, inside=inside(), seat=seat())
 for word in sys.stdin:
     try: said = room() if word.strip() == 'room' else look()
     except Exception: said = None

@@ -15,6 +15,8 @@ import { KNOWS_VOLUMES } from '../shared/domain/volumes.ts';
 import type { Chance } from '../shared/ports/chance.ts';
 import type { Clock } from '../shared/ports/clock.ts';
 import type { Disk } from '../shared/ports/disk.ts';
+import { careIn, type Care } from '../shared/domain/caretaker.ts';
+import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
@@ -37,6 +39,8 @@ export type Around = {
   /** Deletes the copies that have had their time or take too much room, and what else nobody needs any more. */
   tidiesCopies(): Promise<void>;
   readonly machine: Machine;
+  /** What watches this computer for its person. Nothing where nobody looks for it. */
+  readonly caretaker?: Caretaker;
   /** The Docker of this account, as far as this program has to know it. */
   readonly docker: Pick<Docker, 'answers' | 'starts'>;
   /** The programs of this account, for the guard and for the memory that is kept. */
@@ -90,6 +94,8 @@ const [LOOKS, CLOSES_WITHIN] = [100, 5 * SECOND];
 const FORGETS_WITHIN = 10 * SECOND;
 /** After the limit of a job its worker may tidy up and send, and so long nobody else gets its cores. */
 const TIDIES = 1_200;
+/** So often it asks Caretaker, which may be asked every ten seconds. */
+const CARE_AGAIN = 10 * SECOND;
 /** So often it asks whether Docker is there. */
 const DOCKER_AGAIN = 60 * SECOND;
 /** For so long after its beginning it looks at each tick, because Docker can come up after it. */
@@ -134,7 +140,7 @@ export type Place = {
   /** All that this computer has, in bytes. */
   readonly memory: number;
 };
-export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults'> & {
+export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'caretaker' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults'> & {
   readonly chance: Chance; readonly folder: OfCode['folder']; readonly settings: SettingsFile;
   /** The cards of this computer, for the files whose values are secret. */
   cards(secrets: readonly WholePath[]): OfCode['cards'];
@@ -973,12 +979,25 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (now !== 'could not ask') kept = now;
     return kept.length ? { will_mb: mb(kept.reduce((sum, { will }) => sum + will, 0)), held_mb: mb(kept.reduce((sum, { held }) => sum + held, 0)) } : null;
   }
-  /** When the system does not answer, what it said last still holds. */
+  let care: { readonly at: number; readonly says: Care | null } | null = null;
+  async function careNow(): Promise<Care | null> {
+    if (care && clock.awake() - care.at < CARE_AGAIN) return care.says;
+    const how = await around.caretaker?.state() ?? 'could not ask';
+    care = { at: clock.awake(), says: how === 'could not ask' ? null : careIn(how.said, care?.says ?? null, clock.now()) };
+    return care.says;
+  }
+  const wholeMinutes = (ms: number | null) => ms === null ? null : Math.floor(ms / MINUTE);
+  /** Caretaker looks at the person itself, so its word goes before that of the system. On a Linux it never says any, and then the system does. */
+  function untouched(says: Care | null, bySystem: number | null): number | null {
+    if (!says || (says.untouched_ms === 'unasked' && around.own().system !== 'macos')) return wholeMinutes(bySystem);
+    return says.untouched_ms === 'unasked' ? null : wholeMinutes(says.untouched_ms);
+  }
+  /** When the system does not answer, what it said last still holds, but not that nobody is there. */
   async function factsNow(): Promise<Facts> {
     // Asked first: what a program takes between the two looks then counts twice, and not never.
     const kept_memory = await keptNow();
-    const [now, tools] = [await around.machine.now(), await toolsNow()];
-    const own = { ...around.own(), tools, kept_memory, ...!tools && { cores: 0 } };
+    const [now, tools, says] = [await around.machine.now(), await toolsNow(), await careNow()];
+    const own = { ...around.own(), tools, kept_memory, t3: says && says.t3.map(({ on, ms, late }) => ({ on, ms, late })), untouched_minutes: untouched(says, now === 'could not ask' ? null : now.untouched), ...!tools && { cores: 0 } };
     if (now === 'could not ask') return { ...facts, ...own, programs: programsNow(), docker: docker.works };
     const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
     facts = {

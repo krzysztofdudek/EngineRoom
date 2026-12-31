@@ -50,7 +50,10 @@ export function read(some: unknown, before: Tuned): Tuned | undefined {
   for (const [name, value] of fields) {
     // What is rented is judged by whoever rents.
     if (name === 'form' || name === 'rent' || isGone(name)) continue;
-    if (name === 'computers') inside([name], value, (path, one) => inside(path, one, (deep, each) => { if (!isGone(deep[2])) take(deep, each, readerOf({ ...FIELDS.computer, ...FIELDS.only }, deep[2]), false); }));
+    if (name === 'computers') inside([name], value, (path, one) => inside(path, one, (deep, each) => {
+      if (deep[2] === 'gives') inside(deep, each, (way, its) => take(way, its, readerOf(FIELDS.gives, way[3]), false));
+      else if (!isGone(deep[2])) take(deep, each, readerOf({ ...FIELDS.computer, ...FIELDS.only }, deep[2]), false);
+    }));
     else if (name === 'ahead') inside([name], value, (path, one) => take(path, one, FIELDS.ahead, false));
     else if (name === 'setAside') inside([name], value, (path, one) => inside(path, one, (deep, each) => take(deep, each, FIELDS.setAside, true)));
     else take([name], value, readerOf({ ...FIELDS.whole, ...FIELDS.computer }, name), name in FIELDS.computer);

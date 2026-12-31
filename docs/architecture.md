@@ -162,6 +162,22 @@ When the queue gives a job to another computer, the new run counts. **After half
 
 **A run whose worker is gone** ends without a result as soon as the system shows none of its programs, before `begin` or after it. The passage never gives one run out twice. The line puts the job back in its place, and it starts from the beginning as a new run, with a new name, on the same picture of the code. A loss counts when the computer says that it had the run and that nothing of it is left. A new receiver says so after a crash or a restart. Silence alone, as of a laptop that sleeps, only puts other computers first. A computer that has lost it twice does not get it again, and when no other can run it, the job ends with 76. **What runs in the person's own folder is not started again once it has begun,** because there it may have changed something. It ends with 76, and the line says so.
 
+### Whether somebody is there
+
+**A receiver says for how many whole minutes nobody has been at its computer** (`untouched_minutes`), and `null` when it cannot tell. What each source says is judged in `shared/domain/presence.ts`: a locked screen, and a system on which nobody can sit, count as a day; a program that keeps the screen on, as for a film, counts as somebody.
+
+- **Caretaker goes first,** when it answers on this computer. The receiver asks it every ten seconds at most, at the port in its own settings, over `askedHere` in `src/careful/wires.ts`, which goes to this computer alone and says nothing about whoever asks. A word that is older than a minute is none. On a Linux Caretaker says nothing of a person, and then the system does.
+- **A Mac** says since when nothing was touched, whether the screen is locked and whether a program keeps it on. The helper of the port `shared/machine` reads that from the registers of IOKit that every program may read, so the system never asks the person for a permission. While somebody else's session is on the screen it cannot tell.
+- **A Linux** keeps a file for each session. Only one with a screen of its own, or at the keys of the computer, is somebody; whoever comes over SSH sits elsewhere. Where there is none, nobody can be there, and no program is started. For each other one `loginctl` says since when it rests.
+
+**Whatever nobody can tell counts as somebody** (`personAt` in `line/domain/room.ts`): an older receiver, a silent one, an old answer. So a fault makes jobs leave more free than they had to, and never less. Of several computers with one processor the one that the group names as `alone` speaks for all, because nobody sits at a system inside it. `person` in the tuning says after how many minutes nobody is there, or `"never"` for a computer at which nobody sits.
+
+**The mode of a processor** (`modeOn`) is what a person has said with `lease full` or `lease shared`, for as long as that holds, and else what is seen: `full` when nobody is there, `shared` otherwise. It ends and slows no job that runs.
+
+**How T3 answers** comes from Caretaker too, for its own computer and the systems inside it (`t3`). It is late when an answer did not come at all, or when two in a row took two seconds or more. One that is gone or that refuses is not late. Without Caretaker nobody asks T3.
+
+None of this is kept on the disk: each receiver says it anew. An older queue passes over both fields.
+
 ### How many cores, and how much memory
 
 Two numbers of cores, and neither is made from the other:
@@ -591,7 +607,8 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `shared/shelf` | what is too large for a state and lies beside it: output, files, packages |
 | `shared/store` | the history of repositories at the queue, so that only what is new travels |
 | `shared/disk` | files at the place where a person or another program looks for them |
-| `shared/machine` | load, memory, disk, battery, sleep |
+| `shared/machine` | load, memory, disk, battery, sleep, and for how long nobody was there |
+| `shared/caretaker` | the program Caretaker of a person, on the same computer: whether somebody is there, and how T3 answers |
 | `passage/end` | the open connection: a line, so many bytes, writing, closing |
 | `code/folder` | the folder of the agent, through Git |
 | `code/cards` | the cards, and settings outside the repository |

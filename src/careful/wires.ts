@@ -122,3 +122,27 @@ export async function doorAcross({ host, port, may, proves, keyOf, nobodys }: Ac
     door.listen({ host: address, port }, () => { const at = door.address(); resolve({ address, port: typeof at === 'object' && at ? at.port : port, close: () => { door.close(); } }); });
   });
 }
+
+/** So many bytes of an answer are taken. */
+const ANSWER_MOST = 1_048_576;
+/**
+ * What another program of this computer answers at its port, for one path and without anything about whoever asks. Nothing when it is not
+ * there, says anything but yes, or is not done in time. It never leaves this computer. An answer of the first version has no pieces.
+ */
+export const askedHere = (port: number, path: string, within: number): Promise<string | undefined> => new Promise((resolve) => {
+  const wire = connect({ host: '127.0.0.1', port });
+  const parts: Buffer[] = [];
+  let size = 0;
+  const none = () => { wire.destroy(); resolve(undefined); };
+  const late = AbortSignal.timeout(within);
+  late.addEventListener('abort', none, { once: true });
+  wire.once('error', none);
+  wire.once('connect', () => { wire.write(`GET ${path} HTTP/1.0\r\nHost: 127.0.0.1:${port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n`); });
+  wire.on('data', (part: Buffer) => { size += part.length; if (size > ANSWER_MOST) none(); else parts.push(part); });
+  wire.once('end', () => {
+    late.removeEventListener('abort', none);
+    const [head = '', ...body] = Buffer.concat(parts).toString('utf8').split('\r\n\r\n');
+    wire.destroy();
+    resolve(/^HTTP\/1\.[01] 200 /.test(head) && !/^transfer-encoding:/im.test(head) ? body.join('\r\n\r\n') : undefined);
+  });
+});

@@ -3,6 +3,7 @@ import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { start, startAsking } from '../../../careful/programs.ts';
 import { heldOnMac, isHotOnMac, isShortOnMac, isSpentOnMac, type Pages } from '../../domain/mac.ts';
+import { untouchedOf, type Seat } from '../../domain/presence.ts';
 import type { Clock } from '../../ports/clock.ts';
 import type { Machine, Now } from '../../ports/machine.ts';
 import { programsFor } from './programs.ts';
@@ -18,7 +19,7 @@ const [WAITS_FOR_ROOM, ANSWERS_ROOM] = [5_000, 30_000];
 const STILL_TRUE = 10_000;
 /** A card that is broken can keep whoever asks for it waiting. Only the first look waits for it a little, and one that said nothing for so long is asked anew. */
 const [FIRST, CARD_MOST] = [1_000, 60_000];
-type Said = { readonly memory: number; readonly pages: Pages; readonly short: number; readonly battery: boolean; readonly heat: number; readonly state: number | null; readonly inside: Now['inside'] };
+type Said = { readonly memory: number; readonly pages: Pages; readonly short: number; readonly battery: boolean; readonly heat: number; readonly state: number | null; readonly inside: Now['inside']; readonly seat: Seat | null };
 
 /** What this computer does not have yet, such as the folder of the jobs, has no disk. */
 async function freeAt(folder: string): Promise<number | null> {
@@ -62,13 +63,13 @@ export function machineOnMac(folder: string, own: { readonly PATH: string; reado
     async now() {
       const said = JSON.parse(await ask('look') ?? 'null') as Said | null;
       if (!said) return 'could not ask';
-      const { memory, pages, short, battery, heat, state, inside } = said;
+      const { memory, pages, short, battery, heat, state, inside, seat } = said;
       const all = cpus();
       const [held, disk_free, gpu] = [Math.min(memory, heldOnMac(pages)), await freeAt(folder), await cardNow()];
       return {
         // Of the same processors, whatever kind each of them is.
         processors: all.length, busy: all.reduce((sum, { times: { user, nice, sys, irq } }) => sum + user + nice + sys + irq, 0),
-        memory, memory_free: memory - held, memory_held: held, memory_short: isShortOnMac(short), memory_spent: isSpentOnMac(short), disk_free, load: loadavg()[0] ?? null, battery, hot: isHotOnMac(heat, state), inside, gpu,
+        memory, memory_free: memory - held, memory_held: held, memory_short: isShortOnMac(short), memory_spent: isSpentOnMac(short), disk_free, load: loadavg()[0] ?? null, battery, hot: isHotOnMac(heat, state), inside, untouched: seat && untouchedOf(seat), gpu,
       };
     },
   };

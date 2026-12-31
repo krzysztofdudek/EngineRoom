@@ -16,6 +16,7 @@ import { programsOn } from '../run/adapters/programs/linux.ts';
 import { programsOnMac } from '../run/adapters/programs/macos.ts';
 import { startsOn } from '../run/adapters/starts/linux.ts';
 import { startsOnMac } from '../run/adapters/starts/macos.ts';
+import { caretakerAt } from '../shared/adapters/caretaker/loopback.ts';
 import { realChance } from '../shared/adapters/chance/node.ts';
 import { clockThatRests } from '../shared/adapters/clock/macos.ts';
 import { realClock } from '../shared/adapters/clock/node.ts';
@@ -58,7 +59,7 @@ const system = onMac ? {
   machine: machineOnMac(jobs, searches, clock), began: beganOnMac, programs: programsOnMac(jobs, clock), docker: noDocker, heavy: heavyOnMac(clock),
   // On a Mac another beginning for the names of its services comes as a word of its own.
   starts: startsOnMac({ ...person, clock, log: `${state}/workers.log`, kind: words.find((word) => word !== LEAVES) ?? 'engine-room.worker' }),
-} : { machine: machineOn(jobs, searches), began: beganOnLinux, starts: startsOn(person), programs: programsOn(jobs, clock), docker: dockerOn(jobs, clock, own), heavy: heavyOnLinux() };
+} : { machine: machineOn(jobs, searches, clock), began: beganOnLinux, starts: startsOn(person), programs: programsOn(jobs, clock), docker: dockerOn(jobs, clock, own), heavy: heavyOnLinux() };
 // The workers live on, and the next receiver takes them up.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => ends('closed', 0));
 const why = await receiverAt({
@@ -66,7 +67,7 @@ const why = await receiverAt({
   temporary: [...new Set(await Promise.all(['/tmp', tmpdir()].map(real)))],
 }, {
   clock, chance: realChance, disk: realDisk, shelf: shelfIn(`${state}/output`), keeper: sqliteKeeper(`${state}/line` as WholePath),
-  machine: system.machine, record: recordIn(`${state}/record`), leaves: words.includes(LEAVES), results: `${cache}/results` as WholePath, settings: settingsAt(`${lease}/computer.json`),
+  machine: system.machine, caretaker: caretakerAt(`${home}/.oma/caretaker/config/settings.json`), record: recordIn(`${state}/record`), leaves: words.includes(LEAVES), results: `${cache}/results` as WholePath, settings: settingsAt(`${lease}/computer.json`),
   folder: foldersOf(cache as WholePath, { ...searches, ...own.XDG_CONFIG_HOME && { XDG_CONFIG_HOME: own.XDG_CONFIG_HOME } }),
   cards: (secrets) => cardsOn({ areas: [`${home}/.oma/areas`, `${home}/.config/areas`] as WholePath[], projects: `${lease}/projects` as WholePath, secrets }),
   wire: ({ host, port, key_file }, name) => keyedWire({

@@ -15,13 +15,13 @@ test('every field has a line in the example, and does what it says', () => {
   assert.ok(all);
   assert.deepEqual(all.wrong, []);
   const said = new Set(all.entries.flatMap(({ path }) => path));
-  for (const field of [...Object.keys(FIELDS.whole), ...Object.keys(FIELDS.computer), ...Object.keys(FIELDS.only), 'ahead', 'setAside']) assert.ok(said.has(called(field)), field);
+  for (const field of [...Object.keys(FIELDS.whole), ...Object.keys(FIELDS.computer), ...Object.keys(FIELDS.only), 'gives', ...Object.keys(FIELDS.gives), 'ahead', 'setAside']) assert.ok(said.has(called(field)), field);
   const settings = settingsAt(all, at);
   assert.deepEqual(settings, {
     agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
     everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, lastMemoryGb: 2, lastDiskGb: 25 },
     some: new Map([[ANVIL, { quietMinutes: 9 }], [GABLE, { quietMinutes: 7 }]]),
-    computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound' }], [GABLE, { takes: 'own' }]]),
+    computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound', gives: { shared: 60, full: 90 }, person: 15 }], [GABLE, { takes: 'own', person: 'never' }]]),
   });
   assert.equal(settingsAt(all, at + 15 * 60_000).computers.get(ANVIL)?.takes, 'all', 'from its moment on the value holds that was to stay');
   assert.deepEqual(settingsAt(tuned({}), at), DEFAULTS);
@@ -57,6 +57,15 @@ test('what nobody knows is named, and what is no tuning changes nothing', () => 
     { path: ['ahead'], why: 'wrong-value', holds: null }, { path: ['setAside', 'brook/tidebook'], why: 'wrong-value', holds: null },
   ]);
   for (const some of [undefined, null, 3, 'text', [], {}, { form: 2 }, { form: '1', agedMinutes: 4 }]) assert.equal(readTuning(some, UNTUNED), undefined);
+});
+
+test('what a computer gives in each mode and when nobody is at it are read, and each part is judged by itself', () => {
+  const its = (Anvil: object) => { const all = tuned({ computers: { Anvil } }); return [settingsAt(all, at).computers.get(ANVIL), all.wrong.map(({ path, why }) => [path.slice(2).join('.'), why])]; };
+  assert.deepEqual(its({ gives: { shared: 40 } }), [{ gives: { shared: 40 } }, []]);
+  assert.deepEqual(its({ gives: { shared: 5, full: 80, night: 3 }, person: 'nobody' }), [{ gives: { full: 80 } }, [['gives.shared', 'wrong-value'], ['gives.night', 'unknown-field'], ['person', 'wrong-value']]]);
+  assert.deepEqual(its({ gives: 70, person: 0 }), [undefined, [['gives', 'wrong-value'], ['person', 'wrong-value']]]);
+  const { computers } = settingsAt(tuned({ computers: { Anvil: { gives: { full: { value: 50, until: '2027-04-14T22:00:00Z', then: null } } } } }), at);
+  assert.deepEqual(computers.get(ANVIL), { gives: { full: 50 } });
 });
 
 test('a job that waits because of the tuning alone hears what its computer is held to', () => {

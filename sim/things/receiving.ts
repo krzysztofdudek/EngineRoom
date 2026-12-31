@@ -17,6 +17,7 @@ import { startsOf, type Behind, type Groups } from '../ports/run/starts.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
 import { clockOf } from '../ports/shared/clock.ts';
 import { inventedDisk } from '../ports/shared/disk.ts';
+import { inventedCaretaker } from '../ports/shared/caretaker.ts';
 import { inventedMachine } from '../ports/shared/machine.ts';
 import { shelfForState } from '../ports/shared/keeper.ts';
 import { inventedShelf } from '../ports/shared/shelf.ts';
@@ -45,6 +46,8 @@ export type Computer = {
   /** It is in no queue. */
   readonly alone?: boolean;
   readonly machine?: () => Partial<Now> | 'could not ask';
+  /** What Caretaker answers there. Nothing: it is not there. */
+  readonly care?: () => unknown;
   /** So long it takes there to measure what the computer has free. */
   readonly measures?: number;
   /** So long it takes there to keep anything of its state. */
@@ -99,14 +102,14 @@ const RESTART = 2_000;
 /** What the runs of all computers of one queue have done, because a command hears of a run that may be on another one. */
 const ofAll = new WeakMap<Place['net'], Map<Mark, Really>>();
 /** What only looks at something, in whichever port it stands. */
-const LOOKS = new Set(['all', 'answers', 'files', 'folders', 'free', 'get', 'holds', 'isEmpty', 'length', 'list', 'now', 'piece', 'takes', 'uses']);
+const LOOKS = new Set(['all', 'answers', 'files', 'folders', 'free', 'get', 'holds', 'isEmpty', 'length', 'list', 'now', 'piece', 'state', 'takes', 'uses']);
 /** A program does each of these as one step of its life, and hears nothing of it when it is gone. */
 function livedBy<T extends object>(life: Life, port: T): T {
   return Object.fromEntries(Object.entries(port).map(([name, does]) => [name, typeof does === 'function' ? (...given: unknown[]) => life.step(() => does(...given), LOOKS.has(name)) : does])) as T;
 }
 const wireOf = (life: Life, wire: Wire): Wire => ({ ...wire, async knock() { const end = await life.step(() => wire.knock(), true); return typeof end === 'string' ? end : heldBy(life, end); } });
 
-export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, folderTakes, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
+export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { care, facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, folderTakes, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
   const [state, shelf, groups, doors] = [shelfForState(), inventedShelf(clock.now), new Map() as Groups, inventedDoors()];
   const disk = inventedDisk((bytes) => bytes.join(' '), clock.now);
   const record = inventedRecord();
@@ -175,7 +178,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
     const code = given(isWholePath, '/home/alice/.oma/engine-room/cache/code');
     const parts = {
       heavy: livedBy(life, heavy), isNamed: async () => false,
-      clock: mine, here: door, machine: livedBy(life, slow(inventedMachine(machine, programs))), results: given(isWholePath, '/home/alice/.oma/engine-room/cache/results'),
+      clock: mine, here: door, machine: livedBy(life, slow(inventedMachine(machine, programs))), caretaker: livedBy(life, inventedCaretaker(care)), results: given(isWholePath, '/home/alice/.oma/engine-room/cache/results'),
       keeper: { async open() { const kept = await life.step(() => state.keeper.open()); if (typeof kept === 'string') return kept; life.atEnd(() => void kept.close()); return livedBy<Kept>(life, { ...kept, async keep(...given) { if (keepsIn) await clock.until(clock.now() + keepsIn); return kept.keep(...given); } }); } },
       tidiesCopies: () => life.step(async () => { tidiedCopies.push(clock.now()); }),
       clears: () => life.step(async () => { clears.push(clock.now()); await clearing(); return clears.length === stuck ? 'could not ask' as const : 'cleared' as const; }),
