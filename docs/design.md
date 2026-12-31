@@ -247,7 +247,7 @@ Send the report to the conversation that leads Engine Room, if the person has on
 An agent hears the short form of this without being asked, at the start of each session, from the plugin of Engine Room for Claude Code, Codex and Copilot:
 
 ```
-Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. The rest: lease help agents
+Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command>. Start it in the background and do not ask in between: it ends with the result. It runs on a copy of your files. One test file needs no lease, and a push or a release never goes through it. The rest: lease help agents
 ```
 
 With one computer only the first command is `lease cpu -- <command>`. The plugin also tells an agent why its command was ended (part 8). It lies on the computer with the program, and an update brings its newest files. Where no `lease` answers and there is no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.

@@ -11,8 +11,8 @@ import { WORDS } from '../../driver/evening.ts';
 
 const LINES = Array.from({ length: 20 }, (_, nth) => `ok ${nth}\n`);
 const PLAY: Play = [WAITS, 61_000, GIVEN, BEGUN, ...LINES.flatMap((prints) => [{ prints, run: RUN }, 500]), OVER];
-const SHOWN = `lease: job 412 is number 1 in the queue, takes the first free computer, usually runs 6 min. When this command is cut: lease wait 412
-lease: job 412 waits for 4 free cores on Anvil. There: job 410 on 6 cores, for 13 min. Heron is too hot. When a place comes free is not known. This command ends with the result
+const SHOWN = `lease: job 412 is handed in. If this command breaks off, type: lease wait 412
+lease: job 412 waits for free cores: it needs 4, and Anvil has 2. When it begins is not known. Go on with other work; this command ends with the result
 lease: job 412 runs
 ${LINES.join('')}lease: the files it brought back are in ~
 lease: job 412 ran on Anvil

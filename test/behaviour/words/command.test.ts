@@ -39,14 +39,14 @@ test('the last line stands alone, also when the job ended in the middle of one',
 });
 test('a job that gets its place at once says its number before anything is prepared, and says it once', async () => {
   const given = { what: 'given', number: nameOf('412'), on: nameOf('Anvil') } as const;
-  const PLACE = 'lease: job 412 has its place on Anvil. When this command is cut: lease wait 412';
+  const PLACE = 'lease: job 412 is handed in. If this command breaks off, type: lease wait 412';
   const { screen } = await types(WORDS, { says: [{ what: 'kept', number: '412' }, given, { rest: 40_000 }], then: [{ at: 30_000, does: (one) => one.cuts('SIGTERM') }] });
   assert.deepEqual(linesOf(screen.err), [PLACE, 'lease: this command was cut, the job was not: lease wait 412 gives its result, lease cancel 412 withdraws it']);
   const lost = { what: 'back', number: nameOf('412'), on: nameOf('Anvil'), why: 'silent' } as const;
   const again = await types(WORDS, { says: [given, given, lost as never, waits('412'), given, begun('412'), over('412')] });
-  assert.deepEqual(linesOf(again.screen.err).map((one) => one.slice(0, 33)), [PLACE.slice(0, 33), 'lease: Anvil went silent (asleep, ', 'lease: job 412 runs, on commit 3f', 'lease: job 412 ran on Anvil'].map((one) => one.slice(0, 33)));
+  assert.deepEqual(linesOf(again.screen.err).map((one) => one.slice(0, 33)), [PLACE.slice(0, 33), 'lease: job 412 stopped because Anvil went silent', 'lease: job 412 runs, on commit 3f', 'lease: job 412 ran on Anvil'].map((one) => one.slice(0, 33)));
   const alone = await types(WORDS, { mine: LONE, says: [given, begun('412'), over('412', { elsewhere: false })] });
-  assert.equal(linesOf(alone.screen.err)[0], 'lease: job 412 has its place. When this command is cut: lease wait 412');
+  assert.equal(linesOf(alone.screen.err)[0], PLACE);
   const folder = await types(['--here', ...WORDS], { found: { ...FOUND, runs: 'asked', settings: null }, says: [given, begun('412', { folder: 'own', code: null }), over('412')] });
   assert.equal(linesOf(folder.screen.err)[0], 'lease: job 412 runs in your folder');
   const later = await types(['wait', '412'], { says: [given, begun('412'), over('412')] });
@@ -55,7 +55,7 @@ test('a job that gets its place at once says its number before anything is prepa
 test('a job in the folder of the person has no picture, and nobody speaks of a copy', async () => {
   const { handed, screen } = await types(['--here', ...WORDS], { found: { ...FOUND, runs: 'asked', settings: null }, says: [begun('430', { folder: 'own', code: null, on: nameOf('Heron') }), over('430', { on: nameOf('Heron'), elsewhere: false, exit: 1 })] });
   assert.equal(handed[0]?.picture, null);
-  assert.equal(screen.shown, 'lease: job 430 runs in your folder\nlease: job 430 ran on Heron\n');
+  assert.equal(screen.shown, 'lease: job 430 runs in your folder\nlease: job 430 failed (exit 1) on Heron\n');
 });
 test('code that stays says why, and on a laptop alone nobody hears of it', async () => {
   const picture = { ...PICTURE, may_go: 'home', stays: { why: 'looks-like-password', file: given(isFileName, '.env'), kind: 'password' } } as const;
@@ -110,39 +110,38 @@ test('a refusal of the picture ends with 2, and no job was handed in', async () 
   assert.match(screen.shown, /^lease: your files kept changing .* a\.log among them.* Nothing ran\n$/);
 });
 
-test('why a job waits is said after a minute, and again only when that changes', async () => {
-  const full = (needs: number, runs: number, free = 1) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free, needs, holds: [{ number: nameOf('415'), project: null, cores: 6, runs_seconds: runs, usual_seconds: null }], tuned: null }] });
-  const { screen, took } = await types(WORDS, { says: [full(4, 60), { rest: 59_000 }, full(4, 119), { rest: 60_000 }, full(4, 179, 2), { rest: 60_000 }, full(2, 240), { rest: 1_000 }, over('418')] });
+test('why a job waits is said after a minute, and again only when it waits for something else', async () => {
+  const full = (needs: number, free = 1) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free, needs, holds: [], tuned: null }] });
+  const mends = waits('418', { reasons: [{ on: ANVIL, why: 'docker' }] });
+  const { screen, took } = await types(WORDS, { says: [full(4), { rest: 59_000 }, full(4), { rest: 60_000 }, full(4, 2), { rest: 60_000 }, mends, { rest: 1_000 }, over('418')] });
   assert.equal(took, 180_000);
-  assert.deepEqual(linesOf(screen.shown).slice(1, -1).map((one) => /for \d.*?cores? on Anvil/.exec(one)?.[0]), ['for 4 free cores on Anvil', 'for 2 free cores on Anvil']);
-  const begins = await types(WORDS, { says: [full(4, 60), { rest: 59_999 }, begun('418'), { rest: 90_000 }, over('418')] });
+  assert.deepEqual(linesOf(screen.shown).slice(1, -1).map((one) => /waits.*?[,.]/.exec(one)?.[0]), ['waits for free cores: it needs 4,', 'waits: only Anvil can run it,']);
+  const begins = await types(WORDS, { says: [full(4), { rest: 59_999 }, begun('418'), { rest: 90_000 }, over('418')] });
   assert.doesNotMatch(begins.screen.shown, /waits for/);
 });
 test('that a project has enough jobs there and that too few cores are free is the same news', async () => {
-  const full = (needs: number) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free: 1, needs, holds: [], tuned: null }] });
+  const full = waits('418', { reasons: [{ on: ANVIL, why: 'cores', free: 1, needs: 4, holds: [], tuned: null }] });
   const copies = waits('418', { reasons: [{ on: ANVIL, why: 'enough-copies' }] });
-  const { screen } = await types(WORDS, { says: [full(4), { rest: 61_000 }, copies, { rest: 1_000 }, full(4), { rest: 1_000 }, copies, { rest: 1_000 }, full(2), { rest: 1_000 }, over('418')] });
-  assert.deepEqual(linesOf(screen.shown).filter((one) => one.includes('waits')).map((one) => /for \d free cores?|enough jobs/.exec(one)?.[0] ?? null).filter(Boolean), ['for 4 free cores', 'for 2 free cores'], screen.shown);
-  const other = await types(WORDS, { says: [copies, { rest: 61_000 }, full(4), { rest: 1_000 }, copies, { rest: 1_000 }, over('418')] });
-  assert.equal(linesOf(other.screen.shown).filter((one) => /free cores|enough jobs/.test(one)).length, 1, other.screen.shown);
+  const says = async (...all: readonly (typeof full)[]) => linesOf((await types(WORDS, { says: [...all.flatMap((one, at) => [one, { rest: at ? 1_000 : 61_000 }]), over('418')] })).screen.shown).filter((one) => /free cores|as many jobs/.test(one)).length;
+  assert.deepEqual([await says(full, copies, full, copies), await says(copies, full, copies)], [1, 1]);
 });
 test('a job that comes back waits anew before it says why', async () => {
   const reasons = [{ on: ANVIL, why: 'busy-beside', free: 1, needs: 3, uses: 8, of: 10, spare: 1 }] as const;
   const { screen } = await types(WORDS, { says: [waits('412', { reasons }), { rest: 30_000 }, begun('412'), { what: 'back', number: nameOf('412'), on: ANVIL, why: 'not-taken' }, waits('412', { reasons }), { rest: 59_000 }, begun('412', { run: SECOND, again: true }), over('412')] });
   assert.doesNotMatch(screen.shown, /waits: /);
-  assert.equal(linesOf(screen.shown).filter((one) => one.includes('is number 1')).length, 1, 'its place is said once');
+  assert.equal(linesOf(screen.shown).filter((one) => one.includes('is handed in')).length, 1, 'its number is said once');
 });
-test('a job that found the only copy of its folder in use says so, and what it waits for', async () => {
+test('a job that found the only copy of its folder in use says so, and says it once', async () => {
   const reasons = [{ on: ANVIL, why: 'copy-in-use' }] as const;
   const { screen } = await types(WORDS, { says: [{ what: 'back', number: nameOf('412'), on: ANVIL, why: 'copy-in-use' }, waits('412', { reasons }), { rest: 61_000 }, over('412')] });
-  assert.match(screen.shown, /^lease: Anvil has too little free disk for a second copy of this folder, and another job has the first; the job is back in its place in the queue and starts on Anvil only when that one is over$/m);
-  assert.match(screen.shown, /^lease: job 412 waits: no computer can run it now: Anvil has too little free disk for a second copy of this folder, and another job has the first$/m);
+  assert.match(screen.shown, /^lease: job 412 did not begin, because the disk of Anvil has no room for a second copy of its folder, and another job has the first\. It begins there by itself when that one is over$/m);
+  assert.doesNotMatch(screen.shown, /job 412 waits/, 'nobody reads it twice');
 });
 test('what a preparation printed is shown when it failed, and only then', async () => {
   const prints = { prints: 'npm error E404\n', from: 'prepare' } as const;
   assert.doesNotMatch((await types(WORDS, { says: [begun('412'), prints, over('412')] })).screen.shown, /E404/);
   const { screen } = await types(WORDS, { says: [prints, { what: 'back', number: nameOf('412'), on: ANVIL, why: 'not-prepared', exit: 1 }, over('412')] });
-  assert.match(screen.shown, /^npm error E404\nlease: Anvil could not prepare the copy \("npm ci" ended with 1; what it printed stands above\); the job is back/);
+  assert.match(screen.shown, /^npm error E404\nlease: job 412 stopped because Anvil could not prepare its copy \("npm ci" ended with 1; what it printed stands above\)\. It runs again by itself$/m);
 });
 test('files that stay behind are named, and those of a lost run are not', async () => {
   const left = { prints: 'report/link\n', from: 'files' } as const;

@@ -24,7 +24,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['  lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)'],
   ['  lease cancel <number>             withdraw a job that waits, or end one of yours that runs'],
   ['  lease first <number>              put a waiting job before the other jobs of its project'],
-  ['  lease status [--json]             what runs and what waits'],
+  ['  lease status [--all|--json]       your jobs and how many others there are; --all: every job and computer'],
   ['  lease check [--json]              whether the installation here is whole; starts and changes nothing'],
   ['  lease report [--days 7] [--project "<name>"]   who waited for what, how long and why'],
   ['  lease report --json --since <moment>   one line for each ended job, for a program'],
@@ -53,10 +53,10 @@ typed in the root of the repository:
     lease cpu -- npm test
     lease gpu -- <command>      when it needs the graphics card
 
-- Start it in the background and go on with other work. It ends when the result is there. Do not ask in between.
+- Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
 - It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: \`ran on\` means that it came to its own end.
+- The exit code is that of your command. The last line says how it ended: \`ran on\` is green, and \`failed\` came to its own end and is red.
 - When your command was cut, the job goes on: \`lease wait <number>\`.
 - A job runs as this account, with its keys and sign-ins.
 - Red, and you doubt it? Repeat only what failed, in your own folder: \`lease --here cpu -- <the failed test>\`.
@@ -68,7 +68,7 @@ typed in the root of the repository:
 - ${SILENT}` : ''}
 - \`lease\` itself does something wrong: \`lease help fault\`.`;
 /** The same for whoever has not asked: in one piece, as each session begins with it. */
-export const session = ({ lone, silent }: Of<'session'>): string => `Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu ${lone ? '' : '--system any|linux|macos '}-- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. ${silent ? `${SILENT} ` : ''}The rest: lease help agents`;
+export const session = ({ lone, silent }: Of<'session'>): string => `Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu ${lone ? '' : '--system any|linux|macos '}-- <command>, or lease gpu -- <command>. Start it in the background and do not ask in between: it ends with the result. It runs on a copy of your files. One test file needs no lease, and a push or a release never goes through it. ${silent ? `${SILENT} ` : ''}The rest: lease help agents`;
 
 export const fault = (): string => `**A fault of Engine Room itself.** When it does something else than its texts say, and doing what \`lease check\` advises does not mend it, report it. Ten lines at most: what you did, what happened, what should have happened, the version, the system, and what \`lease check\` says. Replace every name, address, path and key by an invented one.
 Send the report to the conversation that leads Engine Room, if the person has one. Otherwise look whether the fault is known (\`gh issue list -R krzysztofdudek/EngineRoom --state all --search "<words>"\`, with general words, never a name or a path of the person). When it is not, show the person the exact text, and open the issue only after their yes.`;

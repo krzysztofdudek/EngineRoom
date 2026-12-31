@@ -7,7 +7,7 @@ import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { isDone, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
-import { ASKS_FOR, ends, hears, NOTHING, SAYS_WHY_AFTER, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
+import { asksAgainIn, ASKS_FOR, ends, hears, NOTHING, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
 import type { Speaks } from '../domain/speaks.ts';
 import { enveloped, failedIn } from '../domain/envelope.ts';
@@ -95,7 +95,8 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       const came = await receiver.status();
       if (came === 'no answer' || 'refused' in came) return notDone(shown, came, null, clock, null);
       const form = JSON.parse(new TextDecoder().decode(came.form)) as Status;
-      if (what.json) await shown.form(new TextEncoder().encode(withOwn(form, came.own)));
+      if (what.as === 'json') await shown.form(new TextEncoder().encode(withOwn(form, came.own)));
+      else if (what.as === 'short' && !mine.lone) await shown.answer({ say: 'status-short', form, own: came.own, session: parts.own.session, project: await projectHere(parts), now: clock.now(), trouble: came.trouble, faults, waits: came.waits_to_change, here: mine.name, key: mine.key });
       else await shown.answer({ say: 'status', form, own: came.own, lone: mine.lone, now: clock.now(), trouble: came.trouble, faults, waits: came.waits_to_change, keptFor: came.kept_for ?? [], here: mine.name, key: mine.key });
       return DONE;
     }
@@ -164,6 +165,11 @@ async function forAgents(say: 'agents' | 'session', { receiver, clock, mine: { l
   if (lone) return { say, lone, silent: false };
   const came = await Promise.race([receiver.status(), new Promise<'late'>((resolve) => { clock.ring(TOLD_WITHIN, () => resolve('late')); })]);
   return { say, lone, silent: typeof came === 'string' || 'refused' in came };
+}
+/** The project of the folder, or nothing when that is none, or when Git takes too long. */
+async function projectHere({ code, folder, clock }: Parts): Promise<Name | null> {
+  const found = await Promise.race([code.find(folder, ['lease'], { needs: [], here: true }), new Promise<null>((resolve) => { clock.ring(TOLD_WITHIN, () => resolve(null)); })]);
+  return found && 'project' in found ? found.project : null;
 }
 /** What the guard has just ended of the session that the hook names, in the words that go into the output of a command elsewhere. */
 async function endedOf({ terminal, speaks, clock, seesEnded }: Parts): Promise<string> {
@@ -414,8 +420,8 @@ async function follows(shown: Show, parts: Parts, { which, asker, number: asked,
   function looksAgain(silent: number | null) {
     if (told.silent !== silent) { unasks(); unasks = told.silent === null ? () => {} : clock.ring(ASKS_FOR, () => ended.resolve('an hour')); }
     calm();
-    const after = told.last?.what === 'waits' && told.since !== null ? told.since + SAYS_WHY_AFTER - clock.awake() : 0;
-    if (after > 0) calm = clock.ring(after, () => { void inTurn(() => says(whyItWaits(told, clock.awake(), clock.now()))); });
+    const after = asksAgainIn(told, clock.awake(), clock.now());
+    if (after > 0) calm = clock.ring(after, () => { void inTurn(async () => { await says(whyItWaits(told, clock.awake(), clock.now())); looksAgain(told.silent); }); });
   }
   async function says(next: { readonly told: Told; readonly shows: readonly Shows[] }) { told = next.told; await shown.lines(next.shows); }
 

@@ -61,10 +61,10 @@ test('a run elsewhere is compared with what it printed there, whatever its sente
 });
 
 test('on the real sides a job that ran is good only when each of its sentences is one of a good job', () => {
-  const ran = say({ say: 'over', over: { ...OVER, number: name('7'), on: ANVIL } });
-  const before = 'lease: job 7 has its place on Anvil. When this command is cut: lease wait 7\ntides\n';
+  const ran = say({ say: 'over', over: { ...OVER, number: name('7'), on: ANVIL }, red: false, in_order: true });
+  const before = 'lease: job 7 is handed in. If this command breaks off, type: lease wait 7\ntides\n';
   onlyGood(`${before}${ran}\n`);
-  const lost = [say({ say: 'lacks', what: 'files', on: ANVIL }), say({ say: 'files-left', why: 'too-large', on: ANVIL }), say({ say: 'stood-still', seconds: 12, on: ANVIL }), say({ say: 'runs-again', number: name('7') })];
+  const lost = [say({ say: 'lacks', what: 'files', on: ANVIL }), say({ say: 'files-left', number: name('7'), why: 'too-large', on: ANVIL }), say({ say: 'stood-still', seconds: 12, on: ANVIL }), say({ say: 'runs-again', number: name('7') })];
   for (const one of lost) for (const may of [[], HELD_UP]) assert.throws(() => onlyGood(`${before}${one}\n${ran}\n`, may), /says what no good one does/, one);
   const silent = 'lease: the queue answers again';
   assert.throws(() => onlyGood(`${before}${silent}\n${ran}\n`), /says what no good one does/);

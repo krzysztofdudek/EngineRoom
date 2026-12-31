@@ -46,9 +46,10 @@ test('a job is named by its number, and one of the own line of a computer with t
   wrong('cancel 412 413', { why: 'number', of: 'cancel' });
 });
 test('the short commands', () => {
-  assert.deepEqual(at('status'), { do: 'status', json: false });
-  assert.deepEqual(at('status --json'), { do: 'status', json: true });
-  wrong('status --json x', { why: 'usage', of: 'status' });
+  assert.deepEqual(at('status'), { do: 'status', as: 'short' });
+  assert.deepEqual(at('status --all'), { do: 'status', as: 'all' });
+  assert.deepEqual(at('status --json'), { do: 'status', as: 'json' });
+  for (const line of ['status --json x', 'status --all --json', 'status all']) wrong(line, { why: 'usage', of: 'status' });
   for (const line of ['help', '--help', '-h']) assert.deepEqual(at(line), { do: 'help', about: 'all' });
   assert.deepEqual(at('help agents'), { do: 'help', about: 'agents' });
   assert.deepEqual(at('help fault'), { do: 'help', about: 'fault' });

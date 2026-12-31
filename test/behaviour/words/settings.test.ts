@@ -61,7 +61,7 @@ test('a wrong field that says nothing of the queue is named with each job once i
   assert.equal(exit, 0);
   assert.ok(screen.shown.startsWith(`lease: ${cores}\nlease: ${secret}\n`) && !screen.shown.includes('colour'), screen.shown);
   const form = JSON.stringify({ form: 1, at: '2027-04-14T14:10:00Z', groups: [], waiting: [], waiting_hidden: 0, rented: null, unusual: [] });
-  assert.equal((await types(['status'], { form, faults })).screen.out, `${cores}\n${secret}\n${colour}\nwaiting: nothing\n`);
+  assert.equal((await types(['status', '--all'], { form, faults })).screen.out, `${cores}\n${secret}\n${colour}\nwaiting: nothing\n`);
   assert.equal((await types(['status'], { form, faults, mine: LONE })).screen.out, `${cores}\n${secret}\n${colour}\nnothing runs, and nothing waits\n`);
   assert.deepEqual(JSON.parse((await types(['status', '--json'], { form, faults })).screen.out), { ...JSON.parse(form), own: [] });
 });

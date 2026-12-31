@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 /** All that the command says of a job that came home whole and was not held up. */
 const GOOD: readonly RegExp[] = [
-  /^job \S+ (has its place|is number \d+ in the queue|waits|runs, on|runs in your folder|runs on \d+ cores? instead|ran on)\b/, /, so it runs on a copy of your code; only its output comes back/, /^the files it brought back are in /, /^this red result comes from /,
+  /^job \S+ (is handed in|waits|runs, on|runs in your folder|runs on (\S+|this computer) on \d+ of its|failed|ran on)\b/, /, so it runs on a copy of your code; only its output comes back/, /^the files it brought back are in /, /^this red result comes from /,
 ];
 /** What it may say besides when a test has ended one of the programs on the way. */
 export const HELD_UP: readonly RegExp[] = [/^the queue does not answer/, /^the queue answers again$/];
@@ -10,6 +10,6 @@ export const HELD_UP: readonly RegExp[] = [/^the queue does not answer/, /^the q
 /** An exit of 0 says nothing of files that stayed away, and nobody reads the rest of a green run. So of a job that ran every other sentence is a fault. */
 export function onlyGood(said: string, may: readonly RegExp[] = []): void {
   const all = said.split('\n').flatMap((line) => line.startsWith('lease: ') ? [line.slice('lease: '.length)] : []);
-  if (!all.some((line) => /^job \S+ ran on /.test(line))) return;
+  if (!all.some((line) => /^job \S+ (ran on|failed) /.test(line))) return;
   assert.deepEqual(all.filter((line) => ![...GOOD, ...may].some((good) => good.test(line))), [], 'a job that ran says what no good one does');
 }

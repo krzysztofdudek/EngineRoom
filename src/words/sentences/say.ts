@@ -8,17 +8,18 @@ import { agents, fault, help, session, trust } from './help.ts';
 import { format, report, tried } from './report.ts';
 import { asksKey, noKey, onlyQueueRents, rentAlone, rented, rentLimit, rentNotKept, rentOff, rentOn, rentSize } from './rented.ts';
 import { back, fewerCores, files, filesLeft, lacks, olderRuns, runs, filesChanged, runsAgain, runsInFolder, same, usualSize, withoutItsPair } from './run.ts';
+import { briefly } from './briefly.ts';
 import { status } from './status.ts';
 import { cancelled, hasLeft, hasNotLeft, isFirst, isIn, isOut, later, noReceiver, notDone, orderUnsure, resultNotPut, onlyItself, outOrInUnsure, wrongWords } from './typed.ts';
-import { anHour, cut, cutBetween, cutEarly, cutTied, hasPlace, looksLater, notHandedIn, notNowHere, outputLate, ownLine, queueAnswers, queueSilent, queueTrouble, stands, waits, waitsFor } from './waiting.ts';
+import { anHour, cut, cutBetween, cutEarly, cutTied, handedIn, looksLater, notHandedIn, notNowHere, outputLate, ownLine, queueAnswers, queueSilent, queueTrouble, stands, waitsFor } from './waiting.ts';
 
 type Lines = { readonly [S in Says['say']]: (facts: Extract<Says, { say: S }>) => string };
 const LINES: Lines = {
   'no-settings': noSettings, 'no-such-command': noSuchCommand, stays, refused, 'says-not-what': saysNotWhat, 'wrong-setting': wrongSetting, note,
-  'looks-later': looksLater, 'not-handed-in': notHandedIn, 'not-now-here': notNowHere, waits, 'has-place': hasPlace, stands, 'waits-for': waitsFor, 'code-stays': codeStays, 'own-line': ownLine, 'queue-silent': queueSilent, 'queue-trouble': queueTrouble, 'queue-answers': queueAnswers, 'output-late': outputLate, 'an-hour': anHour, cut, 'cut-early': cutEarly, 'cut-between': cutBetween, 'cut-tied': cutTied,
+  'looks-later': looksLater, 'not-handed-in': notHandedIn, 'not-now-here': notNowHere, 'handed-in': handedIn, stands, 'waits-for': waitsFor, 'code-stays': codeStays, 'own-line': ownLine, 'queue-silent': queueSilent, 'queue-trouble': queueTrouble, 'queue-answers': queueAnswers, 'output-late': outputLate, 'an-hour': anHour, cut, 'cut-early': cutEarly, 'cut-between': cutBetween, 'cut-tied': cutTied,
   runs, 'runs-in-folder': runsInFolder, 'fewer-cores': fewerCores, 'usual-size': usualSize, 'files-changed': filesChanged, 'runs-again': runsAgain, 'without-its-pair': withoutItsPair, back, same, 'older-runs': olderRuns, files, 'files-left': filesLeft, lacks, 'not-found': notFound,
   'had-company': hadCompany, 'stood-still': stoodStill, 'red-elsewhere': redElsewhere, 'too-long': tooLong, hung, 'goes-on-inside': goesOnInside, 'no-door': noDoor, 'full-disk': fullDisk, 'last-resort': lastResort, over, withdrawn, replaced, 'not-now': notNow, 'did-not-run': didNotRun, 'no-line': noLine, 'not-started': notStarted,
-  cancelled, 'is-first': isFirst, 'is-out': isOut, 'is-in': isIn, 'out-or-in-unsure': outOrInUnsure, 'has-left': hasLeft, 'has-not-left': hasNotLeft, 'only-itself': onlyItself, 'not-done': notDone, 'no-receiver': noReceiver, 'order-unsure': orderUnsure, 'result-not-put': resultNotPut, status, guard: guardStands, 'guard-ended': guardEnded, 'guard-not-kept': guardNotKept, rented, 'rent-limit': rentLimit, 'rent-on': rentOn, 'rent-off': rentOff, 'rent-size': rentSize, 'rent-not-kept': rentNotKept, 'rent-alone': rentAlone, 'only-queue-rents': onlyQueueRents, 'asks-key': asksKey, 'no-key': noKey, report, format, tried, help, agents, session, trust, fault, check, 'wrong-words': wrongWords, later,
+  cancelled, 'is-first': isFirst, 'is-out': isOut, 'is-in': isIn, 'out-or-in-unsure': outOrInUnsure, 'has-left': hasLeft, 'has-not-left': hasNotLeft, 'only-itself': onlyItself, 'not-done': notDone, 'no-receiver': noReceiver, 'order-unsure': orderUnsure, 'result-not-put': resultNotPut, status, 'status-short': briefly, guard: guardStands, 'guard-ended': guardEnded, 'guard-not-kept': guardNotKept, rented, 'rent-limit': rentLimit, 'rent-on': rentOn, 'rent-off': rentOff, 'rent-size': rentSize, 'rent-not-kept': rentNotKept, 'rent-alone': rentAlone, 'only-queue-rents': onlyQueueRents, 'asks-key': asksKey, 'no-key': noKey, report, format, tried, help, agents, session, trust, fault, check, 'wrong-words': wrongWords, later,
 };
 /** Makes the line of a code. Nobody else holds a sentence. */
 export const say = (what: Says): string => (LINES[what.say] as (facts: Says) => string)(what);

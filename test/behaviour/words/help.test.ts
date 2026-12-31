@@ -29,7 +29,7 @@ test('a session waits a second and no longer', async () => {
   assert.match(text, /does not answer just now/);
   assert.equal((await said('help agents', { mine: LONE, form: 'never' })).took, 0, 'a computer alone asks nobody');
 });
-const SHORT = 'Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command> for the graphics card. Start it in the background: it ends with the result. It runs on a copy of your files; where the rules here ask for --here, type lease --here cpu -- <command>, and it runs in your folder. One test file or a check of a few seconds needs no lease, and a push or a release never goes through it. The rest: lease help agents';
+const SHORT = 'Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command>. Start it in the background and do not ask in between: it ends with the result. It runs on a copy of your files. One test file needs no lease, and a push or a release never goes through it. The rest: lease help agents';
 test('design: part 5, a session hears a few sentences, and what fits its computer', async () => {
   const heard = async (evening: Evening = {}) => { const { text, took } = await said('hook start copilot', evening); return { text: (JSON.parse(text) as { additionalContext: string }).additionalContext, took }; };
   assert.equal((await heard()).text, SHORT);

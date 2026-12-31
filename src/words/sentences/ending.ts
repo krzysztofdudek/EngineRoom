@@ -2,6 +2,7 @@ import type { Says } from '../domain/says.ts';
 import { isRentedName, type Refused } from '../../line/offers.ts';
 import { inGigabytes, long, many } from './pieces.ts';
 import { reasons } from './because.ts';
+import { neverRuns } from './holds.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
@@ -32,8 +33,9 @@ export const notFound = ({ program, lone }: Of<'not-found'>): string =>
   `lease: ${program} was not found${lone ? '' : ' on any computer that this job may use'}: a typing mistake, a package that is not installed in the project, or a program to install`;
 
 /** The last line of a run that came to an end. */
-export function over({ over: { number, how, on, result_of } }: Of<'over'>): string {
+export function over({ over: { number, how, on, exit, result_of }, red, in_order }: Of<'over'>): string {
   if (result_of !== null) return `lease: job ${number} took the result of job ${result_of}`;
+  if (red) return `lease: job ${number} failed (exit ${exit})${in_order ? `. ${on ?? 'This computer'} was in order, so look for the cause in the job` : ` on ${on ?? 'this computer'}`}`;
   return `lease: job ${number} ${how === 'ran' ? 'ran' : 'was ended'} on ${on ?? 'this computer'}`;
 }
 export const withdrawn = (): string => 'lease: ended by lease cancel';
@@ -55,7 +57,7 @@ const staysAtHome = (number: string, stays: Refused): string => {
   return `lease: the queue gives the code of job ${number} to no other computer${because === null ? '' : `, because ${because}`}. So only the computer where it was typed may run it`;
 };
 export const codeStays = ({ number, stays }: Of<'code-stays'>): string => `${staysAtHome(number, stays)}, and the job waits for that one`;
-function neverRuns({ number, why, stays, reasons: all }: Of<'did-not-run'>['over'], now: number): string {
+function neverLeaves({ number, why, stays, reasons: all }: Of<'did-not-run'>['over'], now: number): string {
   const isSecret = why === 'looks-like-password';
   const here = all.length ? `, and ${reasons(all, now)}` : '';
   const does = isSecret ? `If it is none, the project's lead names the file under "notSecret" in its settings` : 'To run it in your own folder all the same: lease --here cpu -- <command>';
@@ -65,12 +67,12 @@ export function didNotRun({ over, now }: Of<'did-not-run'>): string {
   const { number, on, why, reasons: all } = over;
   const where = on === null ? '' : ` on ${on}`;
   switch (why) {
-    case 'nowhere': return `lease: no computer can run this job${all.length ? `: ${reasons(all, now)}` : ''}. The command did not run`;
-    case 'lost-twice': return `lease: ${on ?? 'the computer'} has lost job ${number} twice, and no other computer can run it, so it ends without a result`;
+    case 'nowhere': return `lease: job ${number} can never run: ${neverRuns(all, now)}. Withdrawn`;
+    case 'lost-twice': return `lease: job ${number} can never run: ${on ?? 'the computer'} has lost it twice, and no other computer can run it. Withdrawn`;
     case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
     case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
     case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';
-    case 'stays-home': case 'looks-like-password': return neverRuns(over, now);
+    case 'stays-home': case 'looks-like-password': return neverLeaves(over, now);
     case 'let-go': return `lease: the queue does not let this computer in any more, so no result of job ${number} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
     default: return `lease: job ${number} ended${where} without a result`;
   }

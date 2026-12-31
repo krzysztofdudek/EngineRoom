@@ -48,12 +48,12 @@ test('a job that goes into the line of this computer says it too', async () => {
 test('the status says that a change of the settings waits for the jobs that are here, in a queue and alone', async () => {
   const form = JSON.stringify({ form: 1, at: '2027-04-14T14:10:00Z', groups: [], waiting: [], waiting_hidden: 0, rented: null, unusual: [] });
   for (const [mine, rest] of [[{}, 'waiting: nothing'], [{ mine: LONE }, 'nothing runs, and nothing waits']] as const) {
-    assert.equal((await types(['status'], { form, waits: true, ...mine })).screen.out, `${SETTINGS} has changed. Its new "name", "server" or "secret_files" counts as soon as no job waits or runs here\n${rest}\n`);
+    assert.equal((await types(['status', '--all'], { form, waits: true, ...mine })).screen.out, `${SETTINGS} has changed. Its new "name", "server" or "secret_files" counts as soon as no job waits or runs here\n${rest}\n`);
   }
 });
 test('the status begins with it, and is silent when nothing is known or no queue is asked', async () => {
   const form = JSON.stringify({ form: 1, at: '2027-04-14T14:10:00Z', groups: [], waiting: [], waiting_hidden: 0, rented: null, unusual: [] });
-  const status = async (evening: object) => (await types(['status'], { form, ...evening })).screen.out;
+  const status = async (evening: object) => (await types(['status', '--all'], { form, ...evening })).screen.out;
   for (const trouble of TROUBLES) assert.equal(await status({ trouble }), `${lineOf(trouble)}\nwaiting: nothing\n`);
   assert.equal(await status({}), 'waiting: nothing\n');
   assert.doesNotMatch(await status({ mine: LONE }), /queue/);

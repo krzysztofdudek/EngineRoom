@@ -31,7 +31,9 @@ export type Typed =
   | { readonly do: 'job'; readonly resource: 'cpu' | 'gpu'; readonly command: readonly string[]; readonly options: Options }
   | { readonly do: 'wait'; readonly number: Name; /** Milliseconds, or nothing for as long as it takes. */ readonly most: number | null }
   | { readonly do: 'cancel' | 'first'; readonly number: Name }
-  | { readonly do: 'status' | 'check'; readonly json: boolean }
+  /** `all`: every job and computer, and not only what matters to whoever asks. */
+  | { readonly do: 'status'; readonly as: 'short' | 'all' | 'json' }
+  | { readonly do: 'check'; readonly json: boolean }
   /** `of` is a computer or a group, and nothing for this one. `lasts` is in milliseconds. `as` is the program that asks. */
   | { readonly do: 'out'; readonly of: Name | null; readonly lasts: number | null; readonly because: Name | null; readonly as: Name | null }
   | { readonly do: 'in'; readonly of: Name | null; readonly as: Name | null }
@@ -153,7 +155,8 @@ export function typed(words: readonly string[]): Typed {
     return isOf(second, ['agents', 'trust', 'fault']) && !more.length ? { do: 'help', about: second } : wrong({ why: 'usage', of: 'help' });
   }
   if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) && !(more[0] === 'codex' && second === 'failed') ? { name: more[0], moment: second } : null };
-  if (isOf(first, ['status', 'check'])) return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
+  if (first === 'check') return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
+  if (first === 'status') return second === undefined ? { do: first, as: 'short' } : isOf(second, ['--all', '--json']) && !more.length ? { do: first, as: second === '--all' ? 'all' : 'json' } : wrong({ why: 'usage', of: first });
   if (isOf(first, ['wait', 'cancel', 'first'])) {
     if (!isNumber(second)) return wrong({ why: 'number', of: first });
     if (first !== 'wait') return more.length ? wrong({ why: 'number', of: first }) : { do: first, number: second };

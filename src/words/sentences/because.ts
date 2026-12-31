@@ -21,12 +21,12 @@ const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' |
   'looks-for-program': 'still looks whether it has a program', 'looks-for-card': 'still looks whether it has a graphics card', 'code-on-its-way': 'waits for the code, which is not in the queue yet',
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
-const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
+export const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
   'needs-a-mac': 'it needs a Mac', 'project-says-no': 'its project says with "rent": false that this command cannot work there', 'too-large': 'it needs more memory than one has',
   'card-says-no': 'the card of its area does not allow it', 'own-folder': 'it runs in its own folder', gpu: 'it needs a graphics card', 'needs-quiet': 'it was typed with --alone or --pair',
   'lacks-there': 'a program that it needs is missing there', 'not-prepared-there': 'its copy could not be prepared there', 'lost-there': 'two runs there ended without a result',
   'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
-  'queue-card-says-no': 'no card on the computer that keeps the queue allows it', 'older-version': 'the computer where it was typed or the one that keeps the queue has an Engine Room from before 0.9.5',
+  'queue-card-says-no': 'no card on the computer that keeps the queue allows it', 'older-version': 'the computer where it was typed, or the one that keeps the queue, has an Engine Room older than 0.9.5',
   'settings-unknown': `${BEHIND_FOLDER}, so nobody can tell which settings are its own`,
   'brings-packages': 'it runs with the packages from its folder, and those go to no rented computer', 'client-file': 'something in it is also in a repository of a client',
   'not-compared': 'it could not be compared with the repositories of clients',

@@ -44,7 +44,7 @@ test('real lease: a laptop without a card shows the job that runs and the one th
   const first = types('npm', 'test');
   await until(async () => /job 1 runs/.test(first.said()));
   const second = types('npm', 'run', 'firing');
-  await until(async () => /job 2 is number 1 in the queue, after job 1/.test(second.said()));
+  await until(async () => /job 2 is handed in/.test(second.said()));
   assert.match(await lease('status'), /^job 1 {2}npm test {8}runs for \d+ s\njob 2 {2}npm run firing {2}waits for \d+ s, until job 1 ends\n$/);
   goes();
   assert.deepEqual(await Promise.all([first.gone, second.gone]), [0, 0], `${first.said()}${second.said()}`);

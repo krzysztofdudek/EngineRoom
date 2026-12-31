@@ -19,10 +19,8 @@ export function runsInFolder({ number, card }: Of<'runs-in-folder'>): string {
   const ground = card && `: ${card.area === null ? 'a card' : `the card of ${card.area}`} names ${card.project} under "as_you"`;
   return `lease: job ${number} runs in your folder${ground ?? ''}`;
 }
-export function fewerCores({ number, fewer: { cores, usual_cores, minutes, usual_minutes } }: Of<'fewer-cores'>): string {
-  const longer = minutes === usual_minutes ? '' : `. It takes longer that way, so it may run for ${minutes} min instead of ${usual_minutes}`;
-  return `lease: job ${number} runs on ${many(cores, 'core')} instead of ${usual_cores}, because the others are in use${longer}`;
-}
+export const fewerCores = ({ number, on, fewer: { cores, usual_cores, sooner } }: Of<'fewer-cores'>): string =>
+  `lease: job ${number} runs on ${on ?? 'this computer'} on ${cores} of its ${usual_cores} cores, because ${sooner ? 'it is over sooner so' : 'the others are in use'}`;
 export const usualSize = ({ number, smaller: { cores, memory_mb } }: Of<'usual-size'>): string =>
   `lease: job ${number} runs on a usual rented computer, with ${many(cores, 'core')} and ${Math.floor(memory_mb / 1024)} GB of memory, because the renting service has no large one for this account`;
 export const filesChanged = (): string => 'lease: files in this folder have changed since the command was typed, and it runs on them as they are now';
@@ -31,23 +29,23 @@ export const runsAgain = ({ number }: Of<'runs-again'>): string => `lease: job $
 export const withoutItsPair = ({ number, of, on, was_on }: Of<'without-its-pair'>): string =>
   `lease: job ${number}${on === null ? '' : ` got a place on ${on} and`} runs on another computer than job ${of}${was_on === null ? '' : `, which had ${was_on}`}, so their times cannot be compared`;
 
-const AGAIN = 'the job is back in its place in the queue and will start again from the beginning';
+const AGAIN = 'It runs again by itself';
 export function back({ state, prepare }: Of<'back'>): string {
-  const on = state.on ?? 'this computer';
+  const [on, stopped] = [state.on ?? 'this computer', `lease: job ${state.number} stopped because`];
   switch (state.why) {
-    case 'silent': return `lease: ${on} went silent (asleep, off or without network); ${AGAIN}`;
-    case 'not-taken': return `lease: ${on} did not take the job in time; ${AGAIN}`;
-    case 'no-docker': return `lease: Docker had ended on ${on}; ${AGAIN}`;
-    case 'ended-outside': return `lease: the run on ${on} was ended from outside, without a result; ${AGAIN}`;
-    case 'copy-in-use': return `lease: ${on} has too little free disk for a second copy of this folder, and another job has the first; the job is back in its place in the queue and starts on ${on} only when that one is over`;
-    case 'no-memory': return `lease: ${on} ran out of memory${state.gb === null ? '' : `: the job needs more than ${state.gb} GB`}; ${AGAIN}`;
-    case 'not-prepared': return `lease: ${on} could not prepare the copy (${prepare === null ? 'its preparation' : `"${prepare}"`} ended with ${state.exit}; what it printed stands above); ${AGAIN}`;
+    case 'silent': return `${stopped} ${on} went silent (asleep, off or without network). ${AGAIN}`;
+    case 'not-taken': return `lease: job ${state.number} did not begin, because ${on} did not take it in time. It gets its next place by itself`;
+    case 'ended-outside': return `${stopped} its run on ${on} was ended from outside. ${AGAIN}`;
+    case 'copy-in-use': return `lease: job ${state.number} did not begin, because the disk of ${on} has no room for a second copy of its folder, and another job has the first. It begins there by itself when that one is over`;
+    case 'no-memory': return `${stopped} ${on} ran out of memory${state.gb === null ? '' : `: it needs more than ${state.gb} GB`}. ${AGAIN}`;
+    case 'not-prepared': return `${stopped} ${on} could not prepare its copy (${prepare === null ? 'the preparation' : `"${prepare}"`} ended with ${state.exit}; what it printed stands above). ${AGAIN}`;
     case 'lacks': {
       const { program, least, has, there_is } = state;
-      if (least !== null) return `lease: ${on} lacks ${program} ${least} or newer${has === null ? '' : ` (it has ${has})`}; ${AGAIN}`;
-      return `lease: ${program} is missing on ${on}${there_is === null ? '' : `, and ${there_is} has it`}; ${AGAIN}. To go there at once: "programs": ["${program}"] in lease.json`;
+      if (least !== null) return `${stopped} ${on} lacks ${program} ${least} or newer${has === null ? '' : ` (it has ${has})`}. ${AGAIN}`;
+      return `${stopped} ${program} is missing on ${on}${there_is === null ? '' : `, and ${there_is} has it`}. ${AGAIN}. To go there at once: "programs": ["${program}"] in lease.json`;
     }
-    case 'other': return `lease: the run on ${on} ended without a result; ${AGAIN}`;
+    case 'no-docker': return `${stopped} Docker had ended on ${on}. ${AGAIN}`;
+    case 'other': return `${stopped} its run on ${on} ended without a result. ${AGAIN}`;
   }
 }
 
@@ -64,7 +62,8 @@ export function same({ state, now }: Of<'same'>): string {
 export const olderRuns = ({ of }: Of<'older-runs'>): string => `lease: job ${of}, the same command on older code, still runs; lease cancel ${of} ends it`;
 
 export const files = ({ folder }: Of<'files'>): string => `lease: the files it brought back are in ${folder}`;
-export const filesLeft = ({ why, on }: Of<'files-left'>): string =>
-  `lease: the files did not come back: ${why === 'too-large' ? 'together they are larger than 500 MB' : `the disk of ${on ?? 'this computer'} is full`}. The result stands`;
+export const filesLeft = ({ number, why, on }: Of<'files-left'>): string => why === 'too-large'
+  ? `lease: the results of job ${number} are over 500 MB and will not come back. Name fewer files under "bring" in lease.json`
+  : `lease: the results of job ${number} did not come back, because the disk of ${on ?? 'this computer'} is full. Its exit code stands`;
 export const lacks = ({ what, on }: Of<'lacks'>): string =>
   `lease: ${what === 'output' ? 'the output above may lack its end, and files may be missing' : 'some of the files are missing'}: not everything came back${on === null ? '' : ` from ${on}`}. The result stands. For a new run: lease --again`;

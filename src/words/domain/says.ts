@@ -43,11 +43,10 @@ export type Says =
   /** What the picture is not. */
   | { readonly say: 'note'; readonly note: Note }
   /** Waiting. */
-  | { readonly say: 'waits'; readonly state: Of<'waits'> }
-  /** It has its place, and somebody prepares it. `on` is nothing on a laptop alone. */
-  | { readonly say: 'has-place'; readonly number: Name; readonly on: Name | null }
+  | { readonly say: 'handed-in'; readonly number: Name }
   | { readonly say: 'stands'; readonly state: Of<'waits'> | Of<'given'> | Of<'begun'> | Of<'back'>; readonly now: number }
-  | { readonly say: 'waits-for'; readonly number: Name; readonly system: System; readonly reasons: readonly Reason[]; readonly renting: Of<'waits'>['renting']; readonly never_rented: Of<'waits'>['never_rented']; readonly now: number }
+  /** `reason`: the one of all of them that ends first. */
+  | { readonly say: 'waits-for'; readonly state: Of<'waits'>; readonly reason: Reason | null; readonly now: number }
   /** The queue has refused its code. */
   | { readonly say: 'code-stays'; readonly number: Name; readonly stays: NonNullable<Of<'waits'>['stays']> }
   | { readonly say: 'own-line'; readonly number: Name }
@@ -64,7 +63,7 @@ export type Says =
   /** `own`: in the line of this computer, because the queue does not answer. */
   | { readonly say: 'runs'; readonly number: Name; readonly code: Was | null; readonly now: number; readonly own: boolean }
   | { readonly say: 'runs-in-folder'; readonly number: Name; readonly card: { readonly area: Name | null; readonly project: Name } | null }
-  | { readonly say: 'fewer-cores'; readonly number: Name; readonly fewer: NonNullable<Of<'begun'>['fewer']> }
+  | { readonly say: 'fewer-cores'; readonly number: Name; readonly fewer: NonNullable<Of<'begun'>['fewer']>; readonly on: Name | null }
   | { readonly say: 'usual-size'; readonly number: Name; readonly smaller: NonNullable<Of<'begun'>['smaller']> }
   /** The files are others than when the command was typed. */
   | { readonly say: 'files-changed' }
@@ -77,7 +76,7 @@ export type Says =
   /** Its end. */
   | { readonly say: 'not-found'; readonly program: string; readonly lone: boolean }
   | { readonly say: 'files'; readonly folder: WholePath }
-  | { readonly say: 'files-left'; readonly why: 'too-large' | 'no-room'; readonly on: Name | null }
+  | { readonly say: 'files-left'; readonly number: Name; readonly why: 'too-large' | 'no-room'; readonly on: Name | null }
   /** The end of the output, or some of the files, is not here, and nothing else says so. */
   | { readonly say: 'lacks'; readonly what: 'output' | 'files'; readonly on: Name | null }
   /** Somebody had the system of `on` hold it still, or that of this computer when it is nothing. */
@@ -93,7 +92,8 @@ export type Says =
   | { readonly say: 'last-resort'; readonly on: Name | null; readonly its: LastResort }
   /** The disk that keeps its output is almost full: that of `on`, of this computer when it is nothing, or of the queue. */
   | { readonly say: 'full-disk'; readonly of: 'queue' | { readonly on: Name | null } }
-  | { readonly say: 'over'; readonly over: Over }
+  /** `red`: the command came to its own end and failed. `in_order`: nothing was noted on its computer meanwhile, so the cause is in the job. */
+  | { readonly say: 'over'; readonly over: Over; readonly red: boolean; readonly in_order: boolean }
   | { readonly say: 'withdrawn' }
   | { readonly say: 'replaced'; readonly by: Name | null }
   | { readonly say: 'not-now'; readonly number: Name; /** What keeps the job out, where whoever typed it can change that. */ readonly reasons: readonly Reason[]; readonly now: number }
@@ -119,6 +119,8 @@ export type Says =
   | { readonly say: 'no-receiver'; readonly number: Name | null; readonly asked: 'job' | 'order'; readonly kept: boolean | 'perhaps' }
   /** An order was said, and no answer came. `look`: the command that shows how it stands. */
   | { readonly say: 'order-unsure'; readonly silent: 'receiver' | 'queue'; readonly look: 'status' | 'rent' | 'guard' }
+  /** `session`: the conversation of whoever asks. `project`: that of the folder, when it is known. */
+  | { readonly say: 'status-short'; readonly form: Status; readonly own: readonly OwnJob[]; readonly session: string | null; readonly project: Name | null; readonly now: number; readonly trouble: Trouble | null; readonly faults: readonly Fault[]; readonly waits: boolean; readonly here: Name | null; readonly key: string | null }
   | { readonly say: 'status'; readonly form: Status; /** What was typed on this computer. */ readonly own: readonly OwnJob[]; readonly lone: boolean; readonly now: number; readonly trouble: Trouble | null; readonly faults: readonly Fault[]; readonly waits: boolean; readonly keptFor: readonly KeptFor[]; readonly here: Name | null; readonly key: string | null }
   | { readonly say: 'guard'; readonly kept: Kept; readonly now: number }
   /** Goes into the output of the command that is ended. */

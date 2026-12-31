@@ -124,7 +124,7 @@ function moneyEnds(rented: Status['rented']): string {
   if (limit_month !== null && limit_month - spent_month <= limit_month / 10) return `unusual: only ${money(Math.max(0, limit_month - spent_month))} of the money for rented computers is left for this month`;
   return `unusual: the money for rented computers ends for today${ends_at === null ? ' soon' : ` at about ${clock(Date.parse(ends_at))}`}`;
 }
-function unusual({ what: code, computer, since }: Status['unusual'][number], rented: Status['rented'], now: number): string {
+export function unusual({ what: code, computer, since }: Status['unusual'][number], rented: Status['rented'], now: number): string {
   const [on, from] = [computer ?? 'a computer of another area', sinceTime(Date.parse(since), now)];
   switch (code) {
     case 'computer-silent': return `unusual: ${on} is silent${from}. When it is on, look there with lease check`;
@@ -141,7 +141,7 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
   if (other.length) return `: this computer ${joined(other.map((one) => barely(one, now)))}`;
   return running.length ? `, until ${joined(running.map(({ number }) => `job ${number}`))} ends` : '';
 }
-const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
+export const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
   `tuning: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${holds === null ? 'the default holds' : `${holds} holds as before`}`;
 
 function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] {

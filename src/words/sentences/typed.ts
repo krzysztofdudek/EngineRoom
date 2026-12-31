@@ -7,7 +7,7 @@ import { atTime, clock, listed, many, short } from './pieces.ts';
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'leave' | 'status' | 'check' | 'help', string>> = {
-  status: 'lease status [--json]', check: 'lease check [--json]', help: 'lease help, lease help agents, lease help trust or lease help fault', report: 'lease report [--days 7] [--project "<name>"]', project: 'lease project try -- <command>, or lease project format',
+  status: 'lease status [--all|--json]', check: 'lease check [--json]', help: 'lease help, lease help agents, lease help trust or lease help fault', report: 'lease report [--days 7] [--project "<name>"]', project: 'lease project try -- <command>, or lease project format',
   guard: 'lease guard [on [--only-says]|off]', out: 'lease out ["<computer>"] [--for 30m --because "<why>"] [--as "<name>"]', in: 'lease in ["<computer>"] [--as "<name>"]', rent: 'lease rent [on [--until 18:00]|off [--now]|size <0 to 100>], or lease rent limit <day> <month>, both in dollars',
   key: 'lease key "<program>"', share: 'lease share [--cores <n>] [--last]', join: 'lease join <address> <word>', leave: 'lease leave ["<computer>"]',
 };

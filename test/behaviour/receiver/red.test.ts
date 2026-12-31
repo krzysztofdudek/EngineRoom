@@ -32,8 +32,8 @@ function typedOn(line: readonly string[], [here, ...others]: readonly [Partial<C
 const WORDS = ['cpu', '--', 'npm', 'test'];
 /** What stands before the output. */
 const RUNS = 'job 1 runs, on commit 3f9c21d8 of main with 2 uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)\n';
-const FIRST = `lease: job 1 is number 1 in the queue, takes the first free computer, is ended after 30 min. When this command is cut: lease wait 1\nlease: ${RUNS}`;
-const FIRST_ALONE = `lease: job 1 has its place. When this command is cut: lease wait 1\nlease: ${RUNS}`;
+const FIRST = `lease: job 1 is handed in. If this command breaks off, type: lease wait 1\nlease: ${RUNS}`;
+const FIRST_ALONE = `lease: job 1 is handed in. If this command breaks off, type: lease wait 1\nlease: ${RUNS}`;
 
 const IDLE: Partial<Computer> = {
   uses: () => [{ of: 'worker', processor: 0, memory: 1_000_000, still: null }],
