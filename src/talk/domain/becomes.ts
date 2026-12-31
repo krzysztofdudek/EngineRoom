@@ -26,7 +26,10 @@ function neverFor(said: NeverRented | null, { to_rented, may_go }: Pick<Found, '
 export function stateOf(tell: Standing, code: Was | null, found: ReturnType<typeof saysOfRented>): State {
   const { number } = tell;
   switch (tell.tell) {
-    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone } };
+    case 'waits': {
+      const comes_first = tell.with === null ? tell.comes_first : { what: 'same', number: tell.with } as const;
+      return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...comes_first && { comes_first } };
+    }
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
   }

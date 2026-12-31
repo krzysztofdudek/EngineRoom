@@ -64,6 +64,8 @@ function hadCompany(line: Line, { on, begun, given }: Run): boolean {
   return others.some(({ name, there }) => known.some((one) => one.on === name && one.begun !== null && (one.ended ?? Infinity) > (begun ?? given))
     || there.some(({ run, begun: hasBegun }) => hasBegun && !known.some((one) => one.run === run)));
 }
+/** The system has ended it from outside, mostly for lack of memory. */
+const KILLED = 137;
 /** Whether nothing was noted on that computer while the run was there: no lack of memory, no silence, and nobody held it still. */
 function wasInOrder({ computers }: Line, { on, begun, given, used }: Run): boolean {
   const one = computers.find(({ name }) => name === on);
@@ -71,7 +73,7 @@ function wasInOrder({ computers }: Line, { on, begun, given, used }: Run): boole
   const isBefore = (at: number | null) => at === null || at < since;
   return !!one && one.heard !== null && one.short_from === null && isBefore(one.short_since) && isBefore(one.back) && one.steady_since !== null && one.steady_since <= since && !used?.still_seconds;
 }
-const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Result, now: Moment) => ended(line, job, { how, exit, ...last_resort && { last_resort }, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null, in_order: wasInOrder(line, run) }, now);
+const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Result, now: Moment) => ended(line, job, { how, exit, ...last_resort && { last_resort }, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null, in_order: exit !== KILLED && wasInOrder(line, run) }, now);
 
 export const has = ({ facts }: Computer, program: Name) => facts.programs.some(({ name, version }) => name === program && version !== null);
 /** One that has said so already. Nobody has looked for the program anywhere else yet. */

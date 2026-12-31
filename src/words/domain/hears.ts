@@ -32,7 +32,9 @@ export type Told = {
   /** The run whose output stands above. */
   readonly run: Mark | null;
   /** Since when it waits, by the clock that never goes back, and the reasons that were said. */
-  readonly since: number | null; readonly why: On | null; readonly placed: boolean;
+  readonly since: number | null; readonly why: On | null;
+  /** Another cause that passes by itself, and since when it holds. It is not said yet. */
+  readonly turned: { readonly key: string; readonly since: number } | null; readonly placed: boolean;
   /** Since when the queue is silent while this job can only wait for it. */
   readonly silent: number | null;
   /** The job goes into the line of this computer, and that was not said yet. */
@@ -44,29 +46,37 @@ export type Told = {
   /** Why the queue does not let this computer in, so far as that was said. */
   readonly trouble: Trouble | null;
 };
-export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, placed: false, silent: null, own: false, late: false, stays: false, trouble: null };
+export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, turned: null, placed: false, silent: null, own: false, late: false, stays: false, trouble: null };
 type Next = { readonly told: Told; readonly shows: readonly Shows[] };
 
-/** Says why a job waits, when it is time for it. Asked with each news, once when the minute is over, and when an hour that was said has passed. */
+/** Says why a job waits, when it is time for it. Asked with each news, once when a minute is over, and when an hour that was said has passed. */
 export function whyItWaits(told: Told, awake: number, now: number): Next {
   const { last, since, why } = told;
   if (last?.what !== 'waits' || since === null) return { told, shows: [] };
-  const on = waitsOn(last, why?.on ?? null);
-  if (!on || (on.passes && awake - since < SAYS_WHY_AFTER)) return { told, shows: [] };
-  // An hour that was said stands until it has passed, or until it is another one.
-  const isSame = why !== null && on.key === why.key && (why.starts === null ? on.starts === null : on.starts === null ? !isLate(why, now) : Math.abs(on.starts - why.starts) <= MOVES_MS);
-  if (isSame) return { told, shows: [] };
-  return { told: { ...told, why: on }, shows: [{ say: 'waits-for', state: last, reason: on.reason, now }] };
+  const on = waitsOn(last, why?.on ?? null, now);
+  if (!on) return { told, shows: [] };
+  if (why !== null && on.key === why.key) {
+    // An hour that was said stands until it has passed, or until it is another one.
+    const isSame = why.starts === null ? on.starts === null : !isLate(why, now) && (on.starts === null || Math.abs(on.starts - why.starts) <= MOVES_MS);
+    if (isSame) return { told: { ...told, turned: null }, shows: [] };
+  } else if (on.passes) {
+    // Cores and memory lack in turn, and what is over again within the minute is no news.
+    const from = why === null ? since : told.turned?.key === on.key ? told.turned.since : awake;
+    if (awake - from < SAYS_WHY_AFTER) return { told: { ...told, turned: why === null ? null : { key: on.key, since: from } }, shows: [] };
+  }
+  return { told: { ...told, why: on, turned: null }, shows: [{ say: 'waits-for', state: last, reason: on.reason, now }] };
 }
 /** In so many milliseconds that has to be asked again, though no news may come. Nothing when only news change it. */
-export function asksAgainIn({ last, since, why }: Told, awake: number, now: number): number {
+export function asksAgainIn({ last, since, why, turned }: Told, awake: number, now: number): number {
   if (last?.what !== 'waits' || since === null) return 0;
-  return Math.max(0, awake - since < SAYS_WHY_AFTER ? since + SAYS_WHY_AFTER - awake : why?.starts != null ? why.starts + PASSED_MS + 1 - now : 0);
+  const from = why === null ? since : turned?.since;
+  const all = [...from === undefined ? [] : [from + SAYS_WHY_AFTER - awake], ...why?.starts != null ? [why.starts + PASSED_MS + 1 - now] : []].filter((ms) => ms > 0);
+  return all.length ? Math.min(...all) : 0;
 }
 
 /** The line of a job that came back has said this one already. */
-function saidBy(last: Told['last'], state: Extract<State, { what: 'waits' }>): On | null {
-  const on = last?.what === 'back' && last.why === 'copy-in-use' ? waitsOn(state, last.on) : null;
+function saidBy(last: Told['last'], state: Extract<State, { what: 'waits' }>, now: number): On | null {
+  const on = last?.what === 'back' && last.why === 'copy-in-use' ? waitsOn(state, last.on, now) : null;
   return on?.reason?.why === 'copy-in-use' ? on : null;
 }
 export function hears(told: Told, state: State, asker: Asker, awake: number, now: number): Next {
@@ -92,7 +102,7 @@ export function hears(told: Told, state: State, asker: Asker, awake: number, now
     const own = told.own ? [{ say: 'own-line', number: state.number } as const] : [];
     const first = !told.placed && asker.by === 'new' ? [{ say: 'handed-in', number: state.number } as const] : [];
     const stays = state.stays !== null && !told.stays ? [{ say: 'code-stays', number: state.number, stays: state.stays } as const] : [];
-    const then = whyItWaits({ ...next, placed: true, stays: told.stays || stays.length > 0, since: told.last?.what === 'waits' ? told.since : awake, why: told.last?.what === 'waits' ? told.why : saidBy(told.last, state) }, awake, now);
+    const then = whyItWaits({ ...next, placed: true, stays: told.stays || stays.length > 0, since: told.last?.what === 'waits' ? told.since : awake, why: told.last?.what === 'waits' ? told.why : saidBy(told.last, state, now), turned: told.last?.what === 'waits' ? told.turned : null }, awake, now);
     return { told: then.told, shows: [...own, ...first, ...stays, ...then.shows] };
   }
   if (state.what === 'given') {

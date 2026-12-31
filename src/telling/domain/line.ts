@@ -205,7 +205,7 @@ function heldFor({ held, before, run }: Of, end: number): readonly HeldFor[] {
   const stops = [...(held ?? []).map(({ from }) => from), ...[...before, ...run ? [run] : []].map(({ given }) => given), end].toSorted((a, b) => a - b);
   return (held ?? []).map((one): HeldFor => ({
     why: one.why === 'listens' ? 'queue-listens' : one.why, on: one.on, fromAt: one.from_at, seconds: Math.max(0, Math.round(((stops.find((at) => at > one.from) ?? one.from) - one.from) / 1_000)),
-    freeCores: one.free_cores, needsCores: one.needs_cores, ceiling: one.ceiling, ceilingBy: one.ceiling_by, freeMemoryMb: one.free_memory_mb, needsMemoryMb: one.needs_memory_mb,
+    freeCores: one.free_cores, needsCores: one.needs_cores, ceiling: one.ceiling, ceilingBy: one.ceiling_by, freeMemoryMb: one.free_memory_mb, needsMemoryMb: one.needs_memory_mb, ...one.joined !== undefined && { joined: one.joined },
   }));
 }
 /** A command that names a place from the root or from a home is not written down: the record holds no path. */
@@ -260,7 +260,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
     case 'ended': case 'brake': case 'memory': case 'last-resort': return null;
-    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } } };
+    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;
     default: return tell;

@@ -52,4 +52,10 @@ test('the short status says what each job of yours waits for', async () => {
   assert.equal(await says({ on: 'Heron', why: 'silent' }), 'waits for Heron, which is not on');
   assert.equal(await says(full('Anvil'), { system: 'macos', starts_about: at('14:55') }), 'waits for free cores with macOS, likely to begin at about 14:55');
   assert.equal(await says({ on: 'Heron', why: 'full-moon' }, { why: 'nobody-takes-work' }), 'waits', 'a reason of a newer queue');
+  assert.equal(await says({ on: 'Heron', why: 'copy-in-use' }), 'waits for room for its copy on the disk of Heron');
+  assert.equal(await says({ on: 'Heron', why: 'code-on-its-way' }), 'waits until its code has reached the queue');
+  assert.equal(await says({ on: 'Heron', why: 'looks-for-card' }), 'waits until Heron has said what it can run');
+  assert.equal(await says({ on: 'Heron', why: 'group-waits' }), 'waits for Heron, which shares its processor with one that is not on');
+  assert.equal(await says(full('Anvil'), { why: 'after-other-work' }), 'waits for another job', 'a landing behind another one');
+  assert.equal(await says({ on: 'Heron', why: 'system' }, { why: 'no-free-cores', not_rented: null }), 'waits for its turn', 'nothing is rented');
 });

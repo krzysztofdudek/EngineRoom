@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, CEILING_BY, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -55,6 +55,8 @@ export type State =
     readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null; readonly never_rented: NeverRented | null; readonly stays: Refused | null;
     /** Only when the queue can foresee it. */
     readonly starts?: Starts;
+    /** What has to be over first, whatever the computers say. */
+    readonly comes_first?: ComesFirst;
     /** It was typed to run with nothing beside it. */
     readonly alone?: true;
   }
@@ -214,14 +216,15 @@ const readBack = known<Of<'back'>>('why', {
 /** For what is only said when it is so. */
 export const readYes: Read<true> = (some) => some === true || undefined;
 export const readFewer: Read<Fewer | null> = orNull(withLater<Omit<Fewer, 'sooner'>, { readonly sooner: true }>(record<Omit<Fewer, 'sooner'>>({ cores: amount, usual_cores: amount, minutes: amount, usual_minutes: amount }), { sooner: readYes }));
+export const readFirst = record<ComesFirst>({ what: oneOf(...COMES_FIRST), number: orNull(name) });
 export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'comes_first'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }), { starts: readStarts, alone: readYes }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),
   readBack,

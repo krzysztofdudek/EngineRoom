@@ -214,13 +214,17 @@ export type CeilingBy = (typeof CEILING_BY)[number];
 export type Ceiling = { readonly idle: number; readonly most: number; readonly used: number; readonly by: CeilingBy };
 /**
  * What held a job for a time: the reason of the computer that would have taken it first, with its numbers when that began. `from` is in the
- * time of the line, and `from_at` on the clock on the wall. `null`: nobody knows it, or no computer is meant.
+ * time of the line, and `from_at` on the clock on the wall. `null`: nobody knows it, or no computer is meant. `rented-only`: none of those that
+ * the job may go to can ever run it, so it waits for a rented one. `joined`: so many rows were made into this one.
  */
 export type HeldBy = {
-  readonly why: Reason['why'] | Why; readonly on: Name | null; readonly from: number; readonly from_at: number;
+  readonly why: Reason['why'] | Why | 'rented-only'; readonly on: Name | null; readonly from: number; readonly from_at: number;
   readonly free_cores: number | null; readonly needs_cores: number | null; readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null;
-  readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null;
+  readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; readonly joined?: number;
 };
+/** What is before a job, whatever the computers say: the run of a `landing` of its project, the run of the `same` command whose result it gets, or the silent `queue`, which has given it to a computer. A job that the reader may not see is `null`. */
+export const COMES_FIRST = ['landing', 'same', 'queue'] as const;
+export type ComesFirst = { readonly what: (typeof COMES_FIRST)[number]; readonly number: Name | null };
 /** When a job is likely to begin, on the clock on the wall, and the jobs whose end that needs. One that the reader may not see is `null`. */
 export type Starts = { readonly at: number; readonly after: readonly (Name | null)[] };
 /** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free. `has_mb`: all that the computer has, only when so much can never be free there. `guess`: nobody has measured what it needs. */

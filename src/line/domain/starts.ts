@@ -1,5 +1,5 @@
 // When a job is likely to begin. It is said only where measured runs decide it, and nothing else.
-import { closed, without } from './bars.ts';
+import { closed, isBehindLanding, without } from './bars.ts';
 import type { Job, Reason, Run, Starts } from './job.ts';
 import { rankOf } from './soonest.ts';
 import { besides, freeOn, isWaiting, slowed, stillBeside, stillOn, strangersStillOn, type Held, type View } from './view.ts';
@@ -16,11 +16,11 @@ function endOf({ line, now }: View, { job: { asks }, run }: Held): number | null
 }
 
 /**
- * `before`: those that stand before it. Nothing unless each computer that is only busy lacks cores alone, no other job stands before this one there, and the end of every run
+ * `before`: those that stand before it. Nothing for a landing that has another one of its project before it, and nothing unless each computer that is only busy lacks cores alone, no other job stands before this one there, and the end of every run
  * on those processors can be foreseen.
  */
 export function startsAbout(view: View, job: Job, reasons: readonly Reason[], before: readonly Job[]): Starts | null {
-  if (view.line.listens !== null || job.with !== null || job.asks.alone || stillBeside(view).length > 0) return null;
+  if (view.line.listens !== null || job.with !== null || job.asks.alone || stillBeside(view).length > 0 || isBehindLanding(view, job, before)) return null;
   const busy = reasons.filter((one) => rankOf(one) <= 2);
   let first: Starts | null = null;
   for (const reason of busy) {

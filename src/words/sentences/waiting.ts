@@ -1,4 +1,4 @@
-import { soonest } from '../../line/offers.ts';
+import { reasonOf } from '../domain/holds.ts';
 import { called, many } from './pieces.ts';
 import { name } from './because.ts';
 import { waitsForOne, whatItWaitsFor } from './holds.ts';
@@ -26,7 +26,7 @@ export const notNowHere = ({ step, minutes }: Of<'not-now-here'>): string => `le
 /** Where a job stands when somebody has waited long enough. */
 export function stands({ state, now }: Of<'stands'>): string {
   const on = 'on' in state && state.on !== null ? ` on ${state.on}` : '';
-  const how = state.what === 'waits' ? whatItWaitsFor(state, soonest(state.reasons) ?? null, now)
+  const how = state.what === 'waits' ? whatItWaitsFor(state, reasonOf(state), now)
     : state.what === 'back' ? `job ${state.number} is back in its place in the queue`
       : `job ${state.number} ${state.what === 'given' ? 'has its place' : 'runs'}${on}`;
   return `lease: ${how}. Wait on with: lease wait ${state.number}`;

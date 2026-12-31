@@ -317,8 +317,13 @@ export function openWithin(view: View, job: Job, computer: Computer): number {
 /** What runs in the person's folder keeps its run while its computer is silent, and nobody knows for how long. It is waited for until its time is over. */
 const isWaitedFor = (view: View, job: Job, run: Run) => view.line.computers.every((one) => one.name !== run.on || isInItsTime(view, one, { job, run }));
 /** The checks that finished work waits for go one after the other in each project, but the parts of one check go together. */
-export const afterLanding = (view: View, job: Job) => isLanding(view.line, job) && view.line.jobs.some((one) =>
-  one !== job && one.over === null && one.run !== null && isWaitedFor(view, one, one.run) && one.asks.project === job.asks.project && isLanding(view.line, one) && (job.asks.tree === null || one.asks.tree !== job.asks.tree));
+const isLandingToo = ({ line }: View, { asks }: Job, one: Job) => one.asks.mark !== asks.mark && one.over === null && one.asks.project === asks.project && isLanding(line, one) && (asks.tree === null || one.asks.tree !== asks.tree);
+/** The landing of its project that runs, and has to be over before this one begins. */
+export const landingBefore = (view: View, job: Job): Job | undefined => !isLanding(view.line, job) ? undefined
+  : view.line.jobs.find((one) => one.run !== null && isWaitedFor(view, one, one.run) && isLandingToo(view, job, one));
+export const afterLanding = (view: View, job: Job) => landingBefore(view, job) !== undefined;
+/** Whether a landing of its project has to come first, running or not. Then nobody knows when this one begins. */
+export const isBehindLanding = (view: View, job: Job, before: readonly Job[]) => isLanding(view.line, job) && (afterLanding(view, job) || before.some((one) => isLandingToo(view, job, one)));
 /** Which limit of the computer is reached for a job, beside its cores. `beside`: a job that would run there too. */
 function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly Job[]): 'enough-of-others' | 'enough-copies' | null {
   const { asks: { project } } = job;

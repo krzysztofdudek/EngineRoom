@@ -1109,7 +1109,10 @@ export async function receiver(around: Around): Promise<Stopped> {
       if (!isLed()) await saysHere();
       else if (far.silentFor() >= SILENT_AFTER) await goesAlone();
       // One that could not be kept is told once more.
-      if (line.standing(name).some((tell) => tell.tell === 'start' && !taken.has(tell.run))) again();
+      const stands = line.standing(name);
+      if (stands.some((tell) => tell.tell === 'start' && !taken.has(tell.run))) again();
+      // An hour passes without any news, and so does the place before a job. A queue says it with each look.
+      if (!isLed()) typed.hears(stands.filter(({ tell }) => tell === 'waits'));
       void looksFor([...wanted].filter((one) => clock.now() - (programs.get(one)?.at ?? -Infinity) >= LOOKS_AGAIN));
       if (!queue) await writes();
       if (!isTidy()) void tidiesNow();

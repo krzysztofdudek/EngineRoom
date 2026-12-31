@@ -38,6 +38,22 @@ test('a computer without a queue runs what is typed there, and writes it down', 
   assert.equal(read(await passing(clock, anvil.command.report(0))).job, 1);
 });
 
+test('a computer that decides alone takes an hour back that has passed, and nobody has to ask', async () => {
+  // The job in front takes longer than the five before it.
+  let long = 60_000;
+  const { clock, anvil } = alone({ facts: { ...COMPUTES, cores: 1, areas: null }, script: { ...SCRIPT, exit: 0, get steps() { return [{ rest: long }]; } } });
+  for (const mark of ['a1', 'a2', 'a3', 'a4', 'a5']) await passing(clock, anvil.types({ ...typedJob(mark), same: null } as never).over);
+  long = 900_000;
+  anvil.types(typedJob('b1'));
+  await passes(clock, 20_000);
+  const next = anvil.types(typedJob('b2'));
+  const hours = () => next.said.flatMap((one) => one.what === 'waits' ? [one.starts?.at ?? null] : []);
+  await passes(clock, 10_000);
+  assert.notEqual(hours().at(-1), null, JSON.stringify(next.said));
+  await passes(clock, 120_000);
+  assert.equal(hours().at(-1), null);
+});
+
 test('a computer without a card shows the job that runs there and the one that waits', async () => {
   const { clock, anvil } = alone({ facts: { ...COMPUTES, cores: 1, areas: null } });
   const ofNobody = (mark: string) => { const { found, picture, ...rest } = typedJob(mark); return { ...rest, found: { ...found, area: null, may_go: 'home' as const, seen_outside: 'counts' as const }, picture: picture && { ...picture, may_go: 'home' as const } }; };

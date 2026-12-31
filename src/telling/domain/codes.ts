@@ -76,7 +76,7 @@ export type Fault = typeof FAULT[number];
 /** Why one computer could not take a job for which nobody was there: the codes of the line. */
 export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
 export type CouldNot = typeof COULD_NOT[number];
-/** What held a job for a time: the reason of one computer, or what no computer is meant with. */
-export const HOLDS_BACK = [...new Set([...COULD_NOT, ...WAITED_FOR])] as readonly (CouldNot | WaitedFor)[];
-export type HoldsBack = CouldNot | WaitedFor;
+/** What held a job for a time: the reason of one computer, or what no computer is meant with. `rented-only`: none of those that it may go to can run it, and it waits for a rented one. */
+export const HOLDS_BACK = [...new Set([...COULD_NOT, ...WAITED_FOR, 'rented-only'])] as readonly HoldsBack[];
+export type HoldsBack = CouldNot | WaitedFor | 'rented-only';
 export { CEILING_BY };

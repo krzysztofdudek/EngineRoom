@@ -6,7 +6,7 @@ import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
-import type { Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
+import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
 
 export type Moment = {
   /** The wall clock, which can jump. For people, for a day of memory, and for what a person says ends at a time. */
@@ -190,6 +190,8 @@ export type Tell =
       readonly stays: Refused | null;
       /** Only when that can be foreseen. */
       readonly starts?: Starts;
+      /** What has to be over first, whatever the computers say. */
+      readonly comes_first?: ComesFirst;
       /** It was typed to run with nothing beside it. */
       readonly alone?: true;
     }

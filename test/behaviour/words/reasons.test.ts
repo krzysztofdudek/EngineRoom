@@ -45,7 +45,7 @@ const SAID: Readonly<Record<CouldNot, string>> = {
   'needs-quiet': `waits: a job on Heron measures time, and nothing may run beside it. ${END}`, 'copy-in-use': `waits: the disk of Heron has no room for a second copy of its folder, and another job has the first. ${END}`,
   'short-disk': 'waits: the disk of Heron is nearly full. Somebody has to make room there.', 'only-own-jobs': 'waits: the disk of Heron is nearly full. Somebody has to make room there.',
   out: 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 418',
-  silent: `waits for a computer, and none is on. ${BACK}`, 'group-waits': `waits for a computer, and none is on. ${BACK}`,
+  silent: `waits for a computer, and none is on. ${BACK}`, 'group-waits': 'waits for Anvil, which shares its processor with Heron and is not on. It begins by itself when Anvil is back. No longer needed: lease cancel 418',
   'just-back': 'waits for Heron, which has just come back and takes new jobs two minutes later. It begins by itself when Heron takes jobs again. No longer needed: lease cancel 418',
   docker: `waits: only Heron can run it, and Docker does not work there. ${MENDS}`, 'no-tools': `waits: only Heron can run it, and Apple's command line tools are missing there. ${MENDS}`, 'old-version': `waits: only Heron can run it, and it has an older Engine Room. ${MENDS}`,
   'on-battery': 'waits: Heron runs on battery. It begins when Heron is plugged in', hot: 'waits: Heron is too hot. It begins when Heron has cooled down',
@@ -98,11 +98,12 @@ test('of memory it says how much the job needs and how much there is, and only w
   assert.equal(await memory(null, 6_000), `waits for memory: Heron has too little to give. ${END}`);
   assert.equal(await memory(2_048, null, { brake: { since: onDay('09:12'), minutes: 20 } }), `waits for memory: Heron has 2 GB left, and no new job begins there until more is free. ${END}`);
   assert.equal(await memory(7_168, 12_288, { card: { spare_mb: 2_048, has_mb: null, guess: false } }), `waits for memory: it needs 12 GB and 2 more that stay free, and Heron has 7 to give. ${END}`);
-  assert.match(await memory(7_168, 24_576, { card: { spare_mb: 2_048, has_mb: 16_384, guess: false } }) ?? '', /^can never begin on Heron: for the graphics card it needs 24 GB, and Heron has 16 GB in all\. Take a smaller model, .* Withdraw this one: lease cancel 418$/);
+  assert.match(await memory(7_168, 24_576, { card: { spare_mb: 2_048, has_mb: 16_384, guess: false } }) ?? '', /^can never begin on Heron: for the graphics card it needs 24 GB and 2 more that stay free, and Heron has 16 GB in all\. Take a smaller model, .* Withdraw this one: lease cancel 418$/);
 });
 test('a Mac that nobody has on, and a computer that is not the only one', async () => {
   assert.equal((await saysAll(1_000, { system: 'macos', reasons: [reasonOf('silent'), { on: ANVIL, why: 'system', has: 'linux' }] }))[0], `waits for a Mac, and none is on. ${BACK}`);
   assert.equal(await saysAfter(1_000, reasonOf('silent'), reasonOf('docker', ANVIL)), 'waits for Heron, which is not on. It begins by itself when Heron is back. No longer needed: lease cancel 418');
+  for (const why of ['may-not-go', 'takes-no-others', 'no-jobs'] as const) assert.match(await saysAfter(1_000, reasonOf('silent'), reasonOf(why, ANVIL)) ?? '', /^waits for Heron, which is not on\./, 'nobody says that Anvil is off');
   assert.equal(await saysAfter(1_000, reasonOf('docker'), reasonOf('hot', ANVIL)), `waits for Heron, and Docker does not work there. ${MENDS}`);
 });
 
@@ -120,12 +121,30 @@ test('an hour stands there only when the queue foresees it, and is said anew whe
   assert.equal(passed.length, 2);
   assert.match(passed[1] ?? '', /When it begins is not known/, 'and it comes by the clock, without any news');
 });
+test('an hour that has passed is taken back, though the queue foresees another one close by', async () => {
+  const at = onDay('10:12') + 600_000;
+  const foreseen = (moment: number) => waits('418', { reasons: [{ ...FULL, free: 0 }], starts: { at: moment, after: [] } });
+  const { screen } = await types(WORDS, { time: '10:12', says: [foreseen(at), { rest: 725_000 }, foreseen(at + 300_000), { rest: 10_000 }, over('418')] as never });
+  assert.deepEqual([...screen.shown.matchAll(/job 418 waits.*?(at about \d+:\d+|is not known)/g)].map(([, when]) => when), ['at about 10:22', 'is not known', 'at about 10:27']);
+});
+test('another cause is said once it has held for a minute, and at once when somebody is needed', async () => {
+  const lines = async (...all: readonly (readonly [Reason, number])[]) => {
+    const { screen } = await types(WORDS, { says: [...all.flatMap(([reason, rest]) => [waits('418', { reasons: [reason] }), { rest }]), over('418')] });
+    return [...screen.shown.matchAll(/^lease: job 418 (waits for free cores|waits for memory|waits: only)/gm)].map(([, says]) => says);
+  };
+  const memory = reasonOf('short-memory', ANVIL);
+  assert.deepEqual(await lines([FULL, 61_000], [memory, 20_000], [FULL, 20_000], [memory, 50_000], [FULL, 5_000]), ['waits for free cores'], 'in turn');
+  assert.deepEqual(await lines([FULL, 61_000], [memory, 59_000]), ['waits for free cores']);
+  assert.deepEqual(await lines([FULL, 61_000], [memory, 61_000]), ['waits for free cores', 'waits for memory'], 'by the clock, without any news');
+  assert.deepEqual(await lines([FULL, 61_000], [reasonOf('docker'), 1_000]), ['waits for free cores', 'waits: only']);
+});
 test('the same wait is said once, whatever its numbers and computers, and another one again', async () => {
   const lines = async (...all: readonly Reason[][]) => (await types(WORDS, { says: [...all.flatMap((reasons) => [waits('418', { reasons }), { rest: 90_000 }]), over('418')] })).screen.shown.match(/^lease: job 418 waits/gm)?.length;
   assert.equal(await lines([FULL], [{ ...FULL, free: 0, needs: 2 }], [{ ...FULL, on: HERON }], [reasonOf('enough-copies')], [reasonOf('busy-beside')]), 1);
   assert.equal(await lines([FULL], [reasonOf('short-memory')], [reasonOf('docker')]), 3);
   const [silent, back] = [reasonOf('silent'), reasonOf('just-back')];
   assert.equal(await lines([silent], [back], [silent], [back], [silent]), 1, 'a laptop that wakes for a moment all night long');
+  assert.equal(await lines([silent, reasonOf('may-not-go', ANVIL)], [silent, reasonOf('no-jobs', ANVIL)]), 1);
 });
 test('of rented computers it says only what somebody could change', async () => {
   const full = { reasons: [{ ...FULL, free: 0 }] };
@@ -134,7 +153,16 @@ test('of rented computers it says only what somebody could change', async () => 
   assert.equal(await says({ renting: 'money-of-the-month' }), `${front} Rented computers are off: the money of this month is used up. ${END}`);
   assert.equal(await says({ never_rented: 'project-says-no' }), `${front} ${END}`);
   assert.equal(await says({ never_rented: 'card-says-no' }), `${front} No rented computer may take it, because the card of its area does not allow it. ${END}`);
-  assert.equal(await says({ renting: 'comes', reasons: [reasonOf('system')] }), `waits for a rented computer, which is on its way. ${END}`);
+  assert.equal(await says({ renting: 'comes', reasons: [reasonOf('system')] }), `waits: Heron has macOS. A rented computer is on its way for it. ${END}`);
+  assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('docker')] }), `waits for Heron, and Docker does not work there. ${MENDS} Rented computers are off: the money of this month is used up.`);
+  assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('on-battery')] }), 'waits: Heron runs on battery. It begins when Heron is plugged in. Rented computers are off: the money of this month is used up.');
+  assert.equal(await says({ renting: 'soon', reasons: [reasonOf('out')] }), 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. Otherwise a rented computer comes for it. No longer needed: lease cancel 418');
+});
+const TOO_BIG = { why: 'short-memory', free_mb: 7_168, needs_mb: 40_960, kept_mb: null, card: { spare_mb: 8_192, has_mb: 47_104, guess: false } } as const;
+test('to give a job up is advice only when no other computer is left', async () => {
+  assert.equal(await saysAfter(61_000, { on: HERON, ...TOO_BIG }, { ...FULL, on: ANVIL }), `waits for free cores: it needs 4, and Anvil has 1. ${END}`);
+  assert.match(await saysAfter(1_000, { on: HERON, ...TOO_BIG }, reasonOf('silent', ANVIL)) ?? '', /^waits for Anvil, which is not on/);
+  assert.match(await saysAfter(1_000, reasonOf('system', ANVIL), { on: HERON, ...TOO_BIG }) ?? '', /^can never begin on Heron: for the graphics card it needs 40 GB and 8 more that stay free, and Heron has 46 GB in all\./);
 });
 
 test('a run on fewer cores says why, once for each run', async () => {

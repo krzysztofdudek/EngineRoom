@@ -295,9 +295,13 @@ lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins
 
 **A job that waits says in one sentence what it waits for, when it is likely to begin and what to do.** A new one comes only when one of these is another one. Which job has the cores, how many are free, or whether they are kept for somebody changes all the time and is no news.
 
-- **One reason is said,** also when each computer has its own: that of the computer whose reason ends first. A computer that is merely busy comes before one that is held back, that before one that is away, and that before one that can never run the job. A second computer is named only when it lacks the same: `it needs 2, and Anvil and Heron have none. 3 jobs are before it.`
-- **An hour is said only when the queue can foresee it.** The end of each job that has the cores, and of none other, has to decide the start, and each of their commands has five measured green runs, of which the longest took at most twice as long as the shortest. Then the sentence says `Likely to begin at about 16:55, after jobs 409 and 412`. It is said again when it has moved by more than ten minutes, or when it has passed.
-- **What passes by itself is said after a minute.** What somebody has to mend, and that no computer can run the job, is said at once.
+- **One reason is said,** also when each computer has its own: that of the computer whose reason ends first. A computer with another system, or one that may not have the code, is never said to be off: `none is on` stands there only when every computer with that system is silent. A computer that is merely busy comes before one that is held back, that before one that is away, and that before one that can never run the job. A second computer is named only when it lacks the same: `it needs 2, and Anvil and Heron have none. 3 jobs are before it.`
+- **Its own computers come first, then the rented ones.** When Anvil has no Docker and the money is used up, the sentence says both. When a rented one can still come, it says that too: `Otherwise a rented computer comes for it.`
+- **A landing behind another one of its project waits for that one:** `waits for job 412, the landing of its project that is before it.` It has no hour.
+- **There is always a cause.** When none is known, the sentence says the place: `waits for its turn: 3 jobs are before it.`
+- **An hour is said only when the queue can foresee it.** The end of each job that has the cores, and of none other, has to decide the start, and each of their commands has five measured green runs, of which the longest took at most twice as long as the shortest. Then the sentence says `Likely to begin at about 16:55, after jobs 409 and 412`. It is said again when it has moved by more than ten minutes, or when it has passed. A computer that decides alone takes a passed hour back too.
+- **What passes by itself is said after a minute,** and another cause of that kind once it has held for a minute, because cores and memory often lack in turn. What somebody has to mend, that a computer is away, and that no computer can run the job, is said at once.
+- **What the sentence does not say is no change,** so the same sentence never comes twice in a row.
 - **When somebody has to mend something,** the sentence says who: `waits: only Anvil can run it, and Docker does not work there. Whoever looks after Anvil has to mend it; tell the person if nobody does.`
 
 Asking brings nothing sooner, so the agent goes on with other work.
@@ -388,7 +392,7 @@ lease: job 617 waits for memory: it needs 12 GB and 8 more that stay free, and H
 When its runs held so much that it can never be free there, with the room beside it and what stays free beside your own work, waiting does not help, and the line says so:
 
 ```
-lease: job 618 can never begin on Heron: for the graphics card it needs 52 GB, and Heron has 48 GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel 618
+lease: job 618 can never begin on Heron: for the graphics card it needs 52 GB and 8 more that stay free, and Heron has 48 GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel 618
 ```
 
 It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. Its own number lasts as long as it runs, and a guess until the run was measured for five minutes. Nothing is rented for a job that waits only for such a guess, and no computer is kept for it. A run that was withdrawn, or ended for its time, teaches nothing about memory. After half an hour the computer is kept for a job for the graphics card, as for any other that waits for memory which jobs hold, and smaller ones wait there until it begins.
@@ -525,7 +529,7 @@ lease: job 429 failed (exit 1). Anvil was in order, so look for the cause in the
 [1]
 ```
 
-A computer was in order when it had enough memory the whole time, never went silent, and nothing held the job still. When that is not so, when an older queue cannot say it, and always after a run on a rented computer (part 13), the command says instead that the red result comes from another computer:
+A computer was in order when it had enough memory the whole time, never went silent, and nothing held the job still. Exit code 137 never says so, because the system ended that job. When it was not in order, when an older queue cannot say it, and always after a run on a rented computer (part 13), the command says instead that the red result comes from another computer:
 
 ```
 lease: this red result comes from Anvil, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...
@@ -1811,7 +1815,7 @@ Each job has these fields too:
 ]
 ```
 
-Each entry is the reason of the computer whose reason ends first, as in part 3, and a new one begins when the reason or the computer is another one. The numbers are those of the moment when it began, and `free_cores` are those that jobs could still get. `ceiling` is how many cores jobs may have there at most, and `ceiling_by` says who set it: `computer` (its own `computer.json`), `tuning`, or `group` (what a group that shares a processor may use together). There are at most 20 for a job. When more come, the two neighbours that lasted the shortest become one, with the reason of the longer. A job that got its place at once has no such field, and neither has one from an older queue.
+Each entry is the reason of the computer whose reason ends first, as in part 3. Only computers to which the job may go count, so none of another area is named or measured. `rented-only`, with `null` as `on`, says that none of those can ever run it and that it waits for a rented one. A new entry begins when the reason or the computer is another one. The numbers are those of the moment when it began, and `free_cores` are those that jobs could still get. `ceiling` is how many cores jobs may have there at most, and `ceiling_by` says who set it: `computer` (its own `computer.json`), `tuning`, or `group` (what a group that shares a processor may use together). There are at most 20 for a job. When more come, the two neighbours that lasted the shortest become one, with the reason of the longer, and `joined` says how many entries it was. A job that got its place at once has no such field, and neither has one from an older queue.
 
 **What the brake would have done** (part 14) lies in files, one for each day (UTC), such as `2027-04-14.brake.ndjson`: with a queue in `~/.oma/engine-room/data/queue/record/` on the computer that keeps it, and on a computer that decides alone in `~/.oma/engine-room/data/record/`. They stay for 90 days, like the lines about jobs. There is one line for each time that it would have held or let go:
 

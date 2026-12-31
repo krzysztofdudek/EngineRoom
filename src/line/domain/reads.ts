@@ -97,10 +97,10 @@ export const readNote: Read<Note> = either<Note>(
   shape<Extract<Note, { note: 'joins' }>>({ note: one('joins'), number: name, title: orNull(name), typed_on: name, runs: flag }),
   shape<Extract<Note, { note: 'older-runs' }>>({ note: one('older-runs'), number: name }), shape<Extract<Note, { note: 'without-its-pair' }>>({ note: one('without-its-pair'), number: name, on: name }),
 );
-const readHeld = shape<HeldBy>({
-  why: either<HeldBy['why']>(one('system', 'lacks', 'out', 'silent', 'cores', ...BARS.never, ...BARS.away, ...BARS.busy), readWhy), on: orNull(name), from: whole, from_at: whole,
+const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(shape<Omit<HeldBy, 'joined'>>({
+  why: either<HeldBy['why']>(one('system', 'lacks', 'out', 'silent', 'cores', ...BARS.never, ...BARS.away, ...BARS.busy, 'rented-only'), readWhy), on: orNull(name), from: whole, from_at: whole,
   free_cores: orNull(amount), needs_cores: orNull(amount), ceiling: orNull(amount), ceiling_by: orNull(one(...CEILING_BY)), free_memory_mb: orNull(amount), needs_memory_mb: orNull(amount),
-});
+}), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
 export const readJob: Read<Job> = withLater<Omit<Job, 'held'>, { readonly held: readonly HeldBy[] }>(shape<Omit<Job, 'held'>>({

@@ -1,8 +1,8 @@
 // The one sentence of a job that waits: what it waits for, when it is likely to begin, and what whoever waits can do.
-import { rankOf } from '../../line/offers.ts';
+import { isTooBig, rankOf } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
-import { waitsForRented } from '../domain/holds.ts';
+import { isBehind, ofRented, type OfRented } from '../domain/holds.ts';
 import { name, NEVER_RENTED, reasons } from './because.ts';
 import { atTime, called, listed, many, sinceTime } from './pieces.ts';
 
@@ -22,14 +22,16 @@ export function ending({ starts }: Waits, now: number): string {
 }
 
 const RENTED_OFF = (of: string) => ` Rented computers are off: the money of ${of} is used up.`;
-const RENTING: Readonly<Record<NonNullable<Waits['renting']>, string>> = {
-  comes: '', soon: '', 'service-pauses': ' The renting service starts no computer just now.', 'starts-of-the-day': ' The renting service starts no more computers today.',
-  'most-at-once': ' Nothing more is rented until a rented computer has ended.', 'money-set-aside': ' Nothing more is rented until a rented computer has ended.',
+const RENTING: Readonly<Partial<Record<OfRented, string>>> = {
+  comes: ' A rented computer is on its way for it.', soon: ' Otherwise a rented computer comes for it.', 'service-pauses': ' The renting service starts no computer just now.',
+  'starts-of-the-day': ' The renting service starts no more computers today.', 'money-set-aside': ' Nothing more is rented until a rented computer has ended.',
   'money-of-the-day': RENTED_OFF('today'), 'money-of-the-month': RENTED_OFF('this month'),
 };
-/** Only what somebody could change. That a project has said no, or that the job cannot work there, is no news. */
-const NOT_RENTED: readonly (string | null)[] = ['card-says-no', 'queue-card-says-no', 'older-version', 'settings-unknown', 'brings-packages', 'client-file', 'not-compared'];
-const rents = ({ renting, never_rented: never }: Waits): string => renting !== null ? RENTING[renting] : never !== null && NOT_RENTED.includes(never) ? ` No rented computer may take it, because ${NEVER_RENTED[never]}.` : '';
+/** What holds the rented ones stands behind the reason of the others. */
+function rents(state: Waits, reason: Reason | null): string {
+  const of = ofRented(state, reason);
+  return of === null ? '' : RENTING[of] ?? ` No rented computer may take it, because ${NEVER_RENTED[of as keyof typeof NEVER_RENTED]}.`;
+}
 
 const isPlain = (one: Reason): one is Why<'cores'> => one.why === 'cores' && rankOf(one) === 1;
 const BEHIND: Readonly<Record<string, string>> = { 'only-landings': 'takes only landings', 'others-can': 'computes last', 'went-silent': 'went silent twice with this job' };
@@ -51,66 +53,84 @@ function heldTo({ on, needs, free: some, tuned, ceiling }: Why<'cores'>): string
 function forMemory({ on, needs_mb: needs, free_mb: some, kept_mb: kept, card, brake }: Why<'short-memory'>, number: string): string {
   const its = name(on);
   if (brake) return `waits for memory: ${its} has ${some === null ? 'too little' : `${free(some)} GB`} left, and no new job begins there until more is free.`;
-  if (card?.has_mb != null) return `can never begin on ${its}: for the graphics card it needs ${Math.ceil((needs ?? 0) / GB)} GB, and ${its} has ${Math.round(card.has_mb / GB)} GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel ${number}`;
-  if (needs === null || some === null || some >= needs) return `waits for memory: ${its} has too little to give.`;
   const beside = card?.spare_mb ? ` and ${Math.ceil(card.spare_mb / GB)} more that stay free` : '';
+  if (card?.has_mb != null) return `can never begin on ${its}: for the graphics card it needs ${Math.ceil((needs ?? 0) / GB)} GB${beside}, and ${its} has ${Math.floor(card.has_mb / GB)} GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel ${number}`;
+  if (needs === null || some === null || some >= needs + (card?.spare_mb ?? 0)) return `waits for memory: ${its} has too little to give.`;
   return `waits for memory: it needs ${Math.ceil(needs / GB)} GB${beside}, and ${its} has ${free(some)} to give.${kept ? " Some is kept for the person's own work there." : ''}`;
 }
 
 const KIND = { any: 'a computer', linux: 'a computer with Linux', macos: 'a Mac' } as const;
-/** A computer that was never meant for the job is none that it waits for. */
-const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs', 'takes-no-others'];
-const OFF: readonly Reason['why'][] = ['silent', 'group-waits'];
-function forOneThatIsAway({ number, reasons: all, system }: Waits, reason: Reason, now: number): string {
-  const [those, back] = [all.filter(({ why }) => !NEVER_MEANT.includes(why)), `No longer needed: lease cancel ${number}`];
-  if (those.every(({ why }) => OFF.includes(why))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back. ${back}`;
+function forOneThatIsAway(state: Waits, reason: Reason, now: number): string {
+  const { number, reasons: all, system } = state;
+  const back = `${rents(state, reason)} No longer needed: lease cancel ${number}`;
+  // Of one that may not take the job nobody says here whether it is on.
+  if (all.every(({ why }) => why === 'silent' || (why === 'system' && system !== 'any'))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back.${back}`;
   const its = name(reason.on);
+  if (reason.why === 'group-waits') {
+    const { head } = reason;
+    return head === null ? `waits for ${its}, which shares its processor with a computer that cannot be heard now. It begins by itself when that one is heard again.${back}`
+      : `waits for ${head}, which shares its processor with ${its} and is not on. It begins by itself when ${head} is back.${back}`;
+  }
   const how = reason.why === 'out' ? `is out of the queue${sinceTime(reason.since, now)}` : reason.why === 'just-back' ? 'has just come back and takes new jobs two minutes later' : 'is not on';
-  return `waits for ${its}, which ${how}. It begins by itself when ${its} ${reason.why === 'just-back' ? 'takes jobs again' : 'is back'}. ${back}`;
+  return `waits for ${its}, which ${how}. It begins by itself when ${its} ${reason.why === 'just-back' ? 'takes jobs again' : 'is back'}.${back}`;
 }
 const BROKEN: Readonly<Record<string, string>> = { docker: 'Docker does not work there', 'no-tools': "Apple's command line tools are missing there", 'old-version': 'it has an older Engine Room' };
-function toMend({ reasons: all }: Waits, { on, why }: Reason): string | null {
+function toMend(state: Waits, reason: Reason): string | null {
+  const [{ on, why }, rented] = [reason, rents(state, reason)];
   const its = name(on);
-  if (why === 'on-battery') return `waits: ${its} runs on battery. It begins when ${its} is plugged in`;
-  if (why === 'hot') return `waits: ${its} is too hot. It begins when ${its} has cooled down`;
-  if (why === 'short-disk' || why === 'only-own-jobs') return `waits: the disk of ${its} is nearly full. Somebody has to make room there.`;
+  const until = (says: string) => rented ? `${says}.${rented}` : says;
+  if (why === 'on-battery') return until(`waits: ${its} runs on battery. It begins when ${its} is plugged in`);
+  if (why === 'hot') return until(`waits: ${its} is too hot. It begins when ${its} has cooled down`);
+  if (why === 'short-disk' || why === 'only-own-jobs') return `waits: the disk of ${its} is nearly full. Somebody has to make room there.${rented}`;
   if (!Object.hasOwn(BROKEN, why)) return null;
-  const isOnly = all.every((one) => one.on === on || rankOf(one) >= 7);
-  return `waits${isOnly ? `: only ${its} can run it` : ` for ${its}`}, and ${BROKEN[why]}. Whoever looks after ${its} has to mend it; tell the person if nobody does.`;
+  const isOnly = state.renting === null && state.reasons.every((one) => one.on === on || rankOf(one) >= 7);
+  return `waits${isOnly ? `: only ${its} can run it` : ` for ${its}`}, and ${BROKEN[why]}. Whoever looks after ${its} has to mend it; tell the person if nobody does.${rented}`;
 }
+
+function comesFirst({ comes_first: first }: Waits): string {
+  if (first?.what === 'queue') return 'waits for the queue, which has given it to a computer and does not answer now.';
+  return first?.number ? `waits for job ${first.number}, the landing of its project that is before it.` : 'waits for another landing of its project, which is before it.';
+}
+/** Nobody has said what it lacks, so it hears at least where it stands. */
+const itsTurn = ({ place, lone, after }: Waits) => place > 1 ? `waits for its turn: ${many(place - 1, 'job is', 'jobs are')} before it.`
+  : lone && after !== null ? `waits for its turn: job ${after} is before it.` : 'waits for its turn, and it is next.';
 
 /** Without the way it ends: what stands behind the name of the job. `open`: whoever waits is told to go on with other work. */
 function held(state: Waits, reason: Reason | null, now: number): { readonly says: string; readonly open: boolean } {
   const open = (says: string) => ({ says, open: true });
   const whole = (says: string) => ({ says, open: false });
-  if (waitsForRented(state, reason)) return open(`waits for a rented computer${state.renting === 'comes' ? ', which is on its way' : ''}.${rents(state)}`);
-  if (!reason) return open('waits.');
+  if (isBehind(state, reason)) return open(comesFirst(state));
+  const rented = rents(state, reason);
+  if (!reason) {
+    const isWell = state.renting === 'soon' || state.renting === 'comes';
+    return open(state.renting === null ? `${itsTurn(state)}${rented}` : `waits for a rented computer${state.renting === 'comes' ? ', which is on its way' : ''}.${isWell ? '' : rented}`);
+  }
   const { on, why } = reason;
   const its = name(on);
   const pair = state.reasons.find((one): one is Why<'with-its-pair'> => one.why === 'with-its-pair' && one.pair === on);
-  if (pair && rankOf(reason) <= 2) return open(`waits for ${its}, where the other measurement of the pair ran.`);
+  if (pair && rankOf(reason) <= 2) return open(`waits for ${its}, where the other measurement of the pair ran.${rented}`);
   switch (why) {
-    case 'cores': return open((isPlain(reason) ? forCores(state, reason) : heldTo(reason)) + rents(state));
-    case 'one-at-a-time': return open(`waits: ${its} runs one job at a time now, and ${state.lone && state.place === 1 && state.after !== null ? aJob(state.after) : 'one'} runs there.${rents(state)}`);
-    case 'enough-of-others': return open(`waits: ${its} already runs as many jobs of other computers as it takes.${rents(state)}`);
-    case 'enough-copies': return open(`waits: ${its} already runs as many jobs of its project as one project may have there.${rents(state)}`);
-    case 'kept-for-another': return open(`waits: ${reason.alone ? `${its} is kept for ${aJob(reason.by ?? reason.alone.number)}, which may have nothing beside it` : `the next cores of ${its} are for ${aJob(reason.by)}, which is before it`}.${rents(state)}`);
-    case 'busy-beside': return open(`waits: other programs use ${reason.uses} of the ${many(reason.of, 'core')} of ${its}.${rents(state)}`);
-    case 'short-memory': { const says = forMemory(reason, state.number); return reason.card?.has_mb != null ? whole(says) : open(says + rents(state)); }
-    case 'gpu-busy': return open(`waits for the graphics card of ${its}.${reason.by ? ` Job ${reason.by} has it.` : ' Another job has it.'}`);
-    case 'copy-in-use': return open(`waits: the disk of ${its} has no room for a second copy of its folder, and another job has the first.`);
-    case 'needs-quiet': return open(reason.alone ? `waits: ${aJob(reason.alone.number)} on ${reason.alone.on ?? 'the same processor'} measures time, and nothing may run beside it.`
-      : state.alone ? `waits until nothing else runs on ${its}, because it was typed with --alone.` : `waits: a job on ${its} measures time, and nothing may run beside it.`);
+    case 'cores': return open((isPlain(reason) ? forCores(state, reason) : heldTo(reason)) + rented);
+    case 'one-at-a-time': return open(`waits: ${its} runs one job at a time now, and ${state.lone && state.place === 1 && state.after !== null ? aJob(state.after) : 'one'} runs there.${rented}`);
+    case 'enough-of-others': return open(`waits: ${its} already runs as many jobs of other computers as it takes.${rented}`);
+    case 'enough-copies': return open(`waits: ${its} already runs as many jobs of its project as one project may have there.${rented}`);
+    case 'kept-for-another': return open(`waits: ${reason.alone ? `${its} is kept for ${aJob(reason.by ?? reason.alone.number)}, which may have nothing beside it` : `the next cores of ${its} are for ${aJob(reason.by)}, which is before it`}.${rented}`);
+    case 'busy-beside': return open(`waits: other programs use ${reason.uses} of the ${many(reason.of, 'core')} of ${its}.${rented}`);
+    case 'short-memory': if (!isTooBig(reason)) return open(forMemory(reason, state.number) + rented); break;
+    case 'gpu-busy': return open(`waits for the graphics card of ${its}.${reason.by ? ` Job ${reason.by} has it.` : ' Another job has it.'}${rented}`);
+    case 'copy-in-use': return open(`waits: the disk of ${its} has no room for a second copy of its folder, and another job has the first.${rented}`);
+    case 'needs-quiet': return open(reason.alone ? `waits: ${aJob(reason.alone.number)} on ${reason.alone.on ?? 'the same processor'} measures time, and nothing may run beside it.${rented}`
+      : state.alone ? `waits until nothing else runs on ${its}, because it was typed with --alone.${rented}` : `waits: a job on ${its} measures time, and nothing may run beside it.${rented}`);
     case 'code-on-its-way': return whole('waits until its code has reached the queue');
     case 'looks-for-program': case 'looks-for-card': case 'not-heard-yet': return whole(`waits until ${its} has said what it can run`);
     case 'out': case 'silent': case 'group-waits': case 'just-back': return whole(forOneThatIsAway(state, reason, now));
-    default: {
-      const mends = toMend(state, reason);
-      if (mends) return whole(mends);
-      // It keeps its place all the same: a computer that can run it may still come.
-      return open(`waits, and no computer can run it now: ${reasons(state.reasons, now)}.`);
-    }
+    default: { const mends = toMend(state, reason); if (mends) return whole(mends); }
   }
+  // To give it up is good advice only when nothing else can take it.
+  if (reason.why === 'short-memory' && state.renting === null) return whole(forMemory(reason, state.number));
+  if (state.renting === 'soon' || state.renting === 'comes') return open(`waits: ${reasons(state.reasons, now)}.${state.renting === 'soon' ? ' A rented computer comes for it.' : rented}`);
+  // It keeps its place all the same: a computer that can run it may still come.
+  return open(`waits, and no computer can run it now: ${reasons(state.reasons, now)}.${rented}`);
 }
 export function waitsForOne(state: Waits, reason: Reason | null, now: number): string {
   const { says, open } = held(state, reason, now);

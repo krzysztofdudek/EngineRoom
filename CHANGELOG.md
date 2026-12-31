@@ -11,13 +11,13 @@
 
 - `lease status --all` shows every job and every computer, as `lease status` did before.
 - A command that waits says at what time its job is likely to begin, when the queue can foresee it. That takes five measured runs of each job in front, and the longest may have taken at most twice as long as the shortest. `starts_about` in `lease status --json` has the same time. The computer that keeps the queue needs 0.10.0 for it.
-- `lease report --json` says for each job what held it while it waited, in the new field `held_by`: the reason and the computer, since when and for how long, the cores and the memory that were free and needed, and the most that jobs may have there with who set that. Also for a job that ended before it began. The computer that keeps the queue needs 0.10.0 for it.
+- `lease report --json` says for each job what held it while it waited, in the new field `held_by`: the reason and the computer, since when and for how long, the cores and the memory that were free and needed, and the most that jobs may have there with who set that. It names only computers to which the job may go. Also for a job that ended before it began. The computer that keeps the queue needs 0.10.0 for it.
 
 ### Changed
 
 - A command that waits now says one sentence: what its job waits for, when it is likely to begin, and what to do. It says another one only when one of these has changed. Before, it named every computer and the jobs there, and said so again when the cores there changed.
 - `lease status` shows the jobs of your conversation, how many others of the same project run and wait, and how many there are in all. It still shows a computer that is kept for somebody, the money for rented computers, and settings that are wrong. On a laptop alone it is as before.
-- A red job ends with `failed (exit 1)` in place of `ran on`. When its computer had enough memory, never went silent and held nothing still, the line says that the cause is in the job, and nobody is asked to repeat it first. For a rented computer it never says that, because your files, programs and networks are missing there.
+- A red job ends with `failed (exit 1)` in place of `ran on`. When its computer had enough memory, never went silent and held nothing still, the line says that the cause is in the job, and nobody is asked to repeat it first. When the job ran on a rented computer it does not say so, because your files, programs and networks are missing there.
 - When jobs may not use cores that are free, the command says so, with the number that jobs may have there.
 - The text that an agent hears at the start of a session is shorter. The rest stands in `lease help agents`.
 

@@ -25,18 +25,22 @@ function runs({ number, on, state, began_at, usual_seconds: usual }: Runs, now: 
 }
 const CORES: readonly string[] = ['cores', 'one-at-a-time', 'enough-of-others', 'enough-copies', 'kept-for-another', 'busy-beside'];
 const MENDS: Readonly<Record<string, string>> = { docker: 'Docker does not work there', 'on-battery': 'it runs on battery', hot: 'it is too hot', 'short-disk': 'its disk is nearly full', 'only-own-jobs': 'its disk is nearly full', 'no-tools': "Apple's command line tools are missing there", 'old-version': 'it has an older Engine Room' };
-const AWAY: Readonly<Record<string, string>> = { out: 'is out of the queue', silent: 'is not on', 'group-waits': 'is not on', 'just-back': 'has just come back' };
-function what({ reasons, system, why }: Waits): string {
+const AWAY: Readonly<Record<string, string>> = { out: 'is out of the queue', silent: 'is not on', 'group-waits': 'shares its processor with one that is not on', 'just-back': 'has just come back' };
+function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenting: boolean): string {
   const one = soonest(reasons);
-  if (!one || rankOf(one) >= 6) return why === 'after-other-work' ? 'waits for another job' : why === 'nobody-takes-work' ? 'waits, and no computer can run it now' : why === null ? 'waits' : 'waits for a rented computer';
+  if (why === 'after-other-work' && (!one || (one.why !== 'kept-for-another' && rankOf(one) <= 3))) return 'waits for another job';
+  if (!one || rankOf(one) >= 6) return why === 'nobody-takes-work' ? 'waits, and no computer can run it now' : isRenting && why !== null && not_rented === null && !never_rented ? 'waits for a rented computer' : 'waits for its turn';
   if (CORES.includes(one.why)) return `waits for free cores${system === 'any' ? '' : ` with ${called(system)}`}`;
   if (one.why === 'short-memory') return `waits for memory on ${one.on}`;
+  if (one.why === 'copy-in-use') return `waits for room for its copy on the disk of ${one.on}`;
+  if (one.why === 'code-on-its-way') return 'waits until its code has reached the queue';
+  if (rankOf(one) === 3) return `waits until ${one.on} has said what it can run`;
   if (one.why === 'gpu-busy') return `waits for the graphics card of ${one.on}`;
   if (one.why === 'needs-quiet') return 'waits, because nothing may run beside a job that measures time';
   if (Object.hasOwn(MENDS, one.why)) return `waits for ${one.on}: ${MENDS[one.why]}`;
   return Object.hasOwn(AWAY, one.why) ? `waits for ${one.on}, which ${AWAY[one.why]}` : 'waits';
 }
-const waits = (one: Waits): string => `${one.number} ${what(one)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
+const waits = (one: Waits, isRenting: boolean): string => `${one.number} ${what(one, isRenting)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
 
 function few(all: readonly string[], more: string): readonly string[] {
   return all.length <= MOST ? all : [...all.slice(0, MOST), `${all.length - MOST} more ${more}`];
@@ -53,8 +57,9 @@ function ofProject(project: string, running: readonly Runs[], waiting: readonly 
 /** Computers that take no new jobs because somebody has said so. */
 const kept = ({ groups }: Status, now: number): readonly string[] => groups.flatMap(({ name, held }) => (held ?? []).map(({ on, why, until }) =>
   `${on ? on.length ? listed(on) : 'a computer of another area' : name ?? 'a computer of another area'} ${on && on.length > 1 ? 'are' : 'is'} ${why === null ? 'out of the queue' : `kept for "${why}"`}${until === null ? '' : ` until ${clock(Date.parse(until))}${dayAfter(until, now)}`}`));
+const hasRented = (its: Status['rented']) => its !== null && (its.on || its.works > 0 || (its.computers ?? 0) > 0);
 function rented({ rented: its }: Status): readonly string[] {
-  if (!its || (!its.on && !its.works && !its.computers)) return [];
+  if (!its || !hasRented(its)) return [];
   const [month, day] = [its.limit_month === null ? null : its.limit_month - its.spent_month, its.limit_day === null ? null : its.limit_day - its.spent_today];
   const left = month !== null && (day === null || month <= day) ? `${money(Math.max(0, month))} left this month` : day !== null ? `${money(Math.max(0, day))} left today` : `${money(its.spent_month)} spent this month`;
   return [`rented: ${its.computers ?? its.works} on, ${left}`];
@@ -67,7 +72,7 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
   const isMine = ({ number }: Runs | Waits) => mine.has(String(number));
   const [ran, stood] = [running.filter(isMine), form.waiting.filter(isMine)];
   const projects = [...new Set([...[...ran, ...stood].map((one) => one.project), project])].filter((one): one is Name => one !== null);
-  const its = [...ran.map((one) => runs(one, now)), ...stood.map(waits)];
+  const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, hasRented(form.rented)))];
   const wrong = [...faults.map(faultIn), ...changes ? [WAITS_TO_CHANGE] : [], ...(form.wrong_tuning ?? []).map(tuning), ...form.unusual.filter(({ ends }) => ends === 'needs-a-person').map((one) => unusual(one, form.rented, now).replace(/^unusual: /, ''))];
   const beside = [...kept(form, now), ...rented(form)];
   return [

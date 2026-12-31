@@ -14,7 +14,7 @@ type Bare = { readonly form: number; readonly job: JobNumber; readonly cores_set
 type WaitedForm = { readonly why: WaitedFor; readonly seconds: number; readonly on: Name | null; readonly nobody?: readonly { readonly on: Name; readonly why: CouldNot }[] };
 type HeldForm = {
   readonly why: HoldsBack; readonly on: Name | null; readonly from_at: Instant; readonly seconds: number; readonly free_cores: number | null; readonly needs_cores: number | null;
-  readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null; readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null;
+  readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null; readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; /** So many entries were made into this one. */ readonly joined?: number;
 };
 type RunForm = { readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
 type Whole = Bare & {
@@ -33,8 +33,8 @@ type Whole = Bare & {
 /** Of work that the reader may not see, and of work that never left its computer, only numbers and moments. */
 export type EndedForm = Bare | Whole;
 
-const heldForm = ({ why, on, fromAt, seconds, freeCores, needsCores, ceiling, ceilingBy, freeMemoryMb, needsMemoryMb }: HeldFor): HeldForm =>
-  ({ why, on, from_at: instant(fromAt), seconds, free_cores: freeCores, needs_cores: needsCores, ceiling, ceiling_by: ceilingBy, free_memory_mb: freeMemoryMb, needs_memory_mb: needsMemoryMb });
+const heldForm = ({ why, on, fromAt, seconds, freeCores, needsCores, ceiling, ceilingBy, freeMemoryMb, needsMemoryMb, joined }: HeldFor): HeldForm =>
+  ({ why, on, from_at: instant(fromAt), seconds, free_cores: freeCores, needs_cores: needsCores, ceiling, ceiling_by: ceilingBy, free_memory_mb: freeMemoryMb, needs_memory_mb: needsMemoryMb, ...joined !== undefined && { joined } });
 export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, known }: Ended): EndedForm {
   const bare = { form: FORM, job, cores_set_aside: coresSetAside, typed_at: instant(typedAt), started_at: orNull(startedAt), ended_at: instant(endedAt) };
   return known === null ? bare : {
@@ -57,10 +57,10 @@ const readWaited = objectOf((one) => {
   return part && (one.nobody === undefined ? part : nobody && { ...part, nobody });
 });
 
-const readHeld = objectOf((one) => every<HeldFor>({
+const readHeld = objectOf((one) => { const joined = count(one.joined); const its = every<HeldFor>({
   why: code(HOLDS_BACK)(one.why), on: or(text(isName))(one.on), fromAt: moment(one.from_at), seconds: count(one.seconds), freeCores: or(count)(one.free_cores), needsCores: or(count)(one.needs_cores),
   ceiling: or(count)(one.ceiling), ceilingBy: or(code(CEILING_BY))(one.ceiling_by), freeMemoryMb: or(count)(one.free_memory_mb), needsMemoryMb: or(count)(one.needs_memory_mb),
-}));
+}); return its && { ...its, ...joined !== undefined && { joined } }; });
 /** Nothing when it is no line of this number, such as the last one before a power cut. */
 export function readEnded(some: unknown): Ended | undefined {
   const one = fieldsOf(some);

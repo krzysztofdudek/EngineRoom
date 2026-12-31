@@ -146,11 +146,13 @@ test('design: part 13, a job that waits says when nothing more is rented, and af
   assert.deepEqual(await says('soon', [full]), [`${ANVIL} ${END}`]);
   assert.deepEqual(await says('comes', [full]), [`${ANVIL} ${END}`]);
   assert.deepEqual(await says('money-of-the-day', [full], 1_000), []);
-  assert.deepEqual(await says('money-of-the-month', [mac], 1_000), [`lease: job 497 waits for a rented computer. Rented computers are off: the money of this month is used up. ${END}`]);
+  assert.deepEqual(await says('money-of-the-month', [mac], 1_000), [`lease: job 497 waits, and no computer can run it now: Heron has macOS. Rented computers are off: the money of this month is used up. ${END}`]);
   const [kettle, short] = [{ on: 'Kettle', why: 'others-can' }, { on: 'Anvil', why: 'only-own-jobs', free_mb: 21 * 1024 }] as unknown as readonly (typeof full)[];
   assert.ok(kettle && short);
-  assert.deepEqual(await says('money-of-the-day', [kettle, short]), [`lease: job 497 waits for a rented computer. Rented computers are off: the money of today is used up. ${END}`]);
-  assert.match((await says('comes', [kettle, short]))[0] ?? '', /waits for a rented computer, which is on its way\./);
+  assert.deepEqual(await says('money-of-the-day', [kettle, short]), [`lease: job 497 waits: the disk of Anvil is nearly full. Somebody has to make room there. Rented computers are off: the money of today is used up.`]);
+  assert.match((await says('comes', [kettle, short]))[0] ?? '', /waits: the disk of Anvil is nearly full\. Somebody has to make room there\. A rented computer is on its way for it\.$/);
+  assert.match((await says('comes', []))[0] ?? '', /waits for a rented computer, which is on its way\. When/);
+  assert.match((await says('money-of-the-day', []))[0] ?? '', /waits for a rented computer\. Rented computers are off: the money of today is used up\. When/);
   assert.deepEqual(await says('soon', []), [`lease: job 497 waits for a rented computer. ${END}`], 'nobody takes it for a hang');
 });
 test('a job that no rented computer takes says why, when somebody could change that', async () => {
@@ -177,7 +179,7 @@ test('a job that no rented computer takes says why, when somebody could change t
 test('news about renting is said again, and a computer that comes as it should is none', async () => {
   const mac = { on: 'Heron', why: 'system', has: 'macos' } as unknown as ReturnType<typeof waits>['reasons'][number];
   const { screen } = await types(WORDS, { says: (['soon', 'comes', 'service-pauses', 'comes'] as const).flatMap((renting) => [waits('497', { reasons: [mac], renting }), { rest: 1_000 }]).concat(over('497') as never) });
-  assert.deepEqual([...screen.err.matchAll(/a rented computer(.*?)\. When it/g)].map(([, one]) => one), ['', '. The renting service starts no computer just now', ', which is on its way']);
+  assert.deepEqual([...screen.err.matchAll(/Heron has macOS\. (.*?)\. When it/g)].map(([, one]) => one), ['A rented computer comes for it', 'The renting service starts no computer just now', 'A rented computer is on its way for it']);
 });
 
 test('a job that was to have a large computer says that it has a usual one, and why', async () => {

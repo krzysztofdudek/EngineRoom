@@ -2,11 +2,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asked, called, hand, setting } from '../../../sim/things/queued.ts';
-import { soonest, type Line, type Tell } from '../../../src/line/offers.ts';
+import { soonest, type Line, type Rents, type Tell } from '../../../src/line/offers.ts';
 import { heldNow } from '../../../src/line/domain/held.ts';
 import { readJob, readKnown } from '../../../src/line/domain/reads.ts';
 import { changed } from '../../../src/line/forms/state.ts';
-import { endedOf } from '../../../src/telling/domain/line.ts';
+import { stateOf } from '../../../src/talk/domain/becomes.ts';
+import { readTells } from '../../../src/talk/domain/said.ts';
+import { readState } from '../../../src/talk/domain/told.ts';
+import { endedOf, tellFor } from '../../../src/telling/domain/line.ts';
 import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
 
 type Hand = ReturnType<typeof hand>;
@@ -18,6 +21,11 @@ const waits = (queue: Hand, mark: string, on = 'Heron') => {
 };
 const known = (cores: number, seconds = 300, memory_mb = 1000) => ({ measured: { cores, memory_mb, seconds } });
 const FOUR = { cores: 4, processors: 4 };
+const each = <V>(some: V) => ({ default: some, large: some });
+const RENTS: Rents = {
+  sizes: each({ cores: 4, memory_mb: 16_384 }), lets: { has: () => true }, there: new Map(), came: [], comes: [], pays: { now: each(60), day: each(60), month: each(60), ever: each(60) },
+  halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map(),
+};
 /** So many seconds in which the computer goes on speaking. */
 function goesOn(queue: Hand, seconds: number, ...runs: readonly string[]) {
   for (let left = seconds; left > 0; left -= 10) { queue.pass(Math.min(10, left)); queue.says('Heron', FOUR, runs.map((mark) => queue.there(mark))); }
@@ -33,11 +41,13 @@ function full(its: Parameters<Hand['says']>[1] = {}, settings?: Parameters<typeo
 }
 
 test('of the reasons the one is said that ends first', () => {
-  const of = (...whys: readonly (string | { readonly why: string; readonly tuned?: object | null })[]) => soonest(whys.map((one, at) => ({ on: `c${at}`, ...typeof one === 'string' ? { why: one } : one })))?.why;
+  const of = (...whys: readonly (string | { readonly why: string; readonly tuned?: object | null; readonly card?: { readonly has_mb: number | null } })[]) => soonest(whys.map((one, at) => ({ on: `c${at}`, ...typeof one === 'string' ? { why: one } : one })))?.why;
   assert.equal(of('system', 'silent', 'short-memory', 'hot'), 'short-memory');
   assert.equal(of('hot', 'silent'), 'silent');
   assert.equal(of('may-not-go', 'system'), 'system');
   assert.equal(of('only-landings', 'cores'), 'cores');
+  assert.equal(of({ why: 'short-memory', card: { has_mb: 47_104 } }, 'silent'), 'silent', 'a card that is too small will never do');
+  assert.equal(of({ why: 'short-memory', card: { has_mb: null } }, 'silent'), 'short-memory');
   assert.deepEqual(soonest([{ on: 'Anvil', why: 'cores', tuned: { jobs: null, cores: 2 } }, { on: 'Heron', why: 'cores', tuned: null }])?.on, 'Heron');
   assert.equal(soonest([{ on: 'Anvil', why: 'cores' }, { on: 'Heron', why: 'cores' }], 'Heron')?.on, 'Heron', 'the one that was named before stays');
 });
@@ -79,9 +89,21 @@ test('a computer that never sees the job is not named', () => {
   queue.hands('waits', { may_go: ['Heron'], runs: 'copy' });
   for (const job of queue.state.jobs) for (const { on } of job.held ?? []) assert.notEqual(on, 'Anvil');
 });
+test('a job that only a rented computer can take says that, and no numbers', () => {
+  const queue = hand({ ...setting({}), rents: RENTS });
+  queue.says('Anvil', { system: 'macos', cores: 9 });
+  queue.says('Heron', { system: 'macos' });
+  queue.hands('waits', { may_go: ['Heron'], system: 'linux', area: called('brook') });
+  const [row, ...more] = queue.job('waits').held ?? [];
+  assert.equal(more.length, 0);
+  assert.deepEqual([row?.why, row?.on, row?.free_cores, row?.needs_cores, row?.free_memory_mb], ['rented-only', null, null, null, null]);
+  const form = JSON.parse(JSON.stringify(endedForm(endedOf({ ...queue.job('waits'), over: { how: 'withdrawn' } as never, over_at: 1_000_000_000 }, { now: 1_000_000_000, awake: queue.awake, key: '' as never }, null))));
+  assert.equal(form.held_by[0].why, 'rented-only');
+  assert.equal(readEnded(form)?.known?.heldBy?.length, 1);
+});
 test('it keeps twenty rows and joins the shortest neighbours', () => {
   const queue = full();
-  queue.hands('waits', known(2));
+  queue.hands('waits', { ...known(2), area: called('brook') });
   let job = { ...queue.job('waits'), held: [] as NonNullable<Line['jobs'][number]['held']> };
   const given = { view: { line: { ...queue.state, listens: null, computers: [] }, now: { now: 0, awake: 0, key: '' }, settings: setting({}), held: new Map() }, kept: [] } as never;
   const lasted = [...Array(20)].map((_, at) => at === 6 || at === 7 ? 1000 : 60_000);
@@ -94,6 +116,14 @@ test('it keeps twenty rows and joins the shortest neighbours', () => {
   assert.equal(job.held[0]?.from, 0);
   assert.equal(job.held.at(-1)?.from, lasted.reduce((sum, ms) => sum + ms, 0));
   assert.equal(job.held.some(({ from }) => from === 361_000), false, 'the two short ones are one row now, or part of a neighbour');
+  const count = (all: typeof job.held) => all.reduce((sum, { joined }) => sum + (joined ?? 1), 0);
+  assert.equal(count(job.held), 21, 'and it says how many it was');
+  assert.ok(job.held.filter(({ joined }) => joined !== undefined).length === 1);
+  const form = JSON.parse(JSON.stringify(endedForm(endedOf({ ...job, over: { how: 'withdrawn' } as never, over_at: awake }, { now: awake, awake, key: '' as never }, null))));
+  assert.deepEqual(form.held_by.flatMap((row: { joined?: number }) => row.joined ?? []), job.held.flatMap(({ joined }) => joined ?? []));
+  assert.deepEqual(readEnded(form)?.known?.heldBy?.flatMap(({ joined }) => joined ?? []), job.held.flatMap(({ joined }) => joined ?? []));
+  const whole = JSON.parse(JSON.stringify(changed(null, { ...queue.state, jobs: [job] }).puts.find((one) => one.kind === 'job')));
+  assert.deepEqual(readJob(whole.holds)?.held, job.held, 'and the state keeps that');
 });
 
 test('the rows stand in the record as held_by, also of a job that never began, and are read back', () => {
@@ -175,6 +205,32 @@ test('an hour is said only after five measured runs that took about as long, and
   apart.hands('waits', known(4));
   assert.equal(waits(apart, 'waits').starts, undefined);
 });
+test('a landing behind another one of its project has no hour, and says which one is before it', () => {
+  const landings = (anvil: 'landing' | 'other') => {
+    const queue = learned(300, 310, 290, 305, 320);
+    queue.says('Anvil', FOUR);
+    const [there, here] = [{ ...known(4), may_go: ['Anvil'] }, { ...known(4), may_go: ['Heron'], landing: true }];
+    if (anvil === 'other') { queue.hands('other', there); queue.starts('other'); }
+    queue.hands('first', { ...there, landing: true });
+    if (anvil === 'landing') queue.starts('first');
+    queue.hands('second', here);
+    return { queue, second: waits(queue, 'second') };
+  };
+  const { queue, second } = landings('landing');
+  assert.equal(second.starts, undefined);
+  assert.deepEqual(second.comes_first, { what: 'landing', number: queue.job('first').number });
+  const [sent] = readTells([tellFor(queue.state, { self: called('Heron'), areas: 'all', steers: true } as never, second)]) ?? [];
+  assert.ok(sent?.tell === 'waits');
+  const state = stateOf(sent, null, { to_rented: 'default', may_go: 'home' } as never);
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(state))), state, 'and the command hears it');
+  assert.deepEqual('comes_first' in state && state.comes_first, second.comes_first);
+  const { second: behind } = landings('other');
+  assert.equal(behind.starts, undefined, 'the one before it only waits');
+  assert.equal(behind.comes_first, undefined);
+  const alone = learned(300, 310, 290, 305, 320);
+  alone.hands('second', { ...known(4), landing: true });
+  assert.ok(waits(alone, 'second').starts, 'and without another one it has its hour');
+});
 test('what an older version kept of a command is read without its last five runs', () => {
   const [one] = learned(300, 310).state.known;
   assert.ok(one);
@@ -185,16 +241,17 @@ test('what an older version kept of a command is read without its last five runs
 });
 
 test('a red result says whether its computer was in order meanwhile', () => {
-  const inOrder = (during: (queue: Hand) => void) => {
+  const inOrder = (during: (queue: Hand) => void, exit = 1) => {
     const queue = full();
     queue.pass(30);
     during(queue);
-    queue.ends('first', { how: 'ran', exit: 1 });
+    queue.ends('first', { how: 'ran', exit });
     const { over } = queue.job('first');
     return over && 'in_order' in over ? over.in_order : null;
   };
   const says = (queue: Hand, its = {}) => queue.says('Heron', { cores: 4, processors: 4, ...its }, [queue.there('first')]);
   assert.equal(inOrder((queue) => says(queue)), true);
+  assert.equal(inOrder((queue) => says(queue), 137), false, 'the system has ended it');
   assert.equal(inOrder((queue) => says(queue, { memory_spent: true })), false, 'its memory was used up');
   assert.equal(inOrder((queue) => { queue.pass(3000); says(queue); }), false, 'it was silent');
   assert.equal(inOrder((queue) => { queue.begins(); says(queue); }), false, 'a new holder does not know');

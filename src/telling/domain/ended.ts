@@ -11,7 +11,7 @@ export type Waited = { readonly why: WaitedFor; readonly seconds: number; readon
 /** What held it for so long: the computer that would have taken it first, with its numbers when that began. What nobody knows is null. */
 export type HeldFor = {
   readonly why: HoldsBack; readonly on: Name | null; readonly fromAt: number; readonly seconds: number; readonly freeCores: number | null; readonly needsCores: number | null;
-  readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null;
+  readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null; /** So many rows were made into this one. */ readonly joined?: number;
 };
 /** `begunAt` is null for a run whose command never began. */
 export type Try = { readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
