@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- The limit of a day or a month could be passed by a few cents when the renting service had counted more than the queue. Now it holds. The computer that keeps the queue needs 0.9.2 for this.
 - When you lowered `rent.most` in `~/.oma/engine-room/config/tuning.json`, the rented computers above the new number went on taking jobs, and empty ones stayed for 15 minutes or more. Now they take no new job: an empty one goes at once, a busy one when its job has ended. The computer that keeps the queue needs 0.9.2 for this.
 - After a change of the picture in `~/.oma/engine-room/config/rented-from`, a job could wait without ever getting a rented computer, when two or more empty ones from the old picture could not run it. Now a new one comes for it. The computer that keeps the queue needs 0.9.2 for this.
 
