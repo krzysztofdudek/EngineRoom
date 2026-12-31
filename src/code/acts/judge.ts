@@ -17,8 +17,10 @@ export type Judged = 'may leave' | 'stays' | 'nothing-to-compare' | 'card-unread
 export type Judge = {
   /** Areas whose card lets work go to a rented computer. */
   readonly rented: readonly Name[];
-  /** Whether the cards here let this job go to a rented computer. In doubt they do not. */
+  /** Whether the cards here let this job go to a rented computer, as they were read last. In doubt they do not. */
   letsRent(what: Parameters<typeof letsRent>[1]): boolean;
+  /** The same with the cards as they lie there now, for the moment before something leaves. From then on `letsRent` goes by them too. */
+  letsRentNow(what: Parameters<typeof letsRent>[1]): Promise<boolean>;
   /** A sum of what decides the answer. The files of the kept repositories are not in it, because they change with every commit there: what was looked through before could already be had. */
   readonly rules: Mark;
   /**
@@ -37,10 +39,12 @@ export async function judge(around: Pick<Around, 'folder' | 'cards'> & { readonl
   if (cards === 'could not ask' || values === 'could not ask') return 'could not ask';
   const kept = await keptHere(folder, cards, here.home);
   if (kept === 'could not ask') return kept;
+  let lets: typeof cards | 'could not ask' = cards;
   const isBroken = cards.some(({ card }) => 'broken' in card);
   return {
     rented: cards.flatMap(({ card }) => 'broken' in card || !card.rented ? [] : [card.name]),
-    letsRent: (what) => letsRent(cards, what),
+    letsRent: (what) => letsRent(lets, what),
+    async letsRentNow(what) { lets = await cardsOf(around); return letsRent(lets, what); },
     rules: folder.sum(JSON.stringify([RULES, values, cards, kept.isWhole])),
     async looks({ project, area, loose, settings, held }, printed) {
       if (isBroken) return 'could-not-look';

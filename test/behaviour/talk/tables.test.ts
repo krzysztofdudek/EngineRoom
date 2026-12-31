@@ -289,6 +289,7 @@ test('why no rented computer takes a job says the computer where it was typed, w
     ['project-says-no', 'no', goes, 'project-says-no'], ['card-says-no', 'no', 'home', 'project-says-no'], ['card-says-no', 'default', 'home', 'card-says-no'], ['card-says-no', 'unknown', stays, 'settings-unknown'],
     // What a queue from before 0.9.5 says of a command that no lease.json names.
     ['project-says-no', 'default', goes, 'older-version'], ['project-says-no', 'default', stays, 'card-says-no'], ['project-says-no', undefined, goes, 'older-version'],
+    ['project-says-no', 'packages', stays, 'brings-packages'], ['card-says-no', 'client-file', stays, 'client-file'], ['card-says-no', 'not-compared', 'home', 'not-compared'],
     ['too-large', 'default', goes, 'too-large'], [null, 'default', goes, null],
   ] as const;
   for (const [said, to_rented, may_go, hears] of table) {

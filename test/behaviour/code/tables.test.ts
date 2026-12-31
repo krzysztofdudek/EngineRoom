@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { unquoted, leavingIn } from '../../../src/code/domain/exported.ts';
-import { isCopy, isEverywhere, isPacked, lookForWords, says, sharedWith } from '../../../src/code/domain/strangers.ts';
+import { isCopy, isEverywhere, isPacked, lookForWords, metIn, says, sharedWith } from '../../../src/code/domain/strangers.ts';
 import { addressOf, hostOf, canMean, means, patternOf, withHost } from '../../../src/code/domain/address.ts';
 import { actsOutside, isInContainer, namedBy, systemOf } from '../../../src/code/domain/command.ts';
 import { holds, isNamed, names } from '../../../src/code/domain/folders.ts';
@@ -145,6 +145,15 @@ test('a word is found in letters of any size, across two pieces, and in two byte
   assert.deepEqual([says('a/Osprey/b', ['osprey']), says('osprey', [])], [true, false]);
   assert.deepEqual([['a.PDF', []], ['a.txt', [0x50, 0x4b, 3, 4]], ['a.txt', [0x50, 0x4b]], ['zip', []]].map(([name, begins]) => isPacked(name as string, Uint8Array.from(begins as number[]))), [true, true, false, false]);
   assert.deepEqual(['LICENSE', 'x/OFL.txt', 'a.woff2', 'x/licenses.ts', 'LICENSE/a.ts'].map(isEverywhere), [true, true, true, false, false]);
+});
+
+test('one file in common with a client is enough, but for what a program writes into every project', () => {
+  const theirs = { files: new Set(['a1', 'a2']), commits: new Set(['c1']) };
+  const met = (name: string, number = 'a1', commit = 'c2') => metIn(theirs, { files: [{ name: 'own.ts', number: 'b1' }, { name, number }], commits: [commit] });
+  for (const name of ['src/fares.ts', 'tsconfig.ts', 'license-server.ts', 'a/licences.ts', 'x.gitignore.ts', 'package-lock.json', 'vendor/tsconfig.json/x.ts']) assert.deepEqual(met(name), { name }, name);
+  for (const name of ['tsconfig.json', 'web/tsconfig.app.json', '.gitignore', 'LICENSE', 'license-mit.txt', 'fonts/Licence of Inter.txt', 'fonts/a.woff2', 'gradlew', 'android/gradle/wrapper/gradle-wrapper.jar', 'eslint.config.js']) assert.equal(met(name), 'nothing', name);
+  assert.deepEqual([met('x.ts', 'b2'), met('x.ts', 'b2', 'c1'), met('LICENSE', 'a1', 'c1'), met('one\ntwo.ts')], ['nothing', { name: null }, { name: null }, { name: 'one?two.ts' }]);
+  assert.equal(metIn(theirs, { files: [{ name: 'a.ts', number: 'abcd' }], commits: ['abce'] }), null, 'another way to count');
 });
 
 test('a copy shares a quarter of the files that can be compared, or a commit, and nobody compares two ways to count', () => {

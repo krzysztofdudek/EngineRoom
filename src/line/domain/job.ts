@@ -3,7 +3,7 @@ import type { CommandWord, CommitNumber, Mark, Name, WholePath } from '../../sha
 
 export type System = 'any' | 'linux' | 'macos';
 /** `no`: its project says that the command cannot work there. `unknown`: nobody can tell what its project says. */
-export type ToRented = 'no' | 'unknown' | 'default' | 'large';
+export type ToRented = 'no' | 'unknown' | 'packages' | 'client-file' | 'not-compared' | 'default' | 'large';
 export type Program = { readonly name: Name; readonly least: Name | null };
 
 /**

@@ -66,8 +66,8 @@ function suite(side: string, open: (t: TestContext) => Promise<Computer>, skip: 
     const rent = async (said: unknown, card: object, words = ['npm', 'test']) => {
       await lays(computer, { own: { ...OWN, ...card } });
       await computer.puts({ 'tidebook/lease.json': JSON.stringify({ ...SETTINGS, jobs: [{ ...SETTINGS.jobs[0], rent: said }] }) });
-      const { found, picture } = await pictures(typing(computer), computer, words);
-      return [found.to_rented, found.rent, picture.may_go === 'home' ? picture.stays : picture.may_go.rented];
+      const { to_rented, rent: older, may_go, stays } = await finds(typing(computer), computer, words);
+      return [to_rented, older, may_go === 'home' ? stays : may_go.rented];
     };
     const [yes, only] = [{ rented: true }, { rented: true, heavy_on: [] }];
     // The second word is what a queue from before 0.9.5 goes by.
@@ -80,6 +80,65 @@ function suite(side: string, open: (t: TestContext) => Promise<Computer>, skip: 
     await computer.deletes('tidebook/lease.json');
     const { found, picture } = await pictures(typing(computer), computer);
     assert.deepEqual([found.to_rented, picture.may_go], ['default', { computers: [], rented: true }], 'a project without settings');
+  });
+  const RENTS = { own: { ...OWN, rented: true }, client: CLIENT };
+  const rented = ({ picture }: Awaited<ReturnType<typeof pictures>>) => picture.may_go !== 'home' && picture.may_go.rented;
+  about('a command that cannot work on a rented computer is known in every folder and behind a shell', async (computer) => {
+    await tidebook(computer, { 'tools/labels.mjs': '1', 'web/a.ts': 'a' }, RENTS);
+    const jobs = [{ command: 'npm run labels *', system: 'linux', rent: false }, { command: './tools/labels.mjs', system: 'linux', rent: false }, { command: 'npm run all *', system: 'linux', rent: true }, { command: '*', system: 'linux', rent: false }];
+    await computer.puts({ 'tidebook/lease.json': JSON.stringify({ form: 1, jobs }) });
+    for (const [words, at, says] of [
+      [['npm', 'run', 'labels'], '', 'no'], [['npm', 'run', 'labels', '--', 'x'], 'web', 'no'], [['npm', '--silent', 'run', 'labels'], '', 'no'], [['sh', '-c', 'cd web && npm run labels'], '', 'no'], [['bash', '-lc', 'A=1 npm  run "labels"; true'], 'web', 'no'],
+      [['sh', '-c', "sh -c 'npm run labels'"], '', 'no'], [['./labels.mjs'], 'tools', 'no'], [['../tools/labels.mjs'], 'web', 'no'], [['sh', '-c', 'cd tools; ./labels.mjs'], '', 'no'],
+      [['npm', 'run', 'all', 'labels'], '', 'default'], [['npm', 'run', 'label'], '', 'default'], [['sh', '-c', 'npm run build; echo labels'], '', 'default'], [['./labels.mjs'], 'web', 'default'], [['make'], 'web', 'default'],
+    ] as const) {
+      const { to_rented, may_go } = await finds(typing(computer), computer, words, at === '' ? 'tidebook' : `tidebook/${at}`);
+      assert.deepEqual([to_rented, may_go !== 'home' && may_go.rented], [says, says !== 'no'], `${words.join(' ')} in ${at}`);
+    }
+  });
+  about('packages of the folder go to no rented computer, which makes its own where a lock file says how', async (computer) => {
+    await tidebook(computer, { '.gitignore': 'node_modules\n', 'package-lock.json': '{}', 'node_modules/osprey-tools/index.js': 'of a client' }, RENTS);
+    await computer.deletes('tidebook/lease.json');
+    const made_there = { prepare: { text: 'npm ci', again_for: ['package-lock.json'] }, keep: ['node_modules'] };
+    const locked = await pictures(typing(computer), computer, ['npm', 'test']);
+    assert.ok(locked.picture.packages);
+    assert.deepEqual([locked.found.to_rented, locked.found.made_there, locked.found.job.prepare, rented(locked)], ['default', made_there, null, true], 'the own computers get those of the folder');
+    await computer.puts({ 'tidebook/tools/package-lock.json': '{}', 'tidebook/tools/node_modules/x/index.js': 'x' });
+    const other = await pictures(typing(computer), computer, ['npm', 'test']);
+    assert.deepEqual([other.found.to_rented, other.found.made_there, other.picture.may_go], ['packages', undefined, { computers: ['Anvil', 'Heron'], rented: false }], 'the one in the root does not make them all');
+    for (const name of ['tools', 'package-lock.json']) await computer.deletes(`tidebook/${name}`);
+    const bare = await pictures(typing(computer), computer, ['npm', 'test']);
+    assert.deepEqual([bare.found.to_rented, bare.found.made_there, rented(bare)], ['packages', undefined, false]);
+    await lays(computer, { own: OWN });
+    assert.equal((await pictures(typing(computer), computer, ['npm', 'test'])).found.to_rented, 'default', 'the card says no already');
+  });
+  about('one file of a client keeps it from rented computers, and what every project has says nothing', async (computer) => {
+    const long = (text: string) => `${text}\n`.repeat(60);
+    await tidebook(computer, {}, { own: { ...RENTS.own, recognise: { ...OWN.recognise, folders: [computer.path('/tmp/x')] } }, client: { ...CLIENT, recognise: { ...CLIENT.recognise, words: ['Osprey'] } } });
+    await computer.repository('booking', { origin: 'https://example.com/osprey/booking' });
+    await computer.puts({ 'booking/fares.ts': long('fares'), 'booking/old.ts': long('old'), 'booking/tsconfig.json': long('{}'), 'booking/LICENSE.md': long('MIT'), 'booking/short.ts': 'short' });
+    await computer.commits('booking');
+    await computer.deletes('booking/old.ts');
+    await computer.puts({ 'booking/new.ts': long('new') });
+    const goes = async (words = ['make']) => { const got = await pictures(typing(computer), computer, words); return [rented(got), got.picture.to_rented, ...got.picture.notes]; };
+    for (let at = 0; at < 20; at += 1) await computer.puts({ [`tidebook/own/${at}.ts`]: long(`own ${at}`) });
+    await computer.puts({ 'tidebook/web/tsconfig.json': long('{}'), 'tidebook/LICENSE': long('MIT'), 'tidebook/short.ts': 'short' });
+    assert.deepEqual(await goes(), [true, undefined]);
+    const met = (name: string) => [false, 'client-file', { what: 'client-file', name }];
+    for (const [name, text] of [['fares.ts', 'fares'], ['deep/x.ts', 'old'], ['y.ts', 'new']] as const) {
+      await computer.puts({ [`tidebook/${name}`]: long(text) });
+      assert.deepEqual(await goes(), met(name), name);
+      await computer.deletes(`tidebook/${name}`);
+    }
+    await computer.puts({ '/tmp/x/run.sh*': long('fares') });
+    assert.deepEqual(await goes(['sh', computer.path('/tmp/x/run.sh')]), met('run.sh'), 'and what the command takes along');
+    await computer.puts({ 'tidebook/gone.ts': long('fares') });
+    await computer.commits('tidebook');
+    await computer.deletes('tidebook/gone.ts');
+    await computer.commits('tidebook');
+    assert.deepEqual(await goes(), met('gone.ts'), 'the history goes along too');
+    await lays(computer, { own: { ...OWN, rented: true, heavy_on: [] } });
+    assert.deepEqual(await staysHome(typing(computer), computer, ['make']), { why: 'names-no-computer' });
   });
   about('it stays while any card cannot be read', async (computer) => {
     await tidebook(computer, {}, { own: OWN, broken: '{ "area": 1,\n "name": "Osprey"\n "kind": "client" }' });
@@ -104,6 +163,14 @@ function suite(side: string, open: (t: TestContext) => Promise<Computer>, skip: 
     await computer.repository('booking/lib/tides', { origin: 'https://example.com/brook/tides' });
     await computer.puts({ 'booking/lib/tides/a.ts': 'a' });
     assert.equal((await staysHome(typing(computer), computer, ['make'], 'booking/lib/tides')).why, 'two-cards');
+  });
+  about('it stays when it is a working copy of a client\'s repository, wherever it lies and also for the own computers', async (computer) => {
+    await lays(computer, { own: { ...OWN, rented: true, recognise: { ...OWN.recognise, folders: [computer.path('films')] } }, client: { ...CLIENT, recognise: { ...CLIENT.recognise, folders: [computer.path('ferries')] } } });
+    for (const name of ['ferries/booking', 'films/tidebook']) { await computer.repository(name); await computer.puts({ [`${name}/a.ts`]: name }); await computer.commits(name); }
+    await computer.copies('films/side', 'ferries/booking');
+    await computer.copies('films/more', 'films/tidebook');
+    assert.deepEqual(await staysHome(typing(computer), computer, ['make'], 'films/side'), { why: 'two-cards', cards: ['Osprey', 'Own work'] });
+    assert.deepEqual((await pictures(typing(computer), computer, ['make'], 'films/more')).picture.may_go, { computers: ['Anvil', 'Heron'], rented: true }, 'one of its own goes');
   });
   about('it stays when it has no address, or lies in no repository', async (computer) => {
     await lays(computer, { own: OWN, client: CLIENT });

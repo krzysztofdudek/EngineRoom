@@ -1,7 +1,7 @@
 // What a tell of the line means for the command that waits: the state or the end that it hears.
 import type { Name } from '../../shared/domain/texts.ts';
 import { BARS, type Because, type NeverRented, type Note } from '../../line/offers.ts';
-import type { Found, Was } from './handed.ts';
+import type { Found, saysOfRented, Was } from './handed.ts';
 import type { Trouble } from './key.ts';
 import type { ToComputer } from './said.ts';
 import type { Back, Over, OwnJob, State } from './told.ts';
@@ -18,10 +18,12 @@ function neverFor(said: NeverRented | null, { to_rented, may_go }: Pick<Found, '
   if (said !== 'project-says-no' && said !== 'card-says-no') return said;
   if (to_rented === 'no') return 'project-says-no';
   if (to_rented === 'unknown') return 'settings-unknown';
+  if (to_rented === 'packages') return 'brings-packages';
+  if (to_rented === 'client-file' || to_rented === 'not-compared') return to_rented;
   return said === 'project-says-no' && may_go !== 'home' && may_go.rented ? 'older-version' : 'card-says-no';
 }
 
-export function stateOf(tell: Standing, code: Was | null, found: Pick<Found, 'to_rented' | 'may_go'>): State {
+export function stateOf(tell: Standing, code: Was | null, found: ReturnType<typeof saysOfRented>): State {
   const { number } = tell;
   switch (tell.tell) {
     case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays };

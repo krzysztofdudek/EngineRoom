@@ -352,7 +352,7 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },
-    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)), card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: found.job.prepare?.text ?? null, gap: found.gap },
+    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)), card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: (found.job.prepare ?? found.made_there?.prepare)?.text ?? null, gap: found.gap },
     asks: (tells) => receiver.handIn(hands, tells),
   });
   if (typeof exit === 'number') return exit;

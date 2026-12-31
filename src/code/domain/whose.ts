@@ -4,8 +4,11 @@ import type { Broken, Card } from './cards.ts';
 import { holds, names } from './folders.ts';
 import type { MayGo, Stays } from './found.ts';
 
-/** `remotes` are the addresses of the repository, the one that counts first, and `around` those of a repository in whose folder it lies. */
-export type Place = { readonly top: WholePath; readonly repository: null | { readonly remotes: readonly string[]; readonly around: readonly string[] } };
+/**
+ * `remotes` are the addresses of the repository, the one that counts first, and `around` those of a repository in whose folder it lies.
+ * `main` is the folder of the repository itself, another one than `top` for a further working copy, and `outside` are the folders of the repositories around either.
+ */
+export type Place = { readonly top: WholePath; readonly repository: null | { readonly remotes: readonly string[]; readonly around: readonly string[]; readonly main: WholePath; readonly outside: readonly WholePath[] } };
 export type Whose = { readonly area: Card | null; readonly repository: Address | null; readonly may_go: MayGo; readonly stays: Stays | null; readonly asYou: boolean };
 /** A card with its file, for the line that names it. */
 export type Laid = { readonly file: WholePath; readonly card: Card | Broken };
@@ -17,8 +20,10 @@ const lower = (name: string) => name.toLowerCase();
 /** Files that somebody took out of a repository often lie under its name. So `letters` in a path keeps what a card keeps as `…/letters`. */
 const liesUnderNameOf = (path: WholePath, patterns: readonly string[]) => patterns.some((one) => { const last = one.split('/').at(-1) as string; return !last.includes('*') && path.toLowerCase().split('/').includes(last); });
 
-const claims = (card: Card, { top, repository }: Place) => (repository ? addressesOf([...repository.remotes, ...repository.around]) : []).some((one) => card.repositories.some((pattern) => canMean(pattern, one)))
-  || card.folders.some((one) => names(one, top) || holds(top, one));
+const homesOf = ({ top, repository }: Place): readonly WholePath[] => [top, ...repository && repository.main !== top ? [repository.main] : []];
+/** A repository around it that holds the folder of a card, such as one of the whole home, says nothing about what lies beside that folder. */
+const claims = (card: Card, place: Place) => (place.repository ? addressesOf([...place.repository.remotes, ...place.repository.around]) : []).some((one) => card.repositories.some((pattern) => canMean(pattern, one)))
+  || card.folders.some((one) => homesOf(place).some((home) => names(one, home) || holds(home, one)) || place.repository?.outside.some((outer) => names(one, outer)));
 
 /** Whose code this is, and where it may go. Every doubt ends with `home`. */
 export function whose(place: Place, cards: readonly Laid[] | 'could not ask', here: Name): Whose {
@@ -31,7 +36,7 @@ export function whose(place: Place, cards: readonly Laid[] | 'could not ask', he
   const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
   const claiming = good.filter((card) => claims(card, place));
   const isOf = (card: Card) => address !== null ? card.repositories.some((pattern) => means(pattern, address))
-    : repository?.remotes.length ? false : card.folders.some((one) => names(one, top));
+    : repository?.remotes.length ? false : homesOf(place).every((home) => card.folders.some((one) => names(one, home)));
   const owner = !repository && good.length === 1 && cards.length === 1 ? good[0] : claiming.length === 1 ? claiming.find(isOf) : undefined;
 
   const broken = cards.find(({ card }) => isBroken(card));
@@ -45,7 +50,7 @@ export function whose(place: Place, cards: readonly Laid[] | 'could not ask', he
   // A folder of the same area that keeps its own code, such as one that holds all others, says nothing about what lies in it.
   const own = addressesOf(repository?.remotes ?? []);
   const single = good.flatMap(({ stays }) => stays).filter((pattern) => pattern !== '*');
-  const kept = owner.stays.includes('*' as Name) || own.some((one) => single.some((pattern) => canMean(pattern, one))) || (address === null && liesUnderNameOf(top, single));
+  const kept = owner.stays.includes('*' as Name) || own.some((one) => single.some((pattern) => canMean(pattern, one))) || (address === null && homesOf(place).some((home) => liesUnderNameOf(home, single)));
   const asYou = address !== null && owner.as_you.some((pattern) => means(pattern, address) || means(`*/${pattern}`, address));
   if (kept) return { ...home({ why: 'stays' }, owner), asYou };
   const computers = owner.heavy_on ?? [];
@@ -80,6 +85,9 @@ export function wordsOfOthers(cards: readonly Laid[], area: Name | null): readon
 
 /** A repository on this computer, with every folder in which its files lie. */
 export type Lying = { readonly main: WholePath; readonly folders: readonly WholePath[]; readonly remotes: readonly string[] };
+const placeOf = ({ main, folders, remotes }: Lying): Place => ({ top: main, repository: { remotes, around: [], main, outside: folders } });
+/** Those that the card of a client claims, by an address or by any folder in which their files lie. */
+export const clientsOf = (cards: readonly Laid[], lying: readonly Lying[]): readonly Lying[] => lying.filter((one) => cards.some(({ card }) => !isBroken(card) && card.kind !== 'own' && claims(card, placeOf(one))));
 /**
  * The repositories on this computer that a card keeps. `isWhole` is false when some are `missing`, because a card names them and they do
  * not lie here, or when nobody can read which ones it keeps: then a copy cannot be known by its files. A star at the end names no single one.
@@ -87,7 +95,7 @@ export type Lying = { readonly main: WholePath; readonly folders: readonly Whole
 export function keptOf(cards: readonly Laid[], lying: readonly Lying[]): { readonly kept: readonly Lying[]; readonly isWhole: boolean; readonly missing: readonly Name[] } {
   const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
   const isMeant = (pattern: Name, { main, remotes }: Lying) => { const all = addressesOf(remotes); return all.some((one) => canMean(pattern, one)) || (!all.length && liesUnderNameOf(main, [pattern])); };
-  const keeps = (card: Card, one: Lying) => card.stays.some((pattern) => pattern === '*' ? claims(card, { top: one.main, repository: { remotes: one.remotes, around: [] } }) : isMeant(pattern, one));
+  const keeps = (card: Card, one: Lying) => card.stays.some((pattern) => pattern === '*' ? claims(card, placeOf(one)) : isMeant(pattern, one));
   const missing = [...new Set(good.flatMap(({ stays }) => stays))].filter((pattern) => !/(^|\/)\*+$/.test(pattern) && !lying.some((one) => isMeant(pattern, one)));
   return {
     kept: lying.filter((one) => good.some((card) => keeps(card, one))),
@@ -106,7 +114,7 @@ export function both(one: MayGo, other: MayGo, here: Name): MayGo {
   return rented || computers.some((name) => lower(name) !== lower(here)) ? { computers, rented } : 'home';
 }
 /** The same without the rented computers, for a command that cannot work there, and where nobody can tell which settings hold. */
-export const unrented = (whose: Whose, here: Name): Whose => {
+export const unrented = <T extends Pick<Whose, 'may_go' | 'stays'>>(whose: T, here: Name): T => {
   if (whose.may_go === 'home') return whose;
   const may_go = both(whose.may_go, { ...whose.may_go, rented: false }, here);
   return { ...whose, may_go, stays: may_go === 'home' ? { why: 'names-no-computer' } : null };

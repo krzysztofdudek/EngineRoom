@@ -758,7 +758,7 @@ lease: say what this command needs: lease cpu --system any|linux|macos -- ... (a
 [2]
 ```
 
-On another computer the copy is prepared by the lock file of the package tool: `… prepared with npm ci because there is a package-lock.json; …`.
+On another computer the copy is prepared by the lock file of the package tool: `… prepared with npm ci because there is a package-lock.json; …`. When `node_modules` of the folder can move, it goes along instead, but to no rented computer (part 13).
 
 **When the file is wrong,** all mistakes come at once. The file in the agent's folder counts, committed or not.
 
@@ -1186,6 +1186,12 @@ In a folder that lies in no repository one such file is enough. Very small files
 lease: the card ~/.oma/areas/Own work.json cannot be read (line 9: a comma is missing). Until it is mended, no code leaves Heron. The job runs here on Heron, on a copy beside
 ```
 
+**A further working copy of a repository** (`git worktree`) is asked twice: by its own folder, and by the folder and the addresses of the repository itself. So is whatever lies around either of the two, and the project around a submodule. When one of them is a client's, or no card names it, the code stays, also when the working copy lies in a folder of your own:
+
+```
+lease: the cards Osprey Ferries and Own work both name tides, so nobody can tell whose it is, and no code of it leaves Anvil. The job runs here on Anvil, on a copy beside
+```
+
 The same happens when two cards on one computer claim one repository, or a card has a form that this Engine Room does not know.
 
 **A file looks like a password.** `lease` looks through what is about to leave, and can miss one.
@@ -1259,9 +1265,25 @@ bash -lc 'command -v quill && command -v lantern'
 
 Without the file it is the public release again. A file that cannot be read, or that holds anything but one name of letters, digits, `.`, `_` and `-`, at most 100, rents nothing.
 
-**What may go there** is said by the card of the area alone, with `"rented": true` (part 12). Then every command of its projects may go, also one that no `lease.json` names. No project can allow it or forbid it.
+**What may go there** is said by the card of the area alone, with `"rented": true` (part 12). Then the commands of its projects may go, also those that no `lease.json` names. No project can allow it or forbid it. Two things still keep a job away, a file of a client and packages that nobody can make there.
 
-**A client's code never goes there, and every doubt keeps code at home:** the card is missing, cannot be read, is that of a client or says no `kind`, has anything but `true` under `rented`, two cards could claim the code, or nobody can tell whose a folder is. The card has to lie on the computer that keeps the queue too, and that computer asks its own cards before one is rented, before a job gets its place there, and again before the code or the packages go down. Its answer there is no also for a project that another card on it could claim. A job that takes over the run of another one is asked about like any other.
+**A client's code never goes there, and every doubt keeps code at home:** the card is missing, cannot be read, is that of a client or says no `kind`, has anything but `true` under `rented`, two cards could claim the code, or nobody can tell whose a folder is. What a card allows is compared once more before it goes: with every repository on this computer that the card of a client claims, whether that card keeps it or not. One file in common is enough, or one commit, also when it stands only in the history that goes along or in what the command takes along. Then the command names the file, and the job runs on your own computers:
+
+```
+lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer
+```
+
+What a program writes into every project says nothing and does not count: a file of 200 bytes or less, fonts, licences, `tsconfig.json`, `.gitignore` and `.editorconfig`, the first settings of ESLint, Tailwind, Svelte and Playwright, the starters of Gradle and Maven, and the pictures of a template. A file that was changed after it was copied is not found, and neither is one from a repository that does not lie on this computer, lies in a hidden folder or lies more than six folders deep.
+
+**Packages out of your folder never go there,** because nobody can say whose they are. A command that `lease.json` does not name takes them along to your own computers. On a rented one they are made from the lock file in the root, and the first line says so:
+
+```
+lease: brook/tidebook has no settings, so it runs on a copy of your code, with the packages from your folder (a rented computer makes its own with "npm ci"); only its output comes back, not the files it makes
+```
+
+Without such a lock file, or when a folder below has packages and a lock file of its own, the line says `with the packages from your folder, which go to no rented computer`. An entry with `prepare` in `lease.json` changes that. When the preparation fails there, the job goes back into the queue.
+
+The card has to lie on the computer that keeps the queue too, and that computer asks its own cards before one is rented, before a job gets its place there, and again before the job or its code goes down. For the last two it reads the cards at that moment, so a card that you have just changed holds at once. Its answer there is no also for a project that another card on it could claim. A job that takes over the run of another one is asked about like any other.
 
 **A command that cannot work there** says so in `lease.json`. This one needs a printer in the house:
 
@@ -1269,9 +1291,9 @@ Without the file it is the public release again. A file that cannot be read, or 
 { "command": "npm run labels", "system": "linux", "rent": false }
 ```
 
-`lease project try` then says `cannot work on a rented computer, as its "rent": false says`. The settings of a clone whose `origin` is a folder may be unknown (part 7), and then its commands stay away from rented computers.
+It holds in every folder of the project, with more words between its own, and behind a shell, such as `sh -c "cd web && npm run labels"`. Only an entry that names the whole command and has a `rent` of its own goes before it. `lease project try` then says `cannot work on a rented computer, as its "rent": false says`. The settings of a clone whose `origin` is a folder may be unknown (part 7), and then its commands stay away from rented computers.
 
-**What fails there and not at home.** When a program is missing, when the copy cannot be prepared, when Docker does not work or when the memory is too small, the job goes back into the queue and does not count as red. So the first run of a command whose missing program no `lease.json` names costs one trip. A service in your own network, a file in your home that only the command itself knows of, or a sign-in there cannot be seen from outside: the command runs and ends red. No red result is given again from memory, and the end says where it ran:
+**What fails there and not at home.** When the command ends with 127, by which a shell says that a program is missing, when the copy cannot be prepared, when Docker does not work or when the memory is too small, the job goes back into the queue and does not count as red. So the first run of a command whose missing program no `lease.json` names costs one trip. When something in between ends with another code, the job counts as red: `make` ends with 2 when a program in it is missing. A service in your own network, a file in your home that only the command itself knows of, or a sign-in there cannot be seen from outside: the command runs and ends red. No red result is given again from memory, and the end says where it ran:
 
 ```
 lease: this red result comes from Rented 1, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ... A rented computer has none of your files, programs or networks. When this command cannot work without them, its entry in lease.json can say so with "rent": false
@@ -1286,7 +1308,7 @@ lease: this red result comes from Rented 1, another computer: other system, othe
 
 They then run there one after the other. Another computer comes for them only when they are more than two minutes of work for each that is there or on its way.
 
-**A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: its project says that it cannot work there, the card where it was typed or those of the queue do not allow it, an older version is in between, nobody can tell which settings are its own, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
+**A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: its project says that it cannot work there, the card where it was typed or those of the queue do not allow it, an older version is in between, nobody can tell which settings are its own, it runs with the packages from its folder, something in it is also in a repository of a client or nobody could look for that, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
 
 **A program that one rented computer lacks, the next one lacks too,** because both begin from the same. So once a rented computer has said that a program is missing, none comes for any job that names it, of whichever project: `no rented computer takes it, because a program that it needs is missing there`. The names are compared as they are written, so a path and a bare name are two programs. A computer that is there is offered the job all the same, in case it has the program. The queue forgets it when `rented-from` names another picture, when the queue has another release, when a rented computer has the program, after `lease rent on` or `lease rent limit`, and after 24 hours. A program that is there and too old counts for one job alone: two computers come for that job, and no third one.
 
@@ -1649,7 +1671,7 @@ These are all codes of this form:
 | `limits` | `short-memory`, `short-disk`, `on-battery`, `hot`, `only-landings`, `one-at-a-time` |
 | `why` of a job that waits | `no-free-cores`, `no-free-memory` (`on` names the computer when it is only one), `no-free-mac`, `one-computer-only` (`on` names it), `after-other-work`, `needs-quiet`, `starts-now`, `nobody-takes-work` |
 | `not_rented` | `needs-a-mac`, `project-says-no` (its settings say `"rent": false`: it cannot work there; from a queue before 0.9.5: they do not name it), `too-large` |
-| `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it), `queue-card-says-no` (no card on the queue's computer allows it), `older-version` (from before 0.9.5, where it was typed), `settings-unknown` (its `origin` is a folder) |
+| `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it), `queue-card-says-no` (no card on the queue's computer allows it), `older-version` (from before 0.9.5, where it was typed), `settings-unknown` (its `origin` is a folder), `brings-packages` (those of its folder), `client-file` (a repository of a client has a file or a commit of it), `not-compared` (nobody could look for one) |
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
 | `what`, in `unusual` (part 14) | `computer-silent` (only one that has to be on, part 14; that any other is away says its `state`), `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |

@@ -17,6 +17,7 @@ export type JobPart = {
   readonly command: readonly Word[]; readonly folder: FolderName | WholePath; readonly variables: readonly Variable[];
   readonly docker: boolean; readonly bring: readonly FileName[];
 };
+export type MadeThere = Pick<JobPart, 'keep'> & { readonly prepare: NonNullable<JobPart['prepare']> };
 /** What `code` has found out, but for what only the command says. Whatever `code` gives out as `Found` fits in here. */
 export type Found = {
   readonly project: Name; readonly repository: Address | null; readonly area: Name | null;
@@ -32,6 +33,8 @@ export type Found = {
   readonly remember: boolean; readonly gap: number | null; readonly rent: 'no' | 'default' | 'large';
   /** Not there when an earlier version typed it. */
   readonly to_rented?: ToRented;
+  /** On a rented computer the packages are made by this, and those of the folder stay behind. */
+  readonly made_there?: MadeThere;
   readonly same: Mark; readonly copy: Mark | null;
   readonly job: JobPart;
 };
@@ -45,6 +48,8 @@ export type Picture = Was & Code & {
   readonly mark: Mark; readonly packages: Sum | null;
   /** The one that counts. That of `Found` holds only for a job without a picture. */
   readonly may_go: MayGo; readonly exactly: Mark;
+  /** Counts before that of `Found`, because it is known only of what lies in the picture. */
+  readonly to_rented?: ToRented;
 };
 
 /** What was typed beside the command and says nothing about its code. */
@@ -78,7 +83,9 @@ export type Code = {
   readonly branches: readonly { readonly name: FolderName; readonly commit: CommitNumber }[];
 };
 /** What the computer that runs it has to know beside its `start`. Its folder is one below the copy. */
-export type Work = { readonly job: JobPart; readonly copy: Mark | null; readonly packages: Sum | null; readonly code: Code; /** Of a client's code nothing stays there. */ readonly leaves_nothing: boolean };
+export type Work = { readonly job: JobPart; readonly copy: Mark | null; readonly packages: Sum | null; readonly code: Code; /** Of a client's code nothing stays there. */ readonly leaves_nothing: boolean; readonly made_there?: MadeThere };
+/** The same for a rented computer. Packages out of a folder never go there, because nobody can say whose they are. */
+export const workThere = ({ made_there, packages, job, ...work }: Work): Work | null => packages === null ? { ...work, job, packages } : made_there ? { ...work, packages: null, job: { ...job, ...made_there } } : null;
 /**
  * From a receiver to the queue. `folder` of `asks` is always `null`. `work` is `null` for a job that runs only where it was typed.
  * Of one that stays at home `asks` has nothing but numbers, and on the wire there is no field for more. `in_repository` is the one of
@@ -104,9 +111,11 @@ const readWord: Read<Word> = (some) => {
   const before = word(said.before);
   return before === undefined ? undefined : { before, brought };
 };
+const readPrepare = record<NonNullable<JobPart['prepare']>>({ text: word, again_for: listOf(file) });
+const MADE_THERE = { made_there: record<MadeThere>({ prepare: readPrepare, keep: listOf(file) }) } as const;
 /** A job on a copy has a folder below it, and one in the folder of the person a whole path. The path stays here. */
 const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => record<JobPart>({
-  prepare: orNull(record<NonNullable<JobPart['prepare']>>({ text: word, again_for: listOf(file) })), keep: listOf(file),
+  prepare: orNull(readPrepare), keep: listOf(file),
   command: (some) => { const words = listOf(readWord)(some); return words?.length ? words : undefined; },
   folder: where, variables: listOf(text(isVariable)), docker: yesOrNo, bring: listOf(file),
 });
@@ -121,23 +130,25 @@ const RENTABLE = { to_rented: readToRented } as const;
 const WAS = { commit: orNull(commit), branch: orNull(folder), changed: count, at: amount, tree: commit, along: listOf(record<Was['along'][number]>({ name: file, number: commit })) } as const;
 export const readWas = record<Was>(WAS);
 const CODE = { store: mark, work: commit, head: commit, brought: orNull(commit), branches: listOf(record<Code['branches'][number]>({ name: folder, commit })) } as const;
-export const readPicture = record<Picture>({
+export const readPicture: Read<Picture> = withLater<Omit<Picture, 'to_rented'>, Rentable>(record({
   ...WAS, ...CODE, mark, packages: orNull(text(isSum)), may_go: mayGo, exactly: mark,
-});
+}), RENTABLE);
 const TYPED = { resource, title: orNull(name), what: orNull(name), landing: yesOrNo, short: yesOrNo, alone: yesOrNo, again: yesOrNo, now: yesOrNo, pair: orNull(name), no_job: yesOrNo, agent: orNull(mark) } as const;
-export const readWork = record<Work>({ job: jobIn(folder), copy: orNull(mark), packages: orNull(text(isSum)), code: record<Code>(CODE), leaves_nothing: ofClient });
+export const readWork: Read<Work> = withLater<Omit<Work, 'made_there'>, Required<Pick<Work, 'made_there'>>>(record({ job: jobIn(folder), copy: orNull(mark), packages: orNull(text(isSum)), code: record<Code>(CODE), leaves_nothing: ofClient }), MADE_THERE);
 
 /** Only a job on a copy has a picture, and only its folder lies below one. */
 export const readHandIn: Read<HandIn> = (some) => {
   const job = record<HandIn>({
     mark, typed: record<HandIn['typed']>({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }),
-    found: withLater<Omit<Found, 'to_rented'>, Rentable>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), RENTABLE), picture: orNull(readPicture),
+    found: withLater<Omit<Found, 'to_rented' | 'made_there'>, Rentable & Required<Pick<Found, 'made_there'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...MADE_THERE }), picture: orNull(readPicture),
   })(some);
   if (!job) return undefined;
   const onCopy = job.found.runs === 'copy';
   return onCopy === (job.picture !== null) && onCopy === !job.found.job.folder.startsWith('/') ? job : undefined;
 };
 
+/** What keeps it from rented computers, and where it may go at all. */
+export const saysOfRented = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): Pick<Found, 'to_rented' | 'may_go'> => { const to_rented = picture?.to_rented ?? found.to_rented; return { may_go: (picture ?? found).may_go, ...to_rented && { to_rented } }; };
 /** Whether anything of a job may be known elsewhere. The picture decides when there is one, because a password is found only in it. */
 export const staysHome = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): boolean => found.may_go === 'home' || picture?.may_go === 'home';
 
@@ -153,7 +164,8 @@ function entryOf({ kind: { command }, job }: Found): CommandWord | null {
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
   const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture } = job;
-  const { project, area, of_client, seen_outside, needs, limits, rent, to_rented, gap, same, remember } = found;
+  const { project, area, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
+  const { to_rented } = saysOfRented(job);
   const command = word(found.job.command.map(wordOf).join(' ')) ?? null;
   return {
     mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
@@ -206,5 +218,5 @@ export function forQueue(job: HandIn, asks: Handed): HandUp {
   const { found, picture } = job;
   if (staysHome(job) || !picture) return { asks: askedOfQueue(asks), work: null, in_repository: null };
   const { store, work, head, brought, branches, packages } = picture;
-  return { asks: askedOfQueue(asks), work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client }, in_repository: found.in_repository };
+  return { asks: askedOfQueue(asks), work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client, ...found.made_there && { made_there: found.made_there } }, in_repository: found.in_repository };
 }

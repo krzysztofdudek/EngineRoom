@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Facts } from '../../../src/line/offers.ts';
 import type { Judge } from '../../../src/code/offers.ts';
-import type { Name } from '../../../src/shared/domain/texts.ts';
-import { readHandUp, writeHandUp } from '../../../src/talk/domain/handed.ts';
+import { isCommandWord, isFileName, type Name } from '../../../src/shared/domain/texts.ts';
+import { readHandUp, readWork, writeHandUp } from '../../../src/talk/domain/handed.ts';
 import { asksOf, forQueue, type HandIn } from '../../../src/talk/offers.ts';
 import { OFFER } from '../../../sim/ports/rent/renting.ts';
 import { SERVICE_KEY } from '../../../sim/things/queue.ts';
+import { given as given_ } from '../../../sim/worlds/one-job.ts';
 import { ANVIL, HANDED, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
 import { desk } from '../../driver/desk.ts';
 import { FACTS, job, LAPTOP } from '../../driver/way.ts';
@@ -23,7 +24,7 @@ async function full(lets: ((project: Name | null) => boolean) | null = () => tru
   const queue = await desk({ self: KETTLE, computers: [[HERON, LAPTOP], [KETTLE, LAPTOP], [ANVIL, FACTS]] });
   const cards = (): void => {
     const { lets: now } = says;
-    const judge: Judge | 'could not ask' = now === null ? 'could not ask' : { rented: [], rules: mark('rules'), looks: async () => 'may leave', letsRent: ({ project }) => now(project) };
+    const judge: Judge | 'could not ask' = now === null ? 'could not ask' : { rented: [], rules: mark('rules'), looks: async () => 'may leave', letsRent: ({ project }) => now(project), letsRentNow: async ({ project }) => now(project) };
     queue.place.judges(judge);
   };
   const say = (next: typeof lets) => { says.lets = next; cards(); };
@@ -39,6 +40,7 @@ async function gets(queue: Queue, called: string) {
   return [work, code, packages].map((one) => one && 'refused' in one ? one.refused : 'came');
 }
 const packed = (one: HandIn): HandIn => ({ ...one, picture: one.picture && { ...one.picture, packages: HANDED.picture?.packages ?? null } });
+const workOfHandedIn = (one: HandIn) => forQueue(one, asksOf(one, HERON, 1_000, null)).work;
 /** A job runs on a rented computer that has just come. */
 async function given(queue: Queue, one: HandIn) {
   await queue.types(HERON, one);
@@ -51,15 +53,30 @@ async function given(queue: Queue, one: HandIn) {
 
 test('a command of which its project says nothing goes to a rented computer when the cards of both computers say so', async () => {
   const { queue, boxes } = await full();
-  const one = packed(job('j1', may));
+  await given(queue, job('j1', may));
+  assert.deepEqual([boxes(), await gets(queue, 'j1')], [1, ['came', 'came', 'not-there']]);
+});
+
+test('packages out of a folder go to no rented computer, which makes its own from the lock file or does not get the job', async () => {
+  const made_there = { prepare: { text: given_(isCommandWord, 'npm ci'), again_for: [given_(isFileName, 'package-lock.json')] }, keep: [given_(isFileName, 'node_modules')] };
+  const { queue } = await full();
+  const one = packed(job('j1', { ...may, made_there }));
   await given(queue, one);
-  assert.deepEqual([boxes(), await gets(queue, 'j1')], [1, ['came', 'came', 'came']]);
+  assert.deepEqual(await gets(queue, 'j1'), ['came', 'came', 'not-there']);
+  const work = await queue.asks.work(FIRST, mark('j1'));
+  assert.ok(!('refused' in work));
+  assert.deepEqual([work.packages, work.job.prepare, work.job.keep, 'made_there' in work], [null, made_there.prepare, made_there.keep, false]);
+  const other = await full();
+  await given(other.queue, packed(job('j1', may)));
+  assert.deepEqual((await gets(other.queue, 'j1')).filter((_, at) => at !== 1), ['not-there', 'not-there'], 'nobody says how they are made');
+  assert.deepEqual(readWork(JSON.parse(JSON.stringify(workOfHandedIn(one)))), workOfHandedIn(one), 'and it outlives the program of the queue');
 });
 
 for (const [what, lets, some, why] of [
   ['the cards of the queue say no', () => false, {}, 'queue-card-says-no'], ['the queue cannot read its cards', null, {}, 'queue-card-says-no'],
   ['the card where it was typed says no', () => true, { may_go: { computers: [ANVIL], rented: false } }, 'card-says-no'],
   ['its project says that it cannot work there', () => true, { to_rented: 'no' }, 'project-says-no'], ['nobody can tell which settings are its own', () => true, { to_rented: 'unknown' }, 'settings-unknown'],
+  ['it brings the packages of its folder', () => true, { to_rented: 'packages' }, 'brings-packages'], ['a client has a file of it', () => true, { to_rented: 'client-file' }, 'client-file'], ['nobody could look for one', () => true, { to_rented: 'not-compared' }, 'not-compared'],
 ] as const) test(`no computer is rented for a job when ${what}, and it says why`, async () => {
   const { queue, boxes } = await full(lets);
   await queue.types(HERON, job('j1', { ...may, ...some }));
@@ -84,13 +101,12 @@ test('a word about rented computers that nobody here knows keeps the job from th
   assert.deepEqual(['default', 'large', 'no', 'huge', null, 5].map((to_rented) => readHandUp({ ...up, asks: { ...up.asks, to_rented } })?.asks.to_rented), ['default', 'large', 'no', 'unknown', 'unknown', 'unknown']);
 });
 
-test('when the cards of the queue change after the job has its place there, neither its code nor its packages go down', async () => {
+test('when the cards of the queue change after the job has its place there, neither its work nor its code nor its packages go down', async () => {
   for (const next of [() => false, null]) {
     const { queue, say } = await full();
     await given(queue, packed(job('j1', may)));
     say(next);
-    assert.deepEqual((await gets(queue, 'j1')).slice(1), ['not-there', 'not-there']);
-    assert.deepEqual(await gets(queue, 'j1'), ['not-there', 'not-there', 'not-there'], 'and from then on it hears nothing of the work either');
+    assert.deepEqual(await gets(queue, 'j1'), ['not-there', 'not-there', 'not-there']);
   }
 });
 
@@ -99,13 +115,13 @@ test('whoever takes over the run of another job on a rented computer gives it no
     ['its card allows it', {}, 'came'], ['a card without the word', { may_go: { computers: [ANVIL], rented: false } }, 'not-there'], ['code that the cards of the queue keep', { project: name('brook/letters') }, 'not-there'],
   ] as const) {
     const { queue } = await full((project) => project === 'brook/tidebook');
-    await given(queue, packed(job('j1', { ...may, remember: true })));
+    await given(queue, job('j1', { ...may, remember: true }));
     // It says that it has begun before it asks for anything.
     await queue.begins(FIRST);
-    await queue.types(KETTLE, packed(job('j2', { ...may, remember: true, ...some })));
+    await queue.types(KETTLE, job('j2', { ...may, remember: true, ...some }));
     await queue.asks.order(HERON, { do: 'cancel', which: { mark: mark('j1') } });
     await queue.tick();
-    assert.deepEqual(await gets(queue, 'j1'), [comes, comes, comes], what);
+    assert.deepEqual(await gets(queue, 'j1'), [comes, comes, 'not-there'], what);
   }
 });
 

@@ -9,7 +9,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
 import { endedOf, expectedOf, rented, report, standsOf, status, tellFor, writeDown, type Record as Ends, type Sees, type Stands } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
@@ -38,7 +38,7 @@ export type AtLine = {
 
 const TICK_MS = 5_000;
 const MINUTE_MS = 60_000;
-/** So long whoever looks at code goes by the cards as they were. Reading them can mean to look through every repository that they keep. */
+/** So long whoever looks at code goes by the cards as they were, but for what goes down to a rented computer. Reading them can mean to look through every repository that they keep. */
 const JUDGES_MS = MINUTE_MS;
 const DAY_MS = 86_400_000;
 /** So often it lets go of what nobody needs, and with a full disk each minute. */
@@ -165,6 +165,8 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   let cards: Judge | null = null;
   async function judge(): ReturnType<Around['judge']> { const now = await judges(); cards = now === 'could not ask' ? null : now; return now; }
   const letsRent = (job: Job | undefined) => job !== undefined && cards !== null && cards.letsRent(job.asks);
+  /** Asked before each thing that goes down to a rented computer. A card that was changed a moment ago holds. */
+  async function letsRentNow(job: Job | undefined): Promise<boolean> { const now = job ? await judge() : 'could not ask'; return job !== undefined && now !== 'could not ask' && now.letsRentNow(job.asks); }
   const settings = () => ({ ...settingsAt(tuned, clock.now()), rents: rent?.rents() ?? null });
   const inTurn = turns();
   /** Jobs that are over and do not stand in the record yet, with what was expected of each. */
@@ -426,8 +428,10 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     async work(from, mark) {
       const its = runsFor(from, mark);
       const job = its && jobOf(holding.state, its);
-      if (job && isRentedName(from) && !(mayHave(job.asks, from) && letsRent(job))) return no('not-there');
-      return (its && lies<Kept>(beside.work(its))?.work) || no('unknown-job');
+      const work = its && lies<Kept>(beside.work(its))?.work;
+      if (!work) return no('unknown-job');
+      if (!isRentedName(from)) return work;
+      return job && mayHave(job.asks, from) && await letsRentNow(job) && workThere(work) || no('not-there');
     },
     async codeUp(from, { mark, what }, bytes) {
       const job = typedOn(from, mark);
@@ -459,8 +463,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (!its || !job) return no('unknown-job');
       // Its code can have been refused after it had got its place.
       if (!mayHave(job.asks, from)) return no('not-there');
-      // The cards can say something else than when it got its place.
-      if (isRentedName(from) && (await judge() === 'could not ask' || !letsRent(jobOf(holding.state, now)))) return no('not-there');
+      if (isRentedName(from) && (what === 'packages' || !await letsRentNow(jobOf(holding.state, now)))) return no('not-there');
       const place = packagesAt(its);
       const bytes = what === 'code' ? await store.give(its.place, cameOf(its), has) : place ? await shelf.get(place) : 'nothing';
       return bytes === 'nothing' ? no('not-there') : bytes === 'no room' ? noRoom() : { bytes };

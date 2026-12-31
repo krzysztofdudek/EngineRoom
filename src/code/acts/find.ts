@@ -1,10 +1,10 @@
 import { isFileName, isName, isWholePath, type FileName, type FolderName, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
 import { canBeBehind, settingsAddress } from '../domain/address.ts';
-import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
-import type { Asked, Found, Prepare, Refused, Stays, System, ToRented } from '../domain/found.ts';
+import { actsOutside, areTooLong, isForRest, isInContainer, isShutOut, LOCKS, namedBy, systemOf } from '../domain/command.ts';
+import type { Asked, Found, MadeThere, Prepare, Refused, Stays, System, ToRented } from '../domain/found.ts';
 import { isIn } from '../domain/folders.ts';
-import { isOfMany, nameOf, relative } from '../domain/paths.ts';
+import { folderOf, isOfMany, nameOf, relative } from '../domain/paths.ts';
 import { secretInWords } from '../domain/secrets.ts';
 import type { Named, Settings } from '../domain/settings.ts';
 import { together, unrented, whose, type Laid } from '../domain/whose.ts';
@@ -53,8 +53,9 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const [typedAt, area] = [isWholePath(`${from.top}/${inside}`.replace(/\/$/, '')) ? `${from.top}/${inside}`.replace(/\/$/, '') as WholePath : from.top, theirs.area];
   // The settings name a command as it is typed in the root.
   const named = inside === '' ? namedBy(settings.jobs, words.map((word) => word.startsWith(`${from.top}/`) ? relative(from.top, word) : word)) : undefined;
-  // An entry for all the rest names no command, so it cannot say that one does not work there.
-  const to_rented: ToRented = settings_at === null ? 'unknown' : named?.rent === 'large' || (named?.rent === 'no' && !isForRest(named)) ? named.rent : 'default';
+  const rents = named && !isForRest(named) ? named.rent : null;
+  // To say that a command cannot work there, its words are enough. The entry that names exactly this one knows better.
+  const says: ToRented = settings_at === null ? 'unknown' : rents ?? (isShutOut(settings.jobs, words, from.top, typedAt) ? 'no' : named?.rent === 'large' ? 'large' : 'default');
   const rent = named?.rent ?? 'no';
   const runs = theirs.asYou ? 'card' : asked.here ? 'asked' : 'copy';
   const system = systemOf(asked.system, named?.system, here.several && runs === 'copy');
@@ -68,7 +69,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
     needs: { programs: [...named?.programs.filter(({ name }) => name !== 'docker') ?? [], ...volumes.length ? [{ name: KNOWS_VOLUMES, least: null }] : []], arm: needs('arm'), memory: needs('memory'), docker: named?.programs.some(({ name }) => name === 'docker') ?? false },
     limits: { minutes: asked.minutes ?? named?.minutes ?? null, quiet_minutes: named?.quiet_minutes ?? null },
     kind: { command: named?.command ?? null, name: named?.name ?? null }, settings: by, ...named_by.behind_folder && settings_at !== undefined && { settings_at },
-    remember: named?.remember ?? false, gap: named?.gap ?? null, rent, to_rented, same: folder.sum(JSON.stringify([from.top, inside, words])),
+    remember: named?.remember ?? false, gap: named?.gap ?? null, rent, to_rented: says, same: folder.sum(JSON.stringify([from.top, inside, words])),
   } as const;
   function needs(one: 'arm' | 'memory') { return Boolean(asked.needs?.includes(one) || named?.needs.includes(one)); }
 
@@ -84,11 +85,12 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   if (isInContainer(words)) return { refused: 'command-in-a-container' };
   if (!repository && (isOfMany(from.top, here) || await folder.light(from.top, LOOSE) !== 'light')) return { refused: 'not-one-job', path: from.top };
 
-  const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'no' || to_rented === 'unknown' ? unrented(theirs, here.name) : theirs;
-  const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
-  if ('refused' in went) return went;
   const prepared = await preparedBy(around, from, named, settings, system);
   if ('refused' in prepared) return prepared;
+  const to_rented: ToRented = says !== 'no' && says !== 'unknown' && prepared.packages.length && !prepared.made_there && theirs.may_go !== 'home' && theirs.may_go.rented ? 'packages' : says;
+  const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'default' || to_rented === 'large' ? theirs : unrented(theirs, here.name);
+  const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
+  if ('refused' in went) return went;
   const ignored = repository ? await ignoredOf(around, repository, went.ignored, prepared.keep) : [];
   if ('refused' in ignored) return ignored;
   const plain = went.plain.filter(({ name }) => isBrought(name, prepared.keep));
@@ -99,7 +101,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
 
   const job = { prepare: prepared.prepare, keep: prepared.keep, command: went.words, folder: inside, variables, docker: what.needs.docker, bring: named?.bring ?? [] };
   return {
-    found: { ...what, ...together([area, ...went.areas]), runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
+    found: { ...what, to_rented, ...prepared.made_there && { made_there: prepared.made_there }, ...together([area, ...went.areas]), runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
     takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, cards, area: area?.name ?? null, settings, written },
   };
 }
@@ -142,7 +144,7 @@ async function settingsOf({ folder, cards }: Around, from: Where & { readonly to
 }
 
 /** By its own settings, else as another command of the project for the same system is. Without any the packages of the folder go along, or are made new by the lock file when they were built for one system. */
-type Prepared = { readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly packages: readonly FileName[] };
+type Prepared = { readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly packages: readonly FileName[]; readonly made_there?: MadeThere };
 async function preparedBy({ folder }: Around, from: Where & { readonly top: WholePath }, named: Named | undefined, { jobs }: Settings, system: System): Promise<Prepared | Refused> {
   if (named) return { prepare: named.prepare, keep: named.keep, packages: [] };
   const like = jobs.filter(({ prepare }) => prepare).toSorted((a, b) => Number(b.system === system) - Number(a.system === system))[0];
@@ -150,12 +152,18 @@ async function preparedBy({ folder }: Around, from: Where & { readonly top: Whol
   if (from.kind !== 'repository') return { prepare: null, keep: [], packages: [] };
   const there = await folder.packages(from);
   if (there === 'could not ask') return { refused: 'could-not-ask', what: 'disk' };
-  if (there.folders.length && there.moves) return { prepare: null, keep: [], packages: there.folders };
-  for (const { file, text, keep } of LOCKS) {
-    const lies = await folder.lies(`${from.top}/${file}` as WholePath);
-    if (typeof lies !== 'string' && lies.kind === 'file') return { prepare: { text, again_for: [file] } as unknown as Prepare, keep: [keep as FileName], packages: [] };
-  }
-  return { prepare: null, keep: [], packages: there.folders };
+  const locked = async (at: string) => {
+    for (const { file, text, keep } of LOCKS) {
+      const lies = await folder.lies(`${at}/${file}` as WholePath);
+      if (typeof lies !== 'string' && lies.kind === 'file') return { prepare: { text, again_for: [file] } as unknown as Prepare, keep: [keep as FileName] };
+    }
+    return null;
+  };
+  const made = await locked(from.top);
+  if (!there.folders.length || !there.moves) return made ? { ...made, packages: [] } : { prepare: null, keep: [], packages: there.folders };
+  // The lock file in the root makes no packages of a folder that has one of its own.
+  const own = await Promise.all(there.folders.filter((one) => one.includes('/')).map((one) => locked(`${from.top}/${folderOf(one)}`)));
+  return { prepare: null, keep: [], packages: there.folders, ...made?.keep.includes('node_modules' as FileName) && own.every((one) => one === null) && { made_there: made } };
 }
 
 /** The folders of packages are made on the other computer, and what is kept lies there already. */

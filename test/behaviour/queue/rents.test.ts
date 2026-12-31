@@ -309,6 +309,26 @@ test('a rented computer comes in with the key it was given, and nobody does with
   for (const one of [rented, heron, anvil]) one.falls();
 });
 
+test('a card that has just changed gives a rented computer nothing of a job that already has its place there', async () => {
+  const { clock, place, heron, anvil } = await begun({ self: HERON });
+  lets(place);
+  await passing(clock, heron.queue.rent(LIMIT));
+  await passing(clock, heron.queue.order({ do: 'out', of: ANVIL, until: null, as: null, because: null }));
+  const typed = heron.types(job('j1', may), new Uint8Array([1, 2, 3]));
+  await passes(clock, 20_000);
+  const [box] = place.service.boxes;
+  assert.ok(box);
+  place.person.files.set('/home/alice/cards/own.json', { text: JSON.stringify(OWN) });
+  const rented = plainComputer({ ...place, net: { ...place.net, from: (of: Name) => place.net.from(of, undefined, { key: keyOf(box.comes_as.key()) as NonNullable<ReturnType<typeof keyOf>> }) } }, clock, FIRST, { facts: RENTED, does: DOES });
+  await passes(clock, 20_000);
+  const begins = () => typed.tells.some(({ tell }) => tell === 'begun');
+  assert.deepEqual([rented.there.size, begins()], [1, false], 'it has the job, and gets neither the work nor the code');
+  lets(place);
+  await passes(clock, 20_000);
+  assert.ok(begins(), 'a card that allows it again holds at once too');
+  for (const one of [rented, heron, anvil]) one.falls();
+});
+
 /** A job of Heron's that runs on a rented computer, to which the queue holds the way. */
 async function overTheWay() {
   const { clock, place, heron, anvil } = await begun({ self: HERON });

@@ -30,6 +30,8 @@ export type Computer = {
   repository(name: string, remotes?: Readonly<Record<string, string>>): Promise<void>;
   /** Commits all that lies there, and gives the number of the commit and that of its tree. */
   commits(name: string): Promise<{ readonly commit: CommitNumber; readonly tree: CommitNumber }>;
+  /** A further working copy of a repository that has a commit, as `git worktree add` makes one. */
+  copies(name: string, of: string): Promise<void>;
   /** A repository that goes on from the last commit of another one, without its files. */
   grows(name: string, from: string, remotes: Readonly<Record<string, string>>): Promise<void>;
   branches(name: string, branch: string): Promise<void>;
@@ -63,6 +65,11 @@ export function invented(sideOf: typeof folderOn, cardsOf: typeof cardsIn): Comp
       one.head = commit(person, all(name), one.head);
       if (one.branch) one.branches.set(one.branch, one.head);
       return { commit: one.head, tree: treeOf(all(name)) };
+    },
+    async copies(name, of) {
+      const its = at(of);
+      person.repositories.set(path(name), { ...its, branch: name.replaceAll('/', '-'), staged: new Set(), main: path(of) });
+      for (const [file, thing] of its.head ? person.commits.get(its.head)?.files ?? [] : []) person.files.set(`${path(name)}/${file}`, thing);
     },
     async grows(name, from, remotes) { await this.repository(name, remotes); at(name).head = at(from).head; },
     async branches(name, branch) { const one = at(name); if (one.head) one.branches.set(branch, one.head); },
@@ -131,6 +138,7 @@ export async function onDisk(t: TestContext, sideOf: typeof foldersOf, cardsOf: 
       const [number = '', tree = ''] = (await git(name, ['rev-parse', 'HEAD', 'HEAD^{tree}'])).split('\n');
       return { commit: given(isCommitNumber, number), tree: given(isCommitNumber, tree) };
     },
+    async copies(name, of) { await git(of, ['worktree', 'add', '-q', '-b', name.replaceAll('/', '-'), path(name)]); },
     async grows(name, from, remotes) { await computer.repository(name, remotes); await git(name, ['fetch', '-q', path(from), 'HEAD']); await git(name, ['update-ref', 'HEAD', 'FETCH_HEAD']); },
     async branches(name, branch) { await git(name, ['branch', branch]); },
     async stages(name, file) { await git(name, ['add', '-f', file]); },

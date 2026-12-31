@@ -28,6 +28,8 @@ const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
   'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
   'queue-card-says-no': 'no card on the computer that keeps the queue allows it', 'older-version': 'the computer where it was typed or the one that keeps the queue has an Engine Room from before 0.9.5',
   'settings-unknown': `${BEHIND_FOLDER}, so nobody can tell which settings are its own`,
+  'brings-packages': 'it runs with the packages from its folder, and those go to no rented computer', 'client-file': 'something in it is also in a repository of a client',
+  'not-compared': 'it could not be compared with the repositories of clients',
 };
 /** Why a job goes to no rented computer. A queue that is newer may say what this version does not know. */
 export function neverRented(code: string | null | undefined, all: readonly { readonly why: string }[]): string | null {

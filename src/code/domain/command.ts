@@ -1,5 +1,6 @@
-import { isMeant } from '../../shared/domain/named.ts';
+import { isMeant, unquoted, wordsIn } from '../../shared/domain/named.ts';
 import type { Asked, System } from './found.ts';
+import { joined, nameOf } from './paths.ts';
 import type { Named } from './settings.ts';
 
 /** A new command begins here: at the start, after another one, or behind a program that starts it. */
@@ -26,6 +27,34 @@ export const isInContainer = (words: readonly string[]): boolean => /(?:^|\s)(?:
 export const isForRest = ({ command }: Pick<Named, 'command'>): boolean => command.trim() === '*';
 /** The first job of the settings that these words are. */
 export const namedBy = (jobs: readonly Named[], words: readonly string[]): Named | undefined => jobs.find((one) => !isForRest(one) && isMeant(one.command, words)) ?? jobs.find(isForRest);
+
+/** One command after the other, each with the folder in which it begins, as far as `cd` says so. A word that is a script of its own, such as the one behind `sh -c`, counts beside the command in which it stands. */
+function commandsIn(words: readonly string[], folder: string): readonly { readonly folder: string; readonly words: readonly string[] }[] {
+  const scripts = words.filter((word) => /[\s;&|()`]/.test(word)).flatMap((script) => {
+    let at = folder;
+    const all: string[][] = [[]];
+    for (const one of script.match(/(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s;&|()`"'\\])+|[;&|()`\n]/g) ?? []) if (/^[;&|()`\n]$/.test(one)) all.push([]); else all.at(-1)?.push(unquoted(one));
+    return all.flatMap((its) => {
+      const inner = its.some((word) => word !== script) ? commandsIn(its, at) : [];
+      if (its[0] === 'cd' && its[1] !== undefined) at = joined(at, its[1]);
+      return inner;
+    });
+  });
+  return [{ folder, words }, ...scripts];
+}
+/** Whether the words of an entry stand in these, in their order. A path is the same from whichever folder it is named, and a program also by its whole path. */
+function standsIn(command: string, top: string, typed: ReturnType<typeof commandsIn>[number]): boolean {
+  const wanted = wordsIn(command).map(unquoted);
+  if (wanted.length > 1 && wanted.at(-1) === '*') wanted.pop();
+  let at = 0;
+  for (const word of typed.words) {
+    const next = wanted[at];
+    if (next !== undefined && (word === next || joined(typed.folder, word) === joined(top, next) || (word.startsWith('/') && nameOf(word) === next))) at += 1;
+  }
+  return at === wanted.length;
+}
+/** Whether an entry that cannot work on a rented computer is in what was typed, in whichever folder of the project and also behind a shell. An entry for all the rest names no command, so it says nothing of one. */
+export const isShutOut = (jobs: readonly Named[], words: readonly string[], top: string, folder: string): boolean => jobs.some((one) => one.rent === 'no' && !isForRest(one) && commandsIn(words, folder).some((typed) => standsIn(one.command, top, typed)));
 
 /** Which system a job needs. A person may make it narrower than the settings say, and never wider or another. */
 export function systemOf(asked: Asked['system'], named: System | undefined, several: boolean): System | 'no-system' | 'another-system' {

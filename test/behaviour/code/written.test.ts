@@ -68,7 +68,7 @@ test('the computer that keeps the queue lets a job go to a rented one only when 
 
 test('whose code it is, and where it may go: every doubt ends at home', () => {
   const top = given(isWholePath, '/home/alice/work');
-  const at = (remotes: readonly string[], around: readonly string[] = []): Place => ({ top, repository: { remotes, around } });
+  const at = (remotes: readonly string[], around: readonly string[] = []): Place => ({ top, repository: { remotes, around, main: top, outside: [] } });
   const loose: Place = { top, repository: null };
   const [BROOK, OSPREY] = ['https://example.com/brook/tidebook', 'https://example.com/osprey/booking'];
   const free = { ...OWN, rented: true };
@@ -99,6 +99,17 @@ test('whose code it is, and where it may go: every doubt ends at home', () => {
     const got = whose(place, laid(...cards), HERE);
     assert.deepEqual([got.may_go, got.stays?.why], [goes === 'home' ? goes : { computers: goes[0], rented: goes[1] }, why], what);
   }
+  const films = { ...free, recognise: { ...free.recognise, folders: ['~/films'] } }, ferries = { ...CLIENT, recognise: { folders: ['~/ferries'] } };
+  const lies = (its: string, main: string, more: Partial<Place['repository'] & object> = {}): Place => ({ top: given(isWholePath, `/home/alice/${its}`), repository: { remotes: [], around: [], main: given(isWholePath, `/home/alice/${main}`), outside: [], ...more } });
+  const outside = ['/home/alice', '/home/alice/ferries'].map((one) => given(isWholePath, one));
+  for (const [what, place, why] of [
+    ['a working copy of its own', lies('films/side', 'films/tidebook'), undefined], ['one of a client in a folder of its own', lies('films/side', 'ferries/booking'), 'two-cards'],
+    ['one whose repository no card names', lies('films/side', 'old/booking'), 'no-card'], ['one that no card names, of a repository of its own', lies('old/side', 'films/tidebook'), 'no-card'],
+    ['one of a client in a folder of its own, with an address of its own', lies('films/side', 'ferries/booking', { remotes: [BROOK] }), 'two-cards'],
+    ['one whose repository has an address of a client', lies('films/side', 'films/tidebook', { remotes: [BROOK], around: ['https://example.com/osprey/x'] }), 'two-cards'],
+    ['in a repository of the whole home, beside a client', lies('films/tides', 'films/tides', { outside: outside.slice(0, 1) }), undefined], ['in a repository in the folder of a client', lies('films/tides', 'films/tides', { outside }), 'two-cards'],
+  ] as const) assert.equal(whose(place, laid(films, { ...CLIENT, recognise: { ...CLIENT.recognise, ...ferries.recognise } }), HERE).stays?.why, why, what);
+  assert.equal(whose(lies('films/side', 'films/letters'), laid({ ...films, stays: ['example.com/brook/letters'] }), HERE).stays?.why, 'stays', 'a working copy of one that is kept by its name');
   const letters: Place = { top: given(isWholePath, '/home/alice/copies/Letters/new'), repository: null };
   assert.equal(whose(letters, laid({ ...free, stays: ['example.com/brook/letters'] }), HERE).stays?.why, 'stays', 'a copy under its name');
   for (const [as_you, is] of [['example.com/brook/tidebook', true], ['brook/tidebook', true], ['brook/*', true], ['example.com/brook', false], ['example.net/brook/tidebook', false], ['ferries/tidebook', false]] as const)

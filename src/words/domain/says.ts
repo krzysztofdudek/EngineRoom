@@ -150,11 +150,11 @@ export type Says =
   | { readonly say: 'later'; readonly word: Later };
 
 /** How the copy gets what the project needs. `lock` is the file that says so. */
-export type Prepared = { readonly how: 'packages' } | { readonly how: 'lock'; readonly lock: FileName; readonly with: string } | { readonly how: 'as-others' } | { readonly how: 'not' };
+export type Prepared = { readonly how: 'packages'; /** What a rented computer does instead, when the card lets the job go to one. */ readonly there: null | 'never' | { readonly with: string } } | { readonly how: 'lock'; readonly lock: FileName; readonly with: string } | { readonly how: 'as-others' } | { readonly how: 'not' };
 
 /** What the copy of a job is made ready with, for the line about a command that no settings name. */
-export function preparedWith({ settings, job }: Found, picture: Picture): Prepared {
-  if (picture.packages !== null) return { how: 'packages' };
+export function preparedWith({ settings, job, made_there, to_rented }: Found, picture: Picture): Prepared {
+  if (picture.packages !== null) return { how: 'packages', there: to_rented === 'packages' ? 'never' : made_there && picture.may_go !== 'home' && picture.may_go.rented ? { with: made_there.prepare.text } : null };
   if (!job.prepare) return { how: 'not' };
   const [lock] = job.prepare.again_for;
   return settings === null && lock ? { how: 'lock', lock, with: job.prepare.text } : { how: 'as-others' };

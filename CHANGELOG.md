@@ -4,20 +4,28 @@
 
 ### Before you upgrade
 
-- Do you have `"rented": true` on a card? Then every command of that area may now go to a rented computer, not only those with `"rent": true` in `lease.json`. More jobs can bring rented computers, within your limits of the day and the month. To keep an area away from them, take `"rented": true` off its card before you update.
+- Do you have `"rented": true` on a card? Then commands of that area may now go to a rented computer without `"rent": true` in `lease.json`. More jobs can bring rented computers, within your limits of the day and the month. To keep an area away from them, take `"rented": true` off its card before you update.
 - A project can no longer keep its code from rented computers in `lease.json`. To keep one project away, take it out of `recognise` on the card and give it a card of its own without `rented`. Its repository must not match both cards, or its code stays on the computer where you type. When a project may leave no computer at all, `stays` on the card is enough.
 - `"rented": true` no longer counts on a card with `"kind": "client"` or without a `kind`. When the work is your own, write `"kind": "own"` on it.
 - The computer that keeps the queue now needs the card with `"rented": true` too. Without it nothing of that area goes to a rented computer.
 - Some commands cannot work on a rented computer, because they need your own network, a sign-in or a file outside the repository. Give each of them `"rent": false` in `lease.json`. You can do that before you update.
 - The computer that keeps the queue and the one where you type both need 0.9.5 for the new rule. While one of them is older, or after you go back, only commands with `"rent": true` or `"large"` go to a rented computer.
+- Do you use `git worktree` with a repository that has no address? Then a card has to name both folders under `recognise`, that of the repository and that of the working copy. Otherwise the code stays on the computer where you type.
 
 ### Changed
 
-- The card of an area alone now decides whether its code may go to a rented computer. A command needs no entry in `lease.json` for that, and a `"rent": true` that stands there does no harm. A client's code never goes there, and neither does code of which the cards leave any doubt whose it is.
+- The card of an area, and no longer the project, now decides whether its code may go to a rented computer. A command needs no entry in `lease.json` for that, and a `"rent": true` that stands there does no harm. A client's code never goes there, and neither does code of which the cards leave any doubt whose it is.
 - `"rent": false` in `lease.json` now means one thing: this command cannot work on a rented computer. In the entry `*` it counts for nothing. `"large"` still asks for 8 cores.
+- Before code goes to a rented computer, `lease` compares it and its history with every repository on that computer that the card of a client claims. One file in common keeps the code on your own computers, and the command names the file. Files that many projects have alike, such as licences and `tsconfig.json`, do not count.
+- A command that `lease.json` does not name takes the `node_modules` of your folder along, but never to a rented computer. There the packages are made from the lock file in the root, for example with `npm ci`. Without a lock file the job stays on your own computers.
+- `"rent": false` now also holds when you type the command in a folder below the root or behind a shell, such as `sh -c "npm run labels"`.
 - A folder in no repository can now go to a rented computer, when a card with `"rented": true` names that folder under `recognise`.
-- `lease status` and the command that waits name the new reasons why no rented computer takes a job: the cards of the queue do not allow it, an Engine Room older than 0.9.5 is involved, or nobody can tell which settings belong to a clone of a folder.
+- `lease status` and the command that waits name the new reasons why no rented computer takes a job: the cards of the queue do not allow it, an Engine Room older than 0.9.5 is involved, the job runs with the packages of its folder, a client's repository has a file of it or could not be read, or nobody can tell which settings belong to a clone of a folder.
 - A red result from a rented computer now says that your files, programs and networks are missing there, and how to keep the command away.
+
+### Fixed
+
+- A working copy that `git worktree` had made of a client's repository counted as your own when it lay in a folder of yours, so its code could go to other computers. Now the cards are asked about the repository itself too, and about a repository around it.
 
 ## 0.9.4 (2026-12-31)
 

@@ -54,7 +54,7 @@ export type Halts = (typeof HALTS)[number];
 export const RENTING = ['comes', 'soon', ...HALTS, 'money-set-aside', 'money-of-the-day', 'money-of-the-month'] as const;
 export type Renting = (typeof RENTING)[number];
 /** Why a job goes to no rented computer, whatever comes. The first three are the codes of `not_rented`. Those from `lacks-there` on say what became of it there. */
-export const NEVER_RENTED = ['needs-a-mac', 'project-says-no', 'too-large', 'card-says-no', 'own-folder', 'gpu', 'needs-quiet', 'lacks-there', 'not-prepared-there', 'lost-there', 'no-docker-there', 'came-in-vain', 'queue-card-says-no', 'older-version', 'settings-unknown'] as const;
+export const NEVER_RENTED = ['needs-a-mac', 'project-says-no', 'too-large', 'card-says-no', 'own-folder', 'gpu', 'needs-quiet', 'lacks-there', 'not-prepared-there', 'lost-there', 'no-docker-there', 'came-in-vain', 'queue-card-says-no', 'older-version', 'settings-unknown', 'brings-packages', 'client-file', 'not-compared'] as const;
 export type NeverRented = (typeof NEVER_RENTED)[number];
 export type NotThere = NeverRented | 'code-on-its-way';
 
@@ -101,6 +101,8 @@ export function neverRented({ line, settings }: View, job: Job): NeverRented | n
   if (its === 'no') return 'project-says-no';
   if (its === 'older') return 'older-version';
   if (its === 'unknown') return 'settings-unknown';
+  if (its === 'packages') return 'brings-packages';
+  if (its === 'client-file' || its === 'not-compared') return its;
   if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';
   if (rents && !rents.lets.has(asks.mark)) return 'queue-card-says-no';
   if (asks.gpu) return 'gpu';

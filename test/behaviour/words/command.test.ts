@@ -4,7 +4,7 @@ import { FOUND, LONE, nameOf, onDay, PICTURE, RUN, SECOND, SEVERAL, types, type 
 import { given } from '../../../sim/worlds/one-job.ts';
 import type { Stays } from '../../../src/code/offers.ts';
 import type { Refusal } from '../../../src/talk/offers.ts';
-import { isCommandWord, isFileName, isWholePath, type Name, type WholePath } from '../../../src/shared/domain/texts.ts';
+import { isCommandWord, isFileName, isSum, isWholePath, type Name, type WholePath } from '../../../src/shared/domain/texts.ts';
 import { say } from '../../../src/words/offers.ts';
 import { begun, over, waits, WORDS } from '../../driver/evening.ts';
 
@@ -79,6 +79,18 @@ test('what may be a copy of a kept repository names it, whether the job runs her
     assert.equal(say({ say: 'stays', stays, project: FOUND.project, repository: null, mine: SEVERAL }), `lease: ${said}. So this code does not leave Heron. The job runs here on Heron, on a copy beside`);
     assert.equal(say({ say: 'refused', why: { refused: 'runs-nowhere', project: FOUND.project, stays, here: 'runs-none' }, mine: SEVERAL, project: null }).split(', and Heron runs no jobs. ')[0], `lease: ${said}`);
   }
+});
+test('packages of the folder say what a rented computer does instead, and a file of a client is named', async () => {
+  const [sum, npm] = [given(isSum, 'a'.repeat(64)), { prepare: { text: given(isCommandWord, 'npm ci'), again_for: [given(isFileName, 'package-lock.json')] }, keep: [] }];
+  const first = async (found: Partial<typeof FOUND>, rented: boolean, more: Partial<typeof PICTURE> = {}) => linesOf((await types(WORDS, { found: { ...FOUND, settings: null, ...found }, picture: { ...PICTURE, packages: sum, may_go: { computers: [ANVIL], rented }, ...more }, says: [over('412')] })).screen.err);
+  const says = (what: string) => `lease: brook/tidebook has no settings, so it runs on a copy of your code, with the packages from your folder${what}; only its output comes back, not the files it makes`;
+  assert.equal((await first({ made_there: npm }, true))[0], says(' (a rented computer makes its own with "npm ci")'));
+  assert.equal((await first({ made_there: npm }, false))[0], says(''));
+  assert.equal((await first({ to_rented: 'packages' }, false))[0], says(', which go to no rented computer'));
+  const noted = async (note: (typeof PICTURE)['notes'][number]) => (await first({}, false, { notes: [note] }))[1];
+  assert.equal(await noted({ what: 'client-file', name: 'src/fares.ts' }), 'lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer');
+  assert.equal(await noted({ what: 'client-file', name: null }), 'lease: a commit of this project is also in a repository of a client, so this code goes to no rented computer');
+  assert.equal(await noted({ what: 'not-compared' }), 'lease: the repositories of clients here could not be read, so nobody could compare this code with them, and it goes to no rented computer');
 });
 test('a script of the person says what it checks, or nothing runs', async () => {
   const found = { ...FOUND, kind: { command: null, name: null }, job: { ...FOUND.job, command: [{ brought: given(isFileName, '0/probe.sh') }] } };

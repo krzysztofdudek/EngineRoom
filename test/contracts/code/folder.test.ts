@@ -63,7 +63,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.repository('tidebook', { upstream: 'https://example.com/other/tidebook.git', origin: URL });
     await computer.puts({ 'tidebook/src/a.ts': 'a', 'loose/a.ts': 'a' });
     await computer.links('short', path('tidebook/src'));
-    const root = { kind: 'repository', top: path('tidebook'), main: path('tidebook'), inside: '', remotes: [URL, 'https://example.com/other/tidebook.git'], around: [] };
+    const root = { kind: 'repository', top: path('tidebook'), main: path('tidebook'), inside: '', remotes: [URL, 'https://example.com/other/tidebook.git'], around: [], outside: [] };
     assert.deepEqual(await folder.where(path('tidebook')), root);
     assert.deepEqual(await folder.where(path('short')), { ...root, inside: 'src' }, 'through a link');
     assert.deepEqual(await folder.where(path('loose')), { kind: 'folder', top: path('loose') });
@@ -292,6 +292,25 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.puts({ 'tidebook/node_modules/x/x.node': '' });
     const built = await computer.folder.packages(one);
     assert.equal(typeof built !== 'string' && built.moves, false, 'it was built for one system');
+  });
+  about('a further working copy says whose repository it is, and so does whatever lies around either of the two', async (computer) => {
+    const whose = async (name: string) => { const at = await from(computer.folder, computer, name); assert.ok(at.kind === 'repository'); return [at.top, at.main, at.remotes, at.around, [...at.outside].toSorted()]; };
+    const { path } = computer;
+    await computer.repository('ferries', { origin: 'https://example.com/osprey/ferries' });
+    await computer.puts({ 'ferries/x.ts': 'x' });
+    await computer.commits('ferries');
+    await computer.repository('ferries/tidebook');
+    await computer.puts({ 'ferries/tidebook/a.ts': 'a' });
+    await computer.commits('ferries/tidebook');
+    await computer.copies('films/side', 'ferries/tidebook');
+    assert.deepEqual(await whose('ferries/tidebook'), [path('ferries/tidebook'), path('ferries/tidebook'), [], ['https://example.com/osprey/ferries'], [path('ferries')]]);
+    assert.deepEqual(await whose('films/side'), [path('films/side'), path('ferries/tidebook'), [], ['https://example.com/osprey/ferries'], [path('ferries')]]);
+    await computer.copies('films/port', 'ferries');
+    await computer.repository('films/port/lib/tides');
+    await computer.puts({ 'films/port/lib/tides/t.ts': 't' });
+    assert.deepEqual(await whose('films/port/lib/tides'), [path('films/port/lib/tides'), path('films/port/lib/tides'), [], ['https://example.com/osprey/ferries'], [path('ferries'), path('films/port')]]);
+    const lying = await computer.folder.repositories([path('')]);
+    assert.deepEqual(lying.find(({ main }) => main === path('ferries'))?.folders.toSorted(), [path('ferries'), path('films/port')]);
   });
   about('finds the repositories that lie here, and knows a copy of a file of theirs', async (computer) => {
     const { folder, path } = computer;

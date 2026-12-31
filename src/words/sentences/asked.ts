@@ -8,7 +8,7 @@ type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 const BACK = 'only its output comes back, not the files it makes';
 const prepared = (how: Prepared) => {
-  if (how.how === 'packages') return ', with the packages from your folder';
+  if (how.how === 'packages') return `, with the packages from your folder${how.there === null ? '' : how.there === 'never' ? ', which go to no rented computer' : ` (a rented computer makes its own with "${how.there.with}")`}`;
   if (how.how === 'lock') return `, prepared with ${how.with.split(' ').slice(0, 2).join(' ')} because there is a ${how.lock}`;
   return how.how === 'as-others' ? ", prepared as the project's other commands are" : '';
 };
@@ -125,6 +125,8 @@ export function note({ note: it }: Of<'note'>): string {
     case 'stored-otherwise': return `lease: ${some(it.names)} ${it.names.length === 1 ? 'is' : 'are'} kept outside of Git's own store, and the copy has only what stands for ${it.names.length === 1 ? 'it' : 'them'}`;
     case 'ignored-folder': return `lease: Git ignores ${some(it.names)}, so ${it.names.length === 1 ? 'it' : 'they'} did not come along. If the job needs ${it.names.length === 1 ? 'it' : 'them'}, type ${some(it.names.map((one) => `./${one}`))}`;
     case 'no-history': return 'lease: this clone holds only a part of the history, so the copy has none';
+    case 'client-file': return `lease: ${it.name === null ? 'a commit of this project' : `${it.name}, as it is now or was once,`} is also in a repository of a client, so this code goes to no rented computer`;
+    case 'not-compared': return 'lease: the repositories of clients here could not be read, so nobody could compare this code with them, and it goes to no rented computer';
     case 'no-such-branch': return `lease: "history" names ${some(it.names)}, and there is no such branch here`;
   }
 }

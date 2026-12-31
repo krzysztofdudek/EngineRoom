@@ -93,6 +93,7 @@ test('trying says where a command may go, and a rented computer only when the co
   const where = async (computers: readonly (typeof ANVIL)[], to_rented: Found['to_rented'] = 'no') => /, and (.*)$/m.exec(await said('project try npm test', { found: { ...FOUND, to_rented }, form: inQueue(['Anvil', 'Heron']), picture: { ...PICTURE, may_go: { computers, rented: true } } }))?.[1];
   assert.deepEqual([await where([ANVIL]), await where([])], ['may go to Anvil', 'stays on Heron']);
   assert.deepEqual([await where([ANVIL], 'default'), await where([], 'large')], ['may go to Anvil or a rented computer', 'may go to a rented computer']);
+  assert.match(await said('project try npm test', { found: { ...FOUND, to_rented: 'packages' }, form: inQueue(['Anvil', 'Heron']) }), /^  goes to no rented computer, because it runs with the packages from its folder$/m);
   assert.match(await said('project try npm test', { found: { ...FOUND, to_rented: 'no' }, form: inQueue(['Anvil', 'Heron']) }), /^  cannot work on a rented computer, as its "rent": false says$/m);
 });
 test('trying waits for the queue no longer than 5 seconds', async () => {

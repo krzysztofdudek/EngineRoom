@@ -20,6 +20,7 @@ import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
 import { repositoriesBelow } from './lying.ts';
 import { halfOf, known, moves, packed } from './packages.ts';
 
+const NOTHING = { around: [], outside: [] } as const;
 /** A large repository on a slow disk, or one that the store sees for the first time. */
 const GIT_MOST = 10 * 60_000;
 /** A folder that still changes after so many looks belongs to a program at work. */
@@ -88,7 +89,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   /** The same where nothing is written. */
   async function unlessAsked<T>(work: () => Promise<T>): Promise<T | 'could not ask'> { const got = await orNot(work()); return got === 'no-room' ? 'could not ask' : got; }
 
-  async function repositoryAt(path: WholePath): Promise<Omit<Repository, 'around'> | 'no-files' | 'none' | 'could not ask'> {
+  type Beside = Pick<Repository, 'around' | 'outside'>;
+  async function repositoryAt(path: WholePath): Promise<Omit<Repository, keyof Beside> | 'no-files' | 'none' | 'could not ask'> {
     const [about, remotes] = await Promise.all([
       asks(['-C', path, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir', '--show-prefix']), asks(['-C', path, 'remote', '-v']),
     ]);
@@ -128,19 +130,31 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     }
   }
   /** `seen` are the folders that were asked already. Two repositories can each say that their files lie in the other one. */
-  async function around(top: WholePath, seen = new Set<string>()): Promise<readonly string[] | 'could not ask'> {
+  async function aboveOf(top: WholePath, seen: Set<string>): Promise<Beside | 'could not ask'> {
     const outer = folderOf(top) as WholePath;
-    if (top === '/' || seen.has(outer) || await above(outer) === 'none') return [];
+    if (top === '/' || seen.has(outer) || await above(outer) === 'none') return NOTHING;
     seen.add(outer);
     const one = await repositoryAt(outer);
     if (one === 'could not ask') return one;
-    if (typeof one === 'string') return [];
-    const out = [...one.remotes];
+    if (typeof one === 'string') return NOTHING;
     // A repository can say that its files lie in another folder. Then whatever lies around either place says whose they are.
-    for (const way of isIn(outer, one.top) ? [one.top] : [one.top, outer]) {
-      const further = await around(way, seen);
+    const further = await beside(one, isIn(outer, one.top) ? [] : [outer], seen);
+    return further === 'could not ask' ? further : { around: [...one.remotes, ...further.around], outside: [...new Set([one.top, one.main, ...further.outside])] };
+  }
+  /** What lies around it, and around the repository itself when this is a further working copy. Each of the two can have addresses of its own. */
+  async function beside({ top, main, remotes }: Omit<Repository, keyof Beside>, also: readonly WholePath[] = [], seen = new Set<string>()): Promise<Beside | 'could not ask'> {
+    const out: { around: string[]; outside: WholePath[] } = { around: [], outside: [] };
+    if (main !== top) {
+      const { code, out: text } = await asks(['-C', main, 'remote', '-v']);
+      const own = code === 0 ? await addresses(text) : 'could not ask';
+      if (own === 'could not ask') return own;
+      out.around.push(...own.filter((one) => !remotes.includes(one)));
+    }
+    for (const way of new Set([top, main, ...also])) {
+      const further = await aboveOf(way, seen);
       if (further === 'could not ask') return further;
-      out.push(...further);
+      out.around.push(...further.around);
+      out.outside.push(...further.outside);
     }
     return out;
   }
@@ -151,8 +165,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     const found = await repositoryAt(real);
     if (found === 'none') return { kind: 'folder', top: real };
     if (typeof found === 'string') return found === 'no-files' ? { kind: found } : found;
-    const outer = await around(found.top);
-    return outer === 'could not ask' ? outer : { ...found, around: outer };
+    const further = await beside(found);
+    return further === 'could not ask' ? further : { ...found, ...further };
   }
 
   /** One look at everything that belongs into the picture. Two that are the same say that it is of one moment. */
@@ -444,6 +458,14 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       if (!mine.length) return 'could not ask';
       const [files, commits] = await Promise.all([['ls-tree', '-r', '-l', '-z', `refs/pictures/${picture}/${part}`], ['rev-list', ...mine]].map((args) => git(['-C', storeOf(store), ...args]))) as [string, string];
       return { files: filesIn(files), commits: linesOf(commits) };
+    }),
+    ever: (store, picture, part) => unlessAsked(async () => {
+      const mine = await partOf(store, picture, part);
+      if (!mine.length) return 'could not ask';
+      const [files, commits]: [{ name: string; number: string }[], string[]] = [[], []];
+      // A commit stands alone, and a file or a folder before its path. The number of a folder is that of no file.
+      for (const line of linesOf(await git(['-C', storeOf(store), 'rev-list', '--objects', ...mine]))) { const at_ = line.indexOf(' '); if (at_ < 0) commits.push(line); else files.push({ number: line.slice(0, at_), name: line.slice(at_ + 1) }); }
+      return { files, commits };
     }),
     async *leaving(store, picture, rules, part) {
       const refs = await orNot(Promise.all([partOf(store, picture, part), part === 'brought' ? [] : refsOf(store, `refs/clean/${rules}/`)]));

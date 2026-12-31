@@ -30,8 +30,12 @@ export type Stays =
   | { readonly why: 'looks-like-password'; readonly file: FileName | null; readonly kind: SecretKind }
   /** Something that the command names beside its own code may not leave. */
   | { readonly why: 'taken-along-stays'; readonly path: WholePath };
-/** What the project says of rented computers. `no`: this command cannot work there. `unknown`: nobody can tell which settings are its own. Whether the code may go there says `may_go` alone. */
-export type ToRented = 'no' | 'unknown' | 'default' | 'large';
+/**
+ * What speaks against rented computers beside the card. `no`: the project says that this command cannot work there. `unknown`: nobody can tell which settings are its own.
+ * `packages`: it takes the packages of its folder along, and nobody can say whose those are. `client-file`: a repository of a client has a file of it.
+ * `not-compared`: nobody could look for one. Whether the code may go there says `may_go` alone.
+ */
+export type ToRented = 'no' | 'unknown' | 'packages' | 'client-file' | 'not-compared' | 'default' | 'large';
 export type SecretKind = 'private-key' | 'token' | 'password' | 'file-of-passwords' | 'key-file' | 'value-of-this-computer';
 
 /** What is wrong with one field, or with the whole file when it names none. `job` counts from 1. */
@@ -49,6 +53,7 @@ export type Program = { readonly name: Name; readonly least: Name | null };
 /** A word that names a file which was taken along is `brought`, as in the passage. */
 export type Word = CommandWord | { readonly before?: CommandWord; readonly brought: FileName };
 export type Prepare = { readonly text: CommandWord; readonly again_for: readonly FileName[] };
+export type MadeThere = { readonly prepare: Prepare; readonly keep: readonly FileName[] };
 /** The part of a job of the passage that is the same on every computer. The whole path is for a job in the folder of the person. */
 export type JobPart = {
   readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly command: readonly Word[]; readonly folder: FolderName | WholePath;
@@ -86,6 +91,8 @@ export type Found = {
   /** What a queue from before 0.9.5 goes by: `no` also for whatever it would send without knowing the rule that holds now. */
   readonly rent: 'no' | 'default' | 'large';
   readonly to_rented: ToRented;
+  /** On a rented computer the packages are made by this, and those of the folder stay behind. Only there when the job takes these along. */
+  readonly made_there?: MadeThere;
   /** The same command from the same folder has the same one, whatever the code is. */
   readonly same: Mark;
   /** The copy that such a job may use again. */
@@ -99,6 +106,10 @@ export type Note =
   | { readonly what: 'repository-inside' | 'stored-otherwise'; readonly names: readonly FileName[] }
   /** The clone holds only a part of the history, so the job gets none. */
   | { readonly what: 'no-history' }
+  /** This file of the work, or of its history, is also in a repository of a client, so none of it goes to a rented computer. Without a name it is a commit. */
+  | { readonly what: 'client-file'; readonly name: string | null }
+  /** The repositories of clients could not be read, so nobody knows. */
+  | { readonly what: 'not-compared' }
   /** Folders that Git ignores, as the command names them. Without a `/` nobody can tell them from a plain word, so they did not come along. */
   | { readonly what: 'ignored-folder'; readonly names: readonly FileName[] }
   | { readonly what: 'no-such-branch'; readonly names: readonly FolderName[] };
@@ -116,6 +127,8 @@ export type Picture = {
   readonly along: readonly { readonly name: FileName; readonly number: CommitNumber }[];
   /** The one that counts. Whoever sends code to another computer asks this and nothing else. */
   readonly may_go: MayGo; readonly stays: Stays | null;
+  /** Counts before that of `Found`. */
+  readonly to_rented?: 'client-file' | 'not-compared';
   /** The same command on exactly the same code has the same one. */
   readonly exactly: Mark;
   readonly notes: readonly Note[];

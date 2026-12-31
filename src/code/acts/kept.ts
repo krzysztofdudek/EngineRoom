@@ -1,5 +1,5 @@
 import type { Name, WholePath } from '../../shared/domain/texts.ts';
-import { keptNames, keptOf, rootsOf, wordsOfOthers, type Laid } from '../domain/whose.ts';
+import { clientsOf, keptNames, keptOf, rootsOf, wordsOfOthers, type Laid } from '../domain/whose.ts';
 import type { Numbers } from '../domain/strangers.ts';
 import type { Folder } from '../ports/folder.ts';
 import type { Forbidden } from '../domain/looked.ts';
@@ -12,6 +12,13 @@ export async function keptHere(folder: Folder, cards: readonly Laid[], home: Who
   const { kept, ...rest } = keptOf(cards, await folder.repositories(rootsOf(cards, home)));
   const numbers = kept.length ? await folder.numbers(kept) : NONE;
   return numbers === 'could not ask' ? numbers : { numbers, ...rest };
+}
+
+/** The same for all that is a client's here, whether its card keeps it or not. */
+export async function clientsHere(folder: Folder, cards: readonly Laid[], home: WholePath): Promise<Numbers | 'could not ask'> {
+  if (!cards.some(({ card }) => !('broken' in card) && card.kind !== 'own')) return NONE;
+  const clients = clientsOf(cards, await folder.repositories(rootsOf(cards, home)));
+  return clients.length ? folder.numbers(clients) : NONE;
 }
 
 /** What nothing may say that lies in no repository. Nothing when nobody can tell: a card has no words for its area. */

@@ -2,8 +2,8 @@
 const program = (word: string) => word.replace(/^\.\/(?=.*\/)/, '');
 
 /** Split as a shell does it, so that a path with a space in it is one word in quotes. */
-const wordsIn = (command: string): string[] => command.match(/(?:"[^"]*"|'[^']*'|\\.|\S)+/g) ?? [];
-const unquoted = (word: string) => word.replace(/"([^"]*)"|'([^']*)'|\\(.)/g, '$1$2$3');
+export const wordsIn = (command: string): string[] => command.match(/(?:"[^"]*"|'[^']*'|\\.|\S)+/g) ?? [];
+export const unquoted = (word: string) => word.replace(/"([^"]*)"|'([^']*)'|\\(.)/g, '$1$2$3');
 
 /** Whether a command as a person wrote it into a file means these words. A star as its last word stands for whatever follows. The words are compared one by one, so nobody guesses where a quote was. */
 export function isMeant(command: string, words: readonly string[]): boolean {

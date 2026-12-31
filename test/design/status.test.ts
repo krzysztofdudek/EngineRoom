@@ -85,6 +85,8 @@ test('design: part 1, a laptop alone', async () => {
 test('a status names the reason that has no code in the first number of its form, and passes over one that nobody knows', async () => {
   const says = async (never_rented: string) => (await types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, never_rented }] }), time: '14:10' })).screen.out;
   assert.match(await says('card-says-no'), /; no rented computer takes it, because the card of its area does not allow it\n/);
+  for (const [code, why] of [['brings-packages', 'it runs with the packages from its folder, and those go to no rented computer'], ['client-file', 'something in it is also in a repository of a client'], ['not-compared', 'it could not be compared with the repositories of clients']] as const)
+    assert.ok((await says(code)).includes(`; no rented computer takes it, because ${why}\n`), code);
   assert.doesNotMatch(await says('full-moon'), /no rented computer|full-moon/);
 });
 

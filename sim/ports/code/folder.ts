@@ -3,7 +3,7 @@ import { ALIKE_FROM } from '../../../src/code/domain/strangers.ts';
 import { look, lookForValues } from '../../../src/code/offers.ts';
 import type { Folder, Part, Repository, ToTake, Where } from '../../../src/code/ports/folder.ts';
 import { isFileName, isFolderName, isSum, isWholePath, type CommitNumber, type FileName, type Mark, type WholePath } from '../../../src/shared/domain/texts.ts';
-import { blobOf, commit, digits, filesBelow, folderAt, isIgnored, leadsTo, linesBack, markOf, printedOf, repositoryOf, treeOf, type Files, type Person, type Thing } from '../../things/person.ts';
+import { blobOf, commit, digits, filesBelow, folderAt, isIgnored, leadsTo, linesBack, mainOf, markOf, printedOf, repositoryOf, treeOf, type Files, type Person, type Thing } from '../../things/person.ts';
 import { given } from '../../worlds/one-job.ts';
 
 const LOOKS_MOST = 5;
@@ -31,9 +31,18 @@ export function folderOn(person: Person): Folder {
     const top = repositoryOf(person, real);
     if (top === null) return { kind: 'folder', top: path(real) };
     if (real === `${top}/.git` || real.startsWith(`${top}/.git/`)) return { kind: 'no-files' };
-    const around: string[] = [];
-    for (let outer = repositoryOf(person, top.slice(0, top.lastIndexOf('/')) || '/'); outer !== null; outer = repositoryOf(person, outer.slice(0, outer.lastIndexOf('/')) || '/')) around.push(...remotesOf(outer));
-    return { kind: 'repository', top: path(top), main: path(top), inside: given(isFolderName, real.slice(top.length + 1)), remotes: remotesOf(top), around };
+    const [around, outside]: [string[], Set<string>] = [[], new Set()];
+    const main = mainOf(person, top);
+    const goes = (from: string): void => {
+      const outer = repositoryOf(person, from.slice(0, from.lastIndexOf('/')) || '/');
+      if (outer === null || outside.has(outer)) return;
+      around.push(...remotesOf(outer));
+      const its = mainOf(person, outer);
+      outside.add(outer).add(its);
+      for (const way of new Set([outer, its])) goes(way);
+    };
+    for (const way of new Set([top, main])) goes(way);
+    return { kind: 'repository', top: path(top), main: path(main), inside: given(isFolderName, real.slice(top.length + 1)), remotes: remotesOf(top), around, outside: [...outside].map(path) };
   }
   function take({ mark, store, from, ignored, along, history, at }: ToTake): ReturnType<Folder['take']> extends Promise<infer T> ? T : never {
     if (!person.room) return 'no-room';
@@ -104,19 +113,21 @@ export function folderOn(person: Person): Folder {
     },
     async repositories(below) {
       const isNear = (top: string) => below.some((root) => { const names = top === root ? [] : top.startsWith(`${root}/`) ? top.slice(root.length + 1).split('/') : null; return names !== null && names.length <= DEEPEST && !names.some((name) => name.startsWith('.')); });
-      return [...person.repositories.keys()].filter(isNear).map((top) => ({ main: path(top), folders: [path(top)], remotes: person.unsure.has(top) ? [] : remotesOf(top) }));
+      return [...Map.groupBy([...person.repositories.keys()].filter(isNear), (top) => mainOf(person, top))].map(([main, folders]) => ({ main: path(main), folders: folders.map(path), remotes: person.unsure.has(main) ? [] : remotesOf(main) }));
     },
     async numbers(of) {
-      const all = of.flatMap(({ main }) => [
-        ...filesBelow(person, main, (name) => !isIgnored(person, main, name)).values(),
-        ...[...linesBack(person, [person.repositories.get(main)?.head, ...person.repositories.get(main)?.branches.values() ?? []].filter((one) => one != null))].flatMap((one) => [...person.commits.get(one)?.files.values() ?? []]),
-      ]);
-      const commits = linesBack(person, of.flatMap(({ main }) => [person.repositories.get(main)?.head, ...person.repositories.get(main)?.branches.values() ?? []]).filter((one) => one != null));
+      const tops = [...new Set(of.flatMap(({ main, folders }) => [main, ...folders]))];
+      const commits = linesBack(person, tops.flatMap((top) => [person.repositories.get(top)?.head, ...person.repositories.get(top)?.branches.values() ?? []]).filter((one) => one != null));
+      const all = [...tops.flatMap((top) => [...filesBelow(person, top, (name) => !isIgnored(person, top, name)).values()]), ...[...commits].flatMap((one) => [...person.commits.get(one)?.files.values() ?? []])];
       return all.some(({ shut }) => shut) ? 'could not ask' : { files: new Set(all.filter(({ text }) => text.length > ALIKE_FROM).map(blobOf)), commits };
     },
     async held(store, picture, part) {
       const now = person.commits.get(person.pictures.get(key(store, picture))?.refs.get(part) as CommitNumber);
       return now ? { files: [...now.files].map(([name, thing]) => ({ name, number: blobOf(thing), bytes: (thing.leads ?? thing.text).length })), commits: [...linesBack(person, partOf(store, picture, part))] } : 'could not ask';
+    },
+    async ever(store, picture, part) {
+      const commits = [...linesBack(person, partOf(store, picture, part))];
+      return commits.length ? { files: commits.flatMap((one) => [...person.commits.get(one)?.files ?? []].map(([name, thing]) => ({ name, number: blobOf(thing) }))), commits } : 'could not ask';
     },
     async *leaving(store, picture, rules, part) {
       const mine = partOf(store, picture, part);

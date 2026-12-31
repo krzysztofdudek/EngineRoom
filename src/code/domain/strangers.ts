@@ -32,15 +32,34 @@ export const ALIKE_FROM = 200;
 
 /** Git's numbers of the files that somebody ever held, and of their commits. */
 export type Numbers = { readonly files: ReadonlySet<string>; readonly commits: ReadonlySet<string> };
+/** All files that a picture and its history ever held, and its commits. */
+export type Ever = { readonly files: readonly { readonly name: string; readonly number: string }[]; readonly commits: readonly string[] };
 /** The files that both have, out of how many that can be compared. */
 export type Shared = { readonly files: readonly string[]; readonly of: number; readonly hasCommit: boolean };
+function areAlike({ files, commits }: Numbers, its: Ever): boolean {
+  const lengths = new Set([...files, ...commits].map(({ length }) => length));
+  const mine = its.files[0]?.number ?? its.commits[0];
+  return mine === undefined || !lengths.size || (lengths.size === 1 && lengths.has(mine.length));
+}
 /** Nothing when the two cannot be compared: Git has two ways to count, and a file has another number in each. */
 export function sharedWith({ files, commits }: Numbers, held: Held): Shared | null {
-  const lengths = new Set([...files, ...commits].map(({ length }) => length));
-  const mine = held.files[0]?.number ?? held.commits[0];
-  if (mine !== undefined && lengths.size && !(lengths.size === 1 && lengths.has(mine.length))) return null;
+  if (!areAlike({ files, commits }, held)) return null;
   const all = held.files.filter(({ name, bytes }) => bytes > ALIKE_FROM && !isEverywhere(name));
   return { files: all.filter(({ number }) => files.has(number)).map(({ name }) => name), of: all.length, hasCommit: commits.size > 0 && held.commits.some((one) => commits.has(one)) };
+}
+/**
+ * What a program writes in the same words into every project of its kind: a licence, the settings that it begins with, its own starter, and pictures of a template.
+ * Two people who never met have these alike, so they say nothing about whose the rest is.
+ */
+const WRITTEN = /(^|\/)(licen[cs]e of [^/]*|(un)?licen[cs]e(-(mit|apache|[al]?gpl|bsd|mpl)[\w.-]*)?(\.(md|txt|rst))?|copying(\.\w+)?|code_of_conduct\.md|\.(gitignore|gitattributes|editorconfig|dockerignore)|(tsconfig|jsconfig)[^/]*\.json|(eslint|tailwind|svelte|playwright)\.config\.[cm]?[jt]s|(gradlew|mvnw)(\.(bat|cmd))?|(gradle|maven)-wrapper\.(jar|properties)|(vite|react|next|vercel)\.svg|(vite|next)-env\.d\.ts)$/i;
+/**
+ * The first thing that these have in common with a repository of a client: the name of a file, or a commit. One is enough, because nobody here can tell a
+ * page that was copied from the work of somebody else. Nothing when the two cannot be compared.
+ */
+export function metIn({ files, commits }: Numbers, ever: Ever): { readonly name: string | null } | 'nothing' | null {
+  if (!areAlike({ files, commits }, ever)) return null;
+  const one = ever.files.find(({ name, number }) => files.has(number) && !isEverywhere(name) && !WRITTEN.test(name));
+  return one ? { name: one.name.replace(/\p{Cc}/gu, '?') } : ever.commits.some((commit) => commits.has(commit)) ? { name: null } : 'nothing';
 }
 /** A repository under another name shares most of its files with the first one, or its history. A page or two that were written elsewhere are no copy. */
 export const isCopy = ({ files, of, hasCommit }: Shared): boolean => hasCommit || (files.length > 0 && files.length * COPIES_FROM >= of);

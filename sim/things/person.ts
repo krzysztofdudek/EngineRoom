@@ -10,6 +10,8 @@ export type Repository = {
   head: CommitNumber | null; branch: string | null; readonly branches: Map<string, CommitNumber>; remotes: readonly (readonly [name: string, url: string])[];
   /** Files that Git knows although a `.gitignore` names them. */
   readonly staged: Set<string>;
+  /** For a further working copy: the folder of the repository itself, whose addresses and branches it has. */
+  readonly main?: string;
 };
 export type Kept = { readonly refs: ReadonlyMap<string, CommitNumber>; readonly at: number };
 export type Person = {
@@ -78,6 +80,7 @@ export function leadsTo(person: Person, path: string, deep = 0): string | null {
   }
   return at === '' ? '/' : person.files.has(at) || folderAt(person, at) || person.repositories.has(at.replace(/\/\.git$/, '')) ? at : null;
 }
+export const mainOf = (person: Person, top: string): string => person.repositories.get(top)?.main ?? top;
 export const repositoryOf = (person: Person, path: string): string | null => [...person.repositories.keys()].filter((top) => isIn(path, top)).toSorted((a, b) => b.length - a.length)[0] ?? null;
 
 /** Each line of a `.gitignore` in the root names files or folders, wherever they lie. */

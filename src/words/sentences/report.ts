@@ -111,6 +111,7 @@ export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
     runs === 'copy' ? `  runs on a copy of your code${job.prepare ? `, prepared with "${job.prepare.text}"` : ''}` : '  runs in your folder',
     ...mine.lone ? [] : [`  ${system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`}, and ${where}`],
     ...found.to_rented === 'no' && !mine.lone ? ['  cannot work on a rented computer, as its "rent": false says'] : [],
+    ...found.to_rented === 'packages' && !mine.lone ? ['  goes to no rented computer, because it runs with the packages from its folder'] : [],
     ...programs.length ? [`  needs ${listed(programs)}`] : [],
     ...volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${found.of_client && may_go !== 'home' ? '; away from this computer it gets its own, which go with it' : ''}`] : [],
     ...limits.minutes === null ? [] : [`  is ended after ${limits.minutes} min`],

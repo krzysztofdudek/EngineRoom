@@ -3,11 +3,11 @@ import type { Held } from '../../shared/domain/held.ts';
 import type { Printed } from '../domain/exported.ts';
 import type { Note } from '../domain/found.ts';
 import type { Forbidden, Seen } from '../domain/looked.ts';
-import type { Numbers } from '../domain/strangers.ts';
+import type { Ever, Numbers } from '../domain/strangers.ts';
 import type { Lying } from '../domain/whose.ts';
 
-/** `main` is the folder of the repository itself, the same for each of its working copies. `remotes` are addresses as Git would use them, `origin` first. */
-export type Repository = { readonly kind: 'repository'; readonly top: WholePath; readonly main: WholePath; readonly inside: FolderName; readonly remotes: readonly string[]; readonly around: readonly string[] };
+/** `main` is the folder of the repository itself, the same for each of its working copies. `remotes` are addresses as Git would use them, `origin` first. `around` are those of the repositories in whose folders either of the two lies, and `outside` the folders of these. */
+export type Repository = { readonly kind: 'repository'; readonly top: WholePath; readonly main: WholePath; readonly inside: FolderName; readonly remotes: readonly string[]; readonly around: readonly string[]; readonly outside: readonly WholePath[] };
 export type Where = Repository | { readonly kind: 'folder'; readonly top: WholePath } | { readonly kind: 'no-files' };
 
 export type Lies = { readonly path: WholePath; readonly kind: 'file' | 'folder' | 'other'; readonly bytes: number };
@@ -77,6 +77,8 @@ export type Folder = {
   numbers(of: readonly Lying[]): Promise<Numbers | 'could not ask'>;
   /** The files of a picture, and never those that only its history has. */
   held(store: Mark, picture: Mark, part: Part): Promise<Held | 'could not ask'>;
+  /** The same with all that its history has. */
+  ever(store: Mark, picture: Mark, part: Part): Promise<Ever | 'could not ask'>;
   /** Notes that all of it was looked through under these rules. */
   clean(store: Mark, picture: Mark, rules: Mark): Promise<void>;
   /** Notes that these commits and all before them were looked through under these rules, so that a look which is cut goes on from there. */

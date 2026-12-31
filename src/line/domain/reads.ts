@@ -16,7 +16,7 @@ export const readMeasured: Read<Measured> = (some) => {
 };
 
 /** What nobody here can read keeps the job from rented computers. */
-export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'default', 'large')(some) ?? 'unknown';
+export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'packages', 'client-file', 'not-compared', 'default', 'large')(some) ?? 'unknown';
 export const readHanded: Read<Handed> = withLater<Omit<Handed, 'to_rented'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented'>>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
