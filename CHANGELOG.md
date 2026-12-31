@@ -2,7 +2,7 @@
 
 ## 0.9.4 (2026-12-31)
 
-The computer that keeps the queue needs 0.9.4 for all of this, and no other one does.
+The computer that keeps the queue needs 0.9.4 for all of this, and no other one does. Where you type the command, an older version may say more often why the job waits.
 
 ### Changed
 
