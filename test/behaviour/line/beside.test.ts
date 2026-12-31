@@ -134,9 +134,7 @@ test('what a virtual machine used before it was first heard does not stay with t
 test('the jobs in a virtual machine are no work of the computer around it, also when the averages of the two are not equally long', () => {
   const some = new Map([[called('Heron'), { outsideMinutes: 1 }]]);
   const queue = said((at) => { const jobs = at > 300 ? 6 : 0; return { Heron: { ...TWO, ...AROUND, outside_cores: 3 + jobs, inside_cores: jobs, used_cores: 3 + jobs }, Skiff: { ...TWO, ...INSIDE, outside_cores: 0, used_cores: jobs } }; }, setting({ some }, { leaveCores: 0 }));
-  // One word of Heron can come before that of the machine.
-  queue.until(400);
-  for (let at = 420; at < 900; at += 20) { queue.until(at); assert.equal(queue.beside(), 3, `${at}`); }
+  for (let at = 300; at < 900; at += 20) { queue.until(at); assert.equal(queue.beside(), 3, `${at}`); }
 });
 
 test('a pause between two words counts for as long as it was', () => {

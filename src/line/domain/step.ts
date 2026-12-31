@@ -12,7 +12,7 @@ import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, W
 import { mayBeRented, noneRented } from './rents.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
-import { coresBeside, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { besideOn, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, strangersOn, viewOf, weighed, type View } from './view.ts';
 
 const LISTENS_MS = 60_000;
 /** A computer that speaks so long after it got a run, and has not kept it, never will. */
@@ -93,11 +93,14 @@ const OVER_MS = 60_000;
  * The same computer with an average that is no higher than the most of the last minute. So the cores come back a minute after they are
  * free, also when the average began with a peak, or a system inside began its own at another moment or over another time.
  */
-function lowered(view: View, computer: Computer, awake: number): Computer {
+function lowered(view: View, computer: Computer, minutes: number): Computer {
+  const { awake } = view.now;
   const lately = computer.lately.filter(({ at }) => awake - at < OVER_MS);
   const { outside, used } = computer;
   if (outside.cores === null) return { ...computer, lately };
-  const { average, last } = coresBeside(view, computer);
+  const last = besideOn(view, computer, ({ facts }, of) => facts[`${of}_cores`]);
+  // The others spoke some seconds earlier. Their averages are taken as they are by now, or each word would take that difference off.
+  const average = besideOn(view, computer, (one, of) => one === computer || one.heard === null || isSilent(view, one) ? one[of].cores : averaged(one[of].cores, one.facts[`${of}_cores`], awake - one.heard, minutes));
   const all = [...lately, { at: awake, cores: last }];
   const over = Math.max(0, average - Math.max(...all.map(({ cores }) => cores)));
   // What the jobs use is the difference of the two, so both go down.
@@ -107,7 +110,8 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   const old = line.computers.find((one) => one.name === name);
   // As the line saw it when it last moved. While nobody moved it, nobody was missed.
   const wasAway = line.of === null && old !== undefined && isSilent(viewOf(line, { ...now, awake: line.awake }, settings), old);
-  const { outsideMinutes } = on(settings, name);
+  // In a group what one says is taken off what another one says, so all of them have the average of the one that it names as `alone`.
+  const { outsideMinutes } = on(settings, facts.group?.alone ?? name);
   const average = (before: number | null | undefined, measured: number | null) => averaged(before ?? null, measured, now.awake - (old?.heard ?? now.awake), outsideMinutes);
   const use = (of: 'outside' | 'inside' | 'used'): Use => ({ cores: average(old?.[of].cores, facts[`${of}_cores`]), memory_mb: average(old?.[of].memory_mb, facts[`${of}_memory_mb`]) });
   // From nothing on: what a run needs to begin is a peak too.
@@ -131,7 +135,7 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
     outside: use('outside'), inside: use('inside'), used: use('used'), lately: old?.lately ?? [], on_card: there.filter(({ gpu }) => gpu).map(onCard),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
     short_from, short_since: wasShort ? now.awake : old?.short_since ?? null, no_card_since: facts.gpu || facts.gpu_unsure ? null : wasAway ? now.awake : old?.no_card_since ?? now.awake, old_since: facts.understands ? null : old?.old_since ?? now.awake,
-  }, now.awake);
+  }, outsideMinutes);
   let next: Line = { ...line, count: Math.max(line.count, highest), had: had ? [...line.had.filter(({ on }) => on !== name), ...had.map((one) => ({ ...one, on: name, at: now.now }))] : line.had, expects: line.expects.filter((one) => one !== name), computers: old ? withComputer(line, computer).computers : [...line.computers, computer] };
   for (const { run, begun } of there) next = isThere(next, name, run, begun, now);
   // Its first word to a new holder is newer than all that lay on the disk, so what it does not name there is over or never came.
