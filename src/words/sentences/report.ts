@@ -4,7 +4,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES, volumesIn } from '../../shared/domain/volumes.ts';
 import type { AreaReport, WaitedRow, Without } from '../domain/report.ts';
 import type { Says } from '../domain/says.ts';
-import { clock, listed, long, many } from './pieces.ts';
+import { BEHIND_FOLDER, clock, listed, long, many } from './pieces.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
@@ -100,7 +100,7 @@ function mayGo({ computers, rented }: Exclude<MayGo, 'home'>, knows: readonly Na
 /** What would become of a command, one line for each thing that somebody can change. */
 export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
   const { project, repository, settings, kind, runs, system, needs, limits, job } = found;
-  const file = settings === null ? 'without settings' : `settings in ${settings === 'repository' ? 'lease.json' : `~/.oma/engine-room/config/projects/${repository}.json`}`;
+  const file = settings === null ? `without settings${found.settings_at === null ? `, because ${BEHIND_FOLDER}` : ''}` : `settings in ${settings === 'repository' ? 'lease.json' : `~/.oma/engine-room/config/projects/${found.settings_at ?? repository}.json`}`;
   const which = settings === null ? '' : kind.command === null ? ', a command that they do not name' : `, job "${kind.command}"`;
   const programs = [...needs.programs.filter(({ name }) => name !== KNOWS_VOLUMES).map(({ name, least }) => least === null ? name : `${name} ${least} or newer`), ...needs.docker ? ['docker'] : []];
   const volumes = volumesIn(job.variables);

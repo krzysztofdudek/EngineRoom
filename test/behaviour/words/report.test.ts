@@ -121,6 +121,20 @@ test('settings beside the repository are named with their place, and a computer 
   const alone = await said('project try npm test', { mine: LONE, found: { ...FOUND, settings: null, kind: { command: null, name: null } } });
   assert.equal(alone, 'Project brook/tidebook, without settings\n  runs on a copy of your code, prepared with "npm ci"\nNothing ran\n');
 });
+test('a clone of a folder says that no settings were found because of that, and runs all the same', async () => {
+  const none = { ...FOUND, project: nameOf('kiln-log'), repository: null, settings: null, settings_at: null, kind: { command: null, name: null } } as const;
+  const why = 'because its origin is a folder and no address';
+  const copy = await types(WORDS, { found: none, says: [over('412')] });
+  const lines = copy.screen.err.split('\n').filter((line) => line.includes('settings'));
+  assert.deepEqual([copy.handed.length, lines], [1, [`lease: no settings were found for kiln-log, ${why}, so it runs on a copy of your code, prepared with npm ci because there is a package-lock.json; only its output comes back, not the files it makes`]]);
+  const folder = await types(['--here', ...WORDS], { found: { ...none, runs: 'asked', copy: null, may_go: 'home' }, says: [over('412')] });
+  assert.deepEqual(folder.screen.err.split('\n').filter((line) => line.includes('settings')), [`lease: no settings were found for kiln-log, ${why}`]);
+  assert.match(await said('project try npm test', { mine: LONE, found: none }), new RegExp(`^Project kiln-log, without settings, ${why}\n`));
+  const by_other = { ...FOUND, project: nameOf('kiln-log'), repository: null, settings: 'computer', settings_at: 'example.com/oduya/kiln-log' as never } as const;
+  assert.match(await said('project try npm test', { mine: LONE, found: by_other }), /settings in ~\/\.oma\/engine-room\/config\/projects\/example\.com\/oduya\/kiln-log\.json\n/);
+  const read = await types(WORDS, { found: { ...none, settings_at: 'example.com/oduya/kiln-log' as never }, says: [over('412')] });
+  assert.match(read.screen.err, /lease: kiln-log has no settings, so it runs/);
+});
 test('trying says why code stays, and refuses what a job would be refused for', async () => {
   const stays = await types(['project', 'try', ...WORDS.slice(1)], { picture: { ...PICTURE, may_go: 'home', stays: { why: 'could-not-look' } } });
   assert.match(stays.screen.err, /could not be searched for passwords/);

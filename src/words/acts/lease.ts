@@ -267,9 +267,10 @@ const isOwnScript = ({ kind, job: { command } }: Found) => kind.command === null
 
 /** What has to be known of a job before it runs, beside its number. */
 function before(found: Found, picture: Picture | null, mine: Mine): readonly Says[] {
-  const { project, repository, settings, kind } = found;
+  const { project, repository, settings, settings_at, kind } = found;
   const lines: Says[] = [];
-  if (picture && settings === null) lines.push({ say: 'no-settings', project, prepared: preparedWith(found, picture) });
+  const behind_folder = settings_at === null;
+  if (settings === null && (picture || behind_folder)) lines.push({ say: 'no-settings', project, prepared: picture && preparedWith(found, picture), behind_folder });
   else if (picture && kind.command === null) lines.push({ say: 'no-such-command', project, prepared: preparedWith(found, picture) });
   const { may_go, stays } = picture ?? found;
   if (picture && !mine.lone && may_go === 'home') lines.push({ say: 'stays', stays, project, repository, mine });
@@ -345,7 +346,7 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const { stamped, found, picture, no_job, title } = come;
   const mark = newMark(chance);
   const { landing, short, alone, again, now, pair, what } = options;
-  const { stays: _here, settings: _where, ...said } = found;
+  const { stays: _here, settings: _where, settings_at: _name, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
   const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image };
   const exit = await follows(shown, parts, {

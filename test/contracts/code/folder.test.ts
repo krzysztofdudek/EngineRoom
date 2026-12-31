@@ -53,6 +53,11 @@ const leaves = async (computer: Computer, mark = ONE) => {
 function contract(side: string, open: (t: TestContext) => Promise<Computer>, skip: string | false) {
   const about = (what: string, does: (computer: Computer) => Promise<void>) => test(`${side} code/folder: ${what}`, { skip }, async (t) => does(await open(t)));
 
+  about('a clone of a folder names that folder first, and then the address of its other remote', async (computer) => {
+    await computer.repository('tidebook', { hub: URL, origin: '/srv/git/tidebook' });
+    const at = await computer.folder.where(computer.path('tidebook'));
+    assert.deepEqual(typeof at === 'object' && 'remotes' in at && at.remotes, ['/srv/git/tidebook', URL]);
+  });
   about('says which repository a folder belongs to', async (computer) => {
     const { folder, path } = computer;
     await computer.repository('tidebook', { upstream: 'https://example.com/other/tidebook.git', origin: URL });

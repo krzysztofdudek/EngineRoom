@@ -1,6 +1,8 @@
 // Pieces that several sentences share: numbers, moments and lists as a person reads them.
 import type { System } from '../../code/offers.ts';
 
+/** Why nobody knows under which name the settings of a project outside of it stand. */
+export const BEHIND_FOLDER = 'its origin is a folder and no address';
 /** What is free, in whole gigabytes and never more than there is. */
 export const gigabytes = (mb: number): string => mb < 2048 ? `${mb < 1024 ? 'less than ' : ''}1 GB is` : `${Math.floor(mb / 1024)} GB are`;
 export const many = (count: number, one: string, more = `${one}s`): string => `${count} ${count === 1 ? one : more}`;

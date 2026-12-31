@@ -16,6 +16,19 @@ export function addressOf(said: string): Address | null {
   return isAddress(text) ? text : null;
 }
 
+/** What Git takes for a path on this disk. */
+const isFolder = (said: string) => said !== '' && addressOf(said) === null && (/^file:\/\//i.test(said) || !/^[^/]*:/.test(said));
+/**
+ * The address under which the settings of a repository stand, out of its remotes, the one that counts first in front. Behind a clone of a
+ * folder that is the only other one, and nothing when there is none or a second one. It names settings and nothing else: whose code it is
+ * and where it may go is asked of the first one alone.
+ */
+export function settingsAddress([first = '', ...others]: readonly string[]): { readonly address: Address | null; readonly behind_folder: boolean } {
+  if (!isFolder(first)) return { address: addressOf(first), behind_folder: false };
+  const [one, ...more] = new Set(others.map(addressOf).filter((its) => its !== null));
+  return { address: one !== undefined && !more.length ? one : null, behind_folder: true };
+}
+
 const NAME = /^[a-z0-9._~+*-]+$/;
 /** What a card names: `example.com/brook/*`, one repository, or `*` for all. Nothing when nobody could tell what it means. */
 export function patternOf(said: string): string | null {

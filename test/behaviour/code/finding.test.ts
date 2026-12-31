@@ -126,6 +126,33 @@ test('settings outside of the repository count only when it has none', async () 
   assert.deepEqual(await refusal(typed, computer), { refused: 'cannot-read', path: '/home/alice/tidebook/lease.json' });
 });
 
+test('behind a clone of a folder the one other address names the settings, and nothing of it may leave that could not before', async () => {
+  const [SSH, HTTPS, OTHER] = ['git@example.com:brook/tidebook.git', 'https://example.com/brook/tidebook.git', 'https://example.com/brook/letters.git'];
+  const TIDEBOOK = 'example.com/brook/tidebook';
+  const outside = JSON.stringify({ form: 1, jobs: [{ command: 'make', minutes: 5, rent: true }] });
+  const free = { ...OWN, rented: true, as_you: [TIDEBOOK] };
+  const table: readonly (readonly [remotes: Readonly<Record<string, string>>, settings: 'computer' | null, at?: string | null])[] = [
+    [{ origin: '/srv/git/tidebook', hub: SSH }, 'computer', TIDEBOOK], [{ hub: SSH, origin: '../tidebook.git' }, 'computer', TIDEBOOK], [{ origin: 'file:///srv/git/tidebook', hub: SSH, web: HTTPS }, 'computer', TIDEBOOK],
+    [{ origin: '/srv/git/tidebook', disk: '/srv/disk/tidebook', hub: HTTPS }, 'computer', TIDEBOOK], [{ origin: '/srv/git/tidebook', hub: OTHER }, null, 'example.com/brook/letters'],
+    [{ origin: '/srv/git/tidebook', hub: SSH, other: OTHER }, null, null], [{ origin: '/srv/git/tidebook' }, null, null], [{ origin: '/srv/git/tidebook', disk: '/srv/disk/tidebook' }, null, null],
+    [{ origin: 'git@example.com:', hub: SSH }, null], [{ hub: SSH, web: OTHER }, null], [{}, null], [{ origin: OTHER, hub: SSH }, null],
+  ];
+  for (const [remotes, settings, at] of table) {
+    const computer = alice();
+    await lays(computer, { own: free });
+    await computer.repository('tidebook', remotes);
+    await computer.puts({ 'tidebook/a.ts': 'a', 'config/projects/example.com/brook/tidebook.json': outside });
+    await computer.commits('tidebook');
+    const typed = typing(computer);
+    const found = await finds(typed, computer, ['make']);
+    const what = JSON.stringify(remotes);
+    assert.deepEqual([found.settings, found.limits.minutes, found.settings_at], [settings, settings && 5, at], what);
+    if (remotes.origin === OTHER) continue;
+    assert.deepEqual([found.may_go, found.runs, found.repository, found.area, found.of_client, found.project], ['home', 'copy', null, null, true, 'tidebook'], what);
+    assert.deepEqual(await staysHome(typed, computer, ['make']), { why: 'no-card' }, what);
+  }
+});
+
 test('what runs in the folder of the person has no picture and never leaves', async () => {
   const computer = alice();
   const typed = typing(computer);

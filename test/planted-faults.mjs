@@ -124,7 +124,7 @@ export const FAULTS = [
   { what: 'a job that is not tied is withdrawn with its command', at: LEASE, swap: ['const goes = tied && await', 'const goes = await'], tests: [COMMAND] },
   { what: 'a command says that its job goes on although nobody has it', at: LEASE, swap: ["number === null ? { say: 'cut-between' } : ", "number === null ? { say: 'cut-early' } : "], tests: [COMMAND] },
   { what: 'a command that is cut while its code is looked at hands the job in', at: LEASE, swap: ['await Promise.race([made(), early.promise, over])', 'await Promise.race([made(), over])'], tests: [COMMAND] },
-  { what: 'why code stays goes to the receiver', at: LEASE, swap: ['const { stays: _here, settings: _where, ...said } = found;', 'const { settings: _where, ...said } = found;'], tests: [COMMAND] },
+  { what: 'why code stays goes to the receiver', at: LEASE, swap: ['const { stays: _here, settings: _where, settings_at: _name, ...said } = found;', 'const { settings: _where, settings_at: _name, ...said } = found;'], tests: [COMMAND] },
   { what: 'a refused order ends well', at: LEASE, swap: ['REFUSED, NOT_FOUND] = [0, 1, 2, 127]', 'REFUSED, NOT_FOUND] = [0, 0, 2, 127]'], tests: [COMMAND] },
   { what: 'a hangup and a cut end with the same code', at: LEASE, swap: ['SIGHUP: 129', 'SIGHUP: 143'], tests: [COMMAND, SHOWN] },
   { what: 'a script of the person runs without a word about it', at: LEASE, swap: ['isOwnScript(found) && options.what === null', 'false'], tests: [COMMAND] },

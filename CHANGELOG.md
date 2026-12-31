@@ -6,6 +6,7 @@
 
 - A computer that ran jobs for others kept all that they had printed and brought for a day, so a day of jobs with large files could fill its disk. Now it deletes that 10 minutes after the queue has all of it, and at once while less than 40 GB of its disk are free. The output of a job that brought no files still stays for 24 hours while there is room. A job runs again when the queue has lost its state, nobody has fetched the result yet, and its files are gone where it ran. Each computer that runs jobs needs 0.8.4 for this.
 - The computer that keeps the queue kept the files of all jobs for a day, however large. Now those that have come home take 3 GB together at most, and the oldest go first. While less than 40 GB of its disk are free, they go as soon as they have come home. `lease wait` still gives a result for 24 hours. A green result whose files have gone from the queue is not given again, so that command runs. The computer that keeps the queue needs 0.8.4 for this.
+- In a clone whose `origin` is a folder, the settings under `~/.oma/engine-room/config/projects/` were not read, and nobody said so. A job could pass without a variable that it needs. Now they are found by the address of the other remote, when there is exactly one. Otherwise the command and `lease project try` say that no settings were found because `origin` is a folder. The code of such a clone stays on its computer, as before.
 
 ## 0.8.3 (2026-12-30)
 

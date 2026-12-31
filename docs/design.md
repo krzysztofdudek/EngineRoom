@@ -688,6 +688,14 @@ A project needs no settings. With them its agents type less, its files come back
 
 **A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.oma/engine-room/config/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.oma/engine-room/config/projects/example.com/osprey/booking.json`.
 
+**A clone of a folder on your disk** has a path as its `origin`, and a path names no project. When exactly one address stands among its other remotes, the settings are looked for under that one. Such a clone is still a repository without an address for everything else: its code stays on this computer, whatever the cards say of the other remote. When no other remote has an address, or two have different ones, the job runs without settings and says why:
+
+```
+lease: no settings were found for tidebook, because its origin is a folder and no address, so it runs on a copy of your code; only its output comes back, not the files it makes
+```
+
+`lease project try` says it too: `Project tidebook, without settings, because its origin is a folder and no address`.
+
 `lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores and counts with 2 GB for its first minute, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
 
 **A command with other words each time,** such as `npm test src/tides.test.ts`, is not unknown when its entry ends with `*` and others have run under it. Until its own words have run, it counts with what the last ten runs under that entry show: as many cores and as much memory as eight of ten need, so that the largest one does not set the number for all and most still fit (of fewer than five runs, the most), and the middle of their times. A run that used up its cores counts there as if it had needed twice as many, until three of the ten had more than it. So a single greedy command does not raise the number for the others. All this is a guess about the new words. So the run is still weighed after a minute, and gets the cores that it really uses, as far as they are free. What was learned is forgotten 14 days after the last run, as with the words of a command.

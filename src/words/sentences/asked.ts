@@ -1,7 +1,7 @@
 // What is said about a command before its job is handed in, and why nothing ran.
 import type { Refused, SecretKind, Stays, System, Wants, Wrong } from '../../code/offers.ts';
 import type { Mine, Prepared, Says } from '../domain/says.ts';
-import { called, IN_FOLDER, listed, many, short } from './pieces.ts';
+import { BEHIND_FOLDER, called, IN_FOLDER, listed, many, short } from './pieces.ts';
 
 const some = (names: readonly string[], last?: string) => listed(names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names, last);
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -12,7 +12,8 @@ const prepared = (how: Prepared) => {
   if (how.how === 'lock') return `, prepared with ${how.with.split(' ').slice(0, 2).join(' ')} because there is a ${how.lock}`;
   return how.how === 'as-others' ? ", prepared as the project's other commands are" : '';
 };
-export const noSettings = ({ project, prepared: how }: Of<'no-settings'>): string => `lease: ${project} has no settings, so it runs on a copy of your code${prepared(how)}; ${BACK}`;
+export const noSettings = ({ project, prepared: how, behind_folder }: Of<'no-settings'>): string =>
+  `lease: ${behind_folder ? `no settings were found for ${project}, because ${BEHIND_FOLDER}` : `${project} has no settings`}${how === null ? '' : `, so it runs on a copy of your code${prepared(how)}; ${BACK}`}`;
 export const noSuchCommand = ({ project, prepared: how }: Of<'no-such-command'>): string => `lease: the settings of ${project} name no such command, so it runs on a copy of your code${prepared(how)}; ${BACK}`;
 
 const LOOKS: Readonly<Record<SecretKind, string>> = {

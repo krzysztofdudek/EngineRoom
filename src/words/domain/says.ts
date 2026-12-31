@@ -25,7 +25,8 @@ export type LeaveWhy = 'no-queue' | 'keeps-none' | 'file' | 'not-kept' | 'has-jo
 /** `now` is the moment of the sentence, so that it can leave out the day. */
 export type Says =
   /** What a job is, before it is handed in. */
-  | { readonly say: 'no-settings'; readonly project: Name; readonly prepared: Prepared }
+  /** `behind_folder`: nobody knows under which name to look, because `origin` is a folder. Without `prepared` it runs in the folder of the person. */
+  | { readonly say: 'no-settings'; readonly project: Name; readonly prepared: Prepared | null; readonly behind_folder: boolean }
   | { readonly say: 'no-such-command'; readonly project: Name; readonly prepared: Prepared }
   | { readonly say: 'stays'; readonly stays: Stays | null; readonly project: Name; readonly repository: string | null; readonly mine: Mine }
   | { readonly say: 'refused'; readonly why: Refused; readonly mine: Mine; readonly project: Name | null }

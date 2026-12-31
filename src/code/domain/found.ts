@@ -75,6 +75,8 @@ export type Found = {
   readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
   /** `repository`: `lease.json` in it. `computer`: the same file outside of it. */
   readonly settings: 'repository' | 'computer' | null;
+  /** Only when `origin` is a folder: the address of the one other remote, under which the settings were looked for, or nothing when no single one has an address. */
+  readonly settings_at?: Address | null;
   /** Whether a green result of exactly this may be given again. */
   readonly remember: boolean;
   /** The exit code that counts as "found something" and not as red. */

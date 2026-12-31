@@ -1,5 +1,6 @@
 import { isFileName, isName, isWholePath, type FileName, type FolderName, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
+import { settingsAddress } from '../domain/address.ts';
 import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
 import type { Asked, Found, Prepare, Refused, Stays, System } from '../domain/found.ts';
 import { isIn } from '../domain/folders.ts';
@@ -41,7 +42,8 @@ export async function find(around: Around, path: WholePath, words: readonly stri
 
   const cards = await cardsOf(around);
   const theirs = whose({ top: from.top, repository }, cards, here.name);
-  const got = await settingsOf(around, from, theirs.repository);
+  const named_by = settingsAddress(repository?.remotes ?? []);
+  const got = await settingsOf(around, from, named_by.address);
   if ('refused' in got) return got;
   const { settings, by, written } = got;
 
@@ -61,7 +63,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
     project: projectOf(theirs.repository, repository?.main ?? from.top), repository: theirs.repository, in_repository: repository !== null, area: area?.name ?? null, ...together([area]), system,
     needs: { programs: [...named?.programs.filter(({ name }) => name !== 'docker') ?? [], ...volumes.length ? [{ name: KNOWS_VOLUMES, least: null }] : []], arm: needs('arm'), memory: needs('memory'), docker: named?.programs.some(({ name }) => name === 'docker') ?? false },
     limits: { minutes: asked.minutes ?? named?.minutes ?? null, quiet_minutes: named?.quiet_minutes ?? null },
-    kind: { command: named?.command ?? null, name: named?.name ?? null }, settings: by,
+    kind: { command: named?.command ?? null, name: named?.name ?? null }, settings: by, ...named_by.behind_folder && { settings_at: named_by.address },
     remember: named?.remember ?? false, gap: named?.gap ?? null, rent, same: folder.sum(JSON.stringify([from.top, inside, words])),
   } as const;
   function needs(one: 'arm' | 'memory') { return Boolean(asked.needs?.includes(one) || named?.needs.includes(one)); }
