@@ -4,7 +4,7 @@ import type { Printed } from '../domain/exported.ts';
 import type { Note } from '../domain/found.ts';
 import type { Forbidden, Seen } from '../domain/looked.ts';
 import type { Ever, Numbers } from '../domain/strangers.ts';
-import type { Client, Lying } from '../domain/whose.ts';
+import type { Client, Lying, Named } from '../domain/whose.ts';
 
 /** `main` is the folder of the repository itself, the same for each of its working copies. `remotes` are addresses as Git would use them, `origin` first. `around` are those of the repositories in whose folders either of the two lies, and `outside` the folders of these. */
 export type Repository = { readonly kind: 'repository'; readonly top: WholePath; readonly main: WholePath; readonly inside: FolderName; readonly remotes: readonly string[]; readonly around: readonly string[]; readonly outside: readonly WholePath[] };
@@ -32,7 +32,9 @@ export type Taken = {
   readonly packages: string | null;
 };
 /** What a look at this computer did not see. */
-export type Missed = { readonly why: 'too-many' | 'cannot-read'; readonly path: WholePath };
+export type Missed = { readonly why: 'too-many' | 'too-many-files' | 'cannot-read'; readonly path: WholePath };
+/** `expected`: it lies in a folder to look through `closely`, or is a repository that Git cannot read. */
+export type Unseen = Missed & { readonly expected: boolean };
 export type NotTaken = { readonly not: 'still-changes' | 'changed-inside'; readonly names: readonly FileName[] } | { readonly not: 'cannot-read'; readonly path: WholePath };
 
 /** What the command took along lies beside the work in a picture, and is of no repository of the job. */
@@ -77,13 +79,14 @@ export type Folder = {
   look(printed: Printed, forbidden: Forbidden, passed?: (through: readonly CommitNumber[]) => Promise<void>): Promise<Seen | null>;
   /**
    * The repositories below these folders, but not those that lie deep down or in a hidden folder. A link to a folder is followed once. One that Git cannot read
-   * has no address. `missed` is the first thing that nobody could look at: a folder that does not open, such a repository, or all that is left of too many folders.
+   * has no address. `missed` is all that nobody could look at: a folder that does not open, such a repository, or what is left of too many folders.
+   * The folders `closely` come first and have a count of their own.
    */
-  repositories(below: readonly WholePath[]): Promise<{ readonly lying: readonly Lying[]; readonly missed: Missed | null }>;
+  repositories(below: readonly WholePath[], closely?: readonly Named[]): Promise<{ readonly lying: readonly Lying[]; readonly missed: readonly Unseen[] }>;
   /** Git's numbers of all files that these ever held, with those that are in no commit yet, in each of their working copies, and of their commits. Files of a few words are left out: many projects have the same. */
   numbers(of: readonly Client[]): Promise<Numbers | 'could not ask'>;
-  /** The same of the files that lie from `root` on in the folders for which `lies` says `in`, but in none of the folders `but`. `missed` is a folder that could not be read, or one with too many files. */
-  loose(root: WholePath, lies: (folder: WholePath) => 'in' | 'above' | 'beside', but: readonly WholePath[]): Promise<Numbers | { readonly missed: WholePath } | 'could not ask'>;
+  /** The same of the files that lie in this place, but in none of the folders `but`. */
+  loose(place: Named, but: readonly WholePath[]): Promise<Numbers | { readonly missed: Missed } | 'could not ask'>;
   /** The files of a picture, and never those that only its history has. */
   held(store: Mark, picture: Mark, part: Part): Promise<Held | 'could not ask'>;
   /** The same with all that its history has. Each content has one of its names, and never one that ends with a name of `but`. */

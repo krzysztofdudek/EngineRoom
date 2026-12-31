@@ -322,7 +322,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     const letters = await computer.commits('work/brook/letters');
     await computer.puts({ 'work/brook/letters/a.ts': long('second'), 'work/brook/letters/new.ts': long('new'), 'work/brook/letters/out/made.js': long('made') });
     const { lying, missed } = await folder.repositories([path(''), path('/srv'), path('nowhere')]);
-    assert.equal(missed, null);
+    assert.deepEqual(missed, []);
     assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, folders, remotes]).toSorted(), [
       [path('/srv/post'), [path('/srv/post')], []], [path('work/brook/letters'), [path('work/brook/letters')], ['git@example.com:brook/letters.git']],
     ].toSorted());
@@ -357,7 +357,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     const { lying } = await folder.repositories([path('')]);
     const only = await folder.numbers(lying.map((one) => ({ ...one, only: ['harb*'] })));
     await computer.puts({ 'notes/deep/b.ts': long('second'), 'notes/short.ts': 'short', 'notes/node_modules/x.js': long('x'), 'other/c.ts': long('own') });
-    const loose = await folder.loose(path(''), (at) => at === path('notes') || at.startsWith(path('notes/')) ? 'in' : at === path('') ? 'above' : 'beside', [path('work')]);
+    const loose = await folder.loose({ root: path(''), lies: (at) => at === path('notes') || at.startsWith(`${path('notes')}/`) ? 'in' : at === path('') ? 'above' : 'beside' }, [path('work')]);
     assert.ok(only !== 'could not ask' && loose !== 'could not ask' && !('missed' in loose));
     assert.deepEqual([loose.files.size, loose.commits.size, only.commits.size], [1, 0, 0]);
 
@@ -824,7 +824,7 @@ real('working copies, a bare repository, and one that Git cannot read', async (c
   await computer.puts({ [`${SIDE}/new.ts`]: long('new'), 'broken/.git/x': '', 'node_modules/x/.git/x': '', 'Library/x/.git/x': '', 'OrbStack/skiff/x/.git/x': '' });
   await computer.git('', ['clone', '-q', '--bare', computer.path('tidebook'), computer.path('bare.git')]);
   const { lying, missed } = await computer.folder.repositories([computer.path('')]);
-  assert.deepEqual(missed, { why: 'cannot-read', path: computer.path('broken') });
+  assert.deepEqual(missed, [{ why: 'cannot-read', path: computer.path('broken'), expected: true }]);
   assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, [...folders].toSorted(), remotes]).toSorted(), [
     [computer.path('bare.git'), [], [computer.path('tidebook')]], [computer.path('broken'), [computer.path('broken')], []], [computer.path('tidebook'), [computer.path(SIDE), computer.path('tidebook')].toSorted(), [URL]],
   ].toSorted());

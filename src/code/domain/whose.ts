@@ -107,8 +107,9 @@ export function clientsOf(cards: readonly Laid[], lying: readonly Lying[]): read
     return only.length ? [{ ...one, only }] : [];
   });
 }
-/** Where the files of clients can lie in no repository: from which folder on somebody has to look, and which of those below it are meant. */
-export function placesOfClients(cards: readonly Laid[]): readonly { readonly root: WholePath; lies(folder: WholePath): 'in' | 'above' | 'beside' }[] {
+/** What a card names: from which folder on somebody has to look, and which of those below it are meant. A folder `above` can hold one that is. */
+export type Named = { readonly root: WholePath; lies(folder: WholePath): 'in' | 'above' | 'beside' };
+export function placesOfClients(cards: readonly Laid[]): readonly Named[] {
   return [...new Set(clientCards(cards).flatMap(({ folders }) => folders))].map((pattern) => ({ root: beforeStar(pattern), lies: (folder) => names(pattern, folder) ? 'in' : holds(folder, pattern) ? 'above' : 'beside' }));
 }
 const beforeStar = (pattern: WholePath) => (pattern.replace(/\/[^/]*\*.*$/, '') || '/') as WholePath;

@@ -154,7 +154,7 @@ lease rent limit 6.00 40.00
 It asks for the key of your account there the first time.
 
 - **The limit is counted before a job starts.** The queue sets aside the most that the job may cost, and rents nothing when that no longer fits. So no job is cut because the money ends.
-- **You allow it on the card of an area,** with `"kind": "own"` and `"rented": true`. Then the commands of its projects may go there. The card has to lie on the computer that keeps the queue too. A client's code never goes there. Before your own code goes, `lease` looks through your computer for the same file in a client's repository. When it finds one, or cannot look everywhere, the code stays on your own computers.
+- **You allow it on the card of an area,** with `"kind": "own"` and `"rented": true`. Then the commands of its projects may go there. The card has to lie on the computer that keeps the queue too. A client's code never goes there. Before your own code goes, `lease` looks through your computer for the same file in a client's repository. When it finds one, or cannot read a client's folder, the code stays on your own computers.
 - **A command that cannot work there,** because it needs your own network, for example, gets `"rent": false` in `lease.json`.
 - **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `emptyMinutes` in the tuning lets an empty one stay longer.
 - **`lease rent`** shows what is spent. Up to 3 are there at once, and `lease rent size <n>` changes that. `lease rent off --now` ends them all.

@@ -128,7 +128,7 @@ export function note({ note: it }: Of<'note'>): string {
     case 'client-file': return `lease: ${it.name === null ? 'a commit of this project' : `${it.name}, as it is now or was once,`} is also in a repository of a client, so this code goes to no rented computer`;
     case 'packages': return `lease: ${it.folder} goes along and stands in no commit, so this code goes to no rented computer`;
     case 'not-compared': return it.why === 'counts-otherwise' ? `lease: this code cannot be compared with the repository of a client in ${it.path}, because Git counts in another way there (SHA-256 or SHA-1), so it goes to no rented computer`
-      : `lease: ${it.path === null ? 'Git or a card on this computer' : it.path} ${it.why === 'too-many' ? 'has too many folders to look through' : 'cannot be read'}, so nobody knows whether a client has files of this code, and it goes to no rented computer`;
+      : `lease: ${it.path === null ? 'Git or a card on this computer' : it.path} ${it.why === 'too-many' ? 'has too many folders to look through' : it.why === 'too-many-files' ? 'has too many files to look through' : 'cannot be read'}, so nobody knows whether a client has files of this code, and it goes to no rented computer`;
     case 'no-such-branch': return `lease: "history" names ${some(it.names)}, and there is no such branch here`;
   }
 }

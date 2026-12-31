@@ -16,9 +16,9 @@ import { ALIKE_FROM } from '../../domain/strangers.ts';
 import { isIn } from '../../domain/folders.ts';
 import { folderOf, nameOf } from '../../domain/paths.ts';
 import type { Lying } from '../../domain/whose.ts';
-import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Where } from '../../ports/folder.ts';
+import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Unseen, Where } from '../../ports/folder.ts';
 import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
-import { filesBelow, repositoriesBelow, type Loose } from './lying.ts';
+import { filesBelow, repositoriesBelow, type Loose, type Named } from './lying.ts';
 import { halfOf, known, moves, packed } from './packages.ts';
 
 const NOTHING = { around: [], outside: [] } as const;
@@ -396,6 +396,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   async function changedIn(about: string, folder: string, places: ReadonlySet<string>): Promise<readonly string[]> {
     if (await there(lstat(folder)) === 'not there') return [];
     const how = await asks(['-C', folder, 'ls-files', '-m', '-o', '--exclude-standard', '-z']);
+    // Git goes on without a folder that does not open, and only says so.
+    if (how.code === 0 && /could not open directory/.test(how.bad)) throw new No(how);
     if (how.code === 0) {
       const files: Loose[] = [];
       for (const name of new Set(namesOf(how.out))) {
@@ -405,7 +407,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       return numbersOf(files, { GIT_DIR: about });
     }
     if (!/must be run in a work tree|not a git repository/.test(how.bad)) throw new No(how);
-    const { files, missed } = await filesBelow(folder, () => 'in', new Set([...places].filter((one) => one !== folder)));
+    const { files, missed } = await filesBelow({ root: folder, lies: () => 'in' }, new Set([...places].filter((one) => one !== folder)));
     if (missed !== null) throw new No(how);
     return numbersOf(files, { GIT_DIR: about });
   }
@@ -475,10 +477,10 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       const looks = { ...what, ignored: [], along: [] };
       try { return await unlessAsked(async () => (await (await opens(looks)).look()).tree); } catch (error) { if (error instanceof Stop) return 'could not ask'; throw error; } finally { await remove(`${at(what.store)}/${what.mark}`); }
     }),
-    async repositories(below) {
-      const { found, missed: unseen } = await repositoriesBelow(below);
+    async repositories(below, closely = []) {
+      const { found, missed: unseen } = await repositoriesBelow(below, closely as readonly Named[]);
       const out: Lying[] = [];
-      let missed = unseen && isWholePath(unseen.path) ? { why: unseen.why, path: unseen.path } : null;
+      const missed: Unseen[] = unseen.flatMap(({ path, ...one }) => isWholePath(path) ? [{ ...one, path }] : []);
       const all = [...Map.groupBy(found, ({ about }) => about)];
       for (let at_ = 0; at_ < all.length; at_ += ASKED_AT_ONCE) out.push(...(await Promise.all(all.slice(at_, at_ + ASKED_AT_ONCE).map(async ([about, places]) => {
         const { code, out: text } = await asks(['--git-dir', about, 'remote', '-v']);
@@ -486,7 +488,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
         const main = about.replace(/\/\.git$/, '');
         if (!isWholePath(main)) return [];
         const folders = places.map(({ folder }) => folder).filter((one) => one !== null).filter(isWholePath);
-        if (remotes === 'could not ask') missed ??= { why: 'cannot-read', path: folders[0] ?? main };
+        if (remotes === 'could not ask') missed.push({ why: 'cannot-read', path: folders[0] ?? main, expected: true });
         return [{ main, folders, called: places.flatMap(({ called }) => called).filter(isWholePath), remotes: remotes === 'could not ask' ? [] : remotes }];
       }))).flat());
       return { lying: out, missed };
@@ -508,9 +510,9 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       }
       return { files: out, commits };
     }),
-    loose: (root, lies, but) => unlessAsked(async () => {
-      const { files, missed } = await filesBelow(await realpath(root).catch((error) => { if (isMissing(error)) return root; throw error; }), lies as (folder: string) => ReturnType<typeof lies>, new Set(but));
-      if (missed !== null) return { missed: isWholePath(missed) ? missed : root };
+    loose: (place, but) => unlessAsked(async () => {
+      const { files, missed } = await filesBelow(place as Named, new Set(but));
+      if (missed !== null) return { missed: { why: missed.why, path: isWholePath(missed.path) ? missed.path : place.root } };
       return { files: new Set(await numbersOf(files, RAW)), commits: new Set<string>() };
     }),
     written: (store, number, most) => unlessAsked(async () => {

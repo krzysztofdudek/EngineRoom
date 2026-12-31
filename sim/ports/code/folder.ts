@@ -119,7 +119,7 @@ export function folderOn(person: Person): Folder {
       const isNear = (top: string) => below.some((root) => { const names = top === root ? [] : top.startsWith(`${root}/`) ? top.slice(root.length + 1).split('/') : null; return names !== null && names.length <= DEEPEST && !names.some((name) => name.startsWith('.')); });
       const all = [...Map.groupBy([...person.repositories.keys()].filter(isNear), (top) => mainOf(person, top))];
       const unread = all.find(([main]) => person.unsure.has(main))?.[0];
-      return { lying: all.map(([main, folders]) => ({ main: path(main), folders: folders.map(path), called: [], remotes: person.unsure.has(main) ? [] : remotesOf(main) })), missed: unread === undefined ? null : { why: 'cannot-read', path: path(unread) } };
+      return { lying: all.map(([main, folders]) => ({ main: path(main), folders: folders.map(path), called: [], remotes: person.unsure.has(main) ? [] : remotesOf(main) })), missed: unread === undefined ? [] : [{ why: 'cannot-read', path: path(unread), expected: true }] };
     },
     async numbers(of) {
       const isOnly = (only: readonly string[] | undefined, name: string) => !only || isNamed(only, name);
@@ -130,11 +130,11 @@ export function folderOn(person: Person): Folder {
       const all = [...only ? [] : tops.flatMap((top) => [...filesBelow(person, top, (name) => !isIgnored(person, top, name)).values()]), ...[...commits].flatMap((one) => [...person.commits.get(one)?.files ?? []].filter(([name]) => isOnly(only, name)).map(([, thing]) => thing))];
       return all.some(({ shut }) => shut) ? 'could not ask' : { files: new Set(all.filter(({ text }) => text.length > ALIKE_FROM).map(blobOf)), commits: only ? new Set() : commits };
     },
-    async loose(root, lies, but) {
+    async loose({ root, lies }, but) {
       const isMeant = (name: string) => { const file = `${root}/${name}`; return lies(path(file.slice(0, file.lastIndexOf('/')) || '/')) === 'in' && !but.some((one) => file.startsWith(`${one}/`) && one.startsWith(`${root}`)) && !/(^|\/)\.git\//.test(name) && packagesOf(name) === null; };
       const all = [...filesBelow(person, root, isMeant)];
       const shut = all.find(([, one]) => one.shut)?.[0];
-      return shut !== undefined ? { missed: path(`${root}/${shut}`) } : { files: new Set(all.map(([, one]) => one).filter(({ text }) => text.length > ALIKE_FROM).map(blobOf)), commits: new Set() };
+      return shut !== undefined ? { missed: { why: 'cannot-read', path: path(`${root}/${shut}`) } } : { files: new Set(all.map(([, one]) => one).filter(({ text }) => text.length > ALIKE_FROM).map(blobOf)), commits: new Set() };
     },
     async written(_, number, most) {
       const one = [...person.commits.values()].flatMap(({ files }) => [...files.values()]).find((thing) => blobOf(thing) === number);

@@ -112,8 +112,8 @@ export type Note =
   | { readonly what: 'client-file'; readonly name: string | null }
   /** A folder of packages that stands in no commit goes along, and nobody can say whose those are. */
   | { readonly what: 'packages'; readonly folder: string }
-  /** Nobody knows whether a client has it, because of what lies at this path: it cannot be read, there are too many folders below it, or its Git counts in another way. */
-  | { readonly what: 'not-compared'; readonly why: 'cannot-read' | 'too-many' | 'counts-otherwise'; readonly path: WholePath | null }
+  /** Nobody knows whether a client has it, because of what lies at this path: it cannot be read, there are too many folders or files below it, or its Git counts in another way. */
+  | { readonly what: 'not-compared'; readonly why: 'cannot-read' | 'too-many' | 'too-many-files' | 'counts-otherwise'; readonly path: WholePath | null }
   /** Folders that Git ignores, as the command names them. Without a `/` nobody can tell them from a plain word, so they did not come along. */
   | { readonly what: 'ignored-folder'; readonly names: readonly FileName[] }
   | { readonly what: 'no-such-branch'; readonly names: readonly FolderName[] };

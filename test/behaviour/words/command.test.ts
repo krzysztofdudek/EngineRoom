@@ -94,6 +94,7 @@ test('packages of the folder say what a rented computer does instead, and a file
   assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: PROBE }), `lease: ${PROBE} cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
   assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: null }), 'lease: Git or a card on this computer cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer');
   assert.equal(await noted({ what: 'not-compared', why: 'too-many', path: PROBE }), `lease: ${PROBE} has too many folders to look through, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
+  assert.equal(await noted({ what: 'not-compared', why: 'too-many-files', path: PROBE }), `lease: ${PROBE} has too many files to look through, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
   assert.equal(await noted({ what: 'not-compared', why: 'counts-otherwise', path: PROBE }), `lease: this code cannot be compared with the repository of a client in ${PROBE}, because Git counts in another way there (SHA-256 or SHA-1), so it goes to no rented computer`);
 });
 test('a script of the person says what it checks, or nothing runs', async () => {

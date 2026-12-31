@@ -1,5 +1,6 @@
 import type { Name, WholePath } from '../../shared/domain/texts.ts';
 import { clientsOf, keptNames, keptOf, placesOfClients, rootsOf, wordsOfOthers, type Laid } from '../domain/whose.ts';
+import { isIn } from '../domain/folders.ts';
 import type { Numbers } from '../domain/strangers.ts';
 import type { Folder, Missed } from '../ports/folder.ts';
 import type { Forbidden } from '../domain/looked.ts';
@@ -17,17 +18,24 @@ export async function keptHere(folder: Folder, cards: readonly Laid[], home: Who
 /** All that is a client's here, one after the other, whether its card keeps it or not, and last what nobody could look at. */
 export async function* clientsHere(folder: Folder, cards: readonly Laid[], home: WholePath): AsyncGenerator<{ readonly numbers: Numbers; readonly path: WholePath } | Missed> {
   if (!cards.some(({ card }) => !('broken' in card) && card.kind !== 'own')) return;
-  const { lying, missed } = await folder.repositories(rootsOf(cards, home));
-  for (const one of clientsOf(cards, lying)) {
+  const places = placesOfClients(cards);
+  const { lying, missed } = await folder.repositories(rootsOf(cards, home), places);
+  const clients = clientsOf(cards, lying);
+  for (const one of clients) {
     const [path, numbers] = [one.folders[0] ?? one.main, await folder.numbers([one])];
     yield numbers === 'could not ask' ? { why: 'cannot-read', path } : { numbers, path };
   }
   const known = lying.flatMap(({ main, folders }) => [main, ...folders]);
-  for (const { root, lies } of placesOfClients(cards)) {
-    const numbers = await folder.loose(root, lies, known);
-    yield numbers === 'could not ask' ? { why: 'cannot-read', path: root } : 'missed' in numbers ? { why: 'cannot-read', path: numbers.missed } : { numbers, path: root };
+  for (const place of places) {
+    const numbers = await folder.loose(place, known);
+    yield numbers === 'could not ask' ? { why: 'cannot-read', path: place.root } : 'missed' in numbers ? numbers.missed : { numbers, path: place.root };
   }
-  if (missed) yield missed;
+  // A home nearly always has a folder that does not open, or very many. That is a doubt only where a client is expected.
+  const theirs = clients.flatMap(({ folders, only }) => only ? [] : folders);
+  for (const { why, path, expected } of missed) {
+    const its = theirs.find((one) => isIn(path, one));
+    if (expected || its !== undefined) { yield { why, path: why === 'too-many' ? its ?? path : path }; return; }
+  }
 }
 
 /** What nothing may say that lies in no repository. Nothing when nobody can tell: a card has no words for its area. */

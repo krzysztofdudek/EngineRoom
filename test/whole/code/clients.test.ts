@@ -111,21 +111,58 @@ about('a folder that their card names as a link leads to it is theirs', async (c
   await takes(computer);
   assert.deepEqual(await goes(), met('fares.ts'));
 }, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/clients'] } });
-about('a folder that does not open is a doubt, and it is named', async (computer, goes) => {
-  await clientHas(computer, 'shut/booking', { 'fares.ts': FARES });
+const NAMED = { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/harb*/**'] } };
+const many = (computer: RealComputer, name: string) => Promise.all(Array.from({ length: 31 }, async (_, at) => { for (let one = 0; one < 1_000; one += 1) await mkdir(computer.path(`${name}/${at}/${one}`), { recursive: true }); }));
+about('a folder that does not open is passed over where no client is expected', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'a.ts': long('a') });
+  await mkdir(computer.path('shut/deep'), { recursive: true });
   await chmod(computer.path('shut'), 0);
-  await takes(computer);
-  assert.deepEqual(await goes(), unseen('cannot-read', computer.path('shut')));
+  assert.deepEqual(await goes(), GOES);
+}, NAMED);
+about('a folder that does not open is a doubt in the folder that their card names, and it is named', async (computer, goes) => {
+  await mkdir(computer.path('harbour/shut'), { recursive: true });
+  await chmod(computer.path('harbour/shut'), 0);
+  assert.deepEqual(await goes(), unseen('cannot-read', computer.path('harbour/shut')));
+}, NAMED);
+about('a folder that does not open is a doubt in a repository of theirs, also in a hidden working copy', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'a.ts': long('a') });
+  await mkdir(computer.path('booking/shut'));
+  await chmod(computer.path('booking/shut'), 0);
+  assert.equal((await goes())[1], 'not-compared');
+  await chmod(computer.path('booking/shut'), 0o755);
+  assert.deepEqual(await goes(), GOES);
+  await computer.git('booking', ['worktree', 'add', '-q', computer.path('.agents/one')]);
+  await mkdir(computer.path('.agents/one/shut'));
+  await chmod(computer.path('.agents/one/shut'), 0);
+  assert.deepEqual(await goes(), unseen('cannot-read', computer.path('booking')));
 });
+about('files in a folder that their card names as a link leads to it count', async (computer, goes) => {
+  await computer.puts({ '/srv/osprey/notes/fares.ts': FARES });
+  await computer.links('harbour', computer.path('/srv/osprey'));
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
+}, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/harbour'] } });
 about('a repository whose addresses nobody can read is a doubt, and it is named', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'fares.ts': FARES });
   await takes(computer);
   await computer.puts({ 'booking/.git/config': '[remote "origin\n' });
   assert.deepEqual(await goes(), unseen('cannot-read', computer.path('booking')));
 });
-about('too many folders to look through are a doubt', async (computer, goes) => {
-  await Promise.all(Array.from({ length: 31 }, async (_, at) => { for (let one = 0; one < 1_000; one += 1) await mkdir(computer.path(`many/${at}/${one}`), { recursive: true }); }));
-  assert.deepEqual(await goes(), unseen('too-many', computer.path('')));
+about('more folders than anybody looks through keep nothing at home, and do not use up the look at what their card names', async (computer, goes) => {
+  await many(computer, 'many');
+  assert.deepEqual(await goes(), GOES);
+  await clientHas(computer, 'harbour/a/b/c/booking', { 'fares.ts': FARES });
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
+}, NAMED);
+about('too many folders are a doubt in the folder that their card names', async (computer, goes) => {
+  await many(computer, 'harbour');
+  assert.deepEqual(await goes(), unseen('too-many', computer.path('harbour')));
+}, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/harbour'] } });
+about('too many folders are a doubt in a repository of theirs', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'a.ts': long('a') });
+  await many(computer, 'booking/out');
+  assert.deepEqual(await goes(), unseen('too-many', computer.path('booking')));
 });
 about('a repository in the folder of theirs is theirs, whatever its address says', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'a.ts': long('a') });
