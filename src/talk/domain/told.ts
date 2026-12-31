@@ -57,6 +57,8 @@ export type State =
     readonly starts?: Starts;
     /** What has to be over first, whatever the computers say. */
     readonly comes_first?: ComesFirst;
+    /** There are more computers than `reasons` speaks of, so nothing can be said of all. */
+    readonly left_out?: true;
     /** It was typed to run with nothing beside it. */
     readonly alone?: true;
   }
@@ -221,10 +223,10 @@ export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'comes_first'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'comes_first' | 'left_out'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),
   readBack,

@@ -2,7 +2,7 @@
 import { isTooBig, rankOf } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
-import { isBehind, ofRented, type OfRented } from '../domain/holds.ts';
+import { isBehind, isForRented, isRentedOn, ofRented, type OfRented } from '../domain/holds.ts';
 import { name, NEVER_RENTED, reasons } from './because.ts';
 import { atTime, called, listed, many, sinceTime } from './pieces.ts';
 
@@ -25,11 +25,12 @@ const RENTED_OFF = (of: string) => ` Rented computers are off: the money of ${of
 const RENTING: Readonly<Partial<Record<OfRented, string>>> = {
   comes: ' A rented computer is on its way for it.', soon: ' Otherwise a rented computer comes for it.', 'service-pauses': ' The renting service starts no computer just now.',
   'starts-of-the-day': ' The renting service starts no more computers today.', 'money-set-aside': ' Nothing more is rented until a rented computer has ended.',
-  'money-of-the-day': RENTED_OFF('today'), 'money-of-the-month': RENTED_OFF('this month'),
+  full: ' The rented computers that are on are full.', 'money-of-the-day': RENTED_OFF('today'), 'money-of-the-month': RENTED_OFF('this month'),
 };
 /** What holds the rented ones stands behind the reason of the others. */
 function rents(state: Waits, reason: Reason | null): string {
   const of = ofRented(state, reason);
+  if ((of === 'money-of-the-day' || of === 'money-of-the-month') && isRentedOn(state.reasons)) return ` Nothing more is rented: the money of ${of === 'money-of-the-day' ? 'today' : 'this month'} is used up.`;
   return of === null ? '' : RENTING[of] ?? ` No rented computer may take it, because ${NEVER_RENTED[of as keyof typeof NEVER_RENTED]}.`;
 }
 
@@ -50,21 +51,22 @@ function heldTo({ on, needs, free: some, tuned, ceiling }: Why<'cores'>): string
   const { idle, most, used } = ceiling;
   return `waits: ${name(on)} has ${many(idle, 'free core')}, but jobs may use no more than ${most} there, and ${some === 0 && used >= most ? 'they do now' : `they use ${used} now, while it needs ${needs}`}.`;
 }
-function forMemory({ on, needs_mb: needs, free_mb: some, kept_mb: kept, card, brake }: Why<'short-memory'>, number: string): string {
+function forMemory({ on, needs_mb: needs, free_mb: some, kept_mb: kept, card, brake }: Why<'short-memory'>, number: string, isAll = true): string {
   const its = name(on);
   if (brake) return `waits for memory: ${its} has ${some === null ? 'too little' : `${free(some)} GB`} left, and no new job begins there until more is free.`;
   const beside = card?.spare_mb ? ` and ${Math.ceil(card.spare_mb / GB)} more that stay free` : '';
-  if (card?.has_mb != null) return `can never begin on ${its}: for the graphics card it needs ${Math.ceil((needs ?? 0) / GB)} GB${beside}, and ${its} has ${Math.floor(card.has_mb / GB)} GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel ${number}`;
+  const short = card?.has_mb == null ? null : `for the graphics card it needs ${Math.ceil((needs ?? 0) / GB)} GB${beside}, and ${its} has ${Math.floor(card.has_mb / GB)} GB in all.`;
+  if (short) return !isAll ? `waits: ${short}` : `can never begin on ${its}: ${short} Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel ${number}`;
   if (needs === null || some === null || some >= needs + (card?.spare_mb ?? 0)) return `waits for memory: ${its} has too little to give.`;
   return `waits for memory: it needs ${Math.ceil(needs / GB)} GB${beside}, and ${its} has ${free(some)} to give.${kept ? " Some is kept for the person's own work there." : ''}`;
 }
 
 const KIND = { any: 'a computer', linux: 'a computer with Linux', macos: 'a Mac' } as const;
 function forOneThatIsAway(state: Waits, reason: Reason, now: number): string {
-  const { number, reasons: all, system } = state;
+  const { number, reasons: all, system, left_out } = state;
   const back = `${rents(state, reason)} No longer needed: lease cancel ${number}`;
-  // Of one that may not take the job nobody says here whether it is on.
-  if (all.every(({ why }) => why === 'silent' || (why === 'system' && system !== 'any'))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back.${back}`;
+  // Of one that may not take the job, or that was left out, nobody says here whether it is on.
+  if (!left_out && all.every(({ why }) => why === 'silent' || (why === 'system' && system !== 'any'))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back.${back}`;
   const its = name(reason.on);
   if (reason.why === 'group-waits') {
     const { head } = reason;
@@ -83,8 +85,8 @@ function toMend(state: Waits, reason: Reason): string | null {
   if (why === 'hot') return until(`waits: ${its} is too hot. It begins when ${its} has cooled down`);
   if (why === 'short-disk' || why === 'only-own-jobs') return `waits: the disk of ${its} is nearly full. Somebody has to make room there.${rented}`;
   if (!Object.hasOwn(BROKEN, why)) return null;
-  const isOnly = state.renting === null && state.reasons.every((one) => one.on === on || rankOf(one) >= 7);
-  return `waits${isOnly ? `: only ${its} can run it` : ` for ${its}`}, and ${BROKEN[why]}. Whoever looks after ${its} has to mend it; tell the person if nobody does.${rented}`;
+  const isOnly = !state.left_out && state.renting === null && state.reasons.every((one) => one.on === on || rankOf(one) >= 7);
+  return `waits${isOnly ? `: only ${its} can run it` : ` for ${its}`}, and ${BROKEN[why]}. Whoever looks after ${its} has to mend it${state.left_out ? '' : '; tell the person if nobody does'}.${rented}`;
 }
 
 function comesFirst({ comes_first: first }: Waits): string {
@@ -105,6 +107,7 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     const isWell = state.renting === 'soon' || state.renting === 'comes';
     return open(state.renting === null ? `${itsTurn(state)}${rented}` : `waits for a rented computer${state.renting === 'comes' ? ', which is on its way' : ''}.${isWell ? '' : rented}`);
   }
+  if (isForRented(reason)) return open(`waits for a rented computer, and those that are on are full.${rented}`);
   const { on, why } = reason;
   const its = name(on);
   const pair = state.reasons.find((one): one is Why<'with-its-pair'> => one.why === 'with-its-pair' && one.pair === on);
@@ -127,10 +130,10 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     default: { const mends = toMend(state, reason); if (mends) return whole(mends); }
   }
   // To give it up is good advice only when nothing else can take it.
-  if (reason.why === 'short-memory' && state.renting === null) return whole(forMemory(reason, state.number));
+  if (reason.why === 'short-memory' && state.renting === null) return state.left_out ? open(forMemory(reason, state.number, false)) : whole(forMemory(reason, state.number));
   if (state.renting === 'soon' || state.renting === 'comes') return open(`waits: ${reasons(state.reasons, now)}.${state.renting === 'soon' ? ' A rented computer comes for it.' : rented}`);
   // It keeps its place all the same: a computer that can run it may still come.
-  return open(`waits, and no computer can run it now: ${reasons(state.reasons, now)}.${rented}`);
+  return open(`waits${state.left_out ? '' : ', and no computer can run it now'}: ${reasons(state.reasons, now)}.${rented}`);
 }
 export function waitsForOne(state: Waits, reason: Reason | null, now: number): string {
   const { says, open } = held(state, reason, now);

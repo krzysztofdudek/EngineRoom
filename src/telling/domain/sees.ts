@@ -19,7 +19,8 @@ export function seen(sees: Sees, { area, outside }: Whose): Seen {
 /** What was typed on a computer is no secret there, whatever a card says. Only for the status: a line of the record also names computers of the area. */
 export const seenJob = (sees: Sees, job: Whose & { readonly typedOn: Name | null }): Seen => job.typedOn !== null && job.typedOn === sees.self ? 'whole' : seen(sees, job);
 
-export const seesComputer = (sees: Sees, { name, area }: Computer): boolean => name === sees.self || seesArea(sees, area);
+/** One that works for several areas is named to whoever may see one of them. */
+export const seesComputer = (sees: Sees, { name, areas }: Pick<Computer, 'name' | 'areas'>): boolean => name === sees.self || areas.some((area) => seesArea(sees, area));
 
 /** The name of a group goes to whoever sees one of its computers, or may take it out. */
 export const seesGroup = (sees: Sees, { computers }: Group): boolean => sees.steers || computers.some((one) => seesComputer(sees, one));

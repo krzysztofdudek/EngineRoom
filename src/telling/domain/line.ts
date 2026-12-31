@@ -1,12 +1,12 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isActing, isRentedName, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
 import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
-import { seen, seesArea, type Sees } from './sees.ts';
+import { seen, seesComputer, type Sees } from './sees.ts';
 import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
@@ -23,8 +23,6 @@ const [SPEAKS_MS, AWAKE_MS] = [MINUTE_MS, 2 * MINUTE_MS];
 const on = (settings: Settings, name: Name) => ({ ...settings.everywhere, ...settings.some.get(name) });
 const isHere = ({ run }: Of): boolean => run !== null && !run.gone;
 const onlyThere = (asks: Handed): boolean => asks.may_go === 'home' || asks.runs !== 'copy';
-/** A computer of which two cards speak runs jobs of neither area, so it belongs to none. */
-const areaOf = ({ areas }: Facts): Name | null => areas?.length === 1 ? areas[0] ?? null : null;
 
 function stateOf(line: Line, one: Kept, now: Moment, settings: Settings): ComputerState {
   const limit = on(settings, one.name).silentSeconds * 1_000;
@@ -80,7 +78,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
       const state = stateOf(line, one, now, settings);
       const isThere = state === 'works' || state === 'free';
       return {
-        name: one.name, area: areaOf(one.facts), state, since: isThere ? null : one.heard_at,
+        name: one.name, areas: one.facts.areas ?? [], state, since: isThere ? null : one.heard_at,
         loadPercent: isThere ? one.facts.load_percent : null, diskFreeMb: one.facts.disk_free_mb, memoryFreeMb: isThere ? one.facts.memory_free_mb : null,
         gpu: !one.facts.gpu ? null : line.jobs.some((job) => job.asks.gpu && isHere(job) && all.some(({ name }) => name === job.run?.on)) ? 'works' : 'free',
       };
@@ -244,23 +242,26 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
 }
 export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, job.asks);
 
+const OF_RENTED: readonly Reason['why'][] = ['lacks', 'rented-in-vain', 'over-the-limit'];
 /** Without what this reader may not see: computers and jobs of other areas. Nothing when nothing of it is left. */
 export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const jobOfNumber = (number: Name | null) => line.jobs.find((one) => one.number === number);
   const whole = (number: Name | null) => { const job = jobOfNumber(number); return !!job && seen(sees, { area: job.asks.area, outside: job.asks.seen_outside }) === 'whole'; };
   const own = (number: Name | null) => jobOfNumber(number)?.asks.typed_on === sees.self;
   const known = (number: Name | null) => own(number) || whole(number);
-  const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesArea(sees, areaOf(one.facts))); };
+  const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesComputer(sees, { name, areas: one.facts.areas ?? [] })); };
+  /** One that is rented belongs to a project. What keeps a job of another one from it, and that it is about to go, is said to nobody. */
+  const isHeard = (one: Reason) => isRentedName(one.on) ? rankOf(one) <= 3 || OF_RENTED.includes(one.why) : hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair));
   const aloneFor = (alone: OfLine) => ({ ...alone, on: alone.on !== null && hasSeen(alone.on) ? alone.on : null, ...!known(alone.number) && { number: null, project: null } });
   /** Who is first there is said only to whoever may know of that job. */
   function byFor(one: Reason): Reason { if (!('by' in one) || one.by === undefined || known(one.by)) return one; const { by: _hidden, ...rest } = one; return rest as Reason; }
-  const reasonsFor = (reasons: readonly Reason[]) => reasons.filter((one) => hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair)))
+  const reasonsFor = (reasons: readonly Reason[]) => reasons.filter(isHeard)
     .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
     case 'ended': case 'brake': case 'memory': case 'last-resort': return null;
-    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } };
+    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...(tell.left_out || !tell.reasons.every(isHeard)) && { left_out: true }, ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;
     default: return tell;

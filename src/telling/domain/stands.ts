@@ -15,7 +15,7 @@ export type Whose = { readonly area: Name | null; readonly outside: SeenOutside 
 /** `on`: these of the group are out, each by a pause of its own or by what is left of one. `null`: one and the same pause holds all of it. */
 export type Held = { readonly by: HeldBy; readonly why: Name | null; readonly until: number | null; readonly on: readonly Name[] | null };
 export type Computer = {
-  readonly name: Name; readonly area: Name | null; readonly state: ComputerState; readonly since: number | null;
+  readonly name: Name; /** Those whose cards name it. */ readonly areas: readonly Name[]; readonly state: ComputerState; readonly since: number | null;
   readonly loadPercent: number | null; readonly diskFreeMb: number | null; readonly memoryFreeMb: number | null;
   /** Its graphics card, on which jobs run beside those on its cores. `null`: it has none for them. */
   readonly gpu: CardState | null;

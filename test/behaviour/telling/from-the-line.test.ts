@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Computer, Job, Line, Settings } from '../../../src/line/offers.ts';
 import { endedOf, standsOf, tellFor } from '../../../src/telling/domain/line.ts';
+import { seesComputer } from '../../../src/telling/domain/sees.ts';
 import { isCommandWord } from '../../../src/shared/domain/texts.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { name } from '../../driver/alice.ts';
@@ -54,8 +55,13 @@ test('what a brake would do says of which computer its numbers are: of the one t
   })).groups;
   assert.deepEqual([group?.brake, group?.memoryBrake], [{ of: 'Heron', since, load: 41, processors: 12, cores: null }, { of: 'Heron', since, freeMb: 4_710, acts: false }]);
 });
-test('a computer that two cards name belongs to no area', () => {
-  assert.equal(stands(line([computer('Anvil', { areas: [name('Own work'), name('Osprey Ferries')] })])).groups[0]?.computers[0]?.area, null);
+test('a computer that two cards name is named to whoever may see one of the areas', () => {
+  const both = line([computer('Anvil', { areas: [name('Own work'), name('Osprey Ferries')] })]);
+  const [anvil] = stands(both).groups[0]?.computers ?? [];
+  assert.ok(anvil);
+  assert.deepEqual(anvil.areas, ['Own work', 'Osprey Ferries']);
+  const sees = (...areas: readonly string[]) => seesComputer({ self: null, areas: areas.map(name), steers: false }, anvil);
+  assert.deepEqual([sees('Own work'), sees('Osprey Ferries'), sees('Larch Press'), sees()], [true, true, false, false]);
 });
 test('the tuning can only make the cores less', () => {
   for (const [cores, seen] of [[3, 3], [99, 8]] as const) assert.equal(stands(line([computer('Anvil')]), [], { ...SETTINGS, computers: new Map([[name('Anvil'), { cores }]]) }).groups[0]?.cores, seen);

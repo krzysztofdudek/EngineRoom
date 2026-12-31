@@ -130,13 +130,21 @@ test('an hour that has passed is taken back, though the queue foresees another o
 test('another cause is said once it has held for a minute, and at once when somebody is needed', async () => {
   const lines = async (...all: readonly (readonly [Reason, number])[]) => {
     const { screen } = await types(WORDS, { says: [...all.flatMap(([reason, rest]) => [waits('418', { reasons: [reason] }), { rest }]), over('418')] });
-    return [...screen.shown.matchAll(/^lease: job 418 (waits for free cores|waits for memory|waits: only)/gm)].map(([, says]) => says);
+    return [...screen.shown.matchAll(/^lease: job 418 (waits for free cores|waits for memory|waits for the graphics card|waits: only)/gm)].map(([, says]) => says);
   };
   const memory = reasonOf('short-memory', ANVIL);
   assert.deepEqual(await lines([FULL, 61_000], [memory, 20_000], [FULL, 20_000], [memory, 50_000], [FULL, 5_000]), ['waits for free cores'], 'in turn');
   assert.deepEqual(await lines([FULL, 61_000], [memory, 59_000]), ['waits for free cores']);
   assert.deepEqual(await lines([FULL, 61_000], [memory, 61_000]), ['waits for free cores', 'waits for memory'], 'by the clock, without any news');
   assert.deepEqual(await lines([FULL, 61_000], [reasonOf('docker'), 1_000]), ['waits for free cores', 'waits: only']);
+  // The minute counts from when the cause that was said held no more, whatever came after it.
+  const turns = Array.from({ length: 6 }, (_, at) => [at % 2 ? memory : FULL, 40_000] as const);
+  assert.deepEqual((await lines([reasonOf('docker'), 5_000], ...turns)).slice(0, 2), ['waits: only', 'waits for memory']);
+  assert.equal((await lines([FULL, 61_000], [memory, 40_000], [reasonOf('gpu-busy'), 40_000], [memory, 10_000])).length, 2);
+  assert.deepEqual(await lines([FULL, 61_000], [memory, 40_000], [FULL, 5_000], [memory, 40_000]), ['waits for free cores'], 'and anew once that cause was back');
+  const hour = await lines([FULL, 61_000], ...Array.from({ length: 40 }, (_, at) => [at % 2 ? FULL : memory, 90_000] as const));
+  assert.ok(hour.length >= 5 && hour.length <= 7, `${hour.length} lines in an hour`);
+  assert.deepEqual((await lines([FULL, 61_000], [memory, 90_000], [FULL, 90_000], [reasonOf('docker'), 1_000])).at(-1), 'waits: only', 'what needs somebody waits for nothing');
 });
 test('the same wait is said once, whatever its numbers and computers, and another one again', async () => {
   const lines = async (...all: readonly Reason[][]) => (await types(WORDS, { says: [...all.flatMap((reasons) => [waits('418', { reasons }), { rest: 90_000 }]), over('418')] })).screen.shown.match(/^lease: job 418 waits/gm)?.length;
@@ -159,6 +167,22 @@ test('of rented computers it says only what somebody could change', async () => 
   assert.equal(await says({ renting: 'soon', reasons: [reasonOf('out')] }), 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. Otherwise a rented computer comes for it. No longer needed: lease cancel 418');
 });
 const TOO_BIG = { why: 'short-memory', free_mb: 7_168, needs_mb: 40_960, kept_mb: null, card: { spare_mb: 8_192, has_mb: 47_104, guess: false } } as const;
+test('of computers that it was not told of it says nothing', async () => {
+  const says = async (...reasons: Reason[]) => (await saysAll(61_000, { left_out: true, reasons }))[0];
+  assert.equal(await says(reasonOf('docker')), 'waits for Heron, and Docker does not work there. Whoever looks after Heron has to mend it.');
+  assert.equal(await says(reasonOf('silent')), 'waits for Heron, which is not on. It begins by itself when Heron is back. No longer needed: lease cancel 418');
+  assert.equal(await says(reasonOf('no-jobs')), `waits: Heron runs no jobs. ${END}`);
+  assert.equal(await says({ on: HERON, ...TOO_BIG }), `waits: for the graphics card it needs 40 GB and 8 more that stay free, and Heron has 46 GB in all. ${END}`);
+});
+test('rented computers that are on and full are what it waits for', async () => {
+  const rented: Reason = { ...FULL, on: nameOf('Rented 1') };
+  const says = async (more: object, ...reasons: Reason[]) => (await saysAll(61_000, { ...more, reasons: [...reasons, rented] }))[0];
+  const those = 'waits for a rented computer, and those that are on are full.';
+  assert.equal(await says({}, reasonOf('silent')), `${those} ${END}`);
+  assert.equal(await says({ renting: 'money-of-the-month' }, reasonOf('system')), `${those} Nothing more is rented: the money of this month is used up. ${END}`);
+  assert.equal(await says({}, reasonOf('docker')), 'waits for Heron, and Docker does not work there. Whoever looks after Heron has to mend it; tell the person if nobody does. The rented computers that are on are full.');
+  assert.match(await says({}, FULL) ?? '', /^waits for free cores: it needs 4, and Anvil and Rented 1 have 1\./);
+});
 test('to give a job up is advice only when no other computer is left', async () => {
   assert.equal(await saysAfter(61_000, { on: HERON, ...TOO_BIG }, { ...FULL, on: ANVIL }), `waits for free cores: it needs 4, and Anvil has 1. ${END}`);
   assert.match(await saysAfter(1_000, { on: HERON, ...TOO_BIG }, reasonOf('silent', ANVIL)) ?? '', /^waits for Anvil, which is not on/);

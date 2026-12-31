@@ -192,6 +192,8 @@ export type Tell =
       readonly starts?: Starts;
       /** What has to be over first, whatever the computers say. */
       readonly comes_first?: ComesFirst;
+      /** There are more computers than `reasons` speaks of: the reader may not see them, or the queue is silent. */
+      readonly left_out?: true;
       /** It was typed to run with nothing beside it. */
       readonly alone?: true;
     }
