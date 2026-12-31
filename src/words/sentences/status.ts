@@ -3,7 +3,7 @@ import type { Status } from '../../telling/offers.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
-import { barely, beside, isFull, neverRented, ONLY_OWN } from './because.ts';
+import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, gigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
@@ -38,6 +38,8 @@ function lacksCores({ reasons, why: whole }: Waits): string | null {
 function waitsFor(one: Waits): string {
   const { why, on, system, gpu } = one;
   // It has a computer with that system already, and only memory is missing there.
+  const card = why === 'no-free-memory' && on !== null ? one.reasons.find((its) => its.on === on && its.memory)?.memory : undefined;
+  if (card && on !== null) return waitsForCard(card, on);
   if (why === 'no-free-memory') return on !== null && one.reasons.some((its) => its.on === on && its.kept_mb) ? `, waits for memory on ${on}, which is kept for the person's own work there` : `, waits for free memory${on === null ? '' : ` on ${on}`}`;
   const cores = lacksCores(one);
   if (cores !== null) return cores;
@@ -54,7 +56,7 @@ function waitsFor(one: Waits): string {
 }
 /** Computer by computer, so that a person sees what they could do about it. */
 function inTheWay({ reasons, why, on }: Waits, now: number): string {
-  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && one.kept_mb));
+  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && (one.kept_mb || one.memory)));
   return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one, now)}`))})` : '';
 }
 function notRented({ never_rented, not_rented, reasons }: Waits): string {

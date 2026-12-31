@@ -93,7 +93,7 @@ export type Says =
   | { readonly say: 'over'; readonly over: Over }
   | { readonly say: 'withdrawn' }
   | { readonly say: 'replaced'; readonly by: Name | null }
-  | { readonly say: 'not-now'; readonly number: Name }
+  | { readonly say: 'not-now'; readonly number: Name; /** What keeps the job out, where whoever typed it can change that. */ readonly reasons: readonly Reason[]; readonly now: number }
   | { readonly say: 'did-not-run'; readonly over: Over; readonly now: number }
   /** Nobody keeps the line, not even this computer, so the command runs in the folder at once. */
   | { readonly say: 'no-line'; readonly why: NoLine }

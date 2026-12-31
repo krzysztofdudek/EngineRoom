@@ -25,8 +25,8 @@ export type RunForm = Common & {
 type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; /** Why it goes to no rented computer when `not_rented` has no code for it. Older queues do not say it. */ readonly never_rented?: NeverRented; readonly starts_about: Instant | null;
-  /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. `alone`: the job that wants nothing beside it, where one runs or the computer is kept for it. Older queues do not say it. */
-  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null } }[];
+  /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. `alone`: the job that wants nothing beside it, where one runs or the computer is kept for it. `memory`: what a job for the graphics card needs, what is free, and what stays free beside it; `guess` when nobody has measured it. Older queues do not say it. */
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null }; readonly memory?: { readonly needs_mb: number; readonly free_mb: number; readonly spare_mb: number; readonly guess: boolean } }[];
 };
 type GroupForm = {
   readonly name: Name | null; readonly cores: number; readonly given: number;
@@ -101,7 +101,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, ...one.neverRented && { never_rented: one.neverRented }, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } } })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,

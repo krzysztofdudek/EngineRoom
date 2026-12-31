@@ -117,7 +117,7 @@ export function ends(over: Over, asker: Asker, now: number): { readonly shows: r
   const said = asker.here === null && !over.elsewhere ? null : on;
   if (how === 'withdrawn') return { shows: [{ say: 'withdrawn' }], exit: NO_RESULT };
   if (how === 'replaced') return { shows: [{ say: 'replaced', by: over.by }], exit: NO_RESULT };
-  if (how === 'not-now') return { shows: [{ say: 'not-now', number }], exit: NOT_NOW };
+  if (how === 'not-now') return { shows: [{ say: 'not-now', number, reasons: over.reasons, now }], exit: NOT_NOW };
   if (how === 'did-not-run') {
     return { shows: [...over.why === 'not-prepared' ? [{ held: 'prepare' } as const] : [], { say: 'did-not-run', over, now }], exit: NO_RESULT };
   }

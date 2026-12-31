@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+### Changed
+
+- A job for the graphics card now starts only when the memory that its earlier runs held is free, and beside it 10 GB for everything else, or a sixth of the computer's memory where that is less. This also holds for `lease --here gpu`, and with `--now`, which gives up when there is too little. When nobody has measured the job, it counts with 24 GB, or with half of the computer's memory where that is less. The command that waits says how much it needs, how much is free and what you can do. Such jobs may wait longer than before. `guessCardMemoryGb` and `cardSpareGb` in `~/.oma/engine-room/config/tuning.json` change both numbers, and 0 switches each off. The computer that keeps the queue needs 0.9.0 for this. With an older version where you type the command, the line says only what is free and what is needed.
+
+### Fixed
+
+- When Engine Room was updated on a computer while a job ran there, the queue took the memory of that job for free and did not remember what it had held. The computer that runs the job needs 0.9.0 for this.
+
 ## 0.8.5 (2026-12-31)
 
 ### Fixed

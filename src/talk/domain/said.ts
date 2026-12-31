@@ -4,7 +4,7 @@ import {
   REFUSED, RESULTS, readFacts as readAllFacts, readMeanwhile, readNoResult, readNote, readResult, readThere, readUsed, readWhy,
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
-import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
+import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, type Files } from './told.ts';
 
 /** A run that is over, with how much of it the queue has to have before the result is whole. It goes up in each look until one was answered. */
@@ -40,7 +40,8 @@ const readStays = later(orNull(oneOf(...REFUSED)), null);
 type OverOf<H extends Over['how']> = With<Over, 'how', H>;
 const over: Read<Over> = either(
   record<OverOf<'ran'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }),
-  record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-now', 'not-for-here') }),
+  record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
+  withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
   record<OverOf<'did-not-run'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }),
 );

@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { of, on } from './tuning.ts';
-import { besides, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -159,13 +159,13 @@ function wouldTake(view: View, job: Job, computer: Computer): boolean {
  * No job starts without the memory that it needs, or everything on the computer would get slow. Where the system says that memory is
  * short, none starts beside another one. A computer that is always a little short still runs them one after the other.
  * What only an entry suggests is a guess, and it falls only when runs end: so it holds a job back beside others alone, and not for long,
- * and none that starts now or not at all. `sure`: no guess counts.
+ * and none that starts now or not at all. `sure`: no guess counts. A job for the graphics card waits for a guess too, whatever it was typed with.
  */
 function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Reason | null {
   const kept = memoryKept(view, computer);
   const isEmptyThere = isEmpty(view, computer);
   const isSure = sure || job.asks.now || isEmptyThere || isAged(view, job);
-  const awaited = memoryFor(view.line, job.asks, isSure);
+  const [awaited, card] = [memoryAwaited(view, job, computer, isSure), cardFor(view, job.asks, computer)];
   // Beside a program of the person that leaves nothing there is no room for a job of which nobody knows the memory either.
   const needs = awaited || (kept > 0 ? 1 : 0);
   const isShort = lately(view, computer).some(({ memory_short, memory_spent }) => memory_spent || (memory_short && !isEmptyThere));
@@ -174,24 +174,25 @@ function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Re
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough || memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && onCard(card, computer) };
 }
+const onCard = (card: ReturnType<typeof cardFor>, { facts: { memory_mb } }: Computer) => card && card.takes_mb > 0 ? { card: { spare_mb: card.spare_mb, has_mb: memory_mb, guess: card.guess } } : {};
 /** Whether there is too little beside what runs that have just begun may still take. That is over in a minute or two, so nothing else may follow from it. */
 function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | null {
   if (job.asks.now) return null;
   const guesses = guessesFor(view, job, computer);
   if (guesses.size === 0) return null;
-  const known = memoryFor(view.line, job.asks, isAged(view, job));
-  const needs = known ?? guessOn(view.settings, computer.name);
+  const [known, card] = [memoryFor(view.line, job.asks, isAged(view, job)), cardFor(view, job.asks, computer)];
+  const needs = card ? card.takes_mb + card.spare_mb : known ?? guessOn(view.settings, computer.name);
   const left = memoryLeft(view, computer, false, guesses);
-  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: known, kept_mb: null };
+  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...onCard(card, computer) };
 }
 /** Whether nothing but such a guess keeps it from starting there. It is asked last, so then nothing else stands in the way. */
 export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean =>
   closed(view, job, computer) === null && busy(view, job, computer, kept)?.why === 'short-memory' && lacksMemory(view, job, computer) === null;
 /** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
 const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>
-  !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= (memoryFor(view.line, job.asks, true) ?? 0);
+  !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= memoryAwaited(view, job, computer, true);
 /** Whoever has a lower turn gets the job first. No two step back for each other. */
 export const turnOf = (view: View, job: Job, { name, facts }: Computer) => (wentSilent(view, job, name) ? 2 : 0) + (facts.last ? 1 : 0);
 /** Another one is there for it, so this one steps back. One that is busy, or lacks the memory for now, is there too, however long that lasts. */
@@ -320,7 +321,7 @@ function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
  * for which it waits, and it could begin beside this job.
  */
 export function isSpared(view: View, job: Job, on: Computer, { job: first, computer: { name } }: Kept): boolean {
-  const memory = memoryAwaited(view, job);
+  const memory = memoryAwaited(view, job, on, isAged(view, job));
   const [computer] = view.line.computers.filter((one) => one.name === name);
   if (!computer || on.name === name || coresFor(view, job, on) > coresSpared(view, first.asks, computer) || (memory > 0 && memory > memorySpared(view, first, computer))) return false;
   const later = without(view, runsOn(view, besides(view.line, computer)));

@@ -35,7 +35,8 @@ export function over({ over: { number, how, on, result_of } }: Of<'over'>): stri
 }
 export const withdrawn = (): string => 'lease: ended by lease cancel';
 export const replaced = ({ by }: Of<'replaced'>): string => `lease: the same command was handed in again from this folder and takes this one's place${by === null ? '' : ` as job ${by}`}`;
-export const notNow = ({ number }: Of<'not-now'>): string => `lease: no computer takes this job now, and --now does not wait: job ${number} is withdrawn`;
+export const notNow = ({ number, reasons: all, now }: Of<'not-now'>): string =>
+  `lease: no computer takes this job now, and --now does not wait: ${all.length ? `${reasons(all, now)}. Job` : 'job'} ${number} is withdrawn`;
 
 /** Why the queue gave the code to nobody. An older queue does not say which of the reasons it was, and then nobody guesses. */
 const STAYS: Readonly<Record<Refused, string | null>> = {

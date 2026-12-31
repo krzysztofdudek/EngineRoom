@@ -124,9 +124,11 @@ function aloneIn(line: Line, one: Reason): Alone | null {
   const asks = line.jobs.find((job) => job.number === number)?.asks;
   return { on: where, area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project, since };
 }
+const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-memory' && one.card && one.needs_mb !== null && one.free_mb !== null
+  ? { memory: { needsMb: one.needs_mb, freeMb: one.free_mb, spareMb: one.card.spare_mb, guess: one.card.guess } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one) }] : [];
 };
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {

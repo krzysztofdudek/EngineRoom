@@ -38,6 +38,16 @@ test('a command that stays at home gets twice as many cores when it used up its 
   assert.ok(![...place.state.rows].some((row) => row.join(' ').includes('check')), 'no name of it is there');
   assert.ok(![...place.state.rows].some(([name]) => name.startsWith('known')), 'and nothing that says which runs were the same');
 });
+test('the memory of a job is known and learned also when its receiver was changed for a new one while it ran', async () => {
+  const { clock, anvil, types } = await world();
+  const job = types('a1');
+  while (!job.states().includes('begun')) await passes(clock, 100);
+  await passes(clock, 20_000);
+  anvil.receivers.at(-1)?.end();
+  await passes(clock, 40_000);
+  await passing(clock, job.over);
+  assert.deepEqual([anvil.receivers.length, knownBy(anvil).map(({ memory_mb, cores }) => [memory_mb, cores])], [2, [[[3_000], []]]]);
+});
 test('one with new words there counts with what its entry has shown, and the queue hears nothing of the entry but the numbers, and that they are a guess', async () => {
   const { place, runs } = await world({ takes: 1.5 });
   for (const mark of ['a1', 'a2']) await runs(mark, `check ${mark}`, 'check *');

@@ -1,0 +1,136 @@
+// Memory for a job on the graphics card: what has to be free before it starts, what is set aside while it runs, and what is learned of it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { called, hand, setting } from '../../../sim/things/queued.ts';
+import { newLine, readOver, readReason, type Facts, type Line, type Reason, type Settings, type There } from '../../../src/line/offers.ts';
+import { cardFor, measuredFrom, viewOf } from '../../../src/line/domain/view.ts';
+import type { Fresh } from '../../../src/shared/domain/texts.ts';
+
+const GB = 1_024;
+const CARD = { gpu: true, typed_on: 'Heron', may_go: ['Heron'], command: 'draw waves' } as const;
+/** As a job that stays at home tells the queue of itself: a number and no name. */
+const NAMELESS = { ...CARD, runs: 'asked', no_job: true, project: null, may_go: 'home' } as const;
+const mac = (total: number, free: number): Partial<Facts> => ({ system: 'macos', cores: 6, gpu: true, memory_mb: total * GB, memory_free_mb: free * GB });
+/** Each run holds the gigabytes in `holds`, and the computer has so much less free. */
+function heron(total: number, free: number, settings: Settings = setting({}), start: Partial<Line> = {}) {
+  const queue = hand(settings, { ...newLine(null), ...start });
+  const holds: Record<string, number> = {};
+  let left = free;
+  const say = () => {
+    const there = queue.state.jobs.flatMap(({ asks, run }): There[] => run && run.heard && !run.gone ? [queue.there(asks.mark, { memory_mb: (holds[asks.mark] ?? 0) * GB })] : []);
+    queue.says('Heron', mac(total, left - there.reduce((sum, { memory_mb }) => sum + (memory_mb ?? 0) / GB, 0)), there);
+  };
+  queue.begins('Heron');
+  say();
+  return Object.assign(queue, {
+    holds,
+    goes(minutes: number, next = left) { left = next; for (let at = 0; at < minutes * 6; at += 1) { queue.pass(10); say(); } },
+    why(mark: string): Reason | undefined { const said = queue.stands('Heron').find((tell) => tell.tell === 'waits' && tell.mark === mark); return said?.tell === 'waits' ? said.reasons[0] : undefined; },
+  });
+}
+const knows = (memory_mb: number, command = 'draw waves') => ({ project: called('brook/tidebook'), command: command as never, arm: false, at: 1_000_000_000, seconds: [900], red_seconds: [], cores: [0], given: [0], memory_mb: [memory_mb] });
+
+test('a job for the card that nobody has measured waits until 24 GB are free and 10 beside them, also in the own folder and without a name', () => {
+  for (const asks of [CARD, { ...CARD, runs: 'asked', no_job: true }, NAMELESS] as const) {
+    const queue = heron(64, 33);
+    queue.hands('a', asks);
+    assert.deepEqual([queue.on('a'), queue.why('a')], [null, { on: 'Heron', why: 'short-memory', free_mb: 33 * GB, needs_mb: 24 * GB, kept_mb: null, card: { spare_mb: 10 * GB, has_mb: 64 * GB, guess: true } }]);
+    queue.goes(90);
+    assert.equal(queue.on('a'), null, 'however long it waits');
+    queue.goes(1, 34);
+    assert.equal(queue.on('a'), 'Heron');
+  }
+});
+test('what its own words held counts, then its entry, then what the computer says where it was typed', () => {
+  const entry = { ...CARD, command: 'draw tides', entry: 'draw *' as never };
+  for (const [what, asks, known, needs] of [
+    ['own words', CARD, [knows(5 * GB), knows(30 * GB, 'draw *')], 5], ['its entry', entry, [knows(12 * GB, 'draw *')], 12],
+    ['said', { ...NAMELESS, measured: { cores: 0, memory_mb: 7 * GB, seconds: 60 } }, [], 7], ['said of an entry', { ...NAMELESS, measured: { cores: 0, memory_mb: 7 * GB, seconds: 60, guess: true } }, [], 7],
+  ] as const) {
+    const queue = heron(64, needs + 9, setting({}), { known });
+    queue.hands('a', asks);
+    const why = queue.why('a');
+    assert.deepEqual(why?.why === 'short-memory' && [why.needs_mb, why.card?.guess], [needs * GB, false], what);
+    queue.goes(60);
+    assert.equal(queue.on('a'), null, what);
+    queue.goes(1, needs + 10);
+    assert.equal(queue.on('a'), 'Heron', what);
+  }
+});
+test('the guess is never more than half of the memory, and the room beside it never more than a sixth', () => {
+  for (const [total, takes, spare] of [[96, 24, 10], [48, 24, 8], [24, 12, 4], [12, 6, 2]] as const) {
+    const queue = heron(total, takes + spare);
+    queue.hands('a', CARD);
+    assert.equal(queue.on('a'), 'Heron', `${total}`);
+    const short = heron(total, takes + spare - 0.5);
+    short.hands('a', CARD);
+    assert.equal(short.on('a'), null, `${total}`);
+  }
+});
+test('0 switches the guess off, and other numbers come from the tuning', () => {
+  const free = (some: Partial<Settings['everywhere']>, known: Line['known'] = []) => { const queue = heron(64, 6, setting({}, some), { known }); queue.hands('a', CARD); return queue.on('a'); };
+  assert.deepEqual([free({ guessCardMemoryGb: 0 }), free({ guessCardMemoryGb: 3, cardSpareGb: 3 }), free({ guessCardMemoryGb: 3, cardSpareGb: 4 })], ['Heron', 'Heron', null]);
+  assert.deepEqual([free({ guessCardMemoryGb: 0 }, [knows(2 * GB)]), free({ cardSpareGb: 0 }, [knows(5 * GB)])], [null, 'Heron'], 'what was measured counts all the same');
+});
+test('one that held more than the computer ever leaves free does not start, and says the whole number', () => {
+  const queue = heron(64, 50, setting({}), { known: [knows(52 * GB)] });
+  queue.hands('a', CARD);
+  queue.goes(120);
+  const why = queue.why('a');
+  assert.deepEqual([queue.on('a'), why?.why === 'short-memory' && [why.needs_mb, why.free_mb]], [null, [52 * GB, 50 * GB]]);
+  // Where it was typed nothing is taken off that number either.
+  const { state } = heron(64, 50, setting({}), { known: [knows(52 * GB)] });
+  const [its] = state.computers;
+  assert.ok(its);
+  const view = viewOf(state, { now: 1_000_000_000, awake: 0, key: '' as Fresh | '' }, setting({}));
+  queue.hands('b', { ...CARD, runs: 'asked', no_job: true });
+  assert.equal(measuredFrom(view, queue.job('b').asks, { ...its, outside: { cores: 1, memory_mb: 30 * GB } })?.memory_mb, 52 * GB);
+  assert.equal(cardFor(view, queue.job('b').asks, its)?.takes_mb, 52 * GB);
+});
+test('--now says no with the reason', () => {
+  const queue = heron(64, 20);
+  queue.hands('a', { ...CARD, runs: 'asked', no_job: true, now: true });
+  const reasons = [{ on: 'Heron', why: 'short-memory', free_mb: 20 * GB, needs_mb: 24 * GB, kept_mb: null, card: { spare_mb: 10 * GB, has_mb: 64 * GB, guess: true } }];
+  assert.deepEqual(queue.job('a').over, { how: 'not-now', reasons });
+  assert.deepEqual([readOver(queue.job('a').over), readReason(reasons[0])], [queue.job('a').over, reasons[0]], 'it is read as it was written');
+});
+test('what one is expected to take and does not hold yet is not free for others', () => {
+  const small = { typed_on: 'Heron', may_go: ['Heron'], command: 'npm test', measured: { cores: 1, memory_mb: 9 * GB, seconds: 60 } };
+  const queue = heron(64, 36);
+  queue.hands('a', CARD); queue.starts('a');
+  queue.holds.a = 2;
+  queue.goes(5);
+  queue.hands('b', { ...small, measured: { ...small.measured, memory_mb: 14 * GB } });
+  assert.deepEqual([queue.on('b'), queue.why('b')], [null, { on: 'Heron', why: 'short-memory', free_mb: 12 * GB, needs_mb: 14 * GB, kept_mb: null }]);
+  queue.hands('c', small);
+  assert.equal(queue.on('c'), 'Heron', 'what fits beside it starts');
+  queue.goes(6);
+  assert.equal(queue.on('b'), 'Heron', 'after ten minutes it has shown what it holds');
+});
+test('a second job for the card waits for the card, whatever is free', () => {
+  const queue = heron(96, 90);
+  queue.hands('a', CARD); queue.starts('a'); queue.hands('b', { ...CARD, command: 'draw tides' });
+  assert.deepEqual(queue.why('b'), { on: 'Heron', why: 'gpu-busy' });
+});
+test('what a run held is learned also when it was ended before its time, or when nobody knows its processor time, and not from one that failed at once', () => {
+  const held = (gigabytes: number, minutes: number, end: Parameters<ReturnType<typeof heron>['ends']>[1], cancels = false) => {
+    const queue = heron(64, 60, setting({}), { known: [knows(3 * GB)] });
+    queue.hands('a', CARD); queue.starts('a');
+    queue.holds.a = gigabytes;
+    queue.goes(minutes);
+    if (cancels) queue.move({ what: 'cancel', mark: 'a' as never, by: null });
+    queue.ends('a', end);
+    return queue.state.known.find(({ command }) => command === 'draw waves')?.memory_mb.map((mb) => mb / GB);
+  };
+  assert.deepEqual(held(40, 3, { how: 'withdrawn' }, true), [3, 40]);
+  assert.deepEqual([held(40, 3, { how: 'too-long', exit: 137 }), held(1, 3, { how: 'too-long', exit: 137 })], [[3, 40], [3]], 'less than before says nothing');
+  assert.deepEqual([held(40, 3, { how: 'ran', exit: 0 }), held(40, 3, { how: 'ran', exit: 1 }), held(1, 0.5, { how: 'ran', exit: 1 })], [[3, 40], [3, 40], [3]]);
+});
+test('a computer learns the memory of a job without a name too', () => {
+  const own = hand(setting({}), { ...newLine(called('Heron')), queue: { silent: false, beside: [], orders: [], jobs: [], changes: null, highest: 0 } });
+  own.begins(); own.says('Heron', mac(64, 40));
+  own.hands('a', { ...NAMELESS, project: 'brook/tidebook' });
+  const measured = { what: 'measured', mark: 'a' as never, run: 'r1' as never, cores: 0, told: 6, seconds: 300, used: null } as const;
+  own.move({ ...measured, exit: 0, held_mb: 9 * GB }); own.move({ ...measured, exit: null, held_mb: 41 * GB });
+  assert.deepEqual(own.state.known.map(({ memory_mb }) => memory_mb), [[9 * GB, 41 * GB]]);
+});

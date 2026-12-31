@@ -67,6 +67,7 @@ test('a computer hears of every way in which a job of its own can end', async ()
   const overs: readonly Ending[] = [
     ...(['ran', 'too-long', 'hung', 'full-disk', 'full-queue'] as const).map((how) => ({ how, exit: 1, on: HERON, run: RUN, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null })), ...(['withdrawn', 'not-now', 'not-for-here'] as const).map((how) => ({ how })),
     { how: 'replaced', by: HERON }, { how: 'did-not-run', because: 'nobody-can', reasons: [], stays: null },
+    { how: 'not-now', reasons: [{ on: HERON, why: 'short-memory', free_mb: 9_000, needs_mb: 24_576, kept_mb: null, card: { spare_mb: 10_240, has_mb: null, guess: true } }] },
     ...REFUSED.map((stays) => ({ how: 'did-not-run', because: stays === 'looks-like-password' ? stays : 'stays-home', reasons: [], stays } as const)),
   ];
   const tells = overs.map((over) => ({ tell: 'over', to: ANVIL, mark: JOB, number: HERON, over, minutes: 20, quiet_minutes: 5 } as const));

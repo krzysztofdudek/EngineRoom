@@ -13,6 +13,8 @@
   "fullDiskGb": 3,
   "guessCores": 3,
   "guessMemoryGb": 4,
+  "guessCardMemoryGb": 32,
+  "cardSpareGb": 12,
   "copies": 4,
   "briefSeconds": 20,
   "briefCores": 1,

@@ -127,7 +127,9 @@ export type Over =
    */
   | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null } & Pick<Used, 'still_seconds'>)
   /** `not-for-here`: it asked for the person's folder, and neither repeats what went red as a job nor is something that cannot be one. */
-  | { readonly how: 'withdrawn' | 'not-now' | 'not-for-here' }
+  | { readonly how: 'withdrawn' | 'not-for-here' }
+  /** `reasons`: the computers that lack only the memory which a job for the graphics card has to find. */
+  | { readonly how: 'not-now'; readonly reasons?: readonly Reason[] }
   /** `by` is the number of the job that took its place. */
   | { readonly how: 'replaced'; readonly by: Name }
   /** `stays`: why its code goes nowhere. It says more than `because`, which an older version reads. `null`: nobody refused the code, or an older version has not said why. */
@@ -190,6 +192,8 @@ export type Job = {
 
 /** The tuning gives a computer so many jobs at once, or so many cores for all of them, and without that this job would have room there. */
 export type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
+/** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free, of `has_mb` in all. `guess`: nobody has measured what it needs. */
+export type OnCard = { readonly spare_mb: number; readonly has_mb: number | null; readonly guess: boolean };
 /** Why one computer does not take a job now. */
 export type Reason = { readonly on: Name } & (
   /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: what keeps it out is no lack of cores, but the tuning. */
@@ -197,7 +201,7 @@ export type Reason = { readonly on: Name } & (
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. Nobody says what it is. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
-  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null }
+  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null; readonly card?: OnCard }
   /** `head`: the silent one of its group, for which the others wait. `null`: the queue itself is silent, or nobody has said it. */
   | { readonly why: 'group-waits'; readonly head: Name | null }
   /** Its disk is getting full, and with so little free it takes no job from others. */

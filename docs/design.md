@@ -369,6 +369,20 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
 ```
 
+**A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, else what others under the same entry with `*` held, else what the computer where it was typed has measured, also for a job with `--here`. When nobody knows, it counts with 24 GB (`guessCardMemoryGb` in the tuning, 0 for no guess), but never with more than half of the computer's memory, so that a small computer with a card still runs such jobs. Beside that 10 GB have to stay free for everything else (`cardSpareGb`), but never more than a sixth of the memory. This holds with `--now` too, on an empty computer, and however long the job waits:
+
+```
+lease: job 617 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 24 (a guess, because nobody has measured it) and 10 more that stay free. It starts by itself once so much is free. Until then you can end other programs there, take a smaller model, or withdraw the job: lease cancel 617
+```
+
+When its runs held more than the computer can ever have free, waiting does not help, and the line says so:
+
+```
+lease: job 618 waits: no computer can run it now: Heron has 40 GB of free memory, and this job for the graphics card needs 52 and 8 more that stay free. Heron has only 48 GB in all, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel 618
+```
+
+It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. A guess, or a number from its entry, lasts until the run was measured for ten minutes, and its own number as long as it runs. Its memory counts for the next time also when the run was withdrawn or ended for its time.
+
 **A program of your own that takes much memory in a minute** can be named, with what it will take, in `~/.oma/engine-room/config/computer.json` of the computer on which you start it:
 
 ```
@@ -401,6 +415,12 @@ A system can also say of itself that its memory is short. While it does, no job 
 $ lease cpu --now -- make figures
 lease: no computer takes this job now, and --now does not wait: job 419 is withdrawn
 [75]
+```
+
+For the graphics card it says what is missing, when that is memory:
+
+```
+lease: no computer takes this job now, and --now does not wait: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 10 more that stay free. Job 619 is withdrawn
 ```
 
 Before a job is handed in, this computer takes a copy of the files and looks through them (part 12). `--now` gives it five minutes for that:
@@ -1523,7 +1543,7 @@ These are all codes of this form:
 | `what`, in `unusual` (part 14) | `computer-silent` (only one that has to be on, part 14; that any other is away says its `state`), `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
 
-**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For a job on the graphics card, `memory` says beside it what it needs, such as `{ "needs_mb": 24576, "free_mb": 10240, "spare_mb": 10240, "guess": true }`: `spare_mb` has to stay free as well, and `guess` says that nobody has measured the job. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
 
 For this job it stays so:
 

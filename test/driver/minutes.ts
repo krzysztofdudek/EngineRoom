@@ -132,9 +132,12 @@ function startsAndDrags(): Stands {
 }
 /** Heron has a graphics card, and two jobs that need it. */
 function onTheCard(): Stands {
-  const queue = playing(new Map([...COMPUTERS, [HERON, { ...COMPUTERS.get(HERON), gpu: true }]]));
+  const heron = COMPUTERS.get(HERON);
+  // Its memory was free until the first of them had begun.
+  const queue = playing(new Map([...COMPUTERS, [HERON, { ...heron, gpu: true, memory_mb: 64_000, memory_free_mb: 48_000 }]]));
   queue.types('12:02:00', 'e1', HERON, { ...TIDES, gpu: true });
   queue.begins('12:02:05', 'e1');
+  queue.changes('12:05:55', HERON, { memory_mb: FACTS.memory_mb, memory_free_mb: FACTS.memory_free_mb, ...heron });
   queue.types('12:06:00', 'e2', ANVIL, { ...WAVES, gpu: true });
   return queue.stands('12:10:00');
 }

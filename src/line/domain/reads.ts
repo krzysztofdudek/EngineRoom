@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
 
@@ -45,10 +45,17 @@ const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), co
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
 const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'].includes(code)) as readonly Bar[];
+const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
+const readCard = shape<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: flag });
+/** Only a job for the graphics card has more, and an older version never says it. */
+const readShort: Read<Reason> = (some) => {
+  const [short, card] = [readShortest(some), readCard((some as { readonly card?: unknown } | null)?.card)];
+  return short && card ? { ...short, card } : short;
+};
 export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }),
   shape<Extract<Reason, { why: 'busy-beside' }>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
-  shape<Extract<Reason, { why: 'short-memory' }>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) }),
+  readShort,
   shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),
   shape<Extract<Reason, { why: 'group-waits' }>>({ on: name, why: one('group-waits'), head: orUnsaid(name) }),
   shape<Extract<Reason, { why: 'with-its-pair' }>>({ on: name, why: one('with-its-pair'), pair: name }),
@@ -61,9 +68,14 @@ export const readReason: Read<Reason> = either<Reason>(
 /** Of a code that only a newer version knows it is still true that nobody else may have it. */
 const readRefused: Read<Refused | null> = (some) => typeof some === 'string' ? REFUSED.find((code) => code === some) ?? 'stays-home' : orUnsaid<Refused>(() => undefined)(some);
 const because = one<Because>('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password');
+const readReasons = list(readReason);
+const readNotNow: Read<Over> = (some) => {
+  const [over, reasons] = [shape<{ readonly how: 'not-now' }>({ how: one('not-now') })(some), readReasons((some as { readonly reasons?: unknown } | null)?.reasons)];
+  return over && reasons ? { ...over, reasons } : over;
+};
 export const readOver: Read<Over> = either<Over>(
   shape<Extract<Over, { on: unknown }>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) }),
-  shape<Extract<Over, { how: 'withdrawn' | 'not-now' | 'not-for-here' }>>({ how: one('withdrawn', 'not-now', 'not-for-here') }), shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
+  shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
   shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }),
 );
 export const readWhy = one<Why>('no-free-cores', 'no-free-mac', 'no-free-memory', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-can', 'listens', 'code-on-its-way');

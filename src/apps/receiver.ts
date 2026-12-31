@@ -112,6 +112,8 @@ type Live = {
   readonly run: Mark; readonly row: Row<TakenRun>; watched: Watched | null;
   /** The processor time of each of its groups, also of those that have gone, and the memory that they held at the last look. */
   readonly worked: Map<string, number>; held: number;
+  /** The most of any look of this receiver, for a run of which it does not know what was `used` since its command began. */
+  most: number;
   /** The longest time for which one of its groups was held still. Nothing where nobody counts it. */
   still: number | null;
   /** Since its command began: the processor time and the standing still from before, and the most memory of any look. Not known of one that began under an earlier receiver. */
@@ -320,7 +322,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const [owed, laid] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
-    const one = { run, watched, worked: new Map(), held: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
+    const one = { run, watched, worked: new Map(), held: 0, most: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
     if (its.over) one.over.resolve({ files: its.over.files, brought: its.files });
     return one;
   };
@@ -429,6 +431,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     }
     for (const { still } of uses) if (still !== null) one.still = Math.max(one.still ?? 0, still);
     one.held = uses.reduce((sum, { memory }) => sum + memory, 0);
+    one.most = Math.max(one.most, one.held);
     if (one.used) one.used = { ...one.used, most: Math.max(one.used.most, one.held) };
     // A container that the system never showed may work, and nobody would see it.
     return one.row.now.containers.every((number) => one.worked.has(number));
@@ -436,6 +439,8 @@ export async function receiver(around: Around): Promise<Stopped> {
   const workedBy = ({ worked }: Live) => [...worked.values()].reduce((sum, processor) => sum + processor, 0);
   async function measuresFromHere(one: Live): Promise<void> { await measures(one); one.used = { before: workedBy(one), still: one.still ?? 0, most: one.held }; }
   const usedBy = (one: Live) => one.used && { core_seconds: (workedBy(one) - one.used.before) / SECOND, memory_mb: mb(one.used.most), still_seconds: one.still === null ? null : (one.still - one.used.still) / SECOND };
+  /** A run goes on while its receiver is changed for a new one. What it holds is there all the same, and only its processor time is not known any more. */
+  const heldBy = (one: Live) => usedBy(one)?.memory_mb ?? (one.watched?.began != null && one.most > 0 ? mb(one.most) : null);
   const stirs = (one: Live) => { one.stirred = { at: clock.awake(), worked: workedBy(one) }; };
   /**
    * Whether it may work in a container that somebody else has started. Nobody names that one here, so its work is seen by nobody.
@@ -627,8 +632,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (job?.docker || (end.how !== 'ran' && (job?.copy === null || one.row.now.containers.length > 0))) await clearsOnce();
     untold.add(run);
     const [own, { began = null, over: ended = null }] = [typed.jobOf(start.mark), one.watched ?? {}];
-    const learns: Happened | null = own && staysHome(own) && end.how === 'ran' && began !== null
-      ? { what: 'measured', mark: start.mark, run, exit: end.exit, cores: start.cores, told: start.told, seconds: Math.max(0, (ended?.at ?? clock.now()) - began) / SECOND, used: over.used } : null;
+    const learns: Happened | null = own && staysHome(own) && (end.how === 'ran' || start.gpu) && began !== null
+      ? { what: 'measured', mark: start.mark, run, exit: end.how === 'ran' ? end.exit : null, held_mb: heldBy(one), cores: start.cores, told: start.told, seconds: Math.max(0, (ended?.at ?? clock.now()) - began) / SECOND, used: over.used } : null;
     // Together with the end, so that a receiver that begins again learns from each run once.
     while (!await (learns ? one.row.change({ over }, async (next) => await moves(learns, { [row('taken', run)]: writtenTaken(next) }) === null) : one.row.change({ over }))) await rest(LATER);
     prints();
@@ -809,7 +814,7 @@ export async function receiver(around: Around): Promise<Stopped> {
 
   const thereOf = (one: Live): There => {
     const [{ start }, used] = [one.row.now, usedBy(one)];
-    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: used?.core_seconds ?? null, memory_mb: used?.memory_mb ?? null };
+    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: used?.core_seconds ?? null, memory_mb: heldBy(one) };
   };
   /** A run is there until all of its result has gone up, so it cannot be taken for lost before that. */
   function said(): { readonly there: readonly There[]; readonly ended: readonly Ended[] } {

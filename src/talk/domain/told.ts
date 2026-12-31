@@ -1,7 +1,7 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, NEVER_RENTED, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Fewer, type HeldTo, type NeverRented, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
-import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, yesOrNo, type Read, type With } from './fields.ts';
+import { BARS as OF_LINE, NEVER_RENTED, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
 
@@ -28,8 +28,8 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
-  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
-  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null }
+  /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. `card`: only for a job on the graphics card. */
+  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null; readonly card?: OnCard }
   /** `head`: the silent one of its group, for which the others wait. `null`: the queue itself is silent, or nobody has said it. */
   | { readonly why: 'group-waits'; readonly head: Name | null }
   /** Its disk is getting full, and with so little free it takes no job from others. */
@@ -104,7 +104,7 @@ export type Over = {
   readonly why: 'nowhere' | 'lost-twice' | 'not-believed' | 'not-prepared' | 'own-folder' | 'stays-home' | 'looks-like-password' | 'let-go' | 'other' | null;
   /** Why the queue gave the code to nobody else, when `why` says that it did not. */
   readonly stays: Refused | null;
-  /** Why no computer could run it. */
+  /** Why no computer could run it, or why none took a job that does not wait, when that is the memory for the graphics card. */
   readonly reasons: readonly Reason[];
   /** The command itself was not found where it ran, and this is its program. */
   readonly missing: Name | null;
@@ -182,7 +182,7 @@ const bar = record<With<Reason, 'why', 'other'>>({ on, why: oneOf(...BARS, 'othe
 export const readReason: Read<Reason> = known<Reason>('why', {
   cores: record<With<Reason, 'why', 'cores'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds, tuned }),
   'busy-beside': record<With<Reason, 'why', 'busy-beside'>>({ on, why: oneOf('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
-  'short-memory': record<With<Reason, 'why', 'short-memory'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: later(orNull(amount), null) }),
+  'short-memory': withLater(record<Omit<With<Reason, 'why', 'short-memory'>, 'card'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: later(orNull(amount), null) }), { card: record<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: yesOrNo }) }),
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),
   'group-waits': record<With<Reason, 'why', 'group-waits'>>({ on, why: oneOf('group-waits'), head: orUnsaid(name) }),
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),

@@ -96,7 +96,7 @@ test('a job waits for a computer that lacks what a worker needs, says why, and r
 test('a job for the graphics card goes where one is, one after the other, and to no computer without one', async () => {
   let [card, isDeaf]: [boolean | 'could not ask', boolean] = [false, false];
   const told: unknown[] = [];
-  const { clock, heron, anvil } = await two({ script: { ...SCRIPT, steps: [{ rest: 40_000 }] }, anvil: { tells: ({ gpu, gpu_unsure }) => { if (isDeaf) told.push([gpu, gpu_unsure]); }, machine: () => isDeaf ? 'could not ask' : { gpu: card } } });
+  const { clock, heron, anvil } = await two({ script: { ...SCRIPT, steps: [{ rest: 40_000 }] }, anvil: { tells: ({ gpu, gpu_unsure }) => { if (isDeaf) told.push([gpu, gpu_unsure]); }, machine: () => isDeaf ? 'could not ask' : { gpu: card, memory_free: 28e9 } } });
   await passes(clock, 5_000);
   const types = (mark: string) => { const job = typed(mark); return heron.types({ ...job, typed: { ...job.typed, resource: 'gpu' } }); };
   const why = (job: ReturnType<typeof types>) => { const waits = job.said.findLast((one) => one.what === 'waits'); return waits?.what === 'waits' ? waits.reasons.find(({ on }) => on === ANVIL)?.why : undefined; };

@@ -5,7 +5,7 @@ import { shortened } from './shortage.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
 import { give, whyOf, withJob, type Given } from './give.ts';
-import type { Because, Handed, Job, Measured, NoResult, Reason, Result, Run, Waited } from './job.ts';
+import type { Because, Handed, Job, Measured, NoResult, Over, Reason, Result, Run, Waited } from './job.ts';
 import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, refused, stayed, whoHas } from './life.ts';
 import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, Whom } from './line.ts';
 import { mayBeRented, noneRented } from './rents.ts';
@@ -430,6 +430,11 @@ function lackingSaid(line: Line, now: Moment, settings: Settings): Line {
   }
   return next;
 }
+/** The end of a job that does not wait. Memory for the graphics card is the one reason that comes with it, because whoever typed it can change that. */
+function notNow({ view, kept }: Given, job: Job): Over {
+  const reasons = reasonsOf(view, job, kept).filter((one) => one.why === 'short-memory' && one.card);
+  return { how: 'not-now', ...reasons.length > 0 && { reasons } };
+}
 function waited(given: Given, now: Moment): Line {
   const { line } = given.view;
   if (isLed(line)) return line;
@@ -458,7 +463,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
-    if (job?.asks.now && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, { how: 'not-now' }, now);
+    if (job?.asks.now && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, notNow(given, job), now);
   }
   const all = waited({ ...given, view: { ...given.view, line } }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
