@@ -12,7 +12,7 @@
 import './node.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { globSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +55,11 @@ const cores = Number(process.env.LEASE_CORES) || Math.min(availableParallelism()
 /** The same as test/driver/ does for a Docker of its own and for a small disk. A Mac has another way to a small disk, and no such Docker. */
 const tried = process.platform === 'linux' ? spawnSync('unshare', ['-rm', 'sh', '-c', 'mount -t tmpfs none /tmp'], { encoding: 'utf8' }) : { status: 0 };
 const noNamespace = tried.status === 0 ? '' : `this system gives this account no namespace of its own, and a Docker of its own or a small disk needs one (${(tried.error?.message ?? tried.stderr).trim().split('\n')[0]})`;
-const env = { ENGINE_ROOM_NO_NAMESPACE: noNamespace, ENGINE_ROOM_RUN: 'real', ENGINE_ROOM_SERVICES: services ? 'yes' : 'no', TESTS_LEAVE_OUT: 'simulated ', NODE_COMPILE_CACHE: MODULES };
+/** Docker asks AppArmor for its own profile before it starts a container, and a system that shows the profiles to nobody but its administrator ends it there. */
+const [guards, profiles] = ['/sys/module/apparmor/parameters/enabled', '/sys/kernel/security/apparmor/profiles'];
+const hidden = noNamespace || !existsSync(guards) || !readFileSync(guards, 'utf8').startsWith('Y') || !existsSync('/sys/kernel/security/apparmor') ? { status: 0 } : spawnSync('unshare', ['-rm', 'cat', profiles], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+const noContainer = hidden.status === 0 ? '' : `a Docker of its own can start no container here, because this system does not show it the profiles of AppArmor (${(hidden.error?.message ?? hidden.stderr).trim().split('\n')[0]})`;
+const env = { ENGINE_ROOM_NO_CONTAINER: noContainer, ENGINE_ROOM_NO_NAMESPACE: noNamespace, ENGINE_ROOM_RUN: 'real', ENGINE_ROOM_SERVICES: services ? 'yes' : 'no', TESTS_LEAVE_OUT: 'simulated ', NODE_COMPILE_CACHE: MODULES };
 const green = greens(root, services ? 'services' : 'real');
 const asBefore = new Map(given.length || process.argv.includes('--all') || process.env.PLANTED ? [] : files.flatMap((file) => { const its = green.told(file); return its ? [[file, its]] : []; }));
 const anew = files.filter((file) => !asBefore.has(file));
@@ -70,7 +74,7 @@ for (const { file, nth, ms } of told) (times[file] ??= [])[nth] = Math.ceil(ms ?
 try { writeFileSync(TIMES, JSON.stringify({ ...known, ...Object.fromEntries(Object.entries(times).map(([file, its]) => [file, Array.from(its, (ms) => ms ?? 0)])) })); } catch (error) { console.log(`the times are not kept for the next run: ${error.message}`); }
 const reached = reachedBy(ended);
 /** Not run because of this system alone, so on another day or another computer it does run. */
-const isRefused = ({ skipped, because }) => Boolean(skipped && noNamespace && because === noNamespace);
+const isRefused = ({ skipped, because }) => Boolean(skipped && because && [noNamespace, noContainer].includes(because));
 if (!process.env.PLANTED) for (const file of anew) {
   const its = told.filter((one) => one.file === file);
   const isGood = its.every((one) => (one.ok || one.skipped) && !isRefused(one)) && !broken.some((one) => one.files.includes(file)) && !ended.some((one) => one.left.length && one.files.includes(file));
@@ -118,7 +122,10 @@ if (services && process.platform === 'darwin') for (const label of new Set(laid(
   red = true;
   spawnSync('/bin/launchctl', ['bootout', `gui/${process.getuid()}/${label}`]);
 }
-if (refused.length) console.log(`NOT RUN HERE ${refused.length} tests in ${new Set(refused.map(({ file }) => file)).size} files, because ${noNamespace}: ${[...new Set(refused.map(({ file }) => file))].sort().join(', ')}`);
+for (const [why, its] of Map.groupBy(refused, ({ because }) => because)) {
+  console.log(`NOT RUN HERE ${its.length} tests, because ${why}:`);
+  for (const [file, all] of Map.groupBy(its, (one) => one.file)) console.log(`  ${file}\n${all.map(({ name }) => `    ${name}`).join('\n')}`);
+}
 console.log(`Real: ${[...real].sort().join(', ')}.`);
 console.log(`${sum} tests on this computer, ${notRun + refused.length ? `${notRun + refused.length} not run here, ` : ''}${((performance.now() - began) / 1000).toFixed(2)} s, ${atOnce} at once, on a computer that was up to ${slowest.toFixed(1)} times slower than a calm one`);
 if (asBefore.size) console.log(`${asBefore.size} of ${files.length} files are as green as before: nothing that they read has changed, and --all runs them too`);

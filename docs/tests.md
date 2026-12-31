@@ -19,7 +19,7 @@ The times were taken with 2 cores of a busy computer. On a calm one they are sho
 
 A program that a test starts has no limit of its own beside that one: `ran` and `endsWith` in `test/driver/ends-with-test.ts` end it with its test.
 
-**What a computer cannot run** `test/real.mjs` says as `NOT RUN HERE`, with the reason. Some systems with Linux give an ordinary account no namespace of its own, and then the tests with a Docker of their own or a small disk do not run. When all the others are right, the run ends with 3 and not with 0, and those tests have to run on another computer: 0 means that all is right, and 1 that something is wrong.
+**What a computer cannot run** `test/real.mjs` says as `NOT RUN HERE`, with the reason. Some systems with Linux give an ordinary account no namespace of its own, and then the tests with a Docker of their own or a small disk do not run. Others give one, and do not show a Docker in it the profiles of AppArmor, so it can start no container. The run names each test that this leaves out. When all the others are right, the run ends with 3 and not with 0, and those tests have to run on another computer: 0 means that all is right, and 1 that something is wrong.
 
 **After a change to `test/warm/`:** `node test/warm/tried.mjs` shows that the runner turns red on each way a test can go wrong, and stays green for one that is only slow.
 
