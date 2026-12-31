@@ -14,6 +14,9 @@ const isHeldBack = ({ why, tuned, ceiling, kept_mb, brake }: Some) => why === 'c
 
 /** Only the tuning takes its cores away, so it would take the job as soon as that changes. */
 export const isTunedOut = ({ why, tuned }: Pick<Some, 'why' | 'tuned'>) => why === 'no-jobs' && Boolean(tuned);
+/** Nothing that ends or comes back would open it. Cores that the tuning takes away until an hour do come back. */
+export const isForGood = ({ why, tuned }: Pick<Some, 'why' | 'tuned'>) =>
+  (BARS.never as readonly string[]).includes(why) && !(why === 'no-jobs' && tuned && 'until' in tuned && tuned.until !== null);
 /** The whole graphics card has less than the job needs. */
 export const isTooBig = ({ why, card }: Pick<Some, 'why' | 'card'>) => why === 'short-memory' && card != null && card.has_mb !== null;
 /** Merely busy comes before held back, that before away, and away before never. */

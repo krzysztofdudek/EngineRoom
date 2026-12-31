@@ -55,6 +55,15 @@ test('a pause ends at its hour by itself, also when the computer slept meanwhile
     assert.deepEqual(said.map(({ what, to, by }) => [what, to, by]), [['pause', 'works', 'program']]);
   }
 });
+test('a job that only a computer which is out can run waits for its hour, and begins then by itself', () => {
+  const queue = anvil();
+  queue.move({ what: 'out', of: called('Anvil'), by: null, out: { until: nowOf(queue) + HOUR * 1_000, because: null, as: null } });
+  queue.hands('a', FOUR);
+  queue.pass(HOUR - 1); queue.speaks();
+  assert.deepEqual([queue.on('a'), queue.job('a').over], [null, null]);
+  queue.pass(1); queue.speaks();
+  assert.equal(queue.on('a'), 'Anvil');
+});
 test('whoever pauses once more says another end of the same pause, and going on ends only that pause', () => {
   const queue = anvil();
   queue.move({ what: 'out', of: called('Anvil'), by: null, out: { until: null, because: null, as: null } });

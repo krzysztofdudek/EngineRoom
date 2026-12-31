@@ -5,10 +5,10 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
+import { isForGood } from './soonest.ts';
 import { isActing, of, on } from './tuning.ts';
 import { besides, cardFor, ceilingOf, coresFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
-const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
 const aloneOf = ({ number, asks: { project } }: Job, on: Name, since: number | null): Alone => ({ on, number, project, since });
@@ -79,7 +79,7 @@ export function isMeantFor(view: View, job: Job, computer: Computer): boolean {
 }
 
 /** What stands in the way whatever else runs: the job and the computer do not go together, or it is not there. */
-export function closed(view: View, job: Job, computer: Computer): Reason | null {
+export function closed(view: View, job: Job, computer: Computer, hasCores = false): Reason | null {
   const { asks } = job;
   const { facts, name } = computer;
   const own = isOwn(job);
@@ -92,9 +92,12 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   if (own ? guest : !isRented && !mayRunOn(asks, name)) return bar(computer, 'may-not-go');
   if (!own) {
     // Without its tools it says no cores, and has them again once somebody has brought the tools.
-    if (limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
+    if (!hasCores && limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
       const tuned = noCoresOn(view.settings, computer);
-      return { on: name, why: 'no-jobs', ...tuned && { tuned } };
+      const said: Reason = { on: name, why: 'no-jobs', ...tuned && { tuned } };
+      // Nobody waits for an hour that would not help.
+      const behind = isForGood(said) ? null : closed(view, job, computer, true);
+      return behind && isForGood(behind) ? behind : said;
     }
     if (guest && (facts.of_others === 0 || of(view.settings, name).takes === 'own')) return bar(computer, 'takes-no-others');
   }
@@ -135,7 +138,7 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
 /** Nothing that ends or comes back would open it. */
 export function isClosedForGood(view: View, job: Job, computer: Computer): boolean {
   const reason = closed(view, job, computer);
-  return reason !== null && isNever(reason);
+  return reason !== null && isForGood(reason);
 }
 /** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts. */
 const lately = once((view, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS)).map(({ facts }) => facts));

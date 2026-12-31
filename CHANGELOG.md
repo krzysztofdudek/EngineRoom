@@ -20,6 +20,7 @@ The computer that keeps the queue needs 0.11.0 for all of this.
 
 ### Changed
 
+- A job that only a computer with 0 `cores` in `tuning.json` could run now waits when the tuning names an hour, and begins by itself after it. Until now it ended at once with `did not run`. Without an hour it still does.
 - `ends_at` under `rented` in `lease status --json` reckons only with the rented computers that are there now. It is `null` when there is none.
 
 ### Fixed

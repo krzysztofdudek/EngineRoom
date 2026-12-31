@@ -52,6 +52,24 @@ test('a pause ends at its hour, also when the queue was not there then', async (
   assert.equal((await queue.status(KETTLE)).pause?.on, false);
   assert.deepEqual(queue.place.record.words.map(({ what, to, by }) => [what, to, by]), [['pause', 'paused', 'person'], ['pause', 'works', 'program']], 'and the record keeps both');
 });
+test('a job that only a computer without cores can run waits for the hour in the tuning, and begins then by itself, also when the queue began anew', async () => {
+  const tuning = (until: number | null) => JSON.stringify({ form: 1, computers: { Anvil: { cores: until === null ? 0 : { value: 0, until: new Date(until).toISOString(), then: null } } } });
+  const now = (await queueOn()).clock.now();
+  const queue = await queueOn({ tuning: tuning(now + HOUR) });
+  const only = { system: 'linux', may_go: { computers: [ANVIL], rented: false } } as const;
+  await queue.types(HERON, job('j1', only));
+  await queue.again();
+  await queue.later(now + HOUR - 1_000 - queue.clock.now());
+  const waits = (await queue.tells(HERON)).find((tell) => tell.tell === 'waits');
+  assert.deepEqual(waits?.tell === 'waits' && waits.reasons.find(({ on }) => on === ANVIL), { on: ANVIL, why: 'no-jobs', tuned: { until: now + HOUR } });
+  assert.deepEqual(await queue.begins(ANVIL), []);
+  await queue.later(1_000);
+  assert.equal((await queue.begins(ANVIL)).length, 1);
+  const stays = await queueOn({ tuning: tuning(null) });
+  await stays.types(HERON, job('j1', only));
+  await stays.later(1_000);
+  assert.ok((await stays.tells(HERON)).some((tell) => tell.tell === 'over' && tell.over.how === 'did-not-run'), 'without an hour it ends at once');
+});
 /** One rented computer that works when all is paused, and whose job ends a while later. */
 async function rentedIn(emptyMinutes: number | null) {
   const [FIRST, RENTED] = [name('Rented 1'), { ...FACTS, cores: 4, processors: 4, areas: null }];

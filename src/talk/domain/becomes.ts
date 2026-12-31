@@ -1,6 +1,6 @@
 // What a tell of the line means for the command that waits: the state or the end that it hears.
 import type { Name } from '../../shared/domain/texts.ts';
-import { BARS, type Because, type NeverRented, type Note } from '../../line/offers.ts';
+import { isForGood, type Because, type NeverRented, type Note } from '../../line/offers.ts';
 import type { Found, saysOfRented, Was } from './handed.ts';
 import type { Trouble } from './key.ts';
 import type { ToComputer } from './said.ts';
@@ -43,9 +43,9 @@ export type Quiet = { readonly runs_on: Name | null; readonly trouble: Trouble |
 /** What a command hears of it. */
 export function silentOf(tell: Standing, here: Name, { runs_on, trouble }: Quiet): Extract<State, { what: 'queue' }> {
   const said = { what: 'queue', number: tell.number, answers: false, system: null, runs_on: null, trouble } as const;
-  const bar = tell.tell === 'waits' ? tell.reasons.find(({ on }) => on === here)?.why : undefined;
-  if (bar === 'group-waits') return { ...said, why: 'group', runs_on };
-  return tell.tell === 'waits' && bar && (BARS.never as readonly string[]).includes(bar) ? { ...said, why: 'cannot-here', system: bar === 'system' ? tell.system : null } : { ...said, why: 'here' };
+  const bar = tell.tell === 'waits' ? tell.reasons.find(({ on }) => on === here) : undefined;
+  if (bar?.why === 'group-waits') return { ...said, why: 'group', runs_on };
+  return tell.tell === 'waits' && bar && isForGood(bar) ? { ...said, why: 'cannot-here', system: bar.why === 'system' ? tell.system : null } : { ...said, why: 'here' };
 }
 
 function backOf({ end: { how, ...end }, there_is }: Extract<Note, { note: 'back' }>): Back {

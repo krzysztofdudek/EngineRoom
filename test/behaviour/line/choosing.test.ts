@@ -129,6 +129,22 @@ test('a computer that is to run no jobs is not waited for, whatever it lacks', (
   assert.deepEqual(over.reasons.map(({ why }) => why), ['no-jobs', 'no-jobs']);
 });
 
+test('a computer that runs no jobs until an hour is waited for, unless it could not run this one afterwards either', () => {
+  const until = 1_000_000_000 + 3_600_000;
+  const settings = setting({ computers: new Map([[name('Anvil'), { cores: 0, noCoresUntil: until }]]) });
+  const queue = queueOf({ Anvil: {}, Heron: { system: 'macos' } }, settings);
+  queue.hands('a', { system: 'linux' });
+  const [tell] = queue.stands('Heron');
+  assert.deepEqual([queue.job('a').over, tell?.tell === 'waits' && tell.reasons.find(({ on }) => on === 'Anvil')], [null, { on: 'Anvil', why: 'no-jobs', tuned: { until } }]);
+  for (const [its, asks, why] of [[{ of_others: 0 }, {}, 'takes-no-others'], [{ arm: false }, needs({ arm: true }), 'chip'], [{ arm: false, tools: false }, needs({ arm: true }), 'chip']] as const) {
+    const never = queueOf({ Anvil: its, Heron: { system: 'macos' } }, settings);
+    never.hands('b', { system: 'linux', ...asks });
+    const { over } = never.job('b');
+    assert.ok(over?.how === 'did-not-run', why);
+    assert.deepEqual(over.reasons.find(({ on }) => on === 'Anvil'), { on: 'Anvil', why });
+  }
+});
+
 test('what a computer keeps from others does not hold for what was typed there', () => {
   const queue = queueOf({ Anvil: { of_others: 0, battery: true, hot: true, disk_free_mb: 3 * 1024, load_percent: 99, understands: false } });
   queue.hands('a', { typed_on: 'Anvil', may_go: 'home' });

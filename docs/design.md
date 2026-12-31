@@ -1594,7 +1594,7 @@ Anvil takes no processor jobs until 12:00, by tuning.json
 Anvil gpu: free
 ```
 
-Without an end the line has no hour. The second line comes with `--all`, as always. A job that waits for this computer says so too: `waits: Anvil gives no cores to jobs until 12:00, by tuning.json.` It does not matter whether others that could run the job are off. A computer that gives no cores by its own settings, like Kettle, is still left out, unless it has a graphics card for jobs. Then `--all` says `Kettle cpu: takes no processor jobs`.
+Without an end the line has no hour. The second line comes with `--all`, as always. A job that waits for this computer says so too: `waits: Anvil gives no cores to jobs until 12:00, by tuning.json.` It does not matter whether others that could run the job are off. Such a job begins by itself after that hour, also when no other computer could ever run it. When the tuning names no hour, or the job could not run there afterwards either, a job that no other computer can ever run ends at once and `did not run`. A computer that gives no cores by its own settings, like Kettle, is still left out, unless it has a graphics card for jobs. Then `--all` says `Kettle cpu: takes no processor jobs`.
 
 While renting is on and a job waits that a rented computer would take, the line `rented` says why no other one comes and until when, in the words of `lease rent` (part 13): `rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00`. Here no job waits for one. When renting has stopped, a line with `unusual` says that.
 

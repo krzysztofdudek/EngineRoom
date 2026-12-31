@@ -165,9 +165,11 @@ test('a job hears of a pause of all work before anything else, and of another en
   assert.equal(waitsOn(paused(null), null, NOW)?.passes, false, 'it is said at once, because a minute does not end it');
 });
 test('while the queue is silent, the system is named only where that is what this computer lacks', () => {
-  const says = (reason: Reason) => say({ say: 'queue-silent', here: HERON, ...silentOf({ tell: 'waits', number: nameOf('418'), system: 'linux', reasons: [reason] } as unknown as Standing, HERON, { runs_on: null, trouble: null }) });
+  const silent = (reason: Reason) => silentOf({ tell: 'waits', number: nameOf('418'), system: 'linux', reasons: [reason] } as unknown as Standing, HERON, { runs_on: null, trouble: null });
+  const says = (reason: Reason) => say({ say: 'queue-silent', here: HERON, ...silent(reason) });
   assert.match(says(on(HERON, { why: 'system', has: 'macos' })), /\. Heron runs macOS, and the job needs Linux\. Job 418 keeps its place/);
   assert.match(says(on(HERON, { why: 'lacks', ...MORE.lacks })), /, and this job cannot run on Heron\. Job 418 keeps its place/);
+  assert.deepEqual([null, onDay('12:00')].map((until) => silent(on(HERON, { why: 'no-jobs', tuned: { until } })).why), ['cannot-here', 'here'], 'it waits there for the hour, and for nothing without one');
 });
 test('two computers with the other system stand together, behind the rest', () => {
   const state = waits('418', { system: 'linux', reasons: [on(HERON, { why: 'system', has: 'macos' }), on(ANVIL, { why: 'lacks', ...MORE.lacks }), on(KETTLE, { why: 'system', has: 'macos' })] });
