@@ -1,8 +1,9 @@
 // From a typed command to a container and back, with every program that ships.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
 import test from 'node:test';
 import { promisify } from 'node:util';
@@ -29,19 +30,37 @@ const { StatusCode, ...said } = await ask(\`/containers/\${Id}/wait\`);
 if (StatusCode === undefined) console.log(JSON.stringify(said));
 process.exit(StatusCode ?? 99);
 `;
+/** The containers that this Docker has ever made, as it says itself. An empty Docker alone shows nothing: the job may have worked in another one. */
+async function madeIn(socket: string): Promise<readonly string[]> {
+  const ask = asks(socket);
+  // With the time by its own clock it tells what was, and waits for nothing more.
+  const { SystemTime } = (await ask('GET', '/info')).json as { SystemTime: string };
+  const { text } = await ask('GET', `/events?since=0&until=${Date.parse(SystemTime) / 1_000}&filters=${encodeURIComponent('{"type":["container"],"event":["create"]}')}`);
+  return text.split('\n').filter(Boolean).map((line) => (JSON.parse(line) as { Actor: { ID: string } }).Actor.ID);
+}
+/** A worker gets no `DOCKER_HOST` from its receiver, and looks for Docker in its home. There a context names this one, or it would take the one of the computer. */
+async function choosesDocker(home: string, socket: string): Promise<void> {
+  const at = `${home}/.docker/contexts/meta/${createHash('sha256').update('own').digest('hex')}`;
+  await mkdir(at, { recursive: true });
+  await writeFile(`${at}/meta.json`, JSON.stringify({ Name: 'own', Metadata: {}, Endpoints: { docker: { Host: `unix://${socket}`, SkipTLSVerify: false } } }));
+  await writeFile(`${home}/.docker/config.json`, JSON.stringify({ currentContext: 'own' }));
+}
+const numberIn = (out: string) => /^container ([0-9a-f]{64})$/m.exec(out)?.[1] ?? assert.fail(out);
 const files = { 'job.mjs': JOB, 'lease.json': JSON.stringify({ form: 1, jobs: [{ command: 'node job.mjs *', programs: ['docker'] }] }) };
 
 test('real way: a job that names Docker starts a container on the other computer, and nothing of it stays', { skip: NOT_REAL || NO_DOCKER }, async (t) => {
   const dock = await throwaway(false);
   t.after(() => dock.ends());
-  const homes = await twoHomes(t, { files, heavyOn: ['Heron', 'Anvil'], own: { DOCKER_HOST: `unix://${dock.socket}` } });
+  const homes = await twoHomes(t, { files, heavyOn: ['Heron', 'Anvil'] });
   const [heron, anvil] = [await homes.computer('Heron', 0), await homes.computer('Anvil', cpus().length)];
+  await choosesDocker(`${homes.root}/anvil`, dock.socket);
   await homes.queue();
   await heron.receiver();
   await anvil.receiver();
   const typed = heron.types('cpu', '--', 'node', 'job.mjs', JSON.stringify(boxOf(['sh', '-c', 'exit 7'])));
   assert.equal(await typed.ended, 7, `${typed.out()}${typed.err()}`);
   assert.match(typed.out(), /^container [0-9a-f]{64}\n$/);
+  assert.ok((await madeIn(dock.socket)).includes(numberIn(typed.out())), 'the job worked in this Docker and in no other');
   assert.deepEqual((await asks(dock.socket)('GET', '/containers/json?all=1')).json, []);
 });
 
@@ -50,10 +69,11 @@ const WAITS = `import { appendFileSync, readFileSync } from 'node:fs'; appendFil
 test('real way: while the receiver is killed, and while a new version takes its place, a job with Docker runs once and keeps its own exit', { skip: NOT_REAL || NO_DOCKER }, async (t) => {
   const dock = await throwaway(false);
   t.after(() => dock.ends());
-  const homes = await twoHomes(t, { may: HELD_UP, files: { ...files, 'job.mjs': WAITS }, heavyOn: ['Heron', 'Anvil'], own: { DOCKER_HOST: `unix://${dock.socket}` } });
+  const homes = await twoHomes(t, { may: HELD_UP, files: { ...files, 'job.mjs': WAITS }, heavyOn: ['Heron', 'Anvil'] });
   const { root } = homes;
   await promisify(execFile)('mkfifo', [`${root}/go`]);
   const [heron, anvil] = [await homes.computer('Heron', 0), await homes.computer('Anvil', cpus().length)];
+  await choosesDocker(`${root}/anvil`, dock.socket);
   await homes.queue();
   await heron.receiver();
   let receiver = await anvil.receiver();
@@ -71,6 +91,7 @@ test('real way: while the receiver is killed, and while a new version takes its 
     await writeFile(`${root}/go`, 'on');
     assert.equal(await typed.ended, 7 + nth, `${how}: ${typed.out()}${typed.err()}`);
     assert.match(typed.out(), /^container [0-9a-f]{64}\ngoes on\n$/);
+    assert.ok((await madeIn(dock.socket)).includes(numberIn(typed.out())), 'the job worked in this Docker and in no other');
     assert.equal(await readFile(`${root}/began`, 'utf8'), 'once\n'.repeat(nth + 1), how);
     assert.deepEqual((await asks(dock.socket)('GET', '/containers/json?all=1')).json, []);
   }
@@ -87,7 +108,7 @@ test('real way: a worker that is ended from outside leaves no container, also no
   await anvil.receiver();
   const typed = heron.types('cpu', '--', 'node', 'job.mjs', JSON.stringify(boxOf(['sleep', '1100'])));
   await typed.says('\n');
-  const [, first = ''] = /^container ([0-9a-f]{64})$/m.exec(typed.out()) ?? assert.fail(typed.out());
+  const first = numberIn(typed.out());
   t.after(async () => { if ((await ask('DELETE', `/containers/${first}?force=1`)).status !== 404) console.log(`ends what is left: container ${first}`); });
   assert.equal((await ask('POST', `/containers/${first}/pause`)).status, 204);
   const jobs = `${homes.root}/anvil/.oma/engine-room/cache/jobs/runs`;
