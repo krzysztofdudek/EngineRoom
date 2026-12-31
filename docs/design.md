@@ -30,7 +30,7 @@ At 16:20 the agent starts the tests, and right after them the program that works
 ```
 $ lease cpu -- npm test
 lease: oduya/kiln-log has no settings, so it runs on a copy of your code, with the packages from your folder; only its output comes back, not the files it makes
-lease: job 1 has its place. When this command is cut: lease wait 1
+lease: job 1 is handed in. If this command breaks off, type: lease wait 1
 lease: job 1 runs, on commit c3d90e17 of main with 1 uncommitted file, as the folder was at 16:20 (tree 77a1f0c58be3)
 
 > kiln-log@0.9.0 test
@@ -46,7 +46,8 @@ lease: job 1 ran on this computer
 ```
 $ lease cpu -- npm run firing
 lease: oduya/kiln-log has no settings, so it runs on a copy of your code, with the packages from your folder; only its output comes back, not the files it makes
-lease: job 2 is number 1 in the queue, after job 1, is ended after 30 min. When this command is cut: lease wait 2
+lease: job 2 is handed in. If this command breaks off, type: lease wait 2
+lease: job 2 waits: this computer runs one job at a time now, and job 1 runs there. When it begins is not known. Go on with other work; this command ends with the result
 lease: job 2 runs, on commit c3d90e17 of main with 1 uncommitted file, as the folder was at 16:20 (tree 77a1f0c58be3)
 
 > kiln-log@0.9.0 firing
@@ -165,7 +166,7 @@ An agent on Heron has changed two files and wants to know whether the tests pass
 
 ```
 $ lease cpu -- npm test
-lease: job 412 has its place on Anvil. When this command is cut: lease wait 412
+lease: job 412 is handed in. If this command breaks off, type: lease wait 412
 lease: job 412 runs, on commit 3f9c21d8 of main with 2 uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)
 
 > tidebook@2.3.0 test
@@ -178,19 +179,16 @@ lease: job 412 ran on Anvil
 [0]
 ```
 
-A green job adds these three lines to its own output: its number, which code it is, and how it ended. They go to the error output. The number comes as soon as the job has its place, before its copy is prepared, so you can ask for the result even when the command is cut that early. A job that has to wait for its place says first where it stands:
+A green job adds these three lines to its own output: its number, which code it is, and how it ended. They go to the error output. The number comes as soon as the queue has the job, before its copy is prepared, so you can ask for the result even when the command is cut that early. A job that has to wait says after a minute for what (part 3).
 
-```
-lease: job 412 is number 1 in the queue, takes the first free computer, usually runs 50 s. When this command is cut: lease wait 412
-```
-
-The usual time comes from green runs of exactly the same words, or else from the last ten green ones of the entry in the project's settings that names the command (part 7), the middle of them. Without either this line says when the job is ended. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
+The usual time of a job, which `lease status` shows, comes from green runs of exactly the same words, or else from the last ten green ones of the entry in the project's settings that names the command (part 7), the middle of them. From part 5 on the examples leave out what has been shown and says nothing new: mostly the first two lines, and the heading that npm prints.
 
 **The last line says how it ended:**
 
 | The last line | Exit code | What happened |
 |---|---|---|
-| `lease: job 412 ran on Anvil` | the command's own | It came to its own end. 0 is green. |
+| `lease: job 412 ran on Anvil` | 0 | It came to its own end, and it is green. |
+| `lease: job 429 failed (exit 1)` | the command's own | It came to its own end, and it is red. The line says whether its computer was in order (part 5). |
 | `lease: job 433 was ended on Anvil` | 124 | It ran too long, it hung, a disk was almost full, or its computer ran out of memory and disk. The line above says which. |
 | `lease: job 421 took the result of job 412` | 0 | The same command had passed on exactly this code (part 4). |
 | `… Nothing ran` | 2 | Refused. The line says what to do instead. |
@@ -216,10 +214,10 @@ typed in the root of the repository:
     lease cpu -- npm test
     lease gpu -- <command>      when it needs the graphics card
 
-- Start it in the background and go on with other work. It ends when the result is there. Do not ask in between.
+- Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
 - It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: `ran on` means that it came to its own end.
+- The exit code is that of your command. The last line says how it ended: `ran on` is green, and `failed` came to its own end and is red.
 - When your command was cut, the job goes on: `lease wait <number>`.
 - A job runs as this account, with its keys and sign-ins.
 - Red, and you doubt it? Repeat only what failed, in your own folder: `lease --here cpu -- <the failed test>`.
@@ -288,12 +286,19 @@ lease: the output of job 412 is gone; it is kept for 24 hours. What is left: npm
 
 ## 3. Waiting
 
-At 10:31 the agent needs the browser tests. They run only on Linux, and Anvil is full. The second line comes after a minute, and again only when the reason changes:
+At 10:31 the agent needs the browser tests. They run only on Linux, and Anvil is full. The second line comes after a minute:
 
 ```
-lease: job 418 is number 1 in the queue, waits for a computer with Linux, usually runs 6 min. When this command is cut: lease wait 418
-lease: job 418 waits for 4 free cores on Anvil. There: job 415 of brook/harbour on 6 cores, for 13 min of its usual 25. When a place comes free is not known. This command ends with the result
+lease: job 418 is handed in. If this command breaks off, type: lease wait 418
+lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins is not known. Go on with other work; this command ends with the result
 ```
+
+**A job that waits says in one sentence what it waits for, when it is likely to begin and what to do.** A new one comes only when one of these is another one. Which job has the cores, how many are free, or whether they are kept for somebody changes all the time and is no news.
+
+- **One reason is said,** also when each computer has its own: that of the computer whose reason ends first. A computer that is merely busy comes before one that is held back, that before one that is away, and that before one that can never run the job. A second computer is named only when it lacks the same: `it needs 2, and Anvil and Heron have none. 3 jobs are before it.`
+- **An hour is said only when the queue can foresee it.** The end of each job that has the cores, and of none other, has to decide the start, and each of their commands has five measured green runs, of which the longest took at most twice as long as the shortest. Then the sentence says `Likely to begin at about 16:55, after jobs 409 and 412`. It is said again when it has moved by more than ten minutes, or when it has passed.
+- **What passes by itself is said after a minute.** What somebody has to mend, and that no computer can run the job, is said at once.
+- **When somebody has to mend something,** the sentence says who: `waits: only Anvil can run it, and Docker does not work there. Whoever looks after Anvil has to mend it; tell the person if nobody does.`
 
 Asking brings nothing sooner, so the agent goes on with other work.
 
@@ -308,7 +313,7 @@ At 10:40 a new session asks once, and then waits in the background:
 
 ```
 $ lease wait 418 --max 1m
-lease: job 418 is number 1 in the queue, needs 4 free cores on Anvil. Wait on with: lease wait 418
+lease: job 418 waits for free cores: it needs 4, and Anvil has 2. Wait on with: lease wait 418
 [75]
 
 $ lease wait 418
@@ -323,7 +328,7 @@ lease: job 418 ran on Anvil
 [0]
 ```
 
-The files are the report that `lease.json` names. They come back after a red run too, and stay for three days, with at most 3 GB for those of all jobs: above that the oldest go first, but none that came less than an hour ago, nor the newest. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the files did not come back: together they are larger than 500 MB. The result stands`.
+The files are the report that `lease.json` names. They come back after a red run too, and stay for three days, with at most 3 GB for those of all jobs: above that the oldest go first, but none that came less than an hour ago, nor the newest. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the results of job 412 are over 500 MB and will not come back. Name fewer files under "bring" in lease.json`.
 
 When the network was away for a while and something did not come home, the command says so, and the exit code is still the one of the job:
 
@@ -343,7 +348,7 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 Heron has 10 cores and gives 6 of them to jobs. Alice may use 3 herself, and jobs still get all 6. Then she cuts a film that takes 8, and an agent hands in the Mac app:
 
 ```
-lease: job 614 waits: no computer can run it now. It needs macOS: Heron has 1 of the 2 free cores that this job needs, because work outside the queue uses 8 of its 10 and one more stays free for it, and Anvil has Linux
+lease: job 614 waits: other programs use 8 of the 10 cores of Heron. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 The job starts by itself when there is room. That may be on fewer cores than it usually uses:
@@ -355,18 +360,20 @@ The job starts by itself when there is room. That may be on fewer cores than it 
 The command says so when the job begins:
 
 ```
-lease: job 614 runs on 1 core instead of 3, because the others are in use. It takes longer that way, so it may run for 90 min instead of 30
+lease: job 614 runs on Heron on 1 of its 3 cores, because the others are in use
 ```
+
+When it begins so because it is over sooner that way, the line ends with `because it is over sooner so`. Its time limit grows with the cores that it lacks.
 
 **No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed, or, when these words never ran, what others under the same entry with `*` did (part 7). That second number is only a guess: it holds the job back while other jobs run there, but for half an hour at most (`agedMinutes`), and it rules out no computer, a rented one neither. With neither number, or after that time, it starts like any command that nobody knows. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
 
 ```
-lease: job 615 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, and Anvil has Linux
+lease: job 615 waits for memory: it needs 6 GB, and Heron has 3 to give. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
-**Several unknown commands do not start into the same free memory.** A run whose own words nobody has measured counts with what its entry suggests, or else with 2 GB (`guessMemoryGb` in the tuning, 0 for none), or with what it holds when that is more. That lasts until it was measured for about a minute. From then on it counts with what it holds. While such a run is there, or on a computer that shares its memory, another unknown job waits until 2 GB are free beside it, and a known one until its own number is. The line then says `has too little free memory`, and for an unknown job no number, because nobody knows what it needs. A known job waits for such guesses for about two minutes at most, also when new unknown ones go on coming. Several unknown ones that wait together start one after the other, about a minute apart, when there is no room for two. Nothing else follows from such a guess: `--now` starts all the same, no computer is rented for the job or preferred because it is rented, and none is kept for it, not even for a landing.
+**Several unknown commands do not start into the same free memory.** A run whose own words nobody has measured counts with what its entry suggests, or else with 2 GB (`guessMemoryGb` in the tuning, 0 for none), or with what it holds when that is more. That lasts until it was measured for about a minute. From then on it counts with what it holds. While such a run is there, or on a computer that shares its memory, another unknown job waits until 2 GB are free beside it, and a known one until its own number is. The line then says `Heron has too little to give`, and for an unknown job no number, because nobody knows what it needs. A known job waits for such guesses for about two minutes at most, also when new unknown ones go on coming. Several unknown ones that wait together start one after the other, about a minute apart, when there is no room for two. Nothing else follows from such a guess: `--now` starts all the same, no computer is rented for the job or preferred because it is rented, and none is kept for it, not even for a landing.
 
-The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status` says since when the job waits, and for what:
+The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status --all` says since when the job waits, and for what:
 
 ```
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
@@ -375,13 +382,13 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
 **A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, or what the computer where it was typed has measured, also for a job with `--here`. When its own words have not run yet, that is a guess: the middle of what others under the same entry with `*` held (the lower one of two), else 24 GB (`guessCardMemoryGb` in the tuning, 0 for no guess). A guess is never more than a quarter of the computer's memory, so 12 GB on one with 48. So a new job can start where people work, and a small computer with a card still runs such jobs. Beside that 10 GB have to stay free for everything else (`cardSpareGb`), but never more than a sixth of the memory. This holds with `--now` too, on an empty computer, and however long the job waits:
 
 ```
-lease: job 617 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 12 (a guess, because nobody has measured it) and 8 more that stay free. It starts by itself once so much is free. Until then you can take a smaller model, or withdraw the job: lease cancel 617
+lease: job 617 waits for memory: it needs 12 GB and 8 more that stay free, and Heron has 10 to give. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 When its runs held so much that it can never be free there, with the room beside it and what stays free beside your own work, waiting does not help, and the line says so:
 
 ```
-lease: job 618 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 8 more that stay free. Heron has only 48 GB in all, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel 618
+lease: job 618 can never begin on Heron: for the graphics card it needs 52 GB, and Heron has 48 GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel 618
 ```
 
 It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. Its own number lasts as long as it runs, and a guess until the run was measured for five minutes. Nothing is rented for a job that waits only for such a guess, and no computer is kept for it. A run that was withdrawn, or ended for its time, teaches nothing about memory. After half an hour the computer is kept for a job for the graphics card, as for any other that waits for memory which jobs hold, and smaller ones wait there until it begins.
@@ -405,10 +412,10 @@ On a Mac a program that shows its variables to nobody, and that has outlived the
 While one runs under your account outside of a job, the queue keeps for it what it does not hold yet: the memory named here less what it and its children hold. Computers that share a processor share the memory too, so it is kept on all of them. From the next look, a few seconds later, no job starts there that does not fit beside it. When it leaves nothing, no job starts at all, also none whose memory nobody knows. Jobs that run go on. The job that waits says why:
 
 ```
-lease: job 616 waits: no computer can run it now. It needs macOS: Heron has 3 GB of free memory and this job needs 6, because 27 GB are kept for the person's own work there, and Anvil has Linux
+lease: job 616 waits for memory: it needs 6 GB, and Heron has 3 to give. Some is kept for the person's own work there. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
-`lease status` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`. Words from `with` stand behind it: `30 GB for python3.12 with main.py 3941`.
+`lease status --all` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status --all` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`. Words from `with` stand behind it: `30 GB for python3.12 with main.py 3941`.
 
 A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. After a shortage of a minute or more they wait two minutes longer. A job on an empty computer begins all the same, unless the system has no memory left at all.
 
@@ -493,13 +500,14 @@ lease: the same command was handed in again from this folder and takes this one'
 
 | What the agent reads | Exit code | Is it about the code? |
 |---|---|---|
-| `ran on`, and a red output | the command's | Mostly. When in doubt, repeat what failed with `--here`. |
+| `failed (exit 1)`, and `was in order` | the command's | Yes, as far as anybody can tell from outside. |
+| `failed (exit 1) on Anvil` | the command's | Mostly. The line above it says what may be behind it. When in doubt, repeat what failed with `--here`. |
 | `ran longer than` | 124 | A loop, or a first run that needs more time. |
 | `the command hung` | 124 | Mostly: it waits for something that does not come. |
 | `is almost full` | 124 | When the command prints without end. Else somebody has to make room on that disk. |
 | `as a last resort` | 124 | Mostly: it took more memory than the computer had. |
 | `was not found on any computer` | 127 | A typing mistake, or something that is not installed. |
-| `ran on`, and no reason | 137 | The system ended it, mostly for lack of memory. |
+| `failed (exit 137)`, and no reason | 137 | The system ended it, mostly for lack of memory. |
 | `did not run` | 76 | No. |
 
 ### A test failed
@@ -513,12 +521,18 @@ not ok 57 - low tide of the next day
 # tests 143
 # pass 142
 # fail 1
-lease: this red result comes from Anvil, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...
-lease: job 429 ran on Anvil
+lease: job 429 failed (exit 1). Anvil was in order, so look for the cause in the job
 [1]
 ```
 
-The agent does that. It is red here too, so it is the code:
+A computer was in order when it had enough memory the whole time, never went silent, and nothing held the job still. When that is not so, when an older queue cannot say it, and always after a run on a rented computer (part 13), the command says instead that the red result comes from another computer:
+
+```
+lease: this red result comes from Anvil, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...
+lease: job 429 failed (exit 1) on Anvil
+```
+
+Whoever doubts it all the same repeats what failed. It is red here too, so it is the code:
 
 ```
 $ lease --here cpu -- npm test -- test/tides.test.js
@@ -528,7 +542,7 @@ not ok 3 - low tide of the next day
 # tests 9
 # pass 8
 # fail 1
-lease: job 430 ran on Heron
+lease: job 430 failed (exit 1) on Heron
 [1]
 ```
 
@@ -634,7 +648,7 @@ The computer itself decides this and asks nobody, so it holds also while the que
 $ lease cpu --system any -- npm run docs
 lease: the settings of brook/tidebook name no such command, so it runs on a copy of your code, prepared as the project's other commands are; only its output comes back, not the files it makes
 tools/docs.sh: 3: pandoc: not found
-lease: pandoc is missing on Anvil, and Heron has it; the job is back in its place in the queue and will start again from the beginning. To go there at once: "programs": ["pandoc"] in lease.json
+lease: job 443 stopped because pandoc is missing on Anvil, and Heron has it. It runs again by itself. To go there at once: "programs": ["pandoc"] in lease.json
 lease: job 443 runs again from the beginning; what stands above is from the run that was lost
 
 12 pages
@@ -675,7 +689,7 @@ $ lease cpu --system any -- npm run release-check
 npm error code ENEEDAUTH
 npm error need auth This command requires you to be logged in.
 lease: "This command requires you to be logged in" may mean that the command wants a sign-in from a variable, and a job gets none of yours. A test that wants one is mostly a mistake in the command: look there first. If it does need one, a light command runs without lease, a heavy one with lease --here. This goes by the words above and can be wrong
-lease: job 457 ran on Anvil
+lease: job 457 failed (exit 1) on Anvil
 [1]
 ```
 
@@ -884,10 +898,10 @@ Where several computers share a processor (part 11), the one that their group na
 lease: this job wanted quiet, but jobs of another area ran on the same processor meanwhile. What it measured may be too slow for that reason alone
 ```
 
-**Whoever waits because of such a job reads which one it is,** its project, and since when it runs, in the waiting command and in `lease status`:
+**Whoever waits because of such a job reads which one it is.** Its project, and since when it runs, stand in `lease status --all`:
 
 ```
-lease: job 498 waits: no computer can run it now: Anvil runs job 495 of brook/harbour alone since 14:03
+lease: job 498 waits: job 495 on Anvil measures time, and nothing may run beside it. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 **What a job with `--alone` costs the others** has a limit. For half an hour it only takes a computer that nobody else wants. After that, and as a landing at once, it has the next turn:
@@ -915,10 +929,10 @@ When the queue does not answer, an order of `lease out` or `lease in` holds at o
 
 `lease share --cores 2 --last` writes the first one for Kettle.
 
-**When nobody can take a job,** its command says at once why, computer by computer, and keeps its place:
+**When nobody can take a job,** its command says why, and the job keeps its place:
 
 ```
-lease: job 486 waits: no computer can run it now. It needs macOS: Heron is out of the queue since 09:12, and Anvil has Linux
+lease: job 486 waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 486
 ```
 
 **The card of an area says which computers run its jobs,** under `heavy_on` (part 12), and nothing else says it. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
@@ -965,7 +979,7 @@ The queue stays at 1.0.0: 1.1.0 was not ready within 2 minutes, so the one befor
 ```
 $ lease cpu -- npm test
 
-lease: Heron went silent (asleep, off or without network); the job is back in its place in the queue and will start again from the beginning
+lease: job 431 stopped because Heron went silent (asleep, off or without network). It runs again by itself
 lease: job 431 runs again from the beginning; what stands above is from the run that was lost
 
 # tests 139
@@ -980,7 +994,7 @@ A computer counts as silent after a minute. The job starts again on the same cop
 **A computer may be away for as long as its owner likes,** a virtual machine for days or a laptop over a holiday. Nobody has to take it out with `lease out`, and when it is back it gets jobs again without `lease in`. While it is away nothing waits for it that another computer can do, and none is kept free for it. A job that only this one can run keeps its place, and says so:
 
 ```
-lease: job 712 waits: no computer can run it now: Heron has been silent since 22:24, and Anvil lacks pandoc. This job starts by itself when Heron is back, also after days, and lease cancel 712 withdraws it
+lease: job 712 waits for Heron, which is not on. It begins by itself when Heron is back. No longer needed: lease cancel 712
 ```
 
 What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else for longer than it may take, also not another landing.
@@ -1027,7 +1041,7 @@ lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs o
 **One that waits.** Job 462 needs Linux, and Heron has none. Its command goes on like this:
 
 ```
-lease: job 462 waits for 4 free cores on Anvil. There: job 460 of brook/harbour on 6 cores, for 8 min of its usual 25. When a place comes free is not known. This command ends with the result
+lease: job 462 waits for free cores: it needs 4, and Anvil has 2. When it begins is not known. Go on with other work; this command ends with the result
 lease: the queue does not answer (no answer), and Heron has no Linux. Job 462 keeps its place, and this command keeps asking
 lease: the queue answers again
 24 passed (5m 50s)
@@ -1045,7 +1059,7 @@ lease: the queue has not answered for an hour. Job 462 keeps its place. Go on wi
 
 ```
 $ lease cpu -- npm test
-lease: job Heron-1 has its place on Heron. When this command is cut: lease wait Heron-1
+lease: job Heron-1 is handed in. If this command breaks off, type: lease wait Heron-1
 lease: the queue does not answer (no answer for 30 s): job Heron-1 runs here, in this computer's own line, on commit 8a64f0d2 of main with nothing uncommitted, as the folder was at 13:05 (tree 1f7be2093ac5)
 
 # tests 143
@@ -1324,7 +1338,7 @@ lease: this red result comes from Rented 1, another computer: other system, othe
 
 They then run there one after the other. Another computer comes for them only when they are more than two minutes of work for each that is there or on its way.
 
-**A job that no rented computer takes says why,** while renting is on, in `lease status` and in the command that waits: its project says that it cannot work there, the card where it was typed or those of the queue do not allow it, an older version is in between, nobody can tell which settings are its own, it runs with the packages from its folder, something in it is also in a repository of a client or nobody could look for that, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
+**A job that no rented computer takes says why,** while renting is on, in `lease status --all`: its project says that it cannot work there, the card where it was typed or those of the queue do not allow it, an older version is in between, nobody can tell which settings are its own, it runs with the packages from its folder, something in it is also in a repository of a client or nobody could look for that, it needs a Mac, a graphics card, quiet or more memory, it runs in its own folder, or what became of it on rented computers shuts it out. The command that waits says it only when somebody could change it: `No rented computer may take it, because the card of its area does not allow it.` That its project has said no is a decision and no news. A computer whose Docker does not work says nothing of the job: the job may go back there when Docker works again, and another computer may come for it. After three different ones without a working Docker no other one comes.
 
 **A program that one rented computer lacks, the next one lacks too,** because both begin from the same. So once a rented computer has said that a program is missing, none comes for any job that names it, of whichever project: `no rented computer takes it, because a program that it needs is missing there`. The names are compared as they are written, so a path and a bare name are two programs. A computer that is there is offered the job all the same, in case it has the program. The queue forgets it when `rented-from` names another picture, when the queue has another release, when a rented computer has the program, after `lease rent on` or `lease rent limit`, and after 24 hours. A program that is there and too old counts for one job alone: two computers come for that job, and no third one.
 
@@ -1420,10 +1434,10 @@ up to 3 · there: 0 · 13.3 hours of rented computers used this month
 [0]
 ```
 
-**After.** An agent only waits longer:
+**After.** An agent only waits longer, and reads why:
 
 ```
-lease: job 497 waits for 4 free cores on Anvil. There: job 495 of brook/harbour on 6 cores, for 13 min of its usual 25. Nothing more is rented today. When a place comes free is not known. This command ends with the result
+lease: job 497 waits for free cores: it needs 4, and Anvil has 2. Rented computers are off: the money of today is used up. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 **No large one.** Not every account can have a computer with 8 cores. Then a command with `"rent": "large"` gets the usual size, and says so once, after the line that it runs:
@@ -1466,7 +1480,7 @@ lease: the disk is full, so the order could not be kept. Nothing changed
 ```
 $ lease cpu -- make check charts
 charts: north quay
-lease: Rented 1 ran out of memory: the job needs more than 7 GB; the job is back in its place in the queue and will start again from the beginning
+lease: job 442 stopped because Rented 1 ran out of memory: it needs more than 7 GB. It runs again by itself
 lease: job 442 runs again from the beginning; what stands above is from the run that was lost
 charts: 16 of 16 agree
 lease: job 442 ran on Anvil
@@ -1479,10 +1493,29 @@ For 14 days that command goes to no rented computer.
 
 *With one computer, `lease status` is as short as in part 1.*
 
-14:10, on Heron:
+14:10, on Heron, in the conversation that has typed job 478:
 
 ```
 $ lease status
+yours: 478 runs on Anvil, 4 of about 6 min
+brook/tidebook: 470 runs on Heron, 9 min · 1 more waits
+all: 8 run, 3 wait
+rented: 3 on, $1.35 left today
+Everything: lease status --all
+[0]
+```
+
+**Yours** are the jobs that were typed in this conversation, at most four of them by name. Without a conversation they are those that were typed on this computer in none. Below stand the other jobs of the same projects, and of the project of this folder. All others are only counted. These lines are never left out when there is something to say:
+
+```
+Heron is kept for "harbour release" until 18:00 · rented: 3 on, $0.93 left this month
+wrong: "cores" in ~/.oma/engine-room/config/computer.json has to be a whole number. What it says now does not count
+```
+
+A line with `wrong` is for a setting that does not count, and for what a person has to look at. In the rest of this part `lease status` means the long form, with `--all`:
+
+```
+$ lease status --all
 waiting: 2, and 1 of other computers
   1. cpu: job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free; no rented computer takes it, because its project says with "rent": false that this command cannot work there
   2. cpu: job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free; no rented computer takes it, because it needs more memory than one has
@@ -1517,7 +1550,7 @@ unusual: nothing is rented since 11:40: the renting service refuses the key. Som
 The jobs of Osprey Ferries and of Till are only counted, as their cards say under `seen_outside`. The same minute on Gable:
 
 ```
-$ lease status
+$ lease status --all
 waiting: nothing, and 3 of other computers
 Gable cpu (2 of 4 cores given): runs, 2 cores: job 480 of Gable "Booking form" /home/carol/booking "npm run check" since 14:07
 [0]
@@ -1579,7 +1612,7 @@ It holds as soon as less than 5 GB are free at one look, or less than 8 GB for f
 **What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free. One such brake holds for 30 minutes at most. After that a job can still wait for something else, and the brake can hold again once enough was free. A job that may run elsewhere goes to another computer that has room, but not to one marked as `last`: that one leaves it to the others, as always. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. The command that waits says why:
 
 ```
-lease: job 620 waits: no computer can run it now. It needs macOS: Heron has 4 GB of free memory, and the brake for memory has let no new job start there since 14:03, and Anvil runs Linux. That is over as soon as enough memory is free, and after 30 minutes at most, and then the job starts by itself
+lease: job 620 waits for memory: Heron has 4 GB left, and no new job begins there until more is free. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 `lease status` says behind that job `waits until the brake for memory lets jobs start on Heron again`. With `--now` nothing waits:
@@ -1601,8 +1634,10 @@ This is no trial. Its numbers are `lastMemoryGb` (3) and `lastDiskGb` (15) in th
 How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
 
 ```
-lease: job 485 waits for a place: Anvil is held to 1 job at once by the tuning. There: job 478 of brook/tidebook on 4 cores, for 6 min of its usual 9. When a place comes free is not known. This command ends with the result
+lease: job 485 waits: Anvil may run no more than 1 job at once, and it does now. When it begins is not known. Go on with other work; this command ends with the result
 ```
+
+When cores are idle and jobs may still not have them, because of `computer.json`, the tuning or your own work, the command says so: `waits: Anvil has 5 free cores, but jobs may use no more than 6 there, and they do now.`
 
 ---
 
@@ -1763,7 +1798,20 @@ Each job has these fields too:
 
 `state` is `waits`, `starts` or `runs`. `number` is a text here, because a job of Heron's own line is called `Heron-1`. Both are `null` for the moment before the queue has told of the job. `command` is `null` when something in it looks like a password, or when it does not fit on a line. Two kinds of commands are missing: one whose code is still being copied, and one that runs in place because the receiver could not be started. So an empty list means only that no job typed here is under way. When the queue does not answer, nothing is printed, so a program that finds no `own` knows nothing of these jobs.
 
+`starts_about` of a job that waits is the hour of part 3, and `null` when the queue cannot foresee it.
+
 `lease report --json --since 2027-04-14T00:00:00Z` prints one line for each job that ended since then, for whoever measures the queue. New fields may come, and a field that is there keeps its meaning.
+
+**What held a job while it waited** stands there under `held_by`, also for a job that ended without having begun:
+
+```json
+"held_by": [
+  { "why": "cores", "on": "Anvil", "from_at": "2027-04-14T12:08:00Z", "seconds": 412, "free_cores": 2, "needs_cores": 4, "ceiling": 6, "ceiling_by": "computer", "free_memory_mb": 9200, "needs_memory_mb": 1800 },
+  { "why": "kept-for-another", "on": "Anvil", "from_at": "2027-04-14T12:14:52Z", "seconds": 95, "free_cores": 2, "needs_cores": 4, "ceiling": 6, "ceiling_by": "computer", "free_memory_mb": 9100, "needs_memory_mb": 1800 }
+]
+```
+
+Each entry is the reason of the computer whose reason ends first, as in part 3, and a new one begins when the reason or the computer is another one. The numbers are those of the moment when it began, and `free_cores` are those that jobs could still get. `ceiling` is how many cores jobs may have there at most, and `ceiling_by` says who set it: `computer` (its own `computer.json`), `tuning`, or `group` (what a group that shares a processor may use together). There are at most 20 for a job. When more come, the two neighbours that lasted the shortest become one, with the reason of the longer. A job that got its place at once has no such field, and neither has one from an older queue.
 
 **What the brake would have done** (part 14) lies in files, one for each day (UTC), such as `2027-04-14.brake.ndjson`: with a queue in `~/.oma/engine-room/data/queue/record/` on the computer that keeps it, and on a computer that decides alone in `~/.oma/engine-room/data/record/`. They stay for 90 days, like the lines about jobs. There is one line for each time that it would have held or let go:
 
@@ -1894,7 +1942,7 @@ lease: heavy commands take turns
   lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)
   lease cancel <number>             withdraw a job that waits, or end one of yours that runs
   lease first <number>              put a waiting job before the other jobs of its project
-  lease status [--json]             what runs and what waits
+  lease status [--all|--json]       your jobs and how many others there are; --all: every job and computer
   lease check [--json]              whether the installation here is whole; starts and changes nothing
   lease report [--days 7] [--project "<name>"]   who waited for what, how long and why
   lease report --json --since <moment>   one line for each ended job, for a program
@@ -1932,7 +1980,7 @@ The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`
 lease: "git push" acts on the outside, and that never goes through the queue: run it without lease. Nothing ran
 lease: this command cannot go to another computer: the container it works in stands only on this computer. Hand it in with --here: it then waits for this computer alone, so what repeats belongs into a command of the project, which runs anywhere. Nothing ran
 lease: this command is too long: one word of it may have 120 KB, and all of them together 900 KB. Put what is long into a file that the command reads. Nothing ran
-lease: no computer can run this job: Heron lacks swift 7 or newer (it has 6.2). The command did not run
+lease: job 450 can never run: it needs swift 7 or newer, and no computer has it. Withdrawn
 ```
 
 All end with 2, the last one with 76. On a laptop alone, no line speaks of another computer: `this command cannot be a job: the container it works in is yours. Hand it in with --here: it then runs in your folder. Nothing ran`.
@@ -1969,7 +2017,7 @@ They end with 75, 75, 1 and 76. The third one is for an order, such as `lease ca
 - **Copies** go when a job ends, and every six hours without one. A copy goes 24 hours after its last job. While less than 40 GB of the disk are free, it goes 6 hours after its last job. All copies of an account together take at most 6 GB, and above that the one unused longest goes first. A copy that a job has never goes for that, nor the one used last, nor the one on which a job has just ended, even when they take more. What a copy takes is measured when a job there ends; ten copies that have no size yet are measured each time. It counts the room on the disk, a file with several names in one copy once, and a file that is also linked from outside the copy whole. What Docker keeps is not counted.
 - **The disk is almost full,** with less than 2 GB free: nothing new starts there, and a job that still prints is ended (part 5). A result that is there already waits for room.
 - **Hardly any memory and hardly any disk:** the largest job there is ended as a last resort (part 5). On a computer whose disk always has less than 15 GB free, the memory alone decides.
-- **The disk is getting full,** with less than 30 GB free: that computer runs only what was typed there, because each new copy needs room. `lease status` says so behind its name, `takes only its own jobs: 21 GB are free`, and a job that waits says `Heron takes only its own jobs, because only 21 GB are free there`.
+- **The disk is getting full,** with less than 30 GB free: that computer runs only what was typed there, because each new copy needs room. `lease status` says so behind its name, `takes only its own jobs: 21 GB are free`, and a job that waits says `waits: the disk of Heron is nearly full. Somebody has to make room there.`
 - **The laptop sleeps, or the clock jumps:** neither counts towards a limit or as hanging.
 - **The queue comes back with an older state:** the computers tell it the highest number they have seen, and it goes on above that.
 - **Two people work on the same project:** each computer goes by its own cards.

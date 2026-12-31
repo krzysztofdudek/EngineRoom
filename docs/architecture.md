@@ -107,6 +107,8 @@ The path of a file says what it is. What each type is for and may use stands in 
 
 **Where a sentence comes from.** No area but `words` holds one. The others give back a code with numbers and names, such as `waits-for-cores, Anvil, 4, job 415`. The command prints what `words` makes of it. Two rules hold that: `sentences-in-one-place`, and `texts-are-named` for everything that is sent.
 
+**When a job that waits is spoken of again.** `words/domain/holds.ts` makes one key of what a job waits for and what somebody can do about it. All reasons of a turn at the cores have one key, and so have all of a computer that is away. `words/domain/hears.ts` says a sentence when that key is another one, or the hour that was said is, and a timer of the command asks it once when that hour has passed.
+
 **What only the job knows is shown as its output,** never inside a sentence. That is so for the programs of a hung job and for what a failed preparation printed. The receiver reads the name of a missing program from the output, and it has to look like a file name. A phrase about a sign-in is quoted from a list of the program's own, by its number.
 
 A line of the job that would show as `lease:` gets the mark of the design, in the one file that makes text of what a job printed, `src/words/sentences/printed.ts`. It judges what a terminal would show, after colours, carriage returns and backspaces, and over the border between two pieces.
@@ -525,6 +527,10 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 `telling` turns the state into four things: the status, the report, the record and the list of what is unusual. Each is made for one reader, and work that the reader may not see is only counted. A computer may see an area when the card of that area lies on it and names it under `heavy_on`, and there may be several. Of any other area it hears what `seen_outside` allows. When every computer of a group is hidden from the reader, the group has its name only for a reader who may steer. Of a job that stays at home the queue gets a number, cores and times, and its form has no field for more.
 
 **The record** has one line for each ended job: what it was, where it ran and how often it began again, how it ended, its cores and memory, and how long it waited for what. The reasons are codes, each with its seconds, and together they make up the whole wait.
+
+**What held a job** is kept with the job, in `held`, because the line alone knows the numbers of that moment. `line/domain/soonest.ts` puts the reasons of all computers into one order, by how they end: busy, held back, unheard, away, to be mended, never. The record writes the first one, and `words` says the same one, so the two never differ. `line/domain/held.ts` adds a row only when the reason or its computer is another one, so a decision that changes nothing writes nothing. An older version passes over the field.
+
+**When a job is likely to begin** is worked out in `line/domain/starts.ts`, and only for a job that lacks nothing but cores. It gives no hour when another job stands before it there, when anything else is in the way, or when one run on that processor cannot be foreseen.
 
 **What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file. The brake for memory has a `tell` and a form of its own (`memory`) and writes into the same file, at each change and once for each hour. `acts` stands there only where it held jobs back.
 

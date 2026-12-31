@@ -15,7 +15,8 @@ Bob has one laptop and an agent that works on `kiln-log`. The tests are running 
 ```
 $ lease cpu -- npm run firing
 lease: oduya/kiln-log has no settings, so it runs on a copy of your code; only its output comes back, not the files it makes
-lease: job 2 is number 1 in the queue, after job 1, is ended after 30 min. When this command is cut: lease wait 2
+lease: job 2 is handed in. If this command breaks off, type: lease wait 2
+lease: job 2 waits: this computer runs one job at a time now, and job 1 runs there. When it begins is not known. Go on with other work; this command ends with the result
 lease: job 2 runs, on commit c3d90e17 of main with 1 uncommitted file, as the folder was at 16:20 (tree 77a1f0c58be3)
 
 > kiln-log@0.9.0 firing
@@ -32,7 +33,7 @@ job 1  npm test        runs for 48 s
 job 2  npm run firing  waits for 46 s, until job 1 ends
 ```
 
-- **The last line says how it ended.** `ran on` means that the command came to its own end, and the exit code is its own.
+- **The last line says how it ended.** `ran on` is green, and `failed` is red. The exit code is that of your command.
 - **A closed session loses nothing.** The job goes on, and `lease wait 2` gives its result. The output is kept for 24 hours.
 - **A command that hangs is ended** after 5 minutes without work or output, and any command after 30 minutes. `--minutes` allows more.
 - **A project can have settings.** `lease.json` in its repository says which files come back and what a command needs. `lease project format` lists the fields.
@@ -123,7 +124,7 @@ From now on a command says its system, unless `lease.json` does:
 $ lease cpu --system any -- npm test
 ```
 
-The other words are `linux` and `macos`. `lease status` shows all computers, and says first what is wrong when the queue does not let one in.
+The other words are `linux` and `macos`. `lease status` shows your jobs, `lease status --all` every job and computer, and both say first what is wrong when the queue does not let one in.
 
 ## What leaves a computer
 
