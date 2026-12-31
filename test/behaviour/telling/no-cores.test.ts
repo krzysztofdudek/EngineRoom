@@ -67,6 +67,20 @@ test('a computer that gives no cores by itself is no matter of the tuning, and i
   const card = queueWith(8, { anvil: { cores: 0 } });
   assert.deepEqual([await card.shows(), (await card.shows('--all')).at(-1), 'no_cores' in (card.form().groups[0]?.computers[0] ?? {})], [[], 'Anvil gpu: free', false]);
 });
+test('a computer that names no cores of its own still takes one job at a time, so nobody says that it takes none', async () => {
+  for (const cores of [0, UNTIL]) {
+    const queue = queueWith(cores, { anvil: { cores: null, group: null } });
+    queue.hands('a', { typed_on: 'Anvil' });
+    assert.equal(queue.on('a'), 'Anvil');
+    assert.ok(!(await queue.shows('--all')).some((line) => line.includes('takes no processor jobs')));
+    assert.ok(queue.form().groups.every(({ computers }) => computers.every((one) => !('no_cores' in one))));
+  }
+});
+test('a computer without its tools, which says no cores then, stays too, with the hour', async () => {
+  const without = { anvil: { cores: 0, tools: false, gpu: false } };
+  assert.deepEqual(await queueWith(UNTIL, without).shows(), [lineOf(' until 12:00')]);
+  assert.deepEqual(queueWith(8, without).form().groups, [], 'when the tuning gives cores, it is no matter of the tuning');
+});
 test('a job that waits for such a computer says so, until when, and that it passes by itself', async () => {
   const [ends, stays] = [queueWith(UNTIL), queueWith(0)];
   for (const queue of [ends, stays]) queue.hands('a', { typed_on: 'Heron', area: areas[0] ?? null });

@@ -44,11 +44,21 @@ export function todayFor(sees: Sees, typed: readonly Typed[], lately: Lately | n
 }
 
 const MINUTE_MS = 60_000;
+/** One after another. After the clock was set back two of them can share some time. */
+function apart(pauses: readonly Span[]): readonly Span[] {
+  const all: Span[] = [];
+  for (const one of pauses.toSorted((a, b) => a.from - b.from)) {
+    const last = all.at(-1);
+    if (last && one.from <= last.to) all[all.length - 1] = { from: last.from, to: Math.max(last.to, one.to) };
+    else all.push(one);
+  }
+  return all;
+}
 /** How long something waited in that time. While all work was paused nobody waited for the queue. */
-export const waitedIn = ({ from, to }: Span, pauses: readonly Span[]): number => pauses.reduce((sum, one) => sum - Math.max(0, Math.min(to, one.to) - Math.max(from, one.from)), to - from);
+export const waitedIn = ({ from, to }: Span, pauses: readonly Span[]): number => Math.max(0, apart(pauses).reduce((sum, one) => sum - Math.max(0, Math.min(to, one.to) - Math.max(from, one.from)), to - from));
 /** When it had waited for so long. */
 export function waitedFor(ms: number, from: number, pauses: readonly Span[]): number {
-  return pauses.toSorted((a, b) => a.from - b.from).reduce((at, one) => one.to > from && one.from < at ? at + one.to - Math.max(from, one.from) : at, from + ms);
+  return apart(pauses).reduce((at, one) => one.to > from && one.from < at ? at + one.to - Math.max(from, one.from) : at, from + ms);
 }
 /** So long a job waits before that is slow: longer than nine of ten did in the last days, and never less than ten minutes. */
 export function slowAfter(lately: Lately | null, pauses: readonly Span[]): number {

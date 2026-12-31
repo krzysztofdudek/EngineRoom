@@ -110,10 +110,13 @@ export const wantsQuietOn = (line: Line, asks: Handed, on: Name, computer: Compu
 /** The same of a run that nobody here knows. */
 export const strangerWantsQuietOn = (on: Computer, computer: Computer) => computer.name === on.name || !isApart(computer, areasOf(on));
 
-/** Only the tuning keeps its cores from jobs. One that gives none by itself is no matter of the tuning. */
+/**
+ * Only the tuning keeps its cores from jobs. One that gives none by itself is no matter of the tuning, but without its tools each says none.
+ * One that names no number runs one job at a time, whatever the tuning says.
+ */
 export function noCoresOn(settings: Settings, { name, facts }: Computer): NoCores | null {
   const { cores, noCoresUntil = null } = of(settings, name);
-  return cores === 0 && facts.cores !== 0 ? { until: noCoresUntil } : null;
+  return cores === 0 && facts.cores !== null && (facts.cores > 0 || !facts.tools) ? { until: noCoresUntil } : null;
 }
 /** Cores for jobs there: what it says, or less when the tuning says so. `null`: one job at a time. */
 export const limitOf = (settings: Settings, computer: Computer): number | null =>

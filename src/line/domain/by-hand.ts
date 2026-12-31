@@ -21,8 +21,10 @@ export const MODE_MS = { usual: 12 * HOUR, most: 14 * DAY } as const;
 export const endOfMode = (until: number | null, now: number): number => Math.min(until ?? now + MODE_MS.usual, now + MODE_MS.most);
 /** The record is asked for seven days, and a job of the first one may have waited since the day before. */
 const PAUSES_STAY = 9 * DAY;
+/** No person comes near it, but a program could pause all day long. */
+const PAUSES_MOST = 200;
 export const goesOn = <Its extends ByHand>(its: Its, now: number): Its => its.pause === null ? its
-  : { ...its, pause: null, pauses: [...its.pauses.filter(({ to }) => now - to < PAUSES_STAY), { from: its.pause.since, to: Math.max(its.pause.since, Math.min(now, its.pause.until ?? now)) }] };
+  : { ...its, pause: null, pauses: [...its.pauses.filter(({ to }) => now - to < PAUSES_STAY), { from: its.pause.since, to: Math.max(its.pause.since, Math.min(now, its.pause.until ?? now)) }].slice(-PAUSES_MOST) };
 /** Whoever pauses once more changes only what they say. An end that was said stays, and so does a reason. */
 export function pausedAgain<Its extends ByHand>(line: Its, { until, because }: Pick<Pause, 'until' | 'because'>, now: number): Its {
   const its = line.pause?.until != null && now >= line.pause.until ? goesOn(line, now) : line;

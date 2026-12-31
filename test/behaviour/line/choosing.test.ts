@@ -136,6 +136,10 @@ test('a computer that runs no jobs until an hour is waited for, unless it could 
   queue.hands('a', { system: 'linux' });
   const [tell] = queue.stands('Heron');
   assert.deepEqual([queue.job('a').over, tell?.tell === 'waits' && tell.reasons.find(({ on }) => on === 'Anvil')], [null, { on: 'Anvil', why: 'no-jobs', tuned: { until } }]);
+  const bare = queueOf({ Anvil: { tools: false, cores: 0 }, Heron: { system: 'macos' } }, settings);
+  bare.hands('c', { system: 'linux' });
+  const [waits] = bare.stands('Heron');
+  assert.deepEqual([bare.job('c').over, waits?.tell === 'waits' && waits.reasons.find(({ on }) => on === 'Anvil')], [null, { on: 'Anvil', why: 'no-jobs', tuned: { until } }], 'without its tools it is waited for too');
   for (const [its, asks, why] of [[{ of_others: 0 }, {}, 'takes-no-others'], [{ arm: false }, needs({ arm: true }), 'chip'], [{ arm: false, tools: false }, needs({ arm: true }), 'chip']] as const) {
     const never = queueOf({ Anvil: its, Heron: { system: 'macos' } }, settings);
     never.hands('b', { system: 'linux', ...asks });

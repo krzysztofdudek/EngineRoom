@@ -64,6 +64,12 @@ test('a job that only a computer which is out can run waits for its hour, and be
   queue.pass(1); queue.speaks();
   assert.equal(queue.on('a'), 'Anvil');
 });
+test('of the pauses that are over the last two hundred stay', () => {
+  const queue = anvil();
+  for (let nth = 0; nth < 203; nth += 1) { pause(queue); queue.pass(1); goOn(queue); }
+  const { pauses } = queue.state;
+  assert.deepEqual([pauses.length, pauses.at(-1)?.to], [200, nowOf(queue)]);
+});
 test('whoever pauses once more says another end of the same pause, and going on ends only that pause', () => {
   const queue = anvil();
   queue.move({ what: 'out', of: called('Anvil'), by: null, out: { until: null, because: null, as: null } });
