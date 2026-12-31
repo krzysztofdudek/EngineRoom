@@ -30,6 +30,8 @@ export type Known = {
   readonly given: readonly number[]; readonly memory_mb: readonly number[];
   /** How long its last five green runs took. An older version does not keep them. */
   readonly lasted?: readonly number[];
+  /** Cores that its last ten runs used, those with fewer cores than they take left out. An older version does not keep them. */
+  readonly uses?: readonly number[];
   /** What its last ten runs held on how many cores, those with fewer cores than they take too. One that was cut off is among them only when it held more than all others. An older version does not keep them. */
   readonly by_cores?: readonly { readonly cores: number; readonly memory_mb: number; readonly on: Name }[];
 };

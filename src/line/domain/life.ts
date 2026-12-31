@@ -171,7 +171,7 @@ function remembered(line: Line, job: Job, project: Name, command: CommandWord, r
     seconds: last(old?.seconds, green ? seconds : null), red_seconds: last(old?.red_seconds, green ? null : seconds),
     cores: last(old?.cores, run.used && seconds >= 1 ? run.used.core_seconds / seconds : null), given: last(old?.given, run.used && seconds >= 1 ? run.cores : null, 10), memory_mb: last(old?.memory_mb, shows ? memoryOf(run) : null),
     // The entry only suggests something for others, and for that the memory alone is enough.
-    ...command === job.asks.command && { by_cores: shows ? ranOn(old, run) : old?.by_cores ?? [] },
+    ...command === job.asks.command && { uses: last(old?.uses ?? old?.cores, run.used && seconds >= 1 ? run.used.core_seconds / seconds : null, 10), by_cores: shows ? ranOn(old, run) : old?.by_cores ?? [] },
   };
   return { ...line, known: [...line.known.filter((one) => one !== old), known] };
 }

@@ -14,7 +14,7 @@ import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, W
 import { mayBeRented, noneRented } from './rents.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
-import { besideNow, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { besideNow, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, settingsFor, strangersOn, viewOf, weighed, type View } from './view.ts';
 
 const LISTENS_MS = 60_000;
 /** A computer that speaks so long after it got a run, and has not kept it, never will. */
@@ -91,6 +91,21 @@ function averaged(old: number | null, measured: number | null, passed_ms: number
 }
 /** The last words of a computer that say how much work beside the jobs there is at most. */
 const LATELY_MS = 120_000;
+/** What a run used in the last minute is reckoned from its words of so long. They come every ten seconds or so, and the one before that minute belongs to it. */
+const MINUTE_MS = 75_000;
+function minuteAt(old: Computer | undefined, facts: Facts, there: readonly There[], now: Moment): NonNullable<Computer['minute']> {
+  const [before, passed] = [old?.heard == null ? undefined : old.minute, now.awake - (old?.heard ?? now.awake)];
+  const average = (of: 'outside' | 'inside' | 'used') => facts[`${of}_cores`] === null && of === 'outside' ? before?.outside ?? null : averaged(before?.[of] ?? null, facts[`${of}_cores`], passed, 1);
+  return {
+    outside: average('outside'), inside: average('inside'), used: average('used'),
+    runs: there.map(({ run, begun, core_seconds }) => {
+      if (!begun || core_seconds === null) return { run, cores: null, words: [] };
+      const words = [...(before?.runs.find((one) => one.run === run)?.words ?? []).filter(({ at }) => now.awake - at <= MINUTE_MS), { at: now.awake, core_seconds }];
+      const [first] = words;
+      return { run, words, cores: first && first.at < now.awake ? Math.min(facts.processors, Math.max(0, core_seconds - first.core_seconds) * 1000 / (now.awake - first.at)) : null };
+    }),
+  };
+}
 /** A job that has just begun in a machine is seen from around it some seconds before the machine tells of it. So the last word of each other one in the group is judged once more by what this one says now. */
 const settled = (line: Line, by: Computer, view: View): Line => ({ ...line, computers: line.computers.map((one) => {
   const last = one.lately.at(-1);
@@ -122,7 +137,7 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   const works = facts.inside_cores === null || facts.inside_cores - told >= WORKS_CORES;
   const heard: Computer = {
     name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, steady_since: isSteady ? old.steady_since : now.awake, inside_worked: works ? now.awake : old?.inside_worked ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
-    free_before: isSteady ? old.facts.memory_free_mb : null, there_before: old?.there ?? [], outside: use('outside'), inside: use('inside'), used: use('used'), lately: (old?.lately ?? []).filter(({ at }) => now.awake - at < LATELY_MS), on_card: there.filter(({ gpu }) => gpu).map(onCard),
+    free_before: isSteady ? old.facts.memory_free_mb : null, there_before: old?.there ?? [], outside: use('outside'), inside: use('inside'), used: use('used'), lately: (old?.lately ?? []).filter(({ at }) => now.awake - at < LATELY_MS), on_card: there.filter(({ gpu }) => gpu).map(onCard), minute: minuteAt(old, facts, there, now),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
     short_from, short_since: wasShort ? now.awake : old?.short_since ?? null, no_card_since: facts.gpu || facts.gpu_unsure ? null : wasAway ? now.awake : old?.no_card_since ?? now.awake, old_since: facts.understands ? null : old?.old_since ?? now.awake,
   };
@@ -289,7 +304,8 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       const others = only(line.modes, (one) => one.of !== of);
       const its = line.modes.find((one) => one.of === of);
       if (happened.is === null) return { ...line, modes: others };
-      if (happened.is === 'full' && !all.some((one) => givesCores(settings, one))) return 'gives-no-cores';
+      const seen = settingsFor(line, now, settings);
+      if (happened.is === 'full' && !all.some((one) => givesCores(seen, one))) return 'gives-no-cores';
       if (happened.until === null && its?.is === happened.is && now.now < its.until && hasSaidEnd(its)) return line;
       return { ...line, modes: [...others, { of, is: happened.is, since: now.now, until: endOfMode(happened.until, now.now) }] };
     }

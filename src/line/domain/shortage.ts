@@ -5,7 +5,7 @@ import { nameOf, speaksFor, waitingFor } from './brake.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
-import { isSilent, memoryReckoned, memoryTogether, togetherOn, type View } from './view.ts';
+import { besides, isSilent, memoryReckoned, memoryTogether, togetherOn, type View } from './view.ts';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
@@ -62,11 +62,13 @@ function unknown(old: Shortage | undefined): Shortage | null {
   if (!old || (!old.spent && !old.hour)) return null;
   return old.low_from === null && old.calm_from === null && !old.held ? old : { ...old, low_from: null, calm_from: null, held: null };
 }
+/** Where what is used decides, a graphics card takes jobs also while no cores are given, and they fill the memory. */
+const hasCard = (view: View, head: Computer) => view.settings.rooms?.has(head.name) === true && besides(view.line, head).some(({ facts }) => facts.gpu && facts.cores !== 0);
 function next(view: View, head: Computer, old: Shortage | undefined): Shortage | null {
   const { heard, facts: { memory_free_mb: free_mb, memory_mb } } = head;
   // A line that begins anew has not heard everybody yet, and that is no silence.
   if (heard === null && view.line.listens !== null) return old ?? null;
-  if (free_mb === null || heard === null || isSilent(view, head) || togetherOn(view, head).usual === 0) return unknown(old);
+  if (free_mb === null || heard === null || isSilent(view, head) || (togetherOn(view, head).usual === 0 && !hasCard(view, head))) return unknown(old);
   // Only its own words move it on, so one low number that stands for long is not a shortage that lasts.
   if (old?.heard === heard) return old;
   const { now } = view.now;

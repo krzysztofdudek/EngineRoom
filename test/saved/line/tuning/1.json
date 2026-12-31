@@ -33,6 +33,7 @@
   "easeMemorySeconds": 80,
   "lastMemoryGb": 2,
   "lastDiskGb": 25,
+  "room": { "value": "by-use", "on": ["Gable"] },
   "ahead": { "brook/tidebook": 0.5 },
   "setAside": { "brook/harbour": { "npm run waves": { "value": 6, "on": ["Anvil"] } } },
   "computers": {

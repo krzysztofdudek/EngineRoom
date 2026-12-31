@@ -2,6 +2,7 @@
 import type { CommandWord, Name } from '../../shared/domain/texts.ts';
 import { either, one, type Read } from './read.ts';
 import type { Rents } from './rents.ts';
+import type { Room } from './room.ts';
 
 /** What holds on one computer. */
 export type OnComputer = {
@@ -36,6 +37,8 @@ export type OnComputer = {
    * computer has. 0 in either: it never does.
    */
   readonly lastMemoryGb: number; readonly lastDiskGb: number;
+  /** Which rule gives the cores of its processor to jobs: the limits that somebody has set, or what everything there really uses. */
+  readonly room: 'by-limits' | 'by-use';
 };
 /** What holds for one computer alone. Each of them only narrows what it says of itself. */
 export type OfComputer = {
@@ -75,6 +78,8 @@ export type Settings = {
   readonly rents: Rents | null;
   /** Cores that jobs may have on a processor that a person has said to use in full. It stands in no file either. */
   readonly raised?: ReadonlyMap<Name, { readonly own: number; readonly group: number }>;
+  /** The room of each computer where what is really used decides. */
+  readonly rooms?: ReadonlyMap<Name, Room>;
 };
 export const DEFAULTS: Settings = {
   agedMinutes: 30, unknownSeconds: 120, fillSeconds: 120, ahead: new Map(), setAside: [], some: new Map(), computers: new Map(), rents: null,
@@ -82,7 +87,7 @@ export const DEFAULTS: Settings = {
     minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, copies: 3,
     briefSeconds: 30, briefCores: 2,
     brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
-    lastMemoryGb: 3, lastDiskGb: 15,
+    lastMemoryGb: 3, lastDiskGb: 15, room: 'by-limits',
   },
 };
 export const on = ({ everywhere, some }: Settings, name: Name): OnComputer => { const its = some.get(name); return its ? { ...everywhere, ...its } : everywhere; };
@@ -100,7 +105,7 @@ export const FIELDS = {
     minutes: within(1, 1440), quietMinutes: within(1, 1440), silentSeconds: within(20, 3600), outsideMinutes: within(0, 120), leaveCores: within(0, 64), guestDiskGb: within(0, 10_000), fullDiskGb: within(0, 10_000),
     guessCores: within(1, 64), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64),
     brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
-    lastMemoryGb: within(0, 1024), lastDiskGb: within(0, 10_000),
+    lastMemoryGb: within(0, 1024), lastDiskGb: within(0, 10_000), room: one('by-limits', 'by-use'),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound'), person: either<number | 'never'>(within(1, 1440), one('never')) },
   gives: { shared: within(10, 100), full: within(10, 100) },
@@ -116,7 +121,7 @@ export type Gone = (typeof GONE)[number];
 
 /** One value of the file. `path` leads to it, such as `computers`, `Anvil`, `cores`. */
 export type Entry = {
-  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound' | 'never';
+  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound' | 'never' | 'by-limits' | 'by-use';
   /** From this moment of the wall clock on `then` holds. */
   readonly until: number | null;
   /** The last value that was to stay. `null`: the default. */

@@ -46,7 +46,7 @@ export function stillSaid<Its extends ByHand>(its: Its, now: number): Its {
 }
 
 /** Whether a computer gives cores of which there can be more. One of which nobody said how many it gives runs one job at a time. */
-export const givesCores = (settings: Settings, { name, facts }: Computer): boolean => Boolean(facts.cores) && of(settings, name).cores !== 0;
+export const givesCores = (settings: Settings, { name, facts }: Computer): boolean => (settings.rooms?.has(name) ? facts.cores !== 0 : Boolean(facts.cores)) && of(settings, name).cores !== 0;
 /** The settings with the ceilings of each processor that is full. Whoever looks at a line looks with these. */
 export function withModes({ computers, modes }: ByHand & { readonly computers: readonly Computer[] }, settings: Settings): Settings {
   const full = modes.filter(({ is }) => is === 'full');

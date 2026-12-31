@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isTunedOut, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isTunedOut, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -46,7 +46,7 @@ function limitsOf({ name, facts }: Kept, settings: Settings): readonly Limit[] {
   const { jobs, takes } = settings.computers.get(name) ?? {};
   const is: Readonly<Record<Limit, boolean>> = {
     'short-memory': facts.memory_short, 'short-disk': facts.disk_free_mb !== null && facts.disk_free_mb < on(settings, name).fullDiskGb * MB, 'on-battery': facts.battery, hot: facts.hot,
-    'only-landings': takes === 'bound', 'one-at-a-time': facts.cores === null || jobs === 1,
+    'only-landings': takes === 'bound', 'one-at-a-time': !settings.rooms?.has(name) && (facts.cores === null || jobs === 1),
   };
   return (Object.keys(is) as Limit[]).filter((limit) => is[limit]);
 }
@@ -74,9 +74,10 @@ function modeOf(line: Line, now: Moment, settings: Settings, one: Kept): Group['
   const [of, others] = [processorOf(one), line.modes.filter((its) => its.of !== processorOf(one))];
   const its = line.modes.find((mode) => mode.of === of);
   const ceilingIn = (is: Mode) => wholeOf({ ...line, modes: [...others, { of, is, since: now.now, until: now.now + 1 }] }, now, settings, one).ceiling;
-  return one.facts.processors > 0 ? { is: its?.is ?? 'shared', said: its ? { since: its.since, until: its.until } : null, cores: { full: ceilingIn('full'), shared: ceilingIn('shared') } } : null;
+  return one.facts.processors > 0 ? { is: its?.is ?? settings.rooms?.get(one.name)?.mode.is ?? 'shared', said: its ? { since: its.since, until: its.until } : null, cores: { full: ceilingIn('full'), shared: ceilingIn('shared') } } : null;
 }
-function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
+function groupsOf(line: Line, now: Moment, tuned: Settings): readonly Group[] {
+  const settings = settingsFor(line, now, tuned);
   const own = line.computers.filter(({ name }) => !isRentedName(name));
   const names = [...new Set(own.map(processorOf))];
   return names.map((name) => {

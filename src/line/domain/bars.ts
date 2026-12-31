@@ -8,7 +8,7 @@ import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { HOLDS_MINUTES } from './shortage.ts';
 import { isForGood } from './soonest.ts';
 import { of, on } from './tuning.ts';
-import { besides, cardFor, ceilingOf, coresFor, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
 
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
@@ -79,6 +79,8 @@ export function isMeantFor(view: View, job: Job, computer: Computer): boolean {
   return isOwn(job) ? isTypedOn(job, computer) : mayRunOn(job.asks, computer.name);
 }
 
+/** The graphics card counts for itself where what is used decides: when only the tuning keeps the cores of a computer from jobs, its card still takes them. */
+const takesCard = (view: View, { asks }: Job, { name, facts }: Computer) => asks.gpu && view.settings.rooms?.has(name) === true && facts.cores !== 0;
 /** What stands in the way whatever else runs: the job and the computer do not go together, or it is not there. */
 export function closed(view: View, job: Job, computer: Computer, hasCores = false): Reason | null {
   const { asks } = job;
@@ -93,7 +95,7 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
   if (own ? guest : !isRented && !mayRunOn(asks, name)) return bar(computer, 'may-not-go');
   if (!own) {
     // Without its tools it says no cores, and has them again once somebody has brought the tools.
-    if (!hasCores && limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
+    if (!hasCores && !takesCard(view, job, computer) && limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
       const tuned = noCoresOn(view.settings, computer);
       const said: Reason = { on: name, why: 'no-jobs', ...tuned && { tuned } };
       // Nobody waits for an hour that would not help.
@@ -484,14 +486,15 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const short = lacksMemory(view, job, computer);
   // While the brake holds it says so, because then nothing starts there, however little it needs.
   if (short) return short.why === 'short-memory' && short.card ? short : isBraked(view, computer) ?? short;
-  if (count > 0 && !limitOf(view.settings, computer)) return bar(computer, 'one-at-a-time');
+  if (count > 0 && !limitOf(view.settings, computer) && !takesCard(view, job, computer)) return bar(computer, 'one-at-a-time');
   const full = fullFor(view, job, computer);
   if (full && (full !== 'enough-copies' || holdsCopies(view, job, computer))) return bar(computer, full);
   if (isCopyInUse(view, job, computer)) return bar(computer, 'copy-in-use');
   const needs = coresFor(view, job, computer);
   // So many jobs at once are all, whatever is free beside them.
   const free = freeOn(view, computer);
-  if (jobs !== undefined && count >= jobs) {
+  const isByUse = view.settings.rooms?.has(name) === true;
+  if (jobs !== undefined && !isByUse && count >= jobs) {
     const most = needs <= free ? null : heldToCores(view, computer, needs);
     return cores(view, computer, needs, 0, needs <= free || most !== null ? { jobs, cores: most } : null);
   }
@@ -503,7 +506,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
       return cores(view, computer, needs, free, most === null ? null : { jobs: null, cores: most });
     }
   }
-  const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, computer, one));
+  const up = asks.gpu && (isByUse || facts.cores !== null) ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, computer, one));
   const first = up.find((one) => one.job.asks.alone);
   if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null, ...up[0] && { by: (first ?? up[0]).job.number } };
   // Last, so that nothing else stands in the way of a job that only waits for one of these three.
@@ -518,13 +521,13 @@ export const pairOf = (line: Line, job: Job): Held | undefined => job.asks.pair 
 /** The cores that the tuning leaves to a computer, when so many as this job needs would be free there without it. */
 function heldToCores(view: View, computer: Computer, needs: number): number | null {
   const { cores: most, ...rest } = of(view.settings, computer.name);
-  if (view.settings.raised?.has(computer.name)) return null;
+  if (view.settings.raised?.has(computer.name) || view.settings.rooms?.has(computer.name)) return null;
   if (most === undefined || computer.facts.cores === null || most >= computer.facts.cores) return null;
   const untuned = view.with({ settings: { ...view.settings, computers: new Map([...view.settings.computers, [computer.name, rest]]) } });
   return needs <= freeOn(untuned, computer) ? most : null;
 }
 const holdsOn = once((view, computer: Computer) => besides(view.line, computer).flatMap((one) => stillOn(view, one).map(({ job, run }) => ({
-  number: job.number, project: job.asks.project, cores: takenBy(one, { job, run }), usual_seconds: usualSeconds(view, job.asks),
+  number: job.number, project: job.asks.project, cores: Math.round(countOf(view, one, { job, run }) * 10) / 10, usual_seconds: usualSeconds(view, job.asks),
   runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
 }))));
 const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({ on: computer.name, why: 'cores', free, needs, tuned, holds: holdsOn(view, computer) });

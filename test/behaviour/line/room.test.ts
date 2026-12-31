@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { modeOn } from '../../../src/line/domain/room.ts';
-import { besides } from '../../../src/line/domain/view.ts';
-import { DEFAULTS, type Facts, type Settings } from '../../../src/line/offers.ts';
+import { besides, freeOn, viewOf } from '../../../src/line/domain/view.ts';
+import { DEFAULTS, newLine, type Facts, type Known, type Settings } from '../../../src/line/offers.ts';
 
 const DESK = { name: called('Desk'), cores: 8, alone: called('Heron') };
 const NEVER = setting({ computers: new Map([[called('Anvil'), { person: 'never' }]]) });
@@ -37,4 +37,120 @@ test('for all that share a processor the computer around them speaks, because no
   const both = (heron: number | null, mill: number | null) => modeOf({ Mill: { untouched_minutes: mill, group: DESK }, Heron: { system: 'macos', untouched_minutes: heron, group: DESK } });
   assert.deepEqual([both(60, 0), both(0, 1440), both(null, 1440)], [['full', 'seen', 'no'], ['shared', 'seen', 'yes'], ['shared', 'seen', 'unknown']]);
   assert.deepEqual(modeOf({ Mill: { untouched_minutes: 1440, group: DESK } }), ['shared', 'seen', 'unknown'], 'nobody has heard it yet');
+});
+
+const BY_USE = setting({}, { room: 'by-use' });
+const AWAY = { cores: 4, untouched_minutes: 60, outside_cores: 0, inside_cores: 0 };
+/** `run a` has run so many times, and each time used so many cores of the `given` ones. */
+const ran = (command: string, uses: readonly number[], given = uses.map((one) => Math.ceil(one) + 4)): Known => ({
+  project: called('brook/tidebook'), command: command as never, arm: false, at: 1_000_000_000, seconds: [60, 60, 60], red_seconds: [], cores: uses.slice(-3), uses, given, memory_mb: [100],
+});
+/** A queue with one computer of twelve cores that speaks every ten seconds. `uses`: cores that each job there uses. */
+function room(first: Partial<Facts> = {}, { settings = BY_USE, known = [] }: { readonly settings?: Settings; readonly known?: readonly Known[] } = {}) {
+  const queue = hand(settings, { ...newLine(null), known });
+  const [spent, uses]: [Map<string, number>, Map<string, number | null>] = [new Map(), new Map()];
+  let its: Partial<Facts> = { ...AWAY, ...first };
+  const runs = () => queue.state.jobs.filter(({ run }) => run?.begun != null && !run.gone).map(({ asks }) => asks.mark as string);
+  const says = () => queue.says('Anvil', { ...its, used_cores: null }, runs().map((mark) => queue.there(mark, { core_seconds: uses.get(mark) === null ? null : spent.get(mark) ?? 0 })));
+  queue.begins('Anvil');
+  says();
+  const own = {
+    queue,
+    is(some: Partial<Facts>) { its = { ...its, ...some }; return own; },
+    pass(seconds: number) {
+      for (let at = 0; at < seconds; at += 10) { queue.pass(10); for (const mark of runs()) spent.set(mark, (spent.get(mark) ?? 0) + 10 * (uses.get(mark) ?? 0)); says(); }
+      return own;
+    },
+    /** A job begins, when it gets a place, and uses so many cores from then on. */
+    begins(mark: string, cores: number | null, some: Parameters<typeof queue.hands>[1] = {}) {
+      queue.hands(mark, { typed_on: 'Anvil', command: `run ${mark}`, ...some });
+      uses.set(mark, cores);
+      if (queue.on(mark)) { queue.starts(mark); says(); }
+      return queue.job(mark).run?.cores ?? null;
+    },
+    free: () => { const view = viewOf(queue.state, { now: 1_000_000_000 + queue.awake, awake: queue.awake, key: '' as never }, settings); return freeOn(view, view.line.computers[0] as never); },
+    why: (mark: string) => queue.stands('Anvil').flatMap((one) => one.tell === 'waits' && one.mark === mark ? one.reasons : [])[0],
+  };
+  return own;
+}
+
+test('jobs count with what they really use, so many small ones find room where the limits of the settings let in two', () => {
+  const day = room();
+  assert.equal(day.free(), 11, 'twelve cores, and one of ten stays free');
+  assert.equal(day.begins('a', 0.2), 2, 'a command that nobody has measured gets two');
+  assert.equal(day.free(), 9, 'in its first minute it counts with what it was given');
+  assert.equal(day.pass(70).free(), 10, 'then with what it uses, and never with less than a half');
+  assert.equal(day.begins('b', 6), 2);
+  assert.equal(day.pass(70).free(), 4, 'one that takes more than it was given counts with that');
+});
+test('a known command counts with the middle of its last ten runs, or with what it uses when that is more', () => {
+  const day = room({}, { known: [ran('run a', [3, 3, 9, 2.6, 2.6, 3])] });
+  assert.equal(day.begins('a', 1), 3, 'one large run changes nothing');
+  assert.equal(day.pass(70).free(), 8, 'it is quiet now, and may work any moment');
+  const busy = room({}, { known: [ran('run a', [3, 3, 3])] });
+  busy.begins('a', 5);
+  assert.equal(busy.pass(70).free(), 6);
+});
+test('a command that once got fewer cores is not given fewer for good', () => {
+  assert.equal(room({}, { known: [ran('run a', [2, 4, 5, 3.9, 4, 4], [2, 4, 8, 4, 4, 4])] }).begins('a', 5), 5);
+});
+test('other work is taken off by its last minute, and a pause of it is no room for long', () => {
+  const day = room({ outside_cores: 6 });
+  assert.equal(day.free(), 5);
+  assert.equal(day.is({ outside_cores: 0 }).pass(10).free(), 5, 'half a pause');
+  assert.ok(day.pass(120).free() >= 10);
+  assert.equal(room({ outside_cores: null }).free(), 8, 'one that cannot say it is taken to use a quarter');
+});
+test('while somebody is there all jobs together count for seven of ten cores, and the sentence names the ceiling', () => {
+  const day = room({ untouched_minutes: 0 }, { known: [ran('run a', [6, 6, 6]), ran('run b', [5, 5, 5])] });
+  assert.equal(day.free(), 8);
+  assert.equal(day.begins('a', 6), 6);
+  assert.equal(day.begins('b', 5), null);
+  const why = day.why('b');
+  assert.deepEqual(why?.why === 'cores' && why.ceiling, { idle: 5, most: 8, used: 6, by: 'computer' });
+  day.is({ untouched_minutes: 10 }).pass(10);
+  assert.equal(day.queue.job('b').run?.cores, 5, 'nobody is there any more');
+  assert.equal(day.queue.on('a'), 'Anvil');
+});
+test('one job may always begin where none runs, when a whole core is free', () => {
+  const known = [ran('run a', [8, 8, 8])];
+  assert.equal(room({ outside_cores: 9 }, { known }).begins('a', 8), 2, 'on what is left');
+  assert.equal(room({ outside_cores: 10.9 }, { known }).begins('a', 8), 1);
+  const full = room({ outside_cores: 11.5 }, { known });
+  assert.equal(full.begins('a', 8), null);
+  assert.equal(full.pass(3590).queue.on('a'), null);
+  assert.equal(full.pass(10).queue.on('a'), 'Anvil', 'after an hour it begins all the same');
+});
+test('no number of jobs and no other limit of the settings holds there, but no cores until an hour still means none', () => {
+  const settings = setting({ computers: new Map([[called('Anvil'), { cores: 1, jobs: 1 }]]), setAside: [{ project: called('brook/tidebook'), command: 'run *' as never, cores: 9, on: null }] }, { room: 'by-use', leaveCores: 6 });
+  const day = room({ cores: null }, { settings });
+  assert.deepEqual(['a', 'b', 'c'].map((mark) => day.begins(mark, 1)), [2, 2, 2]);
+  const none = room({ gpu: true }, { settings: setting({ computers: new Map([[called('Anvil'), { cores: 0, noCoresUntil: 2_000_000_000 }]]) }, { room: 'by-use' }) });
+  assert.equal(none.begins('a', 1), null);
+  assert.deepEqual(none.why('a'), { on: 'Anvil', why: 'no-jobs', tuned: { until: 2_000_000_000 } });
+  assert.equal(none.begins('card', 1.5, { gpu: true }), 0, 'the graphics card counts for itself');
+});
+test('a job on the graphics card takes no core of its own, and what it uses comes off', () => {
+  const day = room({ gpu: true });
+  assert.equal(day.begins('card', 2.5, { gpu: true }), 0);
+  assert.equal(day.pass(70).free(), 8);
+});
+test('two systems on one processor have one room, and the inner one no more than its own cores', () => {
+  const queue = hand(BY_USE);
+  queue.begins('Heron', 'Mill');
+  const says = (heron: Partial<Facts>, mill: Partial<Facts>) => { queue.says('Heron', { ...AWAY, system: 'macos', memory_mb: 48_000, group: DESK, ...heron }); queue.says('Mill', { ...AWAY, processors: 6, untouched_minutes: 1440, group: DESK, ...mill }); };
+  const free = () => { const view = viewOf(queue.state, { now: 1_000_000_000 + queue.awake, awake: queue.awake, key: '' as never }, BY_USE); return view.line.computers.map((one) => freeOn(view, one)); };
+  says({}, {});
+  assert.deepEqual(free(), [11, 6]);
+  says({ untouched_minutes: 0 }, {});
+  assert.deepEqual(free(), [8, 6]);
+  says({ outside_cores: 5, inside_cores: 4 }, { used_cores: 4, outside_cores: 1 });
+  queue.pass(120);
+  says({ outside_cores: 5, inside_cores: 4 }, { used_cores: 4, outside_cores: 1 });
+  assert.deepEqual(free(), [9, 5], 'what jobs inside use is no other work of the one around it');
+});
+test('a rented computer and one that says otherwise keep their limits', () => {
+  const settings = setting({ some: new Map([[called('Anvil'), { room: 'by-limits' }]]) }, { room: 'by-use' });
+  assert.equal(room({}, { settings }).free(), 4);
+  assert.equal(room({}, { settings: setting({ some: new Map([[called('Anvil'), { room: 'by-use' }]]) }) }).free(), 11);
 });

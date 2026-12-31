@@ -112,6 +112,14 @@ export type Computer = {
   readonly outside: Use; readonly inside: Use; readonly used: Use;
   /** Cores that something else than jobs used there, by each of its words of the last two minutes. */
   readonly lately: readonly { readonly at: number; readonly cores: number }[];
+  /**
+   * What was used in the last minute, for the rule that goes by it: the first three as in `Facts`, and each run that is there. `words`: what a run had
+   * used at each of its last words. Nothing until it has spoken.
+   */
+  readonly minute?: {
+    readonly outside: number | null; readonly inside: number | null; readonly used: number | null;
+    readonly runs: readonly { readonly run: Mark; readonly cores: number | null; readonly words: readonly { readonly at: number; readonly core_seconds: number }[] }[];
+  };
   /** Cores that each run on its graphics card uses, on the same average. Such a run is given none, and what it uses is not in `outside`. */
   readonly on_card: readonly { readonly run: Mark; readonly cores: number }[];
   /** Since when each of its words has said that its memory is short, in the time of the line. */
