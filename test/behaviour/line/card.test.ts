@@ -195,3 +195,12 @@ test('one that needs more than ever comes free beside everything else hears that
   // One gigabyte stays free beside whatever else runs there.
   assert.deepEqual([has(40), has(39)], [[48 * GB, 'Heron'], [null, 'Heron']]);
 });
+test('what an entry suggests for the card is the middle of what its runs held, and the lower one of two', () => {
+  const of = (...held: number[]) => {
+    const queue = heron(96, 9, setting({}), { known: [{ ...knows(0, 'draw *'), memory_mb: held.map((one) => one * GB) }] });
+    queue.hands('a', { ...CARD, command: 'draw 5', entry: 'draw *' as never });
+    const why = queue.why('a');
+    return why?.why === 'short-memory' && why.needs_mb !== null && why.needs_mb / GB;
+  };
+  assert.deepEqual([of(5, 5, 5, 20), of(20, 5), of(20, 5, 7), of(6)], [5, 5, 7, 6]);
+});

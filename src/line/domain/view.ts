@@ -227,13 +227,14 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
 };
 const HELD = 0.75;
 /** Those of its own words. Only when there is none, those of the entry that named it, which are a guess about this command. `sure`: no guess. */
-function shownOf(line: Line, { project, command, entry, needs: { arm } }: Handed, sure = false): Shown | null {
+function shownOf(line: Line, { project, command, entry, gpu, needs: { arm } }: Handed, sure = false): Shown | null {
   const find = (words: Handed['command']) => project === null || words === null ? undefined : line.known.find((one) => one.project === project && one.command === words && one.arm === arm);
   const own = command === null ? undefined : find(command);
   if (own) return byItself(own);
   if (sure) return null;
   const others = find(entry);
-  return others ? byOthers(others) : null;
+  // One high run of a few would keep every new command for the card waiting, and none of them could lower the number.
+  return others ? { ...byOthers(others), ...gpu && { memory_mb: usual(others.memory_mb, 0.5) } } : null;
 }
 /**
  * What its last runs used. A computer may hold a run to what it was given, so when the last one used that up and none of the last ten
@@ -244,8 +245,8 @@ function byItself({ seconds, red_seconds, cores, given, memory_mb }: Known): Sho
   const grows = used !== null && last !== undefined && !!had && last >= HELD * had && had >= Math.max(...given) ? { had, to: Math.max(used, 2 * had) } : null;
   return { seconds, red_seconds, cores: used, memory_mb: mostOf(memory_mb), grows };
 }
-/** So much that eight of ten runs fit. Of fewer than five it is the most. */
-const usual = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[Math.ceil(0.8 * numbers.length) - 1] ?? null;
+/** So much that eight of ten runs fit. Of fewer than five it is the most. With a `share` of a half it is the middle, and the lower one of two. */
+const usual = (numbers: readonly number[], share = 0.8) => [...numbers].sort((a, b) => a - b)[Math.ceil(share * numbers.length) - 1] ?? null;
 /**
  * The same from the runs of other commands under its entry. One that used up what it was given counts as twice that, until three of the
  * others had more. So a few that take whatever they get change nothing, and each doubling has to be shown anew.

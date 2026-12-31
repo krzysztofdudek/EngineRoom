@@ -13,6 +13,7 @@
 ### Fixed
 
 - When Engine Room was updated on a computer while a job ran there, the queue took the memory of that job for free and did not remember what it had held. The computer that runs the job needs 0.9.0 for this.
+- A job of any kind that had waited half an hour for memory could lose its turn when another job ended, because a younger one took the freed memory first. Now it keeps its turn, also when the job that ended ran in a virtual machine on the same computer. The computer that keeps the queue needs 0.9.0 for this.
 
 ## 0.8.5 (2026-12-31)
 
