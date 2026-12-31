@@ -530,7 +530,7 @@ test('a job that stays at home says all that it needs, also while a program of t
     assert.equal(memoryLeft(view, heron, true), GB, `${held}`);
     const known = { ...queue.state, known: [{ project: called('brook/tidebook'), command: 'npm test' as never, arm: false, at: 0, seconds: [60], red_seconds: [], cores: [1], given: [1], memory_mb: [10 * GB] }] };
     const asks = { project: 'brook/tidebook', command: 'npm test', needs: { arm: false }, short: false, limits: {} } as never;
-    assert.equal(measuredFrom({ ...view, line: known }, asks, heron)?.memory_mb, 10 * GB, `${held}`);
+    assert.equal(measuredFrom(view.with({ line: known }), asks, heron)?.memory_mb, 10 * GB, `${held}`);
   }
 });
 

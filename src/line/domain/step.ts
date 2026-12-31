@@ -314,9 +314,10 @@ function passed(line: Line, filled: Name | null, now: Moment, settings: Settings
     next = { ...next, listens: null, jobs: next.jobs.map((job) => job.run && !job.run.heard ? { ...job, run: { ...job.run, asked: now.awake } } : job) };
   // The queue knows how all computers are, and this line does not. It judges no run while the queue answers.
   if (isLed(next)) return next;
-  next = foundAgain(next, now, settings);
-  next = withoutAbsent(next, now, settings);
-  const view = viewOf(next, now, settings);
+  let view = viewOf(next, now, settings);
+  view = view.of(foundAgain(view));
+  view = view.of(withoutAbsent(view));
+  next = view.line;
   for (const { asks: { mark } } of next.jobs.filter(isUnderWay)) {
     const job = jobOf(next, mark);
     if (!job?.run || job.run.end) continue;
@@ -348,8 +349,8 @@ function fitted(line: Line, on: Name | null, now: Moment, settings: Settings): L
   return next;
 }
 /** Whoever waits for the run of a job whose code lies only on a silent computer, and has the code itself, goes on in its place. The others wait with the first of them. */
-function withoutAbsent(line: Line, now: Moment, settings: Settings): Line {
-  const view = viewOf(line, now, settings);
+function withoutAbsent(view: View): Line {
+  const { line } = view;
   let next = line;
   for (const job of line.jobs) {
     if (!isWaiting(job) || job.code_here || !line.computers.some((one) => one.name === job.asks.typed_on && isSilent(view, one))) continue;
@@ -366,9 +367,9 @@ const found = (run: Mark, on: Name, cores: number, begun: boolean, heard: boolea
 });
 const isFree = (job: Job | undefined): job is Job => job !== undefined && !job.over && !job.run && !job.with;
 /** A run that nobody here knows, of a job that waits without one: the state was lost, or it is an older copy. The run counts. */
-function foundAgain(line: Line, now: Moment, settings: Settings): Line {
+function foundAgain(view: View): Line {
+  const { line, now } = view;
   let next = line;
-  const view = viewOf(line, now, settings);
   for (const computer of line.computers) for (const { run, mark, begun, cores } of strangersOn(view, computer)) {
     const job = jobOf(next, mark);
     if (isFree(job)) next = withJob(next, { ...job, run: found(run, computer.name, cores, begun, true, now) });
@@ -397,12 +398,12 @@ function forGood(job: Job, reasons: readonly Reason[]): Because {
   return whys.includes('lost-twice') ? 'lost-twice' : whys.includes('not-prepared') || job.before.filter(({ end }) => end?.how === 'not-prepared').length >= 2 ? 'not-prepared' : 'nobody-can';
 }
 /** Ends those that no computer will ever take, and those that do not wait. */
-function sorted(line: Line, now: Moment, settings: Settings): Line {
+function sorted(view: View): Line {
+  const { line, now } = view;
   // A job that nobody can run here keeps its place in the queue, also while that is silent.
   if (line.queue !== null) return line;
   const isHeard = line.listens === null && line.expects.length === 0;
   let next = line;
-  const view: View = viewOf(line, now, settings);
   for (const job of line.jobs) {
     // What the others may say changes nothing for a job that only its own computer can run.
     if (!isWaiting(job) || (!isHeard && job.refused === null)) continue;
@@ -431,14 +432,15 @@ function looksOn(view: View, { before }: Job): boolean {
   return view.line.computers.some((one) => one.name !== last.on && !isSilent(view, one) && !one.facts.programs.some(({ name }) => name === program));
 }
 /** Says of a job that waits again why it does, once it is known who has the program that was missing. One that is over by then has said it with its end. */
-function lackingSaid(line: Line, now: Moment, settings: Settings): Line {
+function lackingSaid(view: View): Line {
+  const { line } = view;
   if (isLed(line)) return line;
   let next = line;
   for (const job of line.jobs) {
     const last = job.before.at(-1);
     if (!isWaiting(job) || !last || last.end?.how !== 'lacks' || job.notes.some((one) => one.note === 'back' && one.run === last.run)) continue;
     const there_is = whoHas(line, job, last.end.program);
-    if (there_is !== null || !looksOn(viewOf(line, now, settings), job)) next = withJob(next, noted(job, { note: 'back', on: last.on, run: last.run, end: last.end, there_is }));
+    if (there_is !== null || !looksOn(view, job)) next = withJob(next, noted(job, { note: 'back', on: last.on, run: last.run, end: last.end, there_is }));
   }
   return next;
 }
@@ -471,24 +473,27 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   if (typeof next === 'string') return { state, tells: [], refused: next };
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
   // Before any place is given, so that it can keep one back once it acts.
-  const { line: slowed, changes } = braked(passed(next, isNew ? happened.computer : null, now, settings), now, settings);
-  const { line: judged, changes: lacking } = shortened(slowed, now, settings);
-  const given = give(viewOf(lackingSaid(sorted(judged, now, settings), now, settings), now, settings));
+  let view = viewOf(passed(next, isNew ? happened.computer : null, now, settings), now, settings);
+  const { line: slowed, changes } = braked(view);
+  view = view.of(slowed);
+  const { line: judged, changes: lacking } = shortened(view);
+  view = view.of(judged);
+  view = view.of(sorted(view));
+  const given = give(view.of(lackingSaid(view)));
   let line = given.view.line.jobs.reduce((so, { asks, run, over }) => run && !over ? parted(so, asks.mark, run.on) : so, given.view.line);
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
     if (job?.asks.now && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, notNow(given, job), now);
   }
-  const all = waited({ ...given, view: { ...given.view, line } }, now);
+  const all = waited({ ...given, view: given.view.of(line) }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
-  return { state: done, tells: [...news(state, done, given, now, settings), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const))], refused: null };
+  return { state: done, tells: [...news(state, done, given), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const))], refused: null };
 }
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 /** What holds now and did not hold before. */
-function news(before: Line, after: Line, given: Given, now: Moment, settings: Settings): readonly Tell[] {
-  const old = viewOf(before, now, settings);
-  const view = viewOf(after, now, settings);
+function news(before: Line, after: Line, given: Given): readonly Tell[] {
+  const [old, view] = [given.view.of(before), given.view.of(after)];
   const tells: Tell[] = [];
   // What stands of a job follows from the job itself and from what the queue said, so the others say nothing new.
   const onlyIn = (its: readonly Job[], theirs: readonly Job[]) => { if (its === theirs) return []; const those = new Set(theirs); return its.filter((job) => !those.has(job)); };

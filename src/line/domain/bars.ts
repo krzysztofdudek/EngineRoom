@@ -6,7 +6,7 @@ import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, ceilingOf, coresFor, coresSpared, freeOn, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, freeThroughout, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -97,7 +97,7 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   }
   if (asks.needs.arm && !facts.arm) return bar(computer, 'chip');
   if (asks.gpu && !facts.gpu) return bar(computer, computer.no_card_since !== null && view.now.awake - computer.no_card_since >= NO_CARD_MS ? 'gpu' : 'looks-for-card');
-  const memory = memoryFor(view.line, asks, true) ?? 0;
+  const memory = memoryFor(view, asks, true) ?? 0;
   if (facts.memory_mb !== null && facts.memory_mb < memory && view.line.computers.some((one) => one.facts.memory_mb !== null && one.facts.memory_mb >= memory)) return bar(computer, 'memory');
   // An older computer of the same name has lost nothing here.
   const came = isRented ? cameAt(view.settings, name, view.now.now) : -Infinity;
@@ -134,7 +134,7 @@ export function isClosedForGood(view: View, job: Job, computer: Computer): boole
   return reason !== null && isNever(reason);
 }
 /** What it and those with the same processor last said of themselves. They share the memory and the disk too, so one that fell silent a moment ago still counts. */
-const lately = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS)).map(({ facts }) => facts);
+const lately = once((view, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || (one.heard !== null && view.now.awake - one.heard < LATELY_MS)).map(({ facts }) => facts));
 /** Whether it is there for the job, whatever it runs now. Whoever waits for another one, or steps back for it, asks this and nothing else. */
 function isThere(view: View, job: Job, computer: Computer): boolean {
   if (isStuck(view, job) && !isTypedOn(job, computer)) return false;
@@ -175,7 +175,7 @@ function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Re
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, card, computer) };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, card, computer) };
 }
 function cardThere({ settings }: View, card: ReturnType<typeof cardFor>, { name, facts: { memory_mb } }: Computer) {
   if (!card || card.takes_mb === 0) return {};
@@ -186,7 +186,7 @@ function cardThere({ settings }: View, card: ReturnType<typeof cardFor>, { name,
 function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | null {
   const guesses = guessesFor(view, job, computer);
   if (guesses.size === 0) return null;
-  const [known, card] = [memoryFor(view.line, job.asks, isAged(view, job)), cardFor(view, job.asks, computer)];
+  const [known, card] = [memoryFor(view, job.asks, isAged(view, job)), cardFor(view, job.asks, computer)];
   const needs = card ? card.takes_mb + card.spare_mb : known ?? guessOn(view.settings, computer.name);
   const left = memoryLeft(view, computer, false, guesses);
   return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...cardThere(view, card, computer) };
@@ -202,10 +202,10 @@ function isBraked(view: View, { name, facts }: Computer): Reason | null {
   return its?.held && isActing(view.settings, head) ? { on: name, why: 'short-memory', free_mb: its.free_mb, needs_mb: null, kept_mb: null, brake: { since: its.held.since, minutes: on(view.settings, head).brakeMemoryMostMinutes } } : null;
 }
 /** Whether nothing but such a guess keeps it from starting there. It is asked last, so then nothing else stands in the way. */
-export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean =>
+export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): boolean =>
   waitsForMemory(view, job, computer, kept) === 'guess';
 /** The same for a guess and for the brake. Both are over soon, so nobody rents a computer for that. */
-export const waitsShortly = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean => waitsForMemory(view, job, computer, kept) !== null;
+export const waitsShortly = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): boolean => waitsForMemory(view, job, computer, kept) !== null;
 function waitsForMemory(view: View, job: Job, computer: Computer, kept: readonly Kept[]): 'guess' | 'brake' | null {
   const reason = closed(view, job, computer) === null ? busy(view, job, computer, kept) : null;
   if (reason?.why !== 'short-memory' || lacksMemory(view, job, computer) !== null) return null;
@@ -225,19 +225,19 @@ const othersTake = (view: View, job: Job, computer: Computer, isFirst: (one: Com
   one !== computer && isFirst(one) && wouldTake(view, job, one));
 const isAhead = (view: View, job: Job, computer: Computer) => (one: Computer) => turnOf(view, job, one) < turnOf(view, job, computer);
 /** The same line when everything there is over that ends by itself. Those of its group share the disk, the battery and the heat, but a pause is its own. */
-function onceItPasses(view: View, computer: Computer): View {
+const onceItPasses = once((view, computer: Computer): View => {
   const group = besides(view.line, computer);
   const computers = view.line.computers.map((one) => !group.includes(one) ? one : {
     ...one, facts: { ...one.facts, disk_free_mb: null, battery: false, hot: false }, ...one === computer && { back: null, outs: one.outs.filter(({ until }) => until === null) },
   });
-  return { ...view, line: { ...view.line, computers } };
-}
+  return view.with({ line: { ...view.line, computers } });
+});
 /**
  * Whether the computer that is last leaves a job from elsewhere to one that takes none just now, for a reason that passes by itself. That
  * one never waits for the last one in the same way, and a rented one goes away before its disk gets empty. Nor does it while one that is
  * not last has room now: that one takes the job or steps back for the last one, and both would stand free.
  */
-export function leavesIt(view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean {
+export function leavesIt(view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): boolean {
   if (!computer.facts.last || isTypedOn(job, computer) || othersTake(view, job, computer, isAhead(view, job, computer))) return false;
   if (view.line.computers.some((one) => !one.facts.last && !closed(view, job, one) && !lacksRoom(view, job, one, kept))) return false;
   return view.line.computers.some((one) => {
@@ -262,14 +262,17 @@ export function keeps(view: View, job: Job, computer: Computer, reason: Reason |
   return !isAged(view, job) || onceEmpty(view, job, computer)?.why !== 'busy-beside';
 }
 /** The same line with the average of the memory that others than jobs hold, where it is known, in place of the last look at what is free. */
-const evened = (view: View): View => ({ ...view, line: { ...view.line, computers: view.line.computers.map((one) => one.outside.memory_mb === null ? one : { ...one, facts: { ...one.facts, memory_free_mb: null } }) } });
-/** What would still keep a job waiting there when every run on that processor were over. */
+const evened = (view: View): View => view.with({ line: { ...view.line, computers: view.line.computers.map((one) => one.outside.memory_mb === null ? one : { ...one, facts: { ...one.facts, memory_free_mb: null } }) } });
+/** The same line when every run on that processor is over. */
+const emptied = once((view, computer: Computer): View => without(evened(view), runsOn(view, besides(view.line, computer))));
+/** What would still keep a job waiting there then. */
 function onceEmpty(view: View, job: Job, computer: Computer): Reason | null {
-  const then = without(evened(view), runsOn(view, besides(view.line, computer)));
+  const then = emptied(view, computer);
   return busy(then, job, then.line.computers.find(({ name }) => name === computer.name) ?? computer);
 }
 /** `within`: seconds until so much is over there that nothing which jobs hold keeps it waiting. */
 export type Kept = { readonly job: Job; readonly computer: Computer; readonly within: number };
+const NOBODY: readonly Kept[] = [];
 export const runsOn = (view: View, all: readonly Computer[]): ReadonlySet<Run> => new Set(all.flatMap(({ name }) => heldOn(view, name).map(({ run }) => run)));
 /** The same line without these runs. What they hold of the memory is free again. */
 export function without(view: View, runs: ReadonlySet<Run>): View {
@@ -278,7 +281,7 @@ export function without(view: View, runs: ReadonlySet<Run>): View {
     const freed = besides(view.line, one).flatMap(({ there }) => there).reduce((sum, { run, memory_mb }) => sum + (names.has(run) ? memory_mb ?? 0 : 0), 0);
     return { ...one, there: one.there.filter(({ run }) => !names.has(run)), facts: { ...one.facts, memory_free_mb: one.facts.memory_free_mb === null ? null : one.facts.memory_free_mb + freed } };
   });
-  return { ...view, line: { ...view.line, computers }, held: new Map([...view.held].map(([name, all]) => [name, all.filter(({ run }) => !runs.has(run))])) };
+  return view.with({ line: { ...view.line, computers }, held: new Map([...view.held].map(([name, all]) => [name, all.filter(({ run }) => !runs.has(run))])) });
 }
 /**
  * When a job for which this computer is kept can start there, in seconds: runs end one after the other, until nothing that they hold
@@ -307,7 +310,7 @@ export function startsWithin(view: View, job: Job, computer: Computer, late = ({
 export function openWithin(view: View, job: Job, computer: Computer): number {
   const { settings, now } = view;
   return startsWithin(view, job, computer, ({ job: { asks }, run }) => {
-    const usual = usualSeconds(view.line, asks);
+    const usual = usualSeconds(view, asks);
     const runs = (now.awake - (run.begun ?? run.given)) / 1000;
     const left = Math.min(limitsOf(settings, asks, run).minutes * 60 - runs, settings.agedMinutes * 60);
     if (run.fills) return usual === null ? Math.max(0, left) : 0;
@@ -317,13 +320,13 @@ export function openWithin(view: View, job: Job, computer: Computer): number {
 /** What runs in the person's folder keeps its run while its computer is silent, and nobody knows for how long. It is waited for until its time is over. */
 const isWaitedFor = (view: View, job: Job, run: Run) => view.line.computers.every((one) => one.name !== run.on || isInItsTime(view, one, { job, run }));
 /** The checks that finished work waits for go one after the other in each project, but the parts of one check go together. */
-const isLandingToo = ({ line }: View, { asks }: Job, one: Job) => one.asks.mark !== asks.mark && one.over === null && one.asks.project === asks.project && isLanding(line, one) && (asks.tree === null || one.asks.tree !== asks.tree);
+const isLandingToo = (view: View, { asks }: Job, one: Job) => one.asks.mark !== asks.mark && one.over === null && one.asks.project === asks.project && isLanding(view, one) && (asks.tree === null || one.asks.tree !== asks.tree);
 /** The landing of its project that runs, and has to be over before this one begins. */
-export const landingBefore = (view: View, job: Job): Job | undefined => !isLanding(view.line, job) ? undefined
+export const landingBefore = (view: View, job: Job): Job | undefined => !isLanding(view, job) ? undefined
   : view.line.jobs.find((one) => one.run !== null && isWaitedFor(view, one, one.run) && isLandingToo(view, job, one));
 export const afterLanding = (view: View, job: Job) => landingBefore(view, job) !== undefined;
 /** Whether a landing of its project has to come first, running or not. Then nobody knows when this one begins. */
-export const isBehindLanding = (view: View, job: Job, before: readonly Job[]) => isLanding(view.line, job) && (afterLanding(view, job) || before.some((one) => isLandingToo(view, job, one)));
+export const isBehindLanding = (view: View, job: Job, before: readonly Job[]) => isLanding(view, job) && (afterLanding(view, job) || before.some((one) => isLandingToo(view, job, one)));
 /** Which limit of the computer is reached for a job, beside its cores. `beside`: a job that would run there too. */
 function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly Job[]): 'enough-of-others' | 'enough-copies' | null {
   const { asks: { project } } = job;
@@ -342,7 +345,7 @@ const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
  */
 function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   const { line, now, settings } = view;
-  const seconds = secondsKnown(line, job.asks, true);
+  const seconds = secondsKnown(view, job.asks, true);
   const needs = coresFor(view, job, computer);
   if (seconds === null || seconds * wantsFor(view, job.asks, computer) / needs > BEYOND_SECONDS) return true;
   if (needs <= freeOn(view, computer) && needs > freeThroughout(view, computer)) return true;
@@ -364,7 +367,7 @@ const takesLast = (view: View, job: Job, there: Name, { job: first, computer }: 
  */
 function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
   const { computer, within, job: { asks: { alone } } } = kept;
-  const usual = usualSeconds(view.line, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
+  const usual = usualSeconds(view, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
   // With fewer cores than it takes it runs longer. Reckoned without that, each one would put off the end and let the next one in.
   const seconds = usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on));
   return !takesLast(view, job, on.name, kept) && seconds <= within
@@ -380,7 +383,7 @@ export function isSpared(view: View, job: Job, on: Computer, { job: first, compu
   if (!computer || on.name === name || coresFor(view, job, on) > coresSpared(view, first.asks, computer) || (memory > 0 && memory > memorySpared(view, first, computer))) return false;
   const later = without(view, runsOn(view, besides(view.line, computer)));
   const its = { run: job.asks.mark, mark: job.asks.mark, begun: true, cores: coresFor(view, job, on), alone: job.asks.alone, gpu: job.asks.gpu, most_seconds: 0, core_seconds: null, memory_mb: null };
-  const then = { ...later, line: { ...later.line, computers: later.line.computers.map((one) => one.name === on.name ? { ...one, there: [...one.there, its] } : one) } };
+  const then = later.with({ line: { ...later.line, computers: later.line.computers.map((one) => one.name === on.name ? { ...one, there: [...one.there, its] } : one) } });
   const reason = busy(then, first, then.line.computers.find((one) => one.name === name) ?? computer);
   return reason === null || reason.why === 'code-on-its-way';
 }
@@ -411,22 +414,23 @@ function stepsBack(view: View, job: Job, computer: Computer, kept: readonly Kept
   return null;
 }
 /** What stands in the way until something else is over. */
-export const busy = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): Reason | null =>
-  leavesOrLacks(view, job, computer, kept) ?? waitsForMore(view, job, computer, kept);
-const leavesOrLacks = (view: View, job: Job, computer: Computer, kept: readonly Kept[]) =>
-  unheard(job, computer) ?? stepsBack(view, job, computer, kept) ?? lacksRoom(view, job, computer, kept);
+export const busy = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): Reason | null =>
+  leavesOrLacks(view, kept)(job, computer) ?? waitsForMore(view, job, computer, kept);
+/** Asked when places are given, and again when it is said what each job waits for. */
+const leavesOrLacks = once((view, kept: readonly Kept[]) => forBoth((job: Job, computer: Computer): Reason | null =>
+  unheard(job, computer) ?? stepsBack(view, job, computer, kept) ?? lacksRoom(view, job, computer, kept)));
 /** On fewer cores than it takes a job begins only where it is over first. */
 const waitsForMore = (view: View, job: Job, computer: Computer, kept: readonly Kept[]): Reason | null =>
   isAged(view, job) || !isSoonerOn(view, job, computer) || !isSoonerElsewhere(view, job, computer, kept) ? null
     : cores(view, computer, wantsFor(view, job.asks, computer), freeOn(view, computer), null);
 /** Whether another computer has more of its cores now, or is known to have them so soon that the job ends there before it would here. */
 function isSoonerElsewhere(view: View, job: Job, computer: Computer, kept: readonly Kept[]): boolean {
-  const usual = usualSeconds(view.line, job.asks);
+  const usual = usualSeconds(view, job.asks);
   const slower = (one: Computer, given: number) => wantsFor(view, job.asks, one) / given;
   const here = slower(computer, coresFor(view, job, computer));
   return view.line.computers.some((one) => {
     if (one === computer || closed(view, job, one)) return false;
-    const reason = leavesOrLacks(view, job, one, kept);
+    const reason = leavesOrLacks(view, kept)(job, one);
     if (reason === null) return slower(one, coresFor(view, job, one)) < here;
     if (reason.why !== 'cores' || usual === null) return false;
     const within = freeWithin(view, one, reason.needs);
@@ -434,7 +438,7 @@ function isSoonerElsewhere(view: View, job: Job, computer: Computer, kept: reado
   });
 }
 /** What stands in the way without what it leaves to others: whether the job fits there. */
-export function lacksRoom(view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): Reason | null {
+export function lacksRoom(view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): Reason | null {
   const { asks } = job;
   const { facts, name } = computer;
   const guest = !isTypedOn(job, computer);
@@ -491,16 +495,14 @@ export const pairOf = (line: Line, job: Job): Held | undefined => job.asks.pair 
 function heldToCores(view: View, computer: Computer, needs: number): number | null {
   const { cores: most, ...rest } = of(view.settings, computer.name);
   if (most === undefined || computer.facts.cores === null || most >= computer.facts.cores) return null;
-  const untuned: View = { ...view, settings: { ...view.settings, computers: new Map([...view.settings.computers, [computer.name, rest]]) } };
+  const untuned = view.with({ settings: { ...view.settings, computers: new Map([...view.settings.computers, [computer.name, rest]]) } });
   return needs <= freeOn(untuned, computer) ? most : null;
 }
-const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({
-  on: computer.name, why: 'cores', free, needs, tuned,
-  holds: besides(view.line, computer).flatMap((one) => stillOn(view, one).map((held) => ({ ...held, takes: takenBy(one, held) }))).map(({ job, run, takes }) => ({
-    number: job.number, project: job.asks.project, cores: takes, usual_seconds: usualSeconds(view.line, job.asks),
-    runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
-  })),
-});
+const holdsOn = once((view, computer: Computer) => besides(view.line, computer).flatMap((one) => stillOn(view, one).map(({ job, run }) => ({
+  number: job.number, project: job.asks.project, cores: takenBy(one, { job, run }), usual_seconds: usualSeconds(view, job.asks),
+  runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
+}))));
+const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({ on: computer.name, why: 'cores', free, needs, tuned, holds: holdsOn(view, computer) });
 
 /** A job that wants quiet waits for more than the end of the jobs there when anything else holds the memory or the cores that it needs. */
 function lasting(view: View, job: Job, computer: Computer, reason: Reason | null): Reason | null {
@@ -515,7 +517,7 @@ function capped(view: View, computer: Computer, reason: Reason | null): Reason |
   return ceiling && ceiling.idle >= reason.needs && ceiling.most - ceiling.used < reason.needs ? { ...reason, ceiling } : reason;
 }
 /** For each computer why it does not take the job now. Those that may ask here and never did are silent. */
-export const reasonsOf = (view: View, job: Job, kept: readonly Kept[] = []): readonly Reason[] => [
+export const reasonsOf = (view: View, job: Job, kept: readonly Kept[] = NOBODY): readonly Reason[] => [
   ...view.line.computers.flatMap((computer) => closed(view, job, computer) ?? capped(view, computer, lasting(view, job, computer, busy(view, job, computer, kept))) ?? []),
   ...view.line.expects.map((name): Reason => ({ on: name, why: 'silent', since: null })),
 ];

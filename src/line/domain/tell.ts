@@ -87,7 +87,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       const starts = main || led ? null : startsAbout(view, job, reasons, order.slice(0, place - 1));
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
-        usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
+        usual_seconds: usualSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
         renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true },
       };
     });

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asked, called, hand, setting } from '../../../sim/things/queued.ts';
 import { isOlder } from '../../../src/line/domain/bars.ts';
-import { memoryFor, memoryKnown, usualSeconds } from '../../../src/line/domain/view.ts';
-import { DEFAULTS, newLine, type Facts, type Reason, type Whom } from '../../../src/line/offers.ts';
+import { memoryFor, memoryKnown, usualSeconds, viewOf } from '../../../src/line/domain/view.ts';
+import { DEFAULTS, newLine, type Facts, type Line, type Reason, type Whom } from '../../../src/line/offers.ts';
 
 type Asks = Parameters<ReturnType<typeof hand>['hands']>[1];
 type Said = Readonly<Record<string, Partial<Facts>>>;
@@ -19,6 +19,7 @@ function queueOf(said: Said, settings = DEFAULTS, start = newLine(null)) {
 type Queue = ReturnType<typeof queueOf>;
 const reasons = (queue: Queue, mark = 'a'): readonly Reason[] => { const said = queue.stands(queue.job(mark).asks.typed_on).find((tell) => tell.tell === 'waits' && tell.mark === mark); return said?.tell === 'waits' ? said.reasons : []; };
 const whys = (queue: Queue, mark = 'a') => Object.fromEntries(reasons(queue, mark).map(({ on, why }) => [on, why]));
+const seen = (line: Line) => viewOf(line, { now: 0, awake: line.awake, key: '' }, DEFAULTS);
 const name = called;
 const measured = (cores: number, memory_mb: number | null = null, seconds: number | null = null) => ({ measured: { cores, memory_mb, seconds } });
 const needs = (some: object) => ({ needs: { programs: [], arm: false, memory: false, docker: false, ...some } });
@@ -282,14 +283,14 @@ test('a command whose words are new is reckoned by the last ten runs under its e
   const next = (asks: Asks) => {
     const other = queueOf({ Anvil: { cores: 16, processors: 16 } }, DEFAULTS, state);
     other.hands('a', asks); other.hands('b', { command: 'last', alone: true });
-    return [other.runOf('a').cores, memoryKnown(other.state, other.job('a').asks), usualSeconds(other.state, other.job('a').asks)];
+    return [other.runOf('a').cores, memoryKnown(seen(other.state), other.job('a').asks), usualSeconds(seen(other.state), other.job('a').asks)];
   };
   assert.deepEqual(next({ command: 'tools/check new', ...ENTRY }), [2, 1_000, 150]);
   assert.deepEqual(next({ command: 'tools/check wide', ...ENTRY }), [8, 20_000, 900], 'its own words count first');
   assert.deepEqual(next({ command: 'tools/check new' }), [2, null, null], 'the guess, when no entry named it');
-  for (const other of [{ project: 'osprey/booking' }, needs({ arm: true })]) assert.equal(memoryKnown(state, asked('a', { command: 'tools/check new', ...ENTRY, ...other })), null);
-  assert.equal(memoryFor(state, asked('a', { command: 'tools/check new', ...ENTRY, ...needs({ memory: true }) })), 7_168);
-  assert.equal(usualSeconds(state, asked('a', { command: 'tools/check new', ...ENTRY, short: true })), 60);
+  for (const other of [{ project: 'osprey/booking' }, needs({ arm: true })]) assert.equal(memoryKnown(seen(state), asked('a', { command: 'tools/check new', ...ENTRY, ...other })), null);
+  assert.equal(memoryFor(seen(state), asked('a', { command: 'tools/check new', ...ENTRY, ...needs({ memory: true }) })), 7_168);
+  assert.equal(usualSeconds(seen(state), asked('a', { command: 'tools/check new', ...ENTRY, short: true })), 60);
 });
 
 test('an entry gets more cores only when more than two of ten runs show that they use them', () => {

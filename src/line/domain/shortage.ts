@@ -4,9 +4,9 @@ import type { Name } from '../../shared/domain/texts.ts';
 import { nameOf, speaksFor, waitingFor } from './brake.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
-import type { Line, Moment } from './line.ts';
-import { isActing, on, type Settings } from './tuning.ts';
-import { isSilent, memoryTogether, togetherOn, viewOf, type View } from './view.ts';
+import type { Line } from './line.ts';
+import { isActing, on } from './tuning.ts';
+import { isSilent, memoryTogether, togetherOn, type View } from './view.ts';
 
 const HOUR_MS = 3_600_000;
 const MB = 1_024;
@@ -77,9 +77,9 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
 }
 
 /** The line with what the brake for memory would do now, and what has changed in that. A line that follows a queue judges nothing. */
-export function shortened(line: Line, now: Moment, settings: Settings): { readonly line: Line; readonly changes: readonly Lacking[] } {
+export function shortened(view: View): { readonly line: Line; readonly changes: readonly Lacking[] } {
+  const { line, now, settings } = view;
   if (line.shortages.length === 0 && (isLed(line) || !line.computers.some(({ facts }) => facts.memory_free_mb !== null))) return { line, changes: [] };
-  const view = viewOf(line, now, settings);
   const heads = new Map(line.computers.filter(speaksFor).map((one) => [nameOf(one), one]));
   const [shortages, changes]: [Shortage[], Lacking[]] = [[], []];
   for (const [group, head] of heads) {

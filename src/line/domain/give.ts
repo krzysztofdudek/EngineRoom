@@ -18,7 +18,7 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
   // The sooner a rented one is empty, the less it costs.
   const isRented = isRentedIn(view);
   // Only a guess lets it start where that much is not free. Then one where it is comes first.
-  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < (memoryFor(view.line, job.asks) ?? 0);
+  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < (memoryFor(view, job.asks) ?? 0);
   const [best] = [...free].sort((a, b) =>
     turnOf(view, job, a) - turnOf(view, job, b) || Number(isRented(a)) - Number(isRented(b)) || Number(isTight(a)) - Number(isTight(b)) || silentOn(job, a.name) - silentOn(job, b.name) || Number(isTypedOn(job, a)) - Number(isTypedOn(job, b)) || freeOn(view, b) - freeOn(view, a) || (a.name < b.name ? -1 : 1));
   if (!best || job.code_here || !isTypedOn(job, best) || view.now.awake - job.code_since >= CODE_MS) return best;
@@ -42,13 +42,13 @@ export type Given = { readonly view: View; readonly kept: readonly Kept[] };
 /** Gives every place that is free now. A job that waits too long, and a landing, keep a computer until they fit. One that wants quiet keeps it only from what would not be over by then. */
 export function give(from: View): Given {
   let view = from;
-  const kept: Kept[] = [];
+  let kept: readonly Kept[] = [];
   const { queue } = view.line;
   if (view.line.listens !== null || (queue && !queue.silent)) return { view, kept };
   let count = 0;
   // What the queue has given to another computer goes on there.
   const order = inOrder(view).filter(({ asks }) => !queue?.jobs.some(({ mark, on }) => mark === asks.mark && on !== null));
-  const isPatient = (job: Job) => job.asks.alone && !isAged(from, job) && !isLanding(from.line, job);
+  const isPatient = (job: Job) => job.asks.alone && !isAged(from, job) && !isLanding(from, job);
   const serve = (job: Job, takes: (computer: Computer) => boolean) => {
     if (afterLanding(view, job)) return;
     const open = view.line.computers.filter((one) => !closed(view, job, one) && takes(one));
@@ -64,13 +64,13 @@ export function give(from: View): Given {
     if (best) {
       const fills = holdsUp(view, job, best, kept);
       view = viewOf(placed(view, job, best, `${view.now.key.slice(0, 22)}${(count += 1).toString(36)}` as Mark, fills), view.now, view.settings);
-    } else if (isAged(view, job) || isLanding(view.line, job)) {
+    } else if (isAged(view, job) || isLanding(view, job)) {
       // The one where it can start first, or a new one would be kept each time that another has more cores free.
       // It waits for what runs there, so that is over when it begins.
       const isKept = (one: Computer) => kept.some(({ computer }) => computer.name === one.name) || holdsUp(without(view, runsOn(view, [one])), job, one, kept);
       const [soon] = open.filter((one) => !isKept(one) && keeps(view, job, one, busy(view, job, one, kept))).map((computer) => ({ job, computer, within: startsWithin(view, job, computer) }))
         .sort((a, b) => a.within - b.within || freeOn(view, b.computer) - freeOn(view, a.computer));
-      if (soon) kept.push(job.asks.alone ? { ...soon, within: openWithin(view, job, soon.computer) } : soon);
+      if (soon) kept = [...kept, job.asks.alone ? { ...soon, within: openWithin(view, job, soon.computer) } : soon];
     }
   };
   for (const job of order) if (!isPatient(job)) serve(job, () => true);

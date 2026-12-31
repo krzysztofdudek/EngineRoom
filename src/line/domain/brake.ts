@@ -4,10 +4,10 @@ import type { Name } from '../../shared/domain/texts.ts';
 import { isClosedForGood } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
-import type { Line, Moment } from './line.ts';
+import type { Line } from './line.ts';
 import { isRentedName } from './rents.ts';
-import { on, type Settings } from './tuning.ts';
-import { besides, isSilent, isWaiting, togetherOn, viewOf, type View } from './view.ts';
+import { on } from './tuning.ts';
+import { besides, isSilent, isWaiting, togetherOn, type View } from './view.ts';
 
 /** One group whose load is high, or was high until a moment ago. Times are those of the line, but for `since`. */
 export type Brake = {
@@ -63,9 +63,9 @@ function next(view: View, head: Computer, old: Brake | undefined): Brake | null 
 }
 
 /** The line with what the brake would do now, and what has changed in that. A line that follows a queue judges nothing. */
-export function braked(line: Line, now: Moment, settings: Settings): { readonly line: Line; readonly changes: readonly Braking[] } {
+export function braked(view: View): { readonly line: Line; readonly changes: readonly Braking[] } {
+  const { line, now } = view;
   if (line.brakes.length === 0 && (isLed(line) || !line.computers.some(({ facts }) => facts.load !== null))) return { line, changes: [] };
-  const view = viewOf(line, now, settings);
   const heads = new Map(line.computers.filter(speaksFor).map((one) => [nameOf(one), one]));
   const [brakes, changes]: [Brake[], Braking[]] = [[], []];
   for (const [group, head] of heads) {

@@ -89,8 +89,8 @@ const NO_DOCKER_MOST = 3;
 /** When the computer came that had this name at that moment. */
 export const cameAt = ({ rents }: Settings, on: Name, at: number): number => Math.max(-Infinity, ...rents?.came.flatMap(({ name, from }) => name === on && from <= at ? [from] : []) ?? []);
 /** What stands in the way on every rented computer. */
-export function neverRented({ line, settings }: View, job: Job): NeverRented | null {
-  const { rents } = settings;
+export function neverRented(view: View, job: Job): NeverRented | null {
+  const { settings, settings: { rents } } = view;
   const { asks, before } = job;
   if (asks.system === 'macos' || asks.needs.arm) return 'needs-a-mac';
   if (isOwn(job)) return 'own-folder';
@@ -109,7 +109,7 @@ export function neverRented({ line, settings }: View, job: Job): NeverRented | n
   if (asks.alone || asks.pair !== null) return 'needs-quiet';
   const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
   if (ends.includes('no-memory') || rents?.too_large.some(({ project, command }) => project === asks.project && command === asks.command)) return 'too-large';
-  if (rents && (memoryFor(line, asks, true) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
+  if (rents && (memoryFor(view, asks, true) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
   if (ends.includes('lacks')) return 'lacks-there';
   if (ends.includes('not-prepared')) return 'not-prepared-there';
   if (ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2) return 'lost-there';
