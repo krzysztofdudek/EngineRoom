@@ -2,7 +2,7 @@
 import type { Bar, NeverRented } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason } from '../../talk/offers.ts';
-import { called, gigabytes, joined, many, sinceTime } from './pieces.ts';
+import { BEHIND_FOLDER, called, gigabytes, joined, many, sinceTime } from './pieces.ts';
 
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 const FOR_PERSON = "kept for the person's own work there";
@@ -22,10 +22,12 @@ const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair' | 'needs-quiet
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
 const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
-  'needs-a-mac': 'it needs a Mac', 'project-says-no': 'the lease.json of its project does not name this command with "rent"', 'too-large': 'it needs more memory than one has',
+  'needs-a-mac': 'it needs a Mac', 'project-says-no': 'its project says with "rent": false that this command cannot work there', 'too-large': 'it needs more memory than one has',
   'card-says-no': 'the card of its area does not allow it', 'own-folder': 'it runs in its own folder', gpu: 'it needs a graphics card', 'needs-quiet': 'it was typed with --alone or --pair',
   'lacks-there': 'a program that it needs is missing there', 'not-prepared-there': 'its copy could not be prepared there', 'lost-there': 'two runs there ended without a result',
   'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
+  'queue-card-says-no': 'no card on the computer that keeps the queue allows it', 'older-version': 'the computer where it was typed or the one that keeps the queue has an Engine Room from before 0.9.5',
+  'settings-unknown': `${BEHIND_FOLDER}, so nobody can tell which settings are its own`,
 };
 /** Why a job goes to no rented computer. A queue that is newer may say what this version does not know. */
 export function neverRented(code: string | null | undefined, all: readonly { readonly why: string }[]): string | null {

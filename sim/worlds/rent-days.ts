@@ -98,7 +98,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
     });
     if (typeof held === 'string') throw new Error(held);
     holding = held;
-    rent = holdRent({ holding: held, clock: { now, awake: clock.now, ring: () => () => {} }, chance: keys, renting: service.renting, tuning: () => ({ ...TUNING, ...tuning }), settings });
+    rent = holdRent({ holding: held, clock: { now, awake: clock.now, ring: () => () => {} }, chance: keys, renting: service.renting, tuning: () => ({ ...TUNING, ...tuning }), settings, lets: () => ({ has: () => true }) });
     if (isLost || clock.now() === 0) { isLost = false; if (limits) await rent.order({ do: 'limit', limits }); }
   }
   const vanishes = () => { shelf.vanishes(); holding = null; rent = null; back = clock.now() + events(20) * 10_000; note('the queue vanishes'); if (happens(mishaps.losesState)) { note('and its state is lost'); shelf = shelfForState(); isLost = true; } else if (copies[0] && happens(mishaps.olderCopy)) { note('and an older copy is put in its place'); shelf.puts(copies[0]); } };

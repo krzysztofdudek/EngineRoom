@@ -1,5 +1,5 @@
 import type { Says } from '../domain/says.ts';
-import type { Refused } from '../../line/offers.ts';
+import { isRentedName, type Refused } from '../../line/offers.ts';
 import { inGigabytes, long, many } from './pieces.ts';
 import { reasons } from './because.ts';
 
@@ -10,7 +10,7 @@ export const hadCompany = (): string =>
 export const stoodStill = ({ seconds, on }: Of<'stood-still'>): string =>
   `lease: this job stood still for ${long(seconds)}, because something on ${on ?? 'this computer'} stopped it for a while. A test that timed out may be red for that reason alone`;
 export const redElsewhere = ({ on }: Of<'red-elsewhere'>): string =>
-  `lease: this red result comes from ${on}, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...`;
+  `lease: this red result comes from ${on}, another computer: other system, other speed, other programs. Before you mend anything, repeat what failed in your own folder: lease --here ...${isRentedName(on) ? ' A rented computer has none of your files, programs or networks. When this command cannot work without them, its entry in lease.json can say so with "rent": false' : ''}`;
 export const tooLong = ({ minutes }: Of<'too-long'>): string =>
   `lease: the job ran longer than ${minutes === null ? 'it may' : many(minutes, 'minute')} and was ended. If it is healthy and only needs more, hand it in with lease --minutes <more>`;
 export const hung = ({ minutes }: Of<'hung'>): string =>

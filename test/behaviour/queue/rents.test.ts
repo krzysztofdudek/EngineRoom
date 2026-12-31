@@ -11,12 +11,15 @@ import { placeForQueue, plainComputer, SERVICE_KEY } from '../../../sim/things/q
 import { keyOf } from '../../../src/talk/domain/key.ts';
 import { ANVIL, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
 import { desk } from '../../driver/desk.ts';
+import { OWN } from '../../driver/typing.ts';
 import { begun, DOES, FACTS, job, LAPTOP, read } from '../../driver/way.ts';
 
 const FIRST = name('Rented 1');
 const LIMIT = { do: 'limit', day: 6_000_000, month: 40_000_000, key: SERVICE_KEY } as const;
 const RENTED: Facts = { ...FACTS, cores: 4, processors: 4, areas: null, memory_mb: OFFER.sizes.default.memory_mb, memory_free_mb: 7_000 };
 const may = { may_go: { computers: [ANVIL], rented: true }, rent: 'default' } as const;
+/** The cards where the queue is kept say so too. */
+const lets = ({ person }: Awaited<ReturnType<typeof begun>>['place']) => { person.files.set('/home/alice/cards/own.json', { text: JSON.stringify({ ...OWN, rented: true }) }); };
 type Queue = Awaited<ReturnType<typeof desk>>;
 const rents = async (queue: Queue, of: Name, order: RentOrder | null) => { const said = await queue.asks.rent(of, order); return 'refused' in said ? said : (JSON.parse(read(said.form)) as RentForm).rented; };
 
@@ -284,6 +287,7 @@ test('the part of the tuning about renting counts, and what is wrong in it is sa
 
 test('a rented computer comes in with the key it was given, and nobody does with another one', async () => {
   const { clock, place, heron, anvil } = await begun({ self: HERON });
+  lets(place);
   assert.ok('form' in (await passing(clock, heron.queue.rent(LIMIT)) as object));
   await passing(clock, heron.queue.order({ do: 'out', of: ANVIL, until: null, as: null, because: null }));
   const typed = heron.types(job('j1', may), new Uint8Array([1, 2, 3]));
@@ -308,6 +312,7 @@ test('a rented computer comes in with the key it was given, and nobody does with
 /** A job of Heron's that runs on a rented computer, to which the queue holds the way. */
 async function overTheWay() {
   const { clock, place, heron, anvil } = await begun({ self: HERON });
+  lets(place);
   await passing(clock, heron.queue.rent(LIMIT));
   await passing(clock, heron.queue.order({ do: 'out', of: ANVIL, until: null, as: null, because: null }));
   const typed = heron.types(job('j1', may), new Uint8Array([1, 2, 3]));

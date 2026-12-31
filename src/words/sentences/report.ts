@@ -85,7 +85,7 @@ const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'
   ['  quietMinutes', 'how long it may do nothing, when 5 is too short'],
   ['  remember', 'false: a green result is not given again, because it depends on more than the code'],
   ['  gap', 'an exit code that does not count as red: it did its work and found something'],
-  ['  rent', 'true: it may go to a rented computer; "large": to one with 8 cores, at twice the price. Without this field it goes to none', 'several'],
+  ['  rent', 'false: this command cannot work on a rented computer, because it needs your own network or a file outside the repository, for example. It says nothing of who may see the code: the card of the area does. In the entry * it counts for nothing. "large": a rented computer with 8 cores, at twice the price', 'several'],
 ];
 const WIDE = 18;
 export const format = ({ lone }: Of<'format'>): string => ['lease.json, in the root of the repository:', ...FIELDS.filter(([, , among]) => !(among && lone)).map(([field, says]) => `  ${field.padEnd(WIDE)}${says}`)].join('\n');
@@ -105,11 +105,12 @@ export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
   const programs = [...needs.programs.filter(({ name }) => name !== KNOWS_VOLUMES).map(({ name, least }) => least === null ? name : `${name} ${least} or newer`), ...needs.docker ? ['docker'] : []];
   const volumes = volumesIn(job.variables);
   const stays = `stays on ${mine.name ?? 'this computer'}`;
-  const where = may_go === 'home' ? stays : mayGo({ ...may_go, rented: may_go.rented && found.rent !== 'no' }, knows, stays);
+  const where = may_go === 'home' ? stays : mayGo({ ...may_go, rented: may_go.rented && found.to_rented !== 'no' }, knows, stays);
   return [
     `Project ${project}${which}, ${file}`,
     runs === 'copy' ? `  runs on a copy of your code${job.prepare ? `, prepared with "${job.prepare.text}"` : ''}` : '  runs in your folder',
     ...mine.lone ? [] : [`  ${system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`}, and ${where}`],
+    ...found.to_rented === 'no' && !mine.lone ? ['  cannot work on a rented computer, as its "rent": false says'] : [],
     ...programs.length ? [`  needs ${listed(programs)}`] : [],
     ...volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${found.of_client && may_go !== 'home' ? '; away from this computer it gets its own, which go with it' : ''}`] : [],
     ...limits.minutes === null ? [] : [`  is ended after ${limits.minutes} min`],

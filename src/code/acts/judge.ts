@@ -3,7 +3,7 @@ import type { Mark, Name } from '../../shared/domain/texts.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Printed } from '../domain/exported.ts';
 import { isCopy, sharedWith } from '../domain/strangers.ts';
-import { keepsProject } from '../domain/whose.ts';
+import { keepsProject, letsRent } from '../domain/whose.ts';
 import { readProject } from '../forms/project.ts';
 import type { Around, Here } from './code.ts';
 import { cardsOf } from './find.ts';
@@ -17,6 +17,8 @@ export type Judged = 'may leave' | 'stays' | 'nothing-to-compare' | 'card-unread
 export type Judge = {
   /** Areas whose card lets work go to a rented computer. */
   readonly rented: readonly Name[];
+  /** Whether the cards here let this job go to a rented computer. In doubt they do not. */
+  letsRent(what: Parameters<typeof letsRent>[1]): boolean;
   /** A sum of what decides the answer. The files of the kept repositories are not in it, because they change with every commit there: what was looked through before could already be had. */
   readonly rules: Mark;
   /**
@@ -38,6 +40,7 @@ export async function judge(around: Pick<Around, 'folder' | 'cards'> & { readonl
   const isBroken = cards.some(({ card }) => 'broken' in card);
   return {
     rented: cards.flatMap(({ card }) => 'broken' in card || !card.rented ? [] : [card.name]),
+    letsRent: (what) => letsRent(cards, what),
     rules: folder.sum(JSON.stringify([RULES, values, cards, kept.isWhole])),
     async looks({ project, area, loose, settings, held }, printed) {
       if (isBroken) return 'could-not-look';

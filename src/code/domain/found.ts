@@ -30,6 +30,8 @@ export type Stays =
   | { readonly why: 'looks-like-password'; readonly file: FileName | null; readonly kind: SecretKind }
   /** Something that the command names beside its own code may not leave. */
   | { readonly why: 'taken-along-stays'; readonly path: WholePath };
+/** What the project says of rented computers. `no`: this command cannot work there. `unknown`: nobody can tell which settings are its own. Whether the code may go there says `may_go` alone. */
+export type ToRented = 'no' | 'unknown' | 'default' | 'large';
 export type SecretKind = 'private-key' | 'token' | 'password' | 'file-of-passwords' | 'key-file' | 'value-of-this-computer';
 
 /** What is wrong with one field, or with the whole file when it names none. `job` counts from 1. */
@@ -81,7 +83,9 @@ export type Found = {
   readonly remember: boolean;
   /** The exit code that counts as "found something" and not as red. */
   readonly gap: number | null;
+  /** What a queue from before 0.9.5 goes by: `no` also for whatever it would send without knowing the rule that holds now. */
   readonly rent: 'no' | 'default' | 'large';
+  readonly to_rented: ToRented;
   /** The same command from the same folder has the same one, whatever the code is. */
   readonly same: Mark;
   /** The copy that such a job may use again. */

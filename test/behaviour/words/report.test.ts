@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FOUND, LONE, nameOf, onDay, PICTURE, types, type Evening } from '../../../sim/things/typing.ts';
+import type { Found } from '../../../src/code/offers.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isCommandWord, isVolumeName, isWholePath } from '../../../src/shared/domain/texts.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../../src/shared/domain/volumes.ts';
@@ -88,9 +89,11 @@ test('trying a command names of the card only the computers that the queue knows
   assert.equal(await where(inQueue(['Heron', 'Kettle'], 1)), asCard, 'one that is hidden may be one of them');
   assert.equal(await where('no answer'), asCard);
 });
-test('a card that rents sends no command to a rented computer that may not go there', async () => {
-  const where = async (computers: readonly (typeof ANVIL)[]) => /, and (.*)$/m.exec(await said('project try npm test', { form: inQueue(['Anvil', 'Heron']), picture: { ...PICTURE, may_go: { computers, rented: true } } }))?.[1];
+test('trying says where a command may go, and a rented computer only when the command can work there', async () => {
+  const where = async (computers: readonly (typeof ANVIL)[], to_rented: Found['to_rented'] = 'no') => /, and (.*)$/m.exec(await said('project try npm test', { found: { ...FOUND, to_rented }, form: inQueue(['Anvil', 'Heron']), picture: { ...PICTURE, may_go: { computers, rented: true } } }))?.[1];
   assert.deepEqual([await where([ANVIL]), await where([])], ['may go to Anvil', 'stays on Heron']);
+  assert.deepEqual([await where([ANVIL], 'default'), await where([], 'large')], ['may go to Anvil or a rented computer', 'may go to a rented computer']);
+  assert.match(await said('project try npm test', { found: { ...FOUND, to_rented: 'no' }, form: inQueue(['Anvil', 'Heron']) }), /^  cannot work on a rented computer, as its "rent": false says$/m);
 });
 test('trying waits for the queue no longer than 5 seconds', async () => {
   const { took, exit } = await types(['project', 'try', 'npm', 'test'], { form: 'never' });

@@ -8,7 +8,7 @@ import { fits, JSON_MOST, readLine, writeLine } from '../../../src/talk/domain/l
 import { readHandIn, readHandUp, writeHandUp } from '../../../src/talk/domain/handed.ts';
 import { follows } from '../../../src/talk/domain/output.ts';
 import { isPrivate } from '../../../src/talk/domain/private.ts';
-import { noteOf, overOf } from '../../../src/talk/domain/becomes.ts';
+import { noteOf, overOf, stateOf } from '../../../src/talk/domain/becomes.ts';
 import { redIn } from '../../../src/talk/domain/red.ts';
 import { readTells } from '../../../src/talk/domain/said.ts';
 import { spoken } from '../../../src/talk/domain/spoken.ts';
@@ -281,4 +281,19 @@ test('what is red stands on a line of its own, once, and without what is meant f
   for (const [printed, names] of rows) assert.equal(redIn(printed), names.length ? `LEASE_RED_LAST=${names.join('\n')}` : null);
   const long = redIn([Array.from({ length: 200 }, (_, at) => `LEASE_RED: ${at}${'\u20ac'.repeat(290)}`).join('\n')]);
   assert.ok(long !== null && Buffer.byteLength(long) < 100_100 && long.split('\n').length === 114, `${long?.split('\n').length}`);
+});
+
+test('why no rented computer takes a job says the computer where it was typed, when the queue cannot know it', () => {
+  const [goes, stays] = [{ computers: [HERON], rented: true }, { computers: [HERON], rented: false }];
+  const table = [
+    ['project-says-no', 'no', goes, 'project-says-no'], ['card-says-no', 'no', 'home', 'project-says-no'], ['card-says-no', 'default', 'home', 'card-says-no'], ['card-says-no', 'unknown', stays, 'settings-unknown'],
+    // What a queue from before 0.9.5 says of a command that no lease.json names.
+    ['project-says-no', 'default', goes, 'older-version'], ['project-says-no', 'default', stays, 'card-says-no'], ['project-says-no', undefined, goes, 'older-version'],
+    ['too-large', 'default', goes, 'too-large'], [null, 'default', goes, null],
+  ] as const;
+  for (const [said, to_rented, may_go, hears] of table) {
+    const tell = { tell: 'waits', number: '7', mark: HANDED.mark, never_rented: said } as unknown as Parameters<typeof stateOf>[0];
+    const state = stateOf(tell, null, { may_go, ...to_rented && { to_rented } });
+    assert.equal(state.what === 'waits' && state.never_rented, hears, JSON.stringify([said, to_rented, may_go]));
+  }
 });

@@ -34,12 +34,15 @@ export function readCard(text: string, called: string, home: WholePath): Card | 
   const or = <T>(field: string, wants: Wants, got: T | undefined, strict: T): T => { if (got !== undefined) return got; wrong.push(wrongs(field, wants)); return strict; };
   if (said.name !== undefined && said.name !== mine) wrong.push(wrongs('name', 'text'));
   const words = or('recognise.words', 'texts', listOf(recognise.words, asWord), []);
+  const kind = or('kind', 'kind', said.kind === undefined ? 'client' : said.kind === 'own' || said.kind === 'client' ? said.kind : undefined, 'client');
+  const rented = or('rented', 'yes-or-no', said.rented === undefined ? false : typeof said.rented === 'boolean' ? said.rented : undefined, false);
   return {
     name: mine, repositories, folders,
     words: words.length ? words : null,
-    kind: or('kind', 'kind', said.kind === undefined ? 'client' : said.kind === 'own' || said.kind === 'client' ? said.kind : undefined, 'client'),
+    kind,
     heavy_on: said.heavy_on === undefined ? null : or('heavy_on', 'names', listOf(said.heavy_on, (one) => typeof one === 'string' && isName(one) ? one : undefined), []),
-    rented: or('rented', 'yes-or-no', said.rented === undefined ? false : typeof said.rented === 'boolean' ? said.rented : undefined, false),
+    // Read in one place, so that nobody who asks a card can forget whose code it is.
+    rented: kind === 'own' && rented,
     stays: or('stays', 'addresses', listOf(said.stays, asPattern), ['*' as Name]),
     as_you: or('as_you', 'addresses', listOf(said.as_you, asPattern), []),
     seen_outside: or('seen_outside', 'seen-outside', said.seen_outside === undefined ? 'nothing' : said.seen_outside === 'nothing' || said.seen_outside === 'counts' || said.seen_outside === 'all' ? said.seen_outside : undefined, 'nothing'),

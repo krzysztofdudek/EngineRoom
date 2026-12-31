@@ -480,7 +480,7 @@ function haltsNow(state: State, around: Around): Rents['halts'] {
   return why === 'starts-of-the-day' || why === 'most-at-once' ? why : why === 'pause' || why === 'unknown-money' || why === 'stopped' ? 'service-pauses' : null;
 }
 /** What the line hears before each of its moves. */
-export function rentsFor(state: State, around: Around): Rents | null {
+export function rentsFor(state: State, around: Around): Omit<Rents, 'lets'> | null {
   if (state.limits === null && state.computers.length === 0) return null;
   const { offer: { sizes } } = around;
   return {

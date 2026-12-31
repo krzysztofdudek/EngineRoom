@@ -1,6 +1,6 @@
 // What the line has to know of rented computers. Whoever rents says it anew before each move, and the line keeps nothing of it.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
-import type { Handed, Job, Reason, Run, Smaller } from './job.ts';
+import type { Handed, Job, Reason, Run, Smaller, ToRented } from './job.ts';
 import type { Line } from './line.ts';
 import { on, type Settings } from './tuning.ts';
 import { expectedSeconds, isOwn, isWaiting, memoryFor, mostFor, minutesFor, type View } from './view.ts';
@@ -20,6 +20,8 @@ export type Rented = {
 };
 export type Rents = {
   readonly sizes: Sizes;
+  /** The jobs that the cards of the computer which keeps the queue let go there. Any other one stays away. */
+  readonly lets: Pick<ReadonlySet<Mark>, 'has'>;
   readonly there: ReadonlyMap<Name, Rented>;
   /** From when on each name was that of another computer, so far as that is known. A name comes back when its computer has gone. */
   readonly came: readonly { readonly name: Name; readonly from: number }[];
@@ -51,8 +53,8 @@ export type Halts = (typeof HALTS)[number];
 /** What a job that waits hears of renting. `comes`: one is on its way for its project. `soon`: nothing stands in the way of one. */
 export const RENTING = ['comes', 'soon', ...HALTS, 'money-set-aside', 'money-of-the-day', 'money-of-the-month'] as const;
 export type Renting = (typeof RENTING)[number];
-/** Why a job goes to no rented computer, whatever comes. The first three are the codes of `not_rented`. The last five say what became of it there. */
-export const NEVER_RENTED = ['needs-a-mac', 'project-says-no', 'too-large', 'card-says-no', 'own-folder', 'gpu', 'needs-quiet', 'lacks-there', 'not-prepared-there', 'lost-there', 'no-docker-there', 'came-in-vain'] as const;
+/** Why a job goes to no rented computer, whatever comes. The first three are the codes of `not_rented`. Those from `lacks-there` on say what became of it there. */
+export const NEVER_RENTED = ['needs-a-mac', 'project-says-no', 'too-large', 'card-says-no', 'own-folder', 'gpu', 'needs-quiet', 'lacks-there', 'not-prepared-there', 'lost-there', 'no-docker-there', 'came-in-vain', 'queue-card-says-no', 'older-version', 'settings-unknown'] as const;
 export type NeverRented = (typeof NEVER_RENTED)[number];
 export type NotThere = NeverRented | 'code-on-its-way';
 
@@ -74,7 +76,10 @@ const SYSTEM_MB = 512;
 
 /** Only whoever rents gives such names, and the runs of one that has gone are known by it. */
 export const isRentedName = (name: Name): boolean => /^Rented [1-9]\d*$/.test(name);
-export const sizeFor = ({ rents }: Settings, { rent }: Handed): Size => rent === 'large' && !rents?.no_large ? 'large' : 'default';
+/** `older`: an older version typed it, and its project does not name it. By the rule of that version it stays away. */
+export function rentOf({ rent, to_rented }: Handed): ToRented | 'older' { return to_rented ?? (rent === 'no' ? 'older' : rent); }
+const wantsLarge = (asks: Handed) => rentOf(asks) === 'large';
+export const sizeFor = ({ rents }: Settings, asks: Handed): Size => wantsLarge(asks) && !rents?.no_large ? 'large' : 'default';
 export const isSmall = (view: View, asks: Handed): boolean => asks.short || expectedSeconds(view, asks) < SMALL_SECONDS;
 
 /** What a job can have there when nothing else runs. */
@@ -89,9 +94,15 @@ export function neverRented({ line, settings }: View, job: Job): NeverRented | n
   const { asks, before } = job;
   if (asks.system === 'macos' || asks.needs.arm) return 'needs-a-mac';
   if (isOwn(job)) return 'own-folder';
+  // One that stays at home has no name here.
+  if (asks.project === null) return 'card-says-no';
   // Asked before the card: whoever hands in such a job says of the card too that it may not go there.
-  if (asks.rent === 'no' || asks.project === null) return 'project-says-no';
+  const its = rentOf(asks);
+  if (its === 'no') return 'project-says-no';
+  if (its === 'older') return 'older-version';
+  if (its === 'unknown') return 'settings-unknown';
   if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';
+  if (rents && !rents.lets.has(asks.mark)) return 'queue-card-says-no';
   if (asks.gpu) return 'gpu';
   if (asks.alone || asks.pair !== null) return 'needs-quiet';
   const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
@@ -162,8 +173,8 @@ export function isPromised(view: View, job: Job): boolean {
 export const mayBeRented = (view: View, job: Job): boolean => !noneComes(view, job) && (isPaid(view, job, 'ever') || isComing(view, job));
 
 /** Of a run that was to have a large computer and has a usual one. */
-export function smallerOf({ rents }: Settings, { rent }: Handed, { on }: Run): Smaller | null {
-  if (rent !== 'large' || rents?.there.get(on)?.size !== 'default') return null;
+export function smallerOf({ rents }: Settings, asks: Handed, { on }: Run): Smaller | null {
+  if (!wantsLarge(asks) || rents?.there.get(on)?.size !== 'default') return null;
   const { cores, memory_mb } = rents.sizes.default;
   return { cores, memory_mb };
 }

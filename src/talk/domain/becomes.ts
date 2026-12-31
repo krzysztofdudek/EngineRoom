@@ -1,7 +1,7 @@
 // What a tell of the line means for the command that waits: the state or the end that it hears.
 import type { Name } from '../../shared/domain/texts.ts';
-import { BARS, type Because, type Note } from '../../line/offers.ts';
-import type { Was } from './handed.ts';
+import { BARS, type Because, type NeverRented, type Note } from '../../line/offers.ts';
+import type { Found, Was } from './handed.ts';
 import type { Trouble } from './key.ts';
 import type { ToComputer } from './said.ts';
 import type { Back, Over, OwnJob, State } from './told.ts';
@@ -10,10 +10,21 @@ import type { With } from './fields.ts';
 type TellOf<W extends ToComputer['tell']> = With<ToComputer, 'tell', W>;
 export type Standing = TellOf<'waits' | 'given' | 'begun'>;
 
-export function stateOf(tell: Standing, code: Was | null): State {
+/**
+ * The computer where it was typed knows best what the project and the card say. A queue hears neither of a job that stays at home, and one
+ * from before 0.9.5 says of the project that it does not name the command, which is no reason any more.
+ */
+function neverFor(said: NeverRented | null, { to_rented, may_go }: Pick<Found, 'to_rented' | 'may_go'>): NeverRented | null {
+  if (said !== 'project-says-no' && said !== 'card-says-no') return said;
+  if (to_rented === 'no') return 'project-says-no';
+  if (to_rented === 'unknown') return 'settings-unknown';
+  return said === 'project-says-no' && may_go !== 'home' && may_go.rented ? 'older-version' : 'card-says-no';
+}
+
+export function stateOf(tell: Standing, code: Was | null, found: Pick<Found, 'to_rented' | 'may_go'>): State {
   const { number } = tell;
   switch (tell.tell) {
-    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: tell.never_rented, stays: tell.stays };
+    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays };
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
   }

@@ -101,7 +101,7 @@ export function rentLimit({ rented: its }: Of<'rent-limit'>): string {
   const month = month_is_billed ? `This month ends on ${day(at)}, as on the bill` : `This month ends with ${monthOf(at - 1)}`;
   const so_far = why_not === 'unknown-money' ? 'the renting service has not said yet what is spent' : `${money(spent_month)} is spent, today ${spent_today ? money(spent_today) : 'nothing'}`;
   return `Rented computers may cost ${money(limit_day ?? 0)} a day and ${money(limit_month ?? 0)} a month. ${month}: ${so_far}.
-Work goes there only when the card of its area allows it, and then only the commands that have "rent": true in the lease.json of their project. Now ${allows(areas)}.${on ? '' : '\nRenting is off. Switch it on with: lease rent on'}`;
+Work goes there when the card of its area has "rented": true, and then every command of its projects may go. The card of a client never allows it. Now ${allows(areas)}.${on ? '' : '\nRenting is off. Switch it on with: lease rent on'}`;
 }
 export const rentOn = ({ until }: Of<'rent-on'>): string => until === null ? 'Computers are rented from now on, as long as the money lasts.'
   : `Computers are rented until ${clock(until)}. Then the last one goes, and a job that still runs there goes back into the queue.`;

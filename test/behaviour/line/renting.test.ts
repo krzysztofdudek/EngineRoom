@@ -5,7 +5,7 @@ import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { DEFAULTS, atRented, freeName, newLine, toRent, type Rented, type Rents } from '../../../src/line/offers.ts';
 
 const SIZES = { default: { cores: 4, memory_mb: 7168 }, large: { cores: 8, memory_mb: 16_384 } };
-const RENTS: Rents = { sizes: SIZES, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
+const RENTS: Rents = { sizes: SIZES, lets: { has: () => true }, there: new Map(), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map([[called('brook/tidebook'), 0]]) };
 const paysFor = (now: number, ever = now) => { const of = (minutes: number) => ({ default: minutes, large: minutes }); return { now: of(now), day: of(ever), month: of(ever), ever: of(ever) }; };
 const PAYS = paysFor(60);
 const NOW = 1_000_000_000;
@@ -13,7 +13,7 @@ const NOW = 1_000_000_000;
 test('each job that waits says whether it may go to a rented computer, and what that would cost in time', () => {
   const queue = hand();
   queue.begins('Anvil');
-  const seen = () => toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, setting({ rents: RENTS }));
+  const seen = () => toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, setting({ rents: { ...RENTS, lets: { has: (mark) => mark !== 'shut' } } }));
   queue.hands('full', { typed_on: 'Anvil', measured: { cores: 8, memory_mb: null, seconds: 60 } });
   assert.deepEqual(seen(), [], 'nobody knows yet what is free');
   queue.says('Anvil', { system: 'linux' });
@@ -21,7 +21,7 @@ test('each job that waits says whether it may go to a rented computer, and what 
   queue.starts('full');
   const speak = () => { queue.says('Anvil', { system: 'linux' }, [queue.there('full')]); queue.says('Heron', { system: 'macos', cores: 1 }, queue.state.jobs.some(({ run }) => run?.on === 'Heron') ? [queue.there('busy')] : []); };
   const cases = {
-    plain: {}, large: { rent: 'large', system: 'linux', measured: { cores: 2, memory_mb: 9000, seconds: 30 } }, mac: { system: 'macos', gpu: false }, no: { rent: 'no' }, wide: { measured: { cores: 2, memory_mb: 9000, seconds: 30 } },
+    plain: {}, large: { rent: 'large', system: 'linux', measured: { cores: 2, memory_mb: 9000, seconds: 30 } }, mac: { system: 'macos', gpu: false }, no: { rent: 'no', to_rented: 'no' }, older: { rent: 'no' }, new: { rent: 'no', to_rented: 'default' }, unknown: { rent: 'no', to_rented: 'unknown' }, shut: {}, wide: { measured: { cores: 2, memory_mb: 9000, seconds: 30 } },
     home: { may_go: 'home' }, own: { runs: 'asked', no_job: true }, quiet: { alone: true },
   } as const;
   speak();
@@ -31,7 +31,7 @@ test('each job that waits says whether it may go to a rented computer, and what 
   queue.pass(45); speak(); queue.pass(45); speak();
   const said = new Map(seen().map((one) => [String(one.mark), one]));
   assert.deepEqual(Object.fromEntries([...said].filter(([mark]) => mark !== 'busy').map(([mark, one]) => [mark, one.not]).sort()), {
-    code: 'code-on-its-way', home: 'card-says-no', large: null, mac: 'needs-a-mac', no: 'project-says-no', own: 'own-folder', plain: null, quiet: 'needs-quiet', wide: 'too-large',
+    code: 'code-on-its-way', home: 'card-says-no', large: null, mac: 'needs-a-mac', no: 'project-says-no', older: 'older-version', own: 'own-folder', new: null, unknown: 'settings-unknown', shut: 'queue-card-says-no', plain: null, quiet: 'needs-quiet', wide: 'too-large',
   });
   assert.deepEqual(said.get('large'), { mark: 'large', number: queue.job('large').number, project: 'brook/large', area: null, size: 'large', waits_seconds: 90, expected_seconds: 30, minutes: 30, cores: 2, small: true, others_can: true, programs: [], not: null });
   queue.move({ what: 'out', of: called('Anvil'), out: { until: null, as: null, because: null }, by: null });

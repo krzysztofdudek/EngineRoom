@@ -38,7 +38,7 @@ async function gets(queue: Queue, who: typeof ANVIL, called: string, has: readon
   return (commitsIn(bytes) ?? []).map(({ prints }) => prints);
 }
 const overs = async (queue: Queue, who: typeof HERON) => (await queue.tells(who)).flatMap((tell) => tell.tell === 'over' ? [tell.over] : []);
-const judge = (looks: Judge['looks'], rules = 'one'): Judge => ({ rented: [], rules: mark(rules), looks });
+const judge = (looks: Judge['looks'], rules = 'one'): Judge => ({ rented: [], letsRent: () => true, rules: mark(rules), looks });
 
 test('the next job of a project brings only what is new, whoever has the rest gets only that, and the same code comes from nobody', async () => {
   const queue = await desk();

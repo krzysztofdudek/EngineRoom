@@ -12,7 +12,7 @@ const saved = JSON.parse(readFileSync(new URL('../saved/telling/status/1.json', 
 const local = (text: string) => text.replace(/"2027-04-14T(\d\d):(\d\d:\d\d)Z"/g, (_, hour, rest) => `"${new Date(onDay(`${String(Number(hour) + 2).padStart(2, '0')}:${rest}`)).toISOString()}"`);
 
 const SHOWN = `waiting: 2, and 1 of other computers
-  1. job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free; no rented computer takes it, because the lease.json of its project does not name this command with "rent"
+  1. job 481 of Anvil "Timetable import" brook/tidebook since 14:08, needs 4 free cores on Anvil, and 2 are free; no rented computer takes it, because its project says with "rent": false that this command cannot work there
   2. job 483 of Anvil "Harbour waves" brook/harbour since 14:09, needs 6 free cores on Anvil, and 2 are free; no rented computer takes it, because it needs more memory than one has
 Anvil cpu (6 of 8 cores given): runs, 4 cores: job 478 of Heron "Tides page" brook/tidebook since 14:06
 Anvil cpu (6 of 8 cores given): runs, 2 cores: job 469 of Anvil "Harbour waves" brook/harbour since 13:50

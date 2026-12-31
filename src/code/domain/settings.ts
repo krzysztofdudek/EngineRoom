@@ -10,7 +10,9 @@ export type Named = {
   readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly bring: readonly FileName[]; readonly variables: readonly Variable[];
   /** Docker volumes that jobs share and that stay. */
   readonly volumes: readonly VolumeName[];
-  readonly minutes: number | null; readonly quiet_minutes: number | null; readonly remember: boolean; readonly gap: number | null; readonly rent: 'no' | 'default' | 'large';
+  readonly minutes: number | null; readonly quiet_minutes: number | null; readonly remember: boolean; readonly gap: number | null;
+  /** `no`: it cannot work on a rented computer. `null`: it does not say. */
+  readonly rent: 'no' | 'default' | 'large' | null;
 };
 export type Settings = { readonly not_secret: readonly FileName[]; readonly history: readonly FolderName[]; readonly jobs: readonly Named[] };
 
@@ -52,7 +54,9 @@ export function settingsOf(said: { readonly [field: string]: unknown }): { reado
   const known = (from: object, names: readonly string[], where: Partial<Wrong> = {}) => { for (const name of Object.keys(from)) if (!names.includes(name)) wrong.push({ ...where, why: 'no-such-field', field: field(name) }); };
 
   known(said, OUTER);
-  const settings = { not_secret: take(said, 'notSecret', lists(inside), 'files-inside', []), history: take(said, 'history', lists(branch), 'branches', []) };
+  const settings = {
+    not_secret: take(said, 'notSecret', lists(inside), 'files-inside', []), history: take(said, 'history', lists(branch), 'branches', []),
+  };
   // Each job is looked at by itself, so that a password is named where it stands.
   if (said.jobs !== undefined && !Array.isArray(said.jobs)) wrong.push({ why: 'wrong-value', field: field('jobs'), wants: 'jobs' });
   const jobs = (Array.isArray(said.jobs) ? said.jobs as readonly unknown[] : []).flatMap((json, at): Named[] => {
@@ -82,7 +86,7 @@ export function settingsOf(said: { readonly [field: string]: unknown }): { reado
       minutes: take(json, 'minutes', minutes, 'minutes', null, where),
       quiet_minutes: take(json, 'quietMinutes', minutes, 'minutes', null, where),
       remember: take(json, 'remember', yes, 'yes-or-no', true, where),
-      rent: take(json, 'rent', rent, 'rent', 'no', where),
+      rent: take(json, 'rent', rent, 'rent', null, where),
       gap: take(json, 'gap', (one) => Number.isInteger(one) && (one as number) > 0 && (one as number) < EXITS ? one as number : undefined, 'exit-code', null, where),
     };
     const written = take(json, 'command', text, 'text', null, where);

@@ -138,7 +138,7 @@ const WIPES_AGAIN_MS = 60 * MINUTE_MS;
 const alone = ({ meanwhile: _, ...look }: Look): Look => ({ ...look, meanwhile: [], facts: { ...look.facts, group: null, last: false, of_others: null, areas: [] } });
 
 /** Holds the line from the last kept state on, and answers. */
-export async function holdLine({ shelf, store, judge, record, self, keyed, renting, service_key, tuning: file, ...holds }: Around, stir: OpenWire['stir']): Promise<AtLine | Exclude<Awaited<ReturnType<typeof hold>>, Holding>> {
+export async function holdLine({ shelf, store, judge: judges, record, self, keyed, renting, service_key, tuning: file, ...holds }: Around, stir: OpenWire['stir']): Promise<AtLine | Exclude<Awaited<ReturnType<typeof hold>>, Holding>> {
   const { clock } = holds;
   /** Nothing when the file cannot be read, and then all stays as it was. */
   async function tunedNow(before: Tuned): Promise<Tuned | undefined> {
@@ -161,6 +161,10 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   }
   await tunes();
   let rent: HoldingRent | undefined;
+  /** The cards here as they were read last. While nobody can read them, no job goes to a rented computer. */
+  let cards: Judge | null = null;
+  async function judge(): ReturnType<Around['judge']> { const now = await judges(); cards = now === 'could not ask' ? null : now; return now; }
+  const letsRent = (job: Job | undefined) => job !== undefined && cards !== null && cards.letsRent(job.asks);
   const settings = () => ({ ...settingsAt(tuned, clock.now()), rents: rent?.rents() ?? null });
   const inTurn = turns();
   /** Jobs that are over and do not stand in the record yet, with what was expected of each. */
@@ -210,7 +214,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     if (await holding.wipe()) await holding.keep({ drops: [OWES_WIPE] });
   });
   await movesKey();
-  const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(serviceKey), tuning: () => rentTuned.tuning, settings });
+  const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(serviceKey), tuning: () => rentTuned.tuning, settings, lets: () => ({ has: (mark) => letsRent(jobOf(holding.state, mark)) }) });
   let isOver = false;
 
   async function move(happened: Happened, more?: { readonly puts: ReadonlyMap<string, string> }): Promise<Refusal | null> {
@@ -419,7 +423,12 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       if (isHere) { const late = await move({ what: 'code-here', mark }); if (late) return late; }
       return { number: job.number, wants, has: wants.includes('code') ? await store.has(its.place, HAS_MOST) : [] };
     }),
-    async work(from, mark) { const its = runsFor(from, mark); return (its && lies<Kept>(beside.work(its))?.work) || no('unknown-job'); },
+    async work(from, mark) {
+      const its = runsFor(from, mark);
+      const job = its && jobOf(holding.state, its);
+      if (job && isRentedName(from) && !(mayHave(job.asks, from) && letsRent(job))) return no('not-there');
+      return (its && lies<Kept>(beside.work(its))?.work) || no('unknown-job');
+    },
     async codeUp(from, { mark, what }, bytes) {
       const job = typedOn(from, mark);
       if (!job) return no('unknown-job');
@@ -450,6 +459,8 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       if (!its || !job) return no('unknown-job');
       // Its code can have been refused after it had got its place.
       if (!mayHave(job.asks, from)) return no('not-there');
+      // The cards can say something else than when it got its place.
+      if (isRentedName(from) && (await judge() === 'could not ask' || !letsRent(jobOf(holding.state, now)))) return no('not-there');
       const place = packagesAt(its);
       const bytes = what === 'code' ? await store.give(its.place, cameOf(its), has) : place ? await shelf.get(place) : 'nothing';
       return bytes === 'nothing' ? no('not-there') : bytes === 'no room' ? noRoom() : { bytes };
@@ -705,7 +716,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     answers, rentedKey: (name) => renter.keyOf(name),
     async tick() {
       await tunes();
-      if (renter.state.limits && clock.awake() - read >= TIDY_MS) { read = clock.awake(); void readsAreas(); }
+      if (renter.state.limits && clock.awake() - read >= (cards ? TIDY_MS : MINUTE_MS)) { read = clock.awake(); void readsAreas(); }
       await movesKey();
       if (await renter.tick() === 'another-holder') isOver = true;
       await move({ what: 'time' }); await writeOwed();

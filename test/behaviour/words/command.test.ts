@@ -149,6 +149,8 @@ test('the exit code is that of the command, and a gap is no red', async () => {
     assert.equal(typed.screen.shown.includes('this red result comes from Anvil'), warns, String(exit));
   }
   assert.doesNotMatch((await types(WORDS, { says: [over('412', { exit: 1, elsewhere: false })] })).screen.shown, /red result/);
+  const rented = (await types(WORDS, { says: [over('412', { exit: 1, elsewhere: true, on: nameOf('Rented 1') })] })).screen.shown;
+  assert.match(rented, /lease --here \.\.\. A rented computer has none of your files, programs or networks\. When this command cannot work without them, its entry in lease\.json can say so with "rent": false$/m);
 });
 test('a command that had a container do the work says that this may go on, when it was ended', async () => {
   const shown = async (how: 'too-long' | 'hung' | 'ran', ...command: readonly string[]) => (await types(['--here', 'cpu', '--', ...command], { found: { ...FOUND, job: { ...FOUND.job, command: command.map((word) => given(isCommandWord, word)) } }, says: [over('412', { how, exit: how === 'ran' ? 1 : null, minutes: 30, elsewhere: false })] })).screen.shown.split('\n').findIndex((line) => line.includes('inside the container was not ended'));

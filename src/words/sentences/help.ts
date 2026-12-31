@@ -81,7 +81,7 @@ export const trust = (): string => `What a job can do on this computer
 What leaves this computer
   With one computer Engine Room sends nothing. It has no server of its own, no account, and tells nobody that you use it.
   A job has your network, and could send away whatever you can read.
-  In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area allows it and the project names the command.
+  In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one when the card of the area has "rented": true, and then every command of its projects may go there. The code of an area whose card is a client's never goes to a rented one.
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
   the output of a job and the files it brought, with the queue      24 hours, files 3 GB together

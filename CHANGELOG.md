@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.5 (2026-12-31)
+
+### Before you upgrade
+
+- Do you have `"rented": true` on a card? Then every command of that area may now go to a rented computer, not only those with `"rent": true` in `lease.json`. More jobs can bring rented computers, within your limits of the day and the month. To keep an area away from them, take `"rented": true` off its card before you update.
+- A project can no longer keep its code from rented computers in `lease.json`. To keep one project away, take it out of `recognise` on the card and give it a card of its own without `rented`. Its repository must not match both cards, or its code stays on the computer where you type. When a project may leave no computer at all, `stays` on the card is enough.
+- `"rented": true` no longer counts on a card with `"kind": "client"` or without a `kind`. When the work is your own, write `"kind": "own"` on it.
+- The computer that keeps the queue now needs the card with `"rented": true` too. Without it nothing of that area goes to a rented computer.
+- Some commands cannot work on a rented computer, because they need your own network, a sign-in or a file outside the repository. Give each of them `"rent": false` in `lease.json`. You can do that before you update.
+- The computer that keeps the queue and the one where you type both need 0.9.5 for the new rule. While one of them is older, or after you go back, only commands with `"rent": true` or `"large"` go to a rented computer.
+
+### Changed
+
+- The card of an area alone now decides whether its code may go to a rented computer. A command needs no entry in `lease.json` for that, and a `"rent": true` that stands there does no harm. A client's code never goes there, and neither does code of which the cards leave any doubt whose it is.
+- `"rent": false` in `lease.json` now means one thing: this command cannot work on a rented computer. In the entry `*` it counts for nothing. `"large"` still asks for 8 cores.
+- A folder in no repository can now go to a rented computer, when a card with `"rented": true` names that folder under `recognise`.
+- `lease status` and the command that waits name the new reasons why no rented computer takes a job: the cards of the queue do not allow it, an Engine Room older than 0.9.5 is involved, or nobody can tell which settings belong to a clone of a folder.
+- A red result from a rented computer now says that your files, programs and networks are missing there, and how to keep the command away.
+
 ## 0.9.4 (2026-12-31)
 
 The computer that keeps the queue needs 0.9.4 for all of this, and no other one does. Where you type the command, an older version may say more often why the job waits.

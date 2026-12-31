@@ -426,7 +426,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const silent = around.silent();
     if (silent) one.queue = silentOf(tell, name, silent);
     else if (one.queue) one.queue = { ...one.queue, number: tell.number, answers: true, why: null, system: null, runs_on: null, trouble: null };
-    one.state = stateOf(tell, one.row.now.job.picture);
+    one.state = stateOf(tell, one.row.now.job.picture, one.row.now.job.found);
     if (tell.tell !== 'waits') {
       [one.run, one.on] = [tell.run, tell.on];
       // The place of a run is known before its computer has taken it, and of a run of this very computer nothing ever lies at the queue.

@@ -36,7 +36,7 @@ test('design: part 13, the first limit asks for the key, and the key goes to the
   });
   assert.equal(exit, 0);
   assert.equal(screen.out, `Rented computers may cost $6.00 a day and $40.00 a month. This month ends on 27 April, as on the bill: $16.75 is spent, today nothing.
-Work goes there only when the card of its area allows it, and then only the commands that have "rent": true in the lease.json of their project. Now the card of Own work allows it.
+Work goes there when the card of its area has "rented": true, and then every command of its projects may go. The card of a client never allows it. Now the card of Own work allows it.
 `);
   assert.match(screen.err, /boat\.dev/);
   assert.doesNotMatch(screen.shown, /EXAMPLE/);
@@ -161,8 +161,9 @@ test('a job that no rented computer takes says why, and says nothing twice', asy
     return screen.err.split('\n').filter((line) => line.startsWith('lease: job 497 waits'));
   };
   const WAITS = 'lease: job 497 waits: no computer can run it now';
-  assert.deepEqual(await says('project-says-no', [silent]), [`${WAITS}: Heron is silent. No rented computer takes it, because the lease.json of its project does not name this command with "rent". This command ends with the result`]);
+  assert.deepEqual(await says('project-says-no', [silent]), [`${WAITS}: Heron is silent. No rented computer takes it, because its project says with "rent": false that this command cannot work there. This command ends with the result`]);
   assert.match((await says('card-says-no', [full]))[0] ?? '', /\. No rented computer takes it, because the card of its area does not allow it\. This command/);
+  assert.match((await says('queue-card-says-no', [full]))[0] ?? '', /because no card on the computer that keeps the queue allows it\. This command/);
   assert.deepEqual(await says('came-in-vain', [vain]), [`${WAITS}: Rented 2 was the second rented computer that came for this job and could not run it`]);
   assert.deepEqual(await says(null, [silent]), [`${WAITS}: Heron is silent`]);
 });

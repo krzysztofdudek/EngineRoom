@@ -15,6 +15,8 @@ export type HoldsRent = {
   tuning(): Tuning;
   /** Those of the line, with what this says of rented computers. */
   settings(): Settings;
+  /** Which jobs of the line may go to a rented computer by the cards here. */
+  lets(): Rents['lets'];
 };
 export type Kept = Awaited<ReturnType<Holding['keep']>>;
 export type HoldingRent = {
@@ -68,7 +70,7 @@ export function holdRent(holds: HoldsRent): HoldingRent {
     answers: () => calmlyDone(its.answers, undefined),
   };
 }
-function keepsRent({ holding, clock, chance, renting, tuning, settings }: HoldsRent, { calmlyDone }: Border): Omit<HoldingRent, 'fault_at'> {
+function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: HoldsRent, { calmlyDone }: Border): Omit<HoldingRent, 'fault_at'> {
   const lay = holding.beside.get(STATE);
   const found = lay === undefined ? undefined : read(parsed(lay));
   let state: State = found ?? { ...NOTHING_RENTED, unread: lay === undefined ? null : { since: clock.now(), lists: 0 } };
@@ -84,7 +86,7 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings }: HoldsR
 
   const around = (): Around => ({ now: clock.now(), offer: renting.offer, tuning: tuning() });
   const moment = (): Moment => ({ now: clock.now(), awake: holding.state.awake, key: '' });
-  const rents = () => rentsFor(state, around());
+  const rents = () => { const its = rentsFor(state, around()); return its && { ...its, lets: lets() }; };
   const sees = (): Sees => {
     const line = holding.state;
     const its: Settings = { ...settings(), rents: rents() };

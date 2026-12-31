@@ -105,12 +105,25 @@ export function both(one: MayGo, other: MayGo, here: Name): MayGo {
   const rented = one.rented && other.rented;
   return rented || computers.some((name) => lower(name) !== lower(here)) ? { computers, rented } : 'home';
 }
-/** The same without the rented computers, for a command that its project does not let go there. */
+/** The same without the rented computers, for a command that cannot work there, and where nobody can tell which settings hold. */
 export const unrented = (whose: Whose, here: Name): Whose => {
   if (whose.may_go === 'home') return whose;
   const may_go = both(whose.may_go, { ...whose.may_go, rented: false }, here);
   return { ...whose, may_go, stays: may_go === 'home' ? { why: 'names-no-computer' } : null };
 };
+/**
+ * Whether the cards of this computer let a job of others go to a rented one, for the computer that keeps the queue. It knows a project only as
+ * `brook/tidebook`, so any other card that can mean that name shuts it out, and so does a card that cannot be read.
+ */
+export function letsRent(cards: readonly Laid[] | 'could not ask', { project, area, client }: { readonly project: Name | null; readonly area: Name | null; readonly client: boolean }): boolean {
+  if (cards === 'could not ask' || client || project === null || area === null) return false;
+  const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
+  const [owner, ...more] = good.filter(({ name }) => name === area);
+  if (good.length !== cards.length || !owner?.rented || more.length || owner.wrong.some(({ field }) => field === 'stays') || keepsProject(cards, project)) return false;
+  const claiming = good.filter(({ repositories }) => repositories.some((pattern) => canMean(pattern, project)));
+  // One without an address is known by its folder, and only the computer where it was typed can look at that.
+  return claiming.every((card) => card === owner) && (claiming.length > 0 || !project.includes('/'));
+}
 const SEEN = ['nothing', 'counts', 'all'] as const;
 /** What the cards of all the code in one job say of it together. Nothing stands for code of which nobody says whose it is. */
 export const together = (areas: readonly (Card | null)[]): { readonly of_client: boolean; readonly seen_outside: Card['seen_outside'] } => ({

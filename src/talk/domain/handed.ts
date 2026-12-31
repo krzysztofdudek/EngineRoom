@@ -1,12 +1,12 @@
 // A job as the command hands it in, and as much of it as another computer may hear.
 import { fault } from '../../shared/domain/fault.ts';
 import { isMeant } from '../../shared/domain/named.ts';
-import { readMeasured, type Handed, type Measured, type Program, type System } from '../../line/offers.ts';
+import { readMeasured, readToRented, type Handed, type Measured, type Program, type System, type ToRented } from '../../line/offers.ts';
 import {
   isAddress, isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isSum, isVariable, isWholePath,
   type Address, type CommandWord, type CommitNumber, type FileName, type FolderName, type Mark, type Name, type Sum, type Variable, type WholePath,
 } from '../../shared/domain/texts.ts';
-import { amount, count, either, fieldsOf, listOf, oneOf, orNull, orUnsaid, record, text, yesOrNo, type Read } from './fields.ts';
+import { amount, count, either, fieldsOf, listOf, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo, type Read } from './fields.ts';
 
 /** `home`: this code never leaves the computer where the command was typed. */
 export type MayGo = 'home' | { readonly computers: readonly Name[]; readonly rented: boolean };
@@ -30,6 +30,8 @@ export type Found = {
   readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
   readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
   readonly remember: boolean; readonly gap: number | null; readonly rent: 'no' | 'default' | 'large';
+  /** Not there when an earlier version typed it. */
+  readonly to_rented?: ToRented;
   readonly same: Mark; readonly copy: Mark | null;
   readonly job: JobPart;
 };
@@ -114,6 +116,8 @@ const FOUND = {
   limits: record<Found['limits']>({ minutes, quiet_minutes: minutes }), kind: record<Found['kind']>({ command: orNull(word), name: orNull(name) }),
   remember: yesOrNo, gap: orNull(count), rent: oneOf('no', 'default', 'large'), same: mark, copy: orNull(mark),
 } as const;
+type Rentable = Required<Pick<Handed, 'to_rented'>>;
+const RENTABLE = { to_rented: readToRented } as const;
 const WAS = { commit: orNull(commit), branch: orNull(folder), changed: count, at: amount, tree: commit, along: listOf(record<Was['along'][number]>({ name: file, number: commit })) } as const;
 export const readWas = record<Was>(WAS);
 const CODE = { store: mark, work: commit, head: commit, brought: orNull(commit), branches: listOf(record<Code['branches'][number]>({ name: folder, commit })) } as const;
@@ -127,7 +131,7 @@ export const readWork = record<Work>({ job: jobIn(folder), copy: orNull(mark), p
 export const readHandIn: Read<HandIn> = (some) => {
   const job = record<HandIn>({
     mark, typed: record<HandIn['typed']>({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }),
-    found: record<Found>({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), picture: orNull(readPicture),
+    found: withLater<Omit<Found, 'to_rented'>, Rentable>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), RENTABLE), picture: orNull(readPicture),
   })(some);
   if (!job) return undefined;
   const onCopy = job.found.runs === 'copy';
@@ -149,11 +153,11 @@ function entryOf({ kind: { command }, job }: Found): CommandWord | null {
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
   const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture } = job;
-  const { project, area, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
+  const { project, area, of_client, seen_outside, needs, limits, rent, to_rented, gap, same, remember } = found;
   const command = word(found.job.command.map(wordOf).join(' ')) ?? null;
   return {
     mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
-    runs: found.runs, system: found.system, needs, limits, rent, gap, same, exactly: remember && picture ? picture.exactly : null, measured,
+    runs: found.runs, system: found.system, needs, limits, rent, ...to_rented && { to_rented }, gap, same, exactly: remember && picture ? picture.exactly : null, measured,
   };
 }
 
@@ -171,9 +175,9 @@ const NAMES = {
 const UNNAMED = { project: null, command: null, entry: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
 function awayOnly(read: Read<MayGo>): Read<Exclude<MayGo, 'home'>> { return (some) => { const may = read(some); return may === 'home' ? undefined : may; }; }
 
-type Alone = Omit<Handed, keyof typeof UNNAMED | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
+type Alone = Omit<Handed, keyof typeof UNNAMED | 'to_rented' | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
 const readAlone = record<Alone>(NUMBERS);
-const readNamed = record<Omit<Handed, 'folder'>>({ ...NUMBERS, ...NAMES });
+const readNamed = withLater<Omit<Handed, 'folder' | 'to_rented'>, Rentable>(record({ ...NUMBERS, ...NAMES }), RENTABLE);
 
 /** As it goes over the wire: a job that stays at home is one that has no names. */
 export type OnWire = { readonly home: Alone } | { readonly asks: Omit<Handed, 'folder'>; readonly work: Work | null; readonly in_repository: boolean | null };
@@ -195,7 +199,8 @@ export const readHandUp: Read<HandUp> = (some) => {
 };
 
 /** What the queue may know of a job: never its folder, and of one that stays at home only numbers. */
-export const askedOfQueue = (asks: Handed): Handed => asks.may_go === 'home' ? { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } } : { ...asks, folder: null };
+export const askedOfQueue = (asks: Handed): Handed => asks.may_go === 'home' ? unnamed(asks) : { ...asks, folder: null };
+function unnamed({ to_rented: _, ...asks }: Handed): Handed { return { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } }; }
 /** What the queue hears of a job that was handed in here. */
 export function forQueue(job: HandIn, asks: Handed): HandUp {
   const { found, picture } = job;

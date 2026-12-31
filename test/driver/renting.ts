@@ -38,7 +38,7 @@ export async function desk({ limits = LIMITS, tuning = {}, bills_at = null, from
     const holding = await hold({ keeper: shelf.keeper, clock, chance: keys, settings, of: null, queue: null, expects: [], tells(tells) { for (const tell of tells) if (tell.tell === 'ended') ended.push(tell.job.asks.mark); } });
     if (typeof holding === 'string') throw new Error(holding);
     rent = holdRent({
-      holding: breaks('holding', holding), clock: breaks('clock', clock), chance: breaks('chance', keys), renting: breaks('renting', { ...service.renting, spent: async () => tells ? tells() : await service.renting.spent() }), settings,
+      holding: breaks('holding', holding), clock: breaks('clock', clock), chance: breaks('chance', keys), renting: breaks('renting', { ...service.renting, spent: async () => tells ? tells() : await service.renting.spent() }), settings, lets: () => ({ has: () => true }),
       tuning: () => { if (throws === 'tuning') throw new Error(throws); return { ...TUNING, waitSeconds: 60, ...tuning, ...own.tuned }; },
     });
     return { holding, rent };

@@ -4,7 +4,7 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import type { Card } from '../../../src/code/domain/cards.ts';
 import type { MayGo } from '../../../src/code/domain/found.ts';
 import type { Settings } from '../../../src/code/domain/settings.ts';
-import { areasHere, areasOnlyHere, besides, both, keepsProject, keptNames, keptOf, mayTell, rootsOf, together, whose, wordsOfOthers, type Laid, type Lying, type Place } from '../../../src/code/domain/whose.ts';
+import { areasHere, areasOnlyHere, besides, both, keepsProject, keptNames, keptOf, letsRent, mayTell, rootsOf, together, whose, wordsOfOthers, type Laid, type Lying, type Place } from '../../../src/code/domain/whose.ts';
 import { readCard } from '../../../src/code/forms/card.ts';
 import { readProject } from '../../../src/code/forms/project.ts';
 import { isName, isWholePath } from '../../../src/shared/domain/texts.ts';
@@ -24,9 +24,9 @@ test('a saved card and saved settings read as they always did', () => {
   const none = { variables: [], volumes: [], quiet_minutes: null, remember: true, gap: null, needs: [] };
   const npm = { prepare: { text: 'npm ci', again_for: ['package-lock.json'] }, keep: ['node_modules'] };
   assert.deepEqual(jobs, [
-    { ...none, ...npm, command: 'npm test *', name: 'Unit tests', system: 'any', programs: [{ name: 'node', least: '24' }], bring: [], minutes: null, rent: 'no' },
+    { ...none, ...npm, command: 'npm test *', name: 'Unit tests', system: 'any', programs: [{ name: 'node', least: '24' }], bring: [], minutes: null, rent: null },
     { ...none, ...npm, command: 'npm run e2e *', name: 'Browser tests', system: 'linux', programs: [{ name: 'node', least: '24' }, { name: 'docker', least: null }], bring: ['report/*'], minutes: 20, rent: 'no' },
-    { ...none, command: 'npm run build:mac', name: 'The Mac app', system: 'macos', programs: [], prepare: null, keep: [], bring: ['dist/Tidebook.dmg'], minutes: null, rent: 'no' },
+    { ...none, command: 'npm run build:mac', name: 'The Mac app', system: 'macos', programs: [], prepare: null, keep: [], bring: ['dist/Tidebook.dmg'], minutes: null, rent: null },
   ]);
 });
 
@@ -36,6 +36,7 @@ test('what is wrong on a card is read in the way that lets nothing out', () => {
     const got = card({ ...OWN, rented: true, [field]: value }) as Card & Record<string, unknown>;
     assert.deepEqual([got[field], got.wrong.map((one) => one.field)], [reads, [field]], field);
   }
+  for (const kind of ['client', undefined, 'mine']) assert.equal((card({ ...OWN, kind, rented: true }) as Card).rented, false, `no card of a client lets code go to a rented computer: ${kind}`);
   assert.deepEqual((card({ area: 1 }, 'fresh') as Card).kind, 'client', 'a card that says nothing is that of a client');
   const words = (said: unknown) => { const got = card({ ...OWN, recognise: { ...OWN.recognise, words: said } }) as Card; return [got.words, got.wrong.map((one) => one.field)]; };
   for (const [said, reads, wrong] of [[['Osprey ', 'gull-19'], ['Osprey', 'gull-19'], []], [[], null, []], [undefined, null, []], ['osprey', null, ['recognise.words']], [['osprey', 5], null, ['recognise.words']], [['o'], null, ['recognise.words']]] as const) assert.deepEqual(words(said), [reads, wrong], JSON.stringify(said));
@@ -44,6 +45,25 @@ test('what is wrong on a card is read in the way that lets nothing out', () => {
     [{ ...OWN, recognise: { repositories: ['tidebook'] } }, 'wrong-value', 'recognise.repositories'], [{ ...OWN, recognise: { folders: ['films'] } }, 'wrong-value', 'recognise.folders'], [{ ...OWN, recognise: { folders: ['/*'] } }, 'wrong-value', 'recognise.folders'], ['{ "area": 1, "stays": [], "stays": [] }', 'said-twice', 'stays'],
   ];
   for (const [what, why, field] of broken) { const got = card(what); assert.ok('broken' in got, JSON.stringify(what)); assert.deepEqual([got.broken.why, got.broken.field], [why, field]); }
+});
+
+test('the computer that keeps the queue lets a job go to a rented one only when its own cards say so, and every doubt keeps it', () => {
+  const free = { ...OWN, rented: true };
+  const [project, area] = [given(isName, 'brook/tidebook'), given(isName, 'Own work')];
+  const its = { project, area, client: false };
+  const table: readonly (readonly [what: string, cards: readonly unknown[] | 'could not ask', job: Partial<Parameters<typeof letsRent>[1]>, lets: boolean])[] = [
+    ['its card says so', [free, CLIENT], {}, true],
+    ['a folder without an address', [{ ...free, recognise: { folders: ['~/work'] } }], { project: given(isName, 'work') }, true],
+    ['nobody can read the cards', 'could not ask', {}, false], ['no card', [], {}, false], ['no card of that area', [{ ...free, name: 'Other work' }], {}, false],
+    ['a card that says nothing of it', [OWN], {}, false], ['a card that says no', [{ ...free, rented: false }], {}, false], ['another word than true', [{ ...free, rented: 'yes' }], {}, false],
+    ['the card of a client', [{ ...free, kind: 'client' }], {}, false], ['a job with code of a client', [free], { client: true }, false],
+    ['a card beside it that cannot be read', [free, '{ "area": 1,'], {}, false], ['two cards of that name', [free, free], {}, false],
+    ['another card that could claim it', [free, { ...CLIENT, recognise: { repositories: ['example.net/brook/*'] } }], {}, false],
+    ['a card of that area that does not name the project', [free], { project: given(isName, 'osprey/booking') }, false],
+    ['a card that keeps it', [{ ...free, stays: ['example.com/brook/tidebook'] }], {}, false], ['a card that keeps something nobody can read', [{ ...free, stays: ['x'] }], {}, false],
+    ['no name of a project', [free], { project: null }, false], ['no area', [free], { area: null }, false],
+  ];
+  for (const [what, cards, job, lets] of table) assert.equal(letsRent(cards === 'could not ask' ? cards : laid(...cards), { ...its, ...job }), lets, what);
 });
 
 test('whose code it is, and where it may go: every doubt ends at home', () => {

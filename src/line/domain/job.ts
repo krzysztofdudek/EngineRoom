@@ -2,6 +2,8 @@
 import type { CommandWord, CommitNumber, Mark, Name, WholePath } from '../../shared/domain/texts.ts';
 
 export type System = 'any' | 'linux' | 'macos';
+/** `no`: its project says that the command cannot work there. `unknown`: nobody can tell what its project says. */
+export type ToRented = 'no' | 'unknown' | 'default' | 'large';
 export type Program = { readonly name: Name; readonly least: Name | null };
 
 /**
@@ -42,7 +44,10 @@ export type Handed = {
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
   /** Nothing where the tuning decides. */
   readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null };
+  /** What an older version goes by. `rentOf` says what holds. */
   readonly rent: 'no' | 'default' | 'large';
+  /** What the project says of rented computers. An older version does not say it, and then only what `rent` names goes there. */
+  readonly to_rented?: ToRented;
   /** The exit code that counts as "found something" and not as red. */
   readonly gap: number | null;
   /** The same command from the same folder, whatever its code is. */

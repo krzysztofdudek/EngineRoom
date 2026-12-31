@@ -46,9 +46,9 @@ test('a computer is rented when a job waits for a minute, works for its project,
   assert.ok(!queue.line.computers.some(({ name }) => name === 'Rented 1'));
 });
 
-test('the card decides first and then the project, and nothing else', async () => {
+test('the card decides, a command that cannot work there stays away, and nothing else does', async () => {
   const cases = {
-    'nothing said': {}, 'the card says no': { may_go: 'home' }, 'the project says no': { rent: 'no' }, 'a Mac': { system: 'macos' }, short: { short: true }, 'in a few seconds': { measured: { cores: 4, memory_mb: 100, seconds: 40 } },
+    'nothing said': {}, 'the card says no': { may_go: 'home' }, 'the project says no': { rent: 'no', to_rented: 'no' }, 'an older version typed it': { rent: 'no' }, 'nobody knows its settings': { rent: 'no', to_rented: 'unknown' }, 'the project says nothing': { rent: 'no', to_rented: 'default' }, 'a Mac': { system: 'macos' }, short: { short: true }, 'in a few seconds': { measured: { cores: 4, memory_mb: 100, seconds: 40 } },
     'a graphics card': { gpu: true }, 'too much memory': { measured: { cores: 4, memory_mb: 9000, seconds: 300 } }, large: { rent: 'large', measured: { cores: 4, memory_mb: 9000, seconds: 300 } },
   } as const;
   const rented: Record<string, string | undefined> = {};
@@ -61,7 +61,7 @@ test('the card decides first and then the project, and nothing else', async () =
     await queue.goes(120, 'Anvil');
     rented[what] = queue.state.computers[0]?.size;
   }
-  assert.deepEqual(rented, { 'nothing said': 'default', 'the card says no': undefined, 'the project says no': undefined, 'a Mac': undefined, short: undefined, 'in a few seconds': undefined, 'a graphics card': undefined, 'too much memory': undefined, large: 'large' });
+  assert.deepEqual(rented, { 'nothing said': 'default', 'the card says no': undefined, 'the project says no': undefined, 'an older version typed it': undefined, 'nobody knows its settings': undefined, 'the project says nothing': 'default', 'a Mac': undefined, short: undefined, 'in a few seconds': undefined, 'a graphics card': undefined, 'too much memory': undefined, large: 'large' });
 });
 
 /** Anvil is full, and `most` computers are there for one project, which has more jobs than that. Each job there runs until the test ends it. */
@@ -214,7 +214,7 @@ test('a job that says no in its card runs on no rented computer that is there', 
   await queue.hands('a');
   await queue.goes(80, 'Anvil');
   await queue.hands('home', { may_go: 'home' });
-  await queue.hands('no', { rent: 'no' });
+  await queue.hands('no', { rent: 'no', to_rented: 'no' });
   await queue.goes(20, 'Anvil', 'Rented 1');
   await queue.starts('a');
   await queue.hands('small', { short: true });

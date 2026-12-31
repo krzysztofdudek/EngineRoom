@@ -22,7 +22,7 @@ export const onDay = (time: string): number => new Date(`2027-04-14T${time}`).ge
 export const FOUND: Found = {
   project: nameOf('brook/tidebook'), repository: null, in_repository: true, area: nameOf('Own work'), of_client: false, may_go: { computers: [nameOf('Anvil'), nameOf('Heron')], rented: false }, stays: null, seen_outside: 'all',
   runs: 'copy', system: 'any', needs: { programs: [], arm: false, memory: false, docker: false }, limits: { minutes: null, quiet_minutes: null },
-  kind: { command: given(isCommandWord, 'npm test *'), name: nameOf('Unit tests') }, settings: 'repository', remember: true, gap: null, rent: 'no',
+  kind: { command: given(isCommandWord, 'npm test *'), name: nameOf('Unit tests') }, settings: 'repository', remember: true, gap: null, rent: 'no', to_rented: 'default',
   same: given(isMark, 'aa11'), copy: given(isMark, 'c07be1d4'),
   job: {
     prepare: { text: given(isCommandWord, 'npm ci'), again_for: [given(isFileName, 'package-lock.json')] }, keep: [given(isFileName, 'node_modules')],

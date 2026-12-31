@@ -34,7 +34,7 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   const [state, shelf, store, record, net] = [shelfForState(), inventedShelf(clock.now), inventedStore(clock.now), inventedRecord(), inventedNetwork(clock, cut)];
   const doorway = inventedDoorway({ clock });
   let begins = 0;
-  let judge: Around['judge'] = async () => ({ rented: [], rules: given(isMark, 'none'), looks: async () => 'may leave' });
+  let judge: Around['judge'] = async () => ({ rented: [], letsRent: () => true, rules: given(isMark, 'none'), looks: async () => 'may leave' });
   const starts = startsWith(['/home/alice/.oma/engine-room/data/queue', '127.0.0.1', '4600'], '/home/alice' as WholePath, 'gable.example');
   if (starts === 'wrong arguments') throw new Error(starts);
   const [KEYS, COMPUTER, TUNING] = ['keys', 'computer.json', 'tuning.json'].map((name) => `/home/alice/.oma/engine-room/config/${name}`) as [WholePath, WholePath, WholePath];

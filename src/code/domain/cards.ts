@@ -8,7 +8,9 @@ export type Card = {
   /** What this area says and no other does. Nothing when the card has no list: then nobody can look for them. */
   readonly words: readonly Name[] | null;
   /** Nothing when the card does not say it: then only the computer where the command was typed. */
-  readonly heavy_on: readonly Name[] | null; readonly rented: boolean;
+  readonly heavy_on: readonly Name[] | null;
+  /** Never on the card of a client, whatever stands there. */
+  readonly rented: boolean;
   readonly stays: readonly Name[]; readonly as_you: readonly Name[]; readonly seen_outside: 'nothing' | 'counts' | 'all';
   /** Fields that hold something else than they should. The strictest reading holds in their place. */
   readonly wrong: readonly Wrong[];

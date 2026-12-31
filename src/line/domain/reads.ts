@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Handed, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Handed, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type ToRented, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, withLater, type Read } from './read.ts';
 
@@ -15,7 +15,9 @@ export const readMeasured: Read<Measured> = (some) => {
   return numbers && (some as Partial<Measured>).guess === true ? { ...numbers, guess: true } : numbers;
 };
 
-export const readHanded: Read<Handed> = shape<Handed>({
+/** What nobody here can read keeps the job from rented computers. */
+export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'default', 'large')(some) ?? 'unknown';
+export const readHanded: Read<Handed> = withLater<Omit<Handed, 'to_rented'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented'>>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
@@ -24,7 +26,7 @@ export const readHanded: Read<Handed> = shape<Handed>({
   limits: shape<Handed['limits']>({ minutes: orNull(amount), quiet_minutes: orNull(amount) }),
   rent: one('no', 'default', 'large'), gap: orNull(count), same: orNull(mark), exactly: orNull(mark),
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
-});
+}), 'to_rented', readToRented);
 
 export const readLastResort = shape<LastResort>({ memory_free_mb: amount, disk_free_mb: amount, held_mb: amount });
 const orResort = <T extends object>(read: Read<T>): Read<T & Resort> => withLater<T, Required<Resort>>(read, 'last_resort', readLastResort);
