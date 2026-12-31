@@ -23,6 +23,7 @@ const reasonOf = (why: CouldNot, on = HERON): Reason => {
     case 'with-its-pair': return { on, why, pair: ANVIL };
     case 'needs-quiet': case 'kept-for-another': return { on, why, alone: null };
     case 'group-waits': return { on, why, head: ANVIL };
+    case 'gpu-busy': return { on, why };
     case 'only-own-jobs': return { on, why, free_mb: 22_000 };
     default: return { on, why };
   }

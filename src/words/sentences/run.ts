@@ -37,6 +37,7 @@ export function back({ state, prepare }: Of<'back'>): string {
   switch (state.why) {
     case 'silent': return `lease: ${on} went silent (asleep, off or without network); ${AGAIN}`;
     case 'not-taken': return `lease: ${on} did not take the job in time; ${AGAIN}`;
+    case 'no-docker': return `lease: Docker had ended on ${on}; ${AGAIN}`;
     case 'ended-outside': return `lease: the run on ${on} was ended from outside, without a result; ${AGAIN}`;
     case 'copy-in-use': return `lease: ${on} has too little free disk for a second copy of this folder, and another job has the first; the job is back in its place in the queue and starts on ${on} only when that one is over`;
     case 'no-memory': return `lease: ${on} ran out of memory${state.gb === null ? '' : `: the job needs more than ${state.gb} GB`}; ${AGAIN}`;

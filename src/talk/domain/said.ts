@@ -5,7 +5,7 @@ import {
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
-import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, type Files } from './told.ts';
+import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, readStarts, readYes, type Files } from './told.ts';
 
 /** A run that is over, with how much of it the queue has to have before the result is whole. It goes up in each look until one was answered. */
 export type Ended = {
@@ -39,7 +39,7 @@ const reasons = listOf(readReason) as Read<readonly Reason[]>;
 const readStays = later(orNull(oneOf(...REFUSED)), null);
 type OverOf<H extends Over['how']> = With<Over, 'how', H>;
 const over: Read<Over> = either(
-  withLater(record<Omit<OverOf<'ran'>, 'last_resort'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }), { last_resort: readLastResort }),
+  withLater(record<Omit<OverOf<'ran'>, 'last_resort' | 'in_order'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }), { last_resort: readLastResort, in_order: yesOrNo }),
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
   withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
@@ -60,10 +60,10 @@ const readKnownTell: Read<ToComputer> = either(
   record<TellOf<'code'>>({ tell: oneOf('code'), to: name, mark }),
   readStart,
   record<TellOf<'end'>>({ tell: oneOf('end'), to: name, run: mark, why: oneOf('withdrawn', 'not-counting') }),
-  record<TellOf<'waits'>>({
+  withLater(record<Omit<TellOf<'waits'>, 'starts' | 'alone'>>({
     tell: oneOf('waits'), to: name, mark, number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'), usual_seconds: orNull(amount), minutes: amount,
     why: readWhy, reasons, with: orNull(name), renting: readRenting, never_rented: readNever, stays: readStays,
-  }),
+  }), { starts: readStarts, alone: readYes }),
   record<TellOf<'given'>>({ tell: oneOf('given'), to: name, mark, number: name, on: name, run: mark }),
   record<TellOf<'begun'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }),
   record<TellOf<'note'>>({ tell: oneOf('note'), to: name, mark, number: name, nth: count, note: readNote }),

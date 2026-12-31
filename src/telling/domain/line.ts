@@ -4,7 +4,7 @@ import { coresTogether, isActing, isRentedName, resortedIn, wholeOf, type Alone 
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
-import type { Ended, Try, Waited } from './ended.ts';
+import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesArea, type Sees } from './sees.ts';
 import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
@@ -140,7 +140,7 @@ const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {
   const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
-  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
+  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: one.starts?.at ?? null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
@@ -200,6 +200,14 @@ function waitedOf({ waited, before, run, over }: Of, end: number): readonly Wait
     ...why === 'nobody-can' && at === waited.length - 1 && { nobody: reasons },
   }));
 }
+/** The same of each row that says what held it. The numbers of a computer that nobody may name are not said either. */
+function heldFor({ held, before, run }: Of, end: number): readonly HeldFor[] {
+  const stops = [...(held ?? []).map(({ from }) => from), ...[...before, ...run ? [run] : []].map(({ given }) => given), end].toSorted((a, b) => a - b);
+  return (held ?? []).map((one): HeldFor => ({
+    why: one.why === 'listens' ? 'queue-listens' : one.why, on: one.on, fromAt: one.from_at, seconds: Math.max(0, Math.round(((stops.find((at) => at > one.from) ?? one.from) - one.from) / 1_000)),
+    freeCores: one.free_cores, needsCores: one.needs_cores, ceiling: one.ceiling, ceilingBy: one.ceiling_by, freeMemoryMb: one.free_memory_mb, needsMemoryMb: one.needs_memory_mb,
+  }));
+}
 /** A command that names a place from the root or from a home is not written down: the record holds no path. */
 const commandOf = ({ command }: Handed) => command !== null && !/(^|[\s=:,'"])[/~]/.test(command) ? command : null;
 const needsOf = ({ needs }: Handed): readonly Name[] => needs.programs.map(({ name }) => name).filter((name) => name !== KNOWS_VOLUMES);
@@ -224,7 +232,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
     known: {
       area: asks.area, outside: asks.seen_outside, mark: asks.mark, project: asks.project, command: commandOf(asks), what: asks.what, title: asks.title, system: asks.system, landing: asks.landing,
       folder: null, thread: null, loose: null, typedOn: asks.typed_on, limitMinutes: asks.limits.minutes, needs: needsOf(asks), expectedSeconds: usual,
-      waited: waitedOf(job, now.awake),
+      waited: waitedOf(job, now.awake), ...job.held && { heldBy: heldFor(job, now.awake) },
       runs: runs.map((one): Try => ({ on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
       coresTold: last?.told ?? null, coresUsed: last?.used && lasted > 0 ? Math.round(last.used.core_seconds / lasted * 10) / 10 : null, cpuSeconds: last?.used?.core_seconds ?? null, memoryMb: last?.used?.memory_mb ?? null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
@@ -244,13 +252,15 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const known = (number: Name | null) => own(number) || whole(number);
   const hasSeen = (name: Name) => { const one = line.computers.find((some) => some.name === name); return name === sees.self || (!!one && seesArea(sees, areaOf(one.facts))); };
   const aloneFor = (alone: OfLine) => ({ ...alone, on: alone.on !== null && hasSeen(alone.on) ? alone.on : null, ...!known(alone.number) && { number: null, project: null } });
+  /** Who is first there is said only to whoever may know of that job. */
+  function byFor(one: Reason): Reason { if (!('by' in one) || one.by === undefined || known(one.by)) return one; const { by: _hidden, ...rest } = one; return rest as Reason; }
   const reasonsFor = (reasons: readonly Reason[]) => reasons.filter((one) => hasSeen(one.on) && (one.why !== 'with-its-pair' || hasSeen(one.pair)))
     .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
-      : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
+      : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
     case 'ended': case 'brake': case 'memory': case 'last-resort': return null;
-    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons) };
+    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } } };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;
     default: return tell;

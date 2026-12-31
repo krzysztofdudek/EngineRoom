@@ -6,7 +6,7 @@ import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
-import type { Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
+import type { Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
 
 export type Moment = {
   /** The wall clock, which can jump. For people, for a day of memory, and for what a person says ends at a time. */
@@ -27,6 +27,8 @@ export type Known = {
   readonly cores: readonly number[];
   /** How many cores its last ten runs were given. A computer may hold a run to them, so one that uses them up may need more. */
   readonly given: readonly number[]; readonly memory_mb: readonly number[];
+  /** How long its last five green runs took. An older version does not keep them. */
+  readonly lasted?: readonly number[];
 };
 
 export type AtQueue = {
@@ -186,6 +188,10 @@ export type Tell =
       readonly never_rented: NeverRented | null;
       /** Why the queue gives its code to no other computer, when it does not. */
       readonly stays: Refused | null;
+      /** Only when that can be foreseen. */
+      readonly starts?: Starts;
+      /** It was typed to run with nothing beside it. */
+      readonly alone?: true;
     }
   | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark }
   /** `again`: a run of it had begun before. */

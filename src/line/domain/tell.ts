@@ -6,6 +6,7 @@ import type { Job } from './job.ts';
 import type { Tell } from './line.ts';
 import { inOrder } from './order.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
+import { startsAbout } from './starts.ts';
 import { on } from './tuning.ts';
 import { fewerOf, heldOn, isSilent, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
@@ -45,8 +46,9 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
   let counted: Together | null = null;
   const together = () => counted ??= smallTogether(view);
   const places = new Map<Mark, readonly [place: number, after: Name | null]>();
+  let order: readonly Job[] = [];
   const placeOf = (job: Job) => {
-    if (places.size === 0) { let after: Name | null = null; for (const [at, one] of inOrder(view).entries()) { places.set(one.asks.mark, [at + 1, after]); after = one.number; } }
+    if (places.size === 0) { let after: Name | null = null; order = inOrder(view); for (const [at, one] of order.entries()) { places.set(one.asks.mark, [at + 1, after]); after = one.number; } }
     return places.get(job.asks.mark) ?? [1, null] as const;
   };
   for (const job of of) {
@@ -79,10 +81,12 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       // The version that typed it knows its own rule under this name.
       const never = saysNever(view, job);
       const after = before ?? (lone && computer ? heldOn(view, to)[0]?.job.number ?? null : null);
+      const reasons = main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)];
+      const starts = main || led ? null : startsAbout(view, job, reasons, order.slice(0, place - 1));
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
-        usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons: main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)], with: main?.number ?? null,
-        renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused,
+        usual_seconds: usualSeconds(line, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
+        renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...job.asks.alone && { alone: true },
       };
     });
   }

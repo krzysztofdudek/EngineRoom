@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -25,7 +25,7 @@ export type Holds = { readonly number: Name | null; readonly project: Name | nul
 /** Why one computer does not take the job now. `on` is `null` for a laptop alone, which has no name, and `other` is every code that this version does not know. */
 export type Reason = { readonly on: Name | null } & (
   /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: without so many jobs or cores at the most, which the tuning says, it would have room there. */
-  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
+  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null; /** So many cores are free all the same, and only a ceiling keeps jobs from them. */ readonly ceiling?: Ceiling }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. `card`: only for a job on the graphics card. */
@@ -40,10 +40,12 @@ export type Reason = { readonly on: Name | null } & (
   /** The computer that ran what this job is to be compared with. */
   | { readonly why: 'with-its-pair'; readonly pair: Name }
   /** `alone`: the job that wants nothing beside it, while it runs or the computer is kept for it. `null`: this job wants quiet itself, or an older queue has not said which one does. */
-  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null }
+  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null; /** The job that comes first there. */ readonly by?: Name }
+  /** `by`: the job that has it. */
+  | { readonly why: 'gpu-busy'; readonly by?: Name }
   | { readonly why: Bar | 'other' }
 );
-const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'];
+const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'];
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type State =
@@ -51,6 +53,10 @@ export type State =
   | {
     readonly what: 'waits'; readonly number: Name; readonly place: number; readonly after: Name | null; readonly lone: boolean;
     readonly system: System; readonly usual_seconds: number | null; readonly minutes: number | null; readonly reasons: readonly Reason[]; readonly renting: Renting | null; readonly never_rented: NeverRented | null; readonly stays: Refused | null;
+    /** Only when the queue can foresee it. */
+    readonly starts?: Starts;
+    /** It was typed to run with nothing beside it. */
+    readonly alone?: true;
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
@@ -75,7 +81,7 @@ export type State =
   /** It runs on another computer, and for a while nothing could come from there, because the queue does not answer. Then it can again. */
   | { readonly what: 'output'; readonly number: Name; readonly comes: boolean };
 export type Back =
-  | { readonly why: 'silent' | 'not-taken' | 'ended-outside' | 'copy-in-use' | 'other' }
+  | { readonly why: 'silent' | 'not-taken' | 'ended-outside' | 'copy-in-use' | 'no-docker' | 'other' }
   /** It needs more than so many GB. */
   | { readonly why: 'no-memory'; readonly gb: number | null }
   | { readonly why: 'not-prepared'; readonly exit: number }
@@ -114,6 +120,8 @@ export type Over = {
   readonly still_seconds: number | null;
   /** What did not come here whole, though the result counts. With `output` nobody knows how much is missing, nor of the files. */
   readonly lacks: 'output' | 'files' | null;
+  /** Nothing was noted on that computer while the run was there. An older queue does not say it. */
+  readonly in_order?: boolean;
 } & Resort;
 
 /** Why nothing came of a question. `other` is every code that this version does not know. */
@@ -180,13 +188,14 @@ export const readTrouble = oneOf(...TROUBLES);
 const since = record<With<Reason, 'why', 'out'>>({ on, why: oneOf('out', 'silent'), since: orNull(amount) });
 const bar = record<With<Reason, 'why', 'other'>>({ on, why: oneOf(...BARS, 'other') });
 export const readReason: Read<Reason> = known<Reason>('why', {
-  cores: record<With<Reason, 'why', 'cores'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds, tuned }),
+  cores: withLater(record<Omit<With<Reason, 'why', 'cores'>, 'ceiling'>>({ on, why: oneOf('cores'), free: amount, needs: amount, holds, tuned }), { ceiling: record<Ceiling>({ idle: amount, most: amount, used: amount, by: oneOf(...CEILING_BY) }) }),
   'busy-beside': record<With<Reason, 'why', 'busy-beside'>>({ on, why: oneOf('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
   'short-memory': withLater(record<Omit<With<Reason, 'why', 'short-memory'>, 'card' | 'brake'>>({ on, why: oneOf('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: later(orNull(amount), null) }), { card: record<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: yesOrNo }), brake: record<Brakes>({ since: amount, minutes: amount }) }),
   'only-own-jobs': record<With<Reason, 'why', 'only-own-jobs'>>({ on, why: oneOf('only-own-jobs'), free_mb: amount }),
   'group-waits': record<With<Reason, 'why', 'group-waits'>>({ on, why: oneOf('group-waits'), head: orUnsaid(name) }),
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),
-  ...same(['needs-quiet', 'kept-for-another'], record<With<Reason, 'why', 'needs-quiet'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ on, number: orNull(name), project: orNull(name), since: orNull(amount) })), null) })),
+  ...same(['needs-quiet', 'kept-for-another'], withLater(record<Omit<With<Reason, 'why', 'needs-quiet'>, 'by'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ on, number: orNull(name), project: orNull(name), since: orNull(amount) })), null) }), { by: name })),
+  'gpu-busy': withLater(record<Omit<With<Reason, 'why', 'gpu-busy'>, 'by'>>({ on, why: oneOf('gpu-busy') }), { by: name }),
   system: record<With<Reason, 'why', 'system'>>({ on, why: oneOf('system'), has: oneOf('linux', 'macos') }),
   ...same(['out', 'silent'], since),
   lacks: record<With<Reason, 'why', 'lacks'>>({ on, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name) }),
@@ -195,21 +204,24 @@ export const readReason: Read<Reason> = known<Reason>('why', {
 
 type Of<W extends State['what']> = With<State, 'what', W>;
 const back = { what: oneOf('back'), number: name, on } as const;
-const plainBack = record<With<Of<'back'>, 'why', 'other'>>({ ...back, why: oneOf('silent', 'not-taken', 'ended-outside', 'copy-in-use', 'other') });
+const plainBack = record<With<Of<'back'>, 'why', 'other'>>({ ...back, why: oneOf('silent', 'not-taken', 'ended-outside', 'copy-in-use', 'no-docker', 'other') });
 const readBack = known<Of<'back'>>('why', {
-  ...same(['silent', 'not-taken', 'ended-outside', 'copy-in-use'], plainBack),
+  ...same(['silent', 'not-taken', 'ended-outside', 'copy-in-use', 'no-docker'], plainBack),
   'no-memory': record<With<Of<'back'>, 'why', 'no-memory'>>({ ...back, why: oneOf('no-memory'), gb: orNull(amount) }),
   'not-prepared': record<With<Of<'back'>, 'why', 'not-prepared'>>({ ...back, why: oneOf('not-prepared'), exit: count }),
   lacks: record<With<Of<'back'>, 'why', 'lacks'>>({ ...back, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name), there_is: orNull(name) }),
 }, plainBack);
-export const readFewer: Read<Fewer | null> = orNull(record<Fewer>({ cores: amount, usual_cores: amount, minutes: amount, usual_minutes: amount }));
+/** For what is only said when it is so. */
+export const readYes: Read<true> = (some) => some === true || undefined;
+export const readFewer: Read<Fewer | null> = orNull(withLater<Omit<Fewer, 'sooner'>, { readonly sooner: true }>(record<Omit<Fewer, 'sooner'>>({ cores: amount, usual_cores: amount, minutes: amount, usual_minutes: amount }), { sooner: readYes }));
+export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  record<Of<'waits'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }),
+  }), { starts: readStarts, alone: readYes }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),
   readBack,
@@ -239,11 +251,11 @@ export const readFiles: Read<Files> = either(record<{ readonly count: number }>(
 const WHY = ['nowhere', 'lost-twice', 'not-believed', 'not-prepared', 'own-folder', 'stays-home', 'looks-like-password', 'let-go'] as const;
 /** `null` is said, and what this version does not know is `other`. */
 const why: Read<Over['why']> = (some) => some === null ? null : typeof some === 'string' ? WHY.find((one) => one === some) ?? 'other' : undefined;
-export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort'>>({
+export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 'in_order'>>({
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
   by: orNull(name), result_of: orNull(name), files: orNull(either(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), left)), why,
   stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
-}), { last_resort: readLastResort });
+}), { last_resort: readLastResort, in_order: yesOrNo });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });
 export const readRefusal: Read<Refusal> = known<Refusal>('refused', {

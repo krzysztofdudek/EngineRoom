@@ -31,7 +31,7 @@ test('one job goes from the computer where it was typed to another one and comes
   const { run } = queue.runOf('a');
   const over = queue.move({ what: 'over', computer: 'Anvil' as never, run, end: { how: 'ran', exit: 3 }, used: { core_seconds: 100, memory_mb: 500, still_seconds: null } });
   assert.deepEqual(codes(over.tells).sort(), ['ended null', 'over Heron']);
-  assert.deepEqual(queue.job('a').over, { how: 'ran', exit: 3, on: 'Anvil', run, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null });
+  assert.deepEqual(queue.job('a').over, { how: 'ran', exit: 3, on: 'Anvil', run, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null, in_order: true });
   const ended = over.tells.find(({ tell }) => tell === 'ended');
   assert.ok(ended?.tell === 'ended' && ended.job.run);
   assert.ok(ended.job.run.begun !== null && ended.job.run.ended !== null);

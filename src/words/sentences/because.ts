@@ -7,7 +7,7 @@ import { BEHIND_FOLDER, called, gigabytes, joined, many, sinceTime } from './pie
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 const FOR_PERSON = "kept for the person's own work there";
 export const ONLY_OWN = 'takes only its own jobs';
-const BARS: Readonly<Record<Bar | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another', string>> = {
+const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another', string>> = {
   chip: 'has another processor', memory: 'has too little memory', docker: 'has no Docker that works', gpu: 'has no graphics card for jobs',
   'may-not-go': 'may not get this code', 'no-jobs': 'runs no jobs', 'no-tools': NO_TOOLS,
   'lost-twice': 'has lost this job twice', 'not-prepared': 'could not prepare the copy', 'takes-no-others': 'runs only what was typed on it',

@@ -6,7 +6,7 @@ import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, coresFor, coresSpared, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, coresSpared, freeOn, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, freeThroughout, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -175,9 +175,9 @@ function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Re
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && onCard(view, card, computer) };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, card, computer) };
 }
-function onCard({ settings }: View, card: ReturnType<typeof cardFor>, { name, facts: { memory_mb } }: Computer) {
+function cardThere({ settings }: View, card: ReturnType<typeof cardFor>, { name, facts: { memory_mb } }: Computer) {
   if (!card || card.takes_mb === 0) return {};
   const isTooMuch = memory_mb !== null && card.takes_mb + card.spare_mb > memory_mb - on(settings, name).leaveMemoryGb * 1024;
   return { card: { spare_mb: card.spare_mb, has_mb: isTooMuch ? memory_mb : null, guess: card.guess } };
@@ -189,7 +189,7 @@ function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | 
   const [known, card] = [memoryFor(view.line, job.asks, isAged(view, job)), cardFor(view, job.asks, computer)];
   const needs = card ? card.takes_mb + card.spare_mb : known ?? guessOn(view.settings, computer.name);
   const left = memoryLeft(view, computer, false, guesses);
-  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...onCard(view, card, computer) };
+  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...cardThere(view, card, computer) };
 }
 /**
  * While the brake for memory holds and acts, no job starts on the group, whoever typed it and whatever it needs. An exception would fill
@@ -441,12 +441,13 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const isAlone = isEmpty(view, computer);
   const [quiet] = group.flatMap((one) => stillOn(view, one).filter(({ job: { asks: other } }) => other.alone && wantsQuietOn(view.line, other, one.name, computer)));
   const isQuiet = quiet !== undefined || stillBeside(view).some(({ alone }) => alone) || group.some((one) => strangerWantsQuietOn(one, computer) && strangersStillOn(view, one).some(({ alone }) => alone));
-  const hasCard = () => stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => stillOn(view, one).some((other) => other.job.asks.gpu) || strangersStillOn(view, one).some(({ gpu }) => gpu));
+  const onCard = asks.gpu ? group.flatMap((one) => stillOn(view, one)).find((other) => other.job.asks.gpu)?.job : undefined;
+  const hasCard = () => onCard !== undefined || stillBeside(view).some(({ gpu }) => gpu) || group.some((one) => strangersStillOn(view, one).some(({ gpu }) => gpu));
   const unknown = unheard(job, computer);
   if (unknown) return unknown;
   if (isQuiet || (asks.alone && !isQuietFor(view, asks, computer))) return { on: name, why: 'needs-quiet', alone: quiet ? aloneOf(quiet.job, quiet.run.on, quiet.run.begun_at ?? quiet.run.given_at) : null };
   // As they share a processor they share its card.
-  if (asks.gpu && hasCard()) return bar(computer, 'gpu-busy');
+  if (asks.gpu && hasCard()) return { on: name, why: 'gpu-busy', ...onCard && { by: onCard.number } };
   const short = lacksMemory(view, job, computer);
   if (short) return short;
   const calm = its.calmMinutes > 0 && group.some((one) => one.short_since !== null && view.now.awake - one.short_since < its.calmMinutes * 60_000 && !isAway(view, one));
@@ -471,7 +472,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   }
   const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, computer, one));
   const first = up.find((one) => one.job.asks.alone);
-  if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null };
+  if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null, ...up[0] && { by: (first ?? up[0]).job.number } };
   // Last, so that nothing else stands in the way of a job that only waits for one of these three.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
   return isBraked(view, computer) ?? lacksBesideGuesses(view, job, computer);
@@ -502,8 +503,14 @@ function lasting(view: View, job: Job, computer: Computer, reason: Reason | null
   const then = onceEmpty(view, job, computer);
   return then?.why === 'short-memory' || then?.why === 'busy-beside' ? then : reason;
 }
+/** Whether the cores are there all the same, and only a ceiling keeps jobs from them. */
+function capped(view: View, computer: Computer, reason: Reason | null): Reason | null {
+  if (reason?.why !== 'cores') return reason;
+  const ceiling = ceilingOf(view, computer);
+  return ceiling && ceiling.idle >= reason.needs && ceiling.most - ceiling.used < reason.needs ? { ...reason, ceiling } : reason;
+}
 /** For each computer why it does not take the job now. Those that may ask here and never did are silent. */
 export const reasonsOf = (view: View, job: Job, kept: readonly Kept[] = []): readonly Reason[] => [
-  ...view.line.computers.flatMap((computer) => closed(view, job, computer) ?? lasting(view, job, computer, busy(view, job, computer, kept)) ?? []),
+  ...view.line.computers.flatMap((computer) => closed(view, job, computer) ?? capped(view, computer, lasting(view, job, computer, busy(view, job, computer, kept))) ?? []),
   ...view.line.expects.map((name): Reason => ({ on: name, why: 'silent', since: null })),
 ];

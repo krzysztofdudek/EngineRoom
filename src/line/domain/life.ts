@@ -64,7 +64,14 @@ function hadCompany(line: Line, { on, begun, given }: Run): boolean {
   return others.some(({ name, there }) => known.some((one) => one.on === name && one.begun !== null && (one.ended ?? Infinity) > (begun ?? given))
     || there.some(({ run, begun: hasBegun }) => hasBegun && !known.some((one) => one.run === run)));
 }
-const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Result, now: Moment) => ended(line, job, { how, exit, ...last_resort && { last_resort }, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null }, now);
+/** Whether nothing was noted on that computer while the run was there: no lack of memory, no silence, and nobody held it still. */
+function wasInOrder({ computers }: Line, { on, begun, given, used }: Run): boolean {
+  const one = computers.find(({ name }) => name === on);
+  const since = begun ?? given;
+  const isBefore = (at: number | null) => at === null || at < since;
+  return !!one && one.heard !== null && one.short_from === null && isBefore(one.short_since) && isBefore(one.back) && one.steady_since !== null && one.steady_since <= since && !used?.still_seconds;
+}
+const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Result, now: Moment) => ended(line, job, { how, exit, ...last_resort && { last_resort }, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null, in_order: wasInOrder(line, run) }, now);
 
 export const has = ({ facts }: Computer, program: Name) => facts.programs.some(({ name, version }) => name === program && version !== null);
 /** One that has said so already. Nobody has looked for the program anywhere else yet. */
@@ -131,8 +138,9 @@ function remembered(line: Line, job: Job, project: Name, command: CommandWord, r
   const green = isGreen(job, end);
   // A job for the graphics card that fails at once has not loaded yet what it takes.
   const isShown = !job.asks.gpu || green || seconds >= SHOWN_SECONDS;
+  const lasted = last(old?.lasted ?? old?.seconds, green ? seconds : null, 5);
   const known: Known = {
-    project, command, arm, at: now.now,
+    project, command, arm, at: now.now, ...lasted.length > 0 && { lasted },
     seconds: last(old?.seconds, green ? seconds : null), red_seconds: last(old?.red_seconds, green ? null : seconds),
     cores: last(old?.cores, run.used && seconds >= 1 ? run.used.core_seconds / seconds : null), given: last(old?.given, run.used && seconds >= 1 ? run.cores : null, 10), memory_mb: last(old?.memory_mb, isShown ? run.used?.memory_mb ?? run.held_mb : null),
   };

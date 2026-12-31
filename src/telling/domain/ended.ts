@@ -1,13 +1,18 @@
 // One job that has ended, for whoever measures the queue. It is written once, and cut for each reader when he asks.
 import type { CommandWord, CommitNumber, Mark, Name, Sum } from '../../shared/domain/texts.ts';
-import type { LastResort } from '../../line/offers.ts';
-import type { Because, CouldNot, Fault, How, RunEndedBy, Stays, WaitedFor } from './codes.ts';
+import type { CeilingBy, LastResort } from '../../line/offers.ts';
+import type { Because, CouldNot, Fault, How, HoldsBack, RunEndedBy, Stays, WaitedFor } from './codes.ts';
 import { seen, type Sees } from './sees.ts';
 import { inOrder, type JobNumber, type System, type Whose } from './stands.ts';
 
 export type Nobody = { readonly on: Name; readonly why: CouldNot };
 /** The parts make up the whole wait. `nobody` has the reason of each computer while no computer could take the job. */
 export type Waited = { readonly why: WaitedFor; readonly seconds: number; readonly on: Name | null; readonly nobody?: readonly Nobody[] };
+/** What held it for so long: the computer that would have taken it first, with its numbers when that began. What nobody knows is null. */
+export type HeldFor = {
+  readonly why: HoldsBack; readonly on: Name | null; readonly fromAt: number; readonly seconds: number; readonly freeCores: number | null; readonly needsCores: number | null;
+  readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null;
+};
 /** `begunAt` is null for a run whose command never began. */
 export type Try = { readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 
@@ -28,6 +33,8 @@ export type Known = Whose & {
   readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
   /** Beside `short-disk`: its computer had hardly any memory left either. */
   readonly lastResort?: LastResort;
+  /** An older queue did not write it down. */
+  readonly heldBy?: readonly HeldFor[];
 };
 export type Ended = Counted & { readonly known: Known | null };
 

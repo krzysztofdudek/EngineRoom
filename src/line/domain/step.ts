@@ -4,6 +4,7 @@ import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shortened } from './shortage.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
+import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
 import { give, whyOf, withJob, type Given } from './give.ts';
 import type { Because, Handed, Job, Measured, NoResult, Over, Reason, Result, Run, Waited } from './job.ts';
@@ -451,9 +452,12 @@ function waited(given: Given, now: Moment): Line {
   if (isLed(line)) return line;
   const jobs = line.jobs.map((job) => {
     if (job.over || job.run) return job;
-    const { why, on } = whyOf(given, job);
+    const because = whyOf(given, job);
+    const { why, on } = because;
     const last = job.waited.at(-1);
-    return last?.why === why && last.on === on ? job : { ...job, waited: [...job.waited, { why, on, since: now.awake } satisfies Waited] };
+    const held = heldNow(given, job, because, now);
+    if (last?.why === why && last.on === on) return held === job.held ? job : { ...job, held };
+    return { ...job, held, waited: [...job.waited, { why, on, since: now.awake } satisfies Waited] };
   });
   return jobs.every((job, at) => job === line.jobs[at]) ? line : { ...line, jobs };
 }

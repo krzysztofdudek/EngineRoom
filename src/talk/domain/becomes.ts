@@ -26,7 +26,7 @@ function neverFor(said: NeverRented | null, { to_rented, may_go }: Pick<Found, '
 export function stateOf(tell: Standing, code: Was | null, found: ReturnType<typeof saysOfRented>): State {
   const { number } = tell;
   switch (tell.tell) {
-    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays };
+    case 'waits': return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone } };
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
   }
@@ -46,7 +46,7 @@ export function silentOf(tell: Standing, here: Name, { runs_on, trouble }: Quiet
 }
 
 function backOf({ end: { how, ...end }, there_is }: Extract<Note, { note: 'back' }>): Back {
-  if (how === 'silent' || how === 'not-taken') return { why: how };
+  if (how === 'silent' || how === 'not-taken' || how === 'no-docker') return { why: how };
   if (how === 'lost') return { why: 'ended-outside' };
   if ('behind' in end) return { why: 'copy-in-use' };
   if (how === 'no-memory') return { why: how, gb: null };
@@ -71,7 +71,7 @@ export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>,
   if (over.how === 'not-for-here') return over.how;
   const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
   switch (over.how) {
-    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks, ...over.last_resort && { last_resort: over.last_resort } };
+    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks, ...over.last_resort && { last_resort: over.last_resort }, ...over.in_order !== undefined && { in_order: over.in_order } };
     case 'withdrawn': return none;
     case 'not-now': return { ...none, reasons: over.reasons ?? [] };
     case 'replaced': return { ...none, by: over.by };

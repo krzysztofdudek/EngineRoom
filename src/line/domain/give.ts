@@ -6,7 +6,7 @@ import type { Job, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
-import { coresFor, freeOn, isAged, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
+import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 /** So long a job waits for its code to get to a better computer than the one where it was typed. */
 const CODE_MS = 30_000;
@@ -31,6 +31,7 @@ function placed(view: View, job: Job, computer: Computer, run: Mark, fills: bool
   const its: Run = {
     run, on: computer.name, cores, wants: wantsFor(view, job.asks, computer), told: toldFor(view, job.asks, computer, cores), given_at: now.now, given: now.awake,
     begun_at: null, begun: null, ended_at: null, ended: null, heard: false, asked: now.awake, fills, ends: null, end: null, used: null, gone: false,
+    ...cores < wantsFor(view, job.asks, computer) && isSoonerOn(view, job, computer) && { sooner: true },
   };
   const pair = pairOf(line, job);
   const alone: readonly Note[] = pair && pair.run.on !== computer.name ? [{ note: 'without-its-pair', number: pair.job.number, on: pair.run.on }] : [];
@@ -79,11 +80,16 @@ export function give(from: View): Given {
 }
 
 const STEPS_BACK: readonly Reason['why'][] = ['others-can', 'went-silent', 'only-landings', 'with-its-pair'];
+export type Because = { readonly why: Waited['why']; readonly on: Name | null; /** Those of the computers, unless it waits for none of them. */ readonly reasons: readonly Reason[] };
 /** Why it waits, as one code, and the computer that it is about. */
-export function whyOf({ view, kept }: Given, job: Job): { readonly why: Waited['why']; readonly on: Name | null } {
-  if (view.line.listens !== null) return { why: 'listens', on: null };
-  if (job.with !== null || afterLanding(view, job)) return { why: 'after-other-work', on: null };
+export function whyOf(given: Given, job: Job): Because {
+  const { view, kept } = given;
+  if (view.line.listens !== null) return { why: 'listens', on: null, reasons: [] };
+  if (job.with !== null || afterLanding(view, job)) return { why: 'after-other-work', on: null, reasons: [] };
   const reasons = reasonsOf(view, job, kept);
+  return { ...oneCode(given, job, reasons), reasons };
+}
+function oneCode({ view, kept }: Given, job: Job, reasons: readonly Reason[]): Omit<Because, 'reasons'> {
   const soon = reasons.filter(isBusy);
   // One that only leaves the job to others is not what it waits for.
   const isLeft = soon.every(({ on, why }) => why === 'others-can' && view.line.computers.some((one) => one.name === on && leavesIt(view, job, one, kept)));

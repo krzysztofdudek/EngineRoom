@@ -2,7 +2,7 @@
 import { isMeant } from '../../shared/domain/named.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer, Use } from './computer.ts';
-import type { Fewer, Handed, Job, Measured, Run } from './job.ts';
+import type { Ceiling, Fewer, Handed, Job, Measured, Run } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
 import { of, on, type Settings } from './tuning.ts';
 
@@ -188,6 +188,14 @@ export function freeOn(view: View, computer: Computer, whole = false): number {
 const unheld = (view: View, computer: Computer, { own, group }: ReturnType<typeof roomOf>) => Math.max(0, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer)));
 /** Those of them that work beside the jobs has left free during all of the last words. What begins sooner than its turn would let it takes no others, or it would take those of a person in each pause. */
 export const freeThroughout = (view: View, computer: Computer): number => limitOf(view.settings, computer) === 0 ? 0 : unheld(view, computer, roomOf(view, computer, true));
+/** The ceiling that is reached first there: that of the computer, or that of its group for all of them. `null`: nobody has set one. */
+export function ceilingOf(view: View, computer: Computer): Ceiling | null {
+  const all = besides(view.line, computer);
+  const [own, group, used, together] = [limitOf(view.settings, computer), groupLimit(view, computer), usedOn(view, computer), usedTogether(view, computer)];
+  const idle = Math.max(0, Math.min(computer.facts.processors - coresTaken(view, [computer]) - used, processorsOf(all) - coresTaken(view, all) - together));
+  if (group - together < (own ?? Infinity) - used) return { idle, most: group, used: together, by: 'group' };
+  return own === null ? null : { idle, most: own, used, by: own < (computer.facts.cores ?? 0) ? 'tuning' : 'computer' };
+}
 /** Cores for all jobs on it and on those that share its processor, when nothing else is in the way. */
 const usualTogether = (view: View, computer: Computer) => Math.min(groupLimit(view, computer), present(view, computer).reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0));
 /** The same by the name of one of them. What a member that is away said does not count, as long as another one is there. */
@@ -523,6 +531,6 @@ export const limitsOf = (settings: Settings, asks: Handed, run: Run) => ({
   minutes: Math.ceil(minutesFor(settings, asks, run.on) * slowed(run)), quiet_minutes: Math.ceil(quietMinutesFor(settings, asks, run.on) * slowed(run)),
 });
 export const fewerOf = (settings: Settings, asks: Handed, run: Run): Fewer | null =>
-  run.cores < run.wants ? { cores: run.cores, usual_cores: run.wants, minutes: limitsOf(settings, asks, run).minutes, usual_minutes: minutesFor(settings, asks, run.on) } : null;
+  run.cores < run.wants ? { cores: run.cores, usual_cores: run.wants, minutes: limitsOf(settings, asks, run).minutes, usual_minutes: minutesFor(settings, asks, run.on), ...run.sooner && { sooner: true } } : null;
 export const minutesFor = (settings: Settings, asks: Handed, name: Name) => asks.short ? 1 : asks.limits.minutes ?? on(settings, name).minutes;
 export const quietMinutesFor = (settings: Settings, asks: Handed, name: Name) => asks.limits.quiet_minutes ?? on(settings, name).quietMinutes;

@@ -1,4 +1,4 @@
-import { BARS, type Braking, type Lacking, type Reason } from '../../line/offers.ts';
+import { BARS, CEILING_BY, type Braking, type Lacking, type Reason } from '../../line/offers.ts';
 import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
 
 // What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
@@ -76,3 +76,7 @@ export type Fault = typeof FAULT[number];
 /** Why one computer could not take a job for which nobody was there: the codes of the line. */
 export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
 export type CouldNot = typeof COULD_NOT[number];
+/** What held a job for a time: the reason of one computer, or what no computer is meant with. */
+export const HOLDS_BACK = [...new Set([...COULD_NOT, ...WAITED_FOR])] as readonly (CouldNot | WaitedFor)[];
+export type HoldsBack = CouldNot | WaitedFor;
+export { CEILING_BY };

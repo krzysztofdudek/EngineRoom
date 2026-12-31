@@ -112,7 +112,7 @@ test('what one is expected to take and does not hold yet is not free for others'
 test('a second job for the card waits for the card, and not for memory, also when there is too little of it', () => {
   const queue = heron(96, 40);
   queue.hands('a', CARD); queue.starts('a'); queue.hands('b', { ...CARD, command: 'draw tides' });
-  assert.deepEqual(queue.why('b'), { on: 'Heron', why: 'gpu-busy' });
+  assert.deepEqual(queue.why('b'), { on: 'Heron', why: 'gpu-busy', by: '1' });
 });
 test('what a run held is learned also when nobody knows its processor time, and not from one that was ended or failed at once', () => {
   const held = (gigabytes: number, minutes: number, end: Parameters<ReturnType<typeof heron>['ends']>[1], cancels = false, isUsed = false) => {

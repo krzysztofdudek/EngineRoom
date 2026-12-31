@@ -113,6 +113,8 @@ export type Run = {
   readonly asked: number;
   /** It runs only as long as a wider job could not start yet. */
   readonly fills: boolean;
+  /** It got fewer cores than it takes because it is over sooner so. */
+  readonly sooner?: true;
   /** It was told to end, and why. */
   readonly ends: 'withdrawn' | 'not-counting' | null;
   /** How it ended. `silent` and `not-taken` are what the line says itself: its computer was not heard, or never took it. */
@@ -136,7 +138,7 @@ export type Over =
    * `of` is the job whose run it was, when it took the result of another one, and `from_memory` says that the run had ended before.
    * `missing`: a program that the command did not find, and that no computer has.
    */
-  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null } & Pick<Used, 'still_seconds'>)
+  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null ; /** Nothing was noted on that computer while the run was there: no lack of memory, no silence, no restart. An older version has not said it. */ readonly in_order?: boolean } & Pick<Used, 'still_seconds'>)
   /** `not-for-here`: it asked for the person's folder, and neither repeats what went red as a job nor is something that cannot be one. */
   | { readonly how: 'withdrawn' | 'not-for-here' }
   /** `reasons`: the computers that lack only the memory which a job for the graphics card has to find. */
@@ -152,7 +154,7 @@ export type Waited = { readonly why: Why; readonly on: Name | null; readonly sin
 export type Why = 'no-free-cores' | 'no-free-mac' | 'no-free-memory' | 'one-computer-only' | 'after-other-work' | 'needs-quiet' | 'starts-now' | 'nobody-can' | 'listens' | 'code-on-its-way';
 
 /** Work outside of the jobs left a run `cores` in place of its usual ones, so it may take so many minutes in place of the usual ones. */
-export type Fewer = { readonly cores: number; readonly usual_cores: number; readonly minutes: number; readonly usual_minutes: number };
+export type Fewer = { readonly cores: number; readonly usual_cores: number; readonly minutes: number; readonly usual_minutes: number; /** It is over first that way. Without it other work has the rest, or the job has waited for long. */ readonly sooner?: true };
 /** What the usual rented computer has on which a job runs that was to have a large one. */
 export type Smaller = { readonly cores: number; readonly memory_mb: number };
 
@@ -194,6 +196,8 @@ export type Job = {
   /** Programs that a run found missing, beside those that the settings name. */
   readonly also_needs: readonly Program[];
   readonly waited: readonly Waited[];
+  /** What held it, one row for each change. Nothing when an older version wrote it down. */
+  readonly held?: readonly HeldBy[];
   readonly notes: readonly Note[];
   readonly over: Over | null;
   readonly over_at: number | null;
@@ -203,6 +207,22 @@ export type Job = {
 
 /** The tuning gives a computer so many jobs at once, or so many cores for all of them, and without that this job would have room there. */
 export type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
+/** Who has set how many cores jobs may have: the tuning, what the computer says of itself, or its group. */
+export const CEILING_BY = ['tuning', 'computer', 'group'] as const;
+export type CeilingBy = (typeof CEILING_BY)[number];
+/** `most` cores are for jobs there, `used` of them are taken, and `idle` more cores of the processor nobody has. */
+export type Ceiling = { readonly idle: number; readonly most: number; readonly used: number; readonly by: CeilingBy };
+/**
+ * What held a job for a time: the reason of the computer that would have taken it first, with its numbers when that began. `from` is in the
+ * time of the line, and `from_at` on the clock on the wall. `null`: nobody knows it, or no computer is meant.
+ */
+export type HeldBy = {
+  readonly why: Reason['why'] | Why; readonly on: Name | null; readonly from: number; readonly from_at: number;
+  readonly free_cores: number | null; readonly needs_cores: number | null; readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null;
+  readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null;
+};
+/** When a job is likely to begin, on the clock on the wall, and the jobs whose end that needs. One that the reader may not see is `null`. */
+export type Starts = { readonly at: number; readonly after: readonly (Name | null)[] };
 /** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free. `has_mb`: all that the computer has, only when so much can never be free there. `guess`: nobody has measured what it needs. */
 export type OnCard = { readonly spare_mb: number; readonly has_mb: number | null; readonly guess: boolean };
 /** The brake for memory holds all new jobs back there since then, on the wall clock, and for so many minutes at most. */
@@ -210,7 +230,7 @@ export type Brakes = { readonly since: number; readonly minutes: number };
 /** Why one computer does not take a job now. */
 export type Reason = { readonly on: Name } & (
   /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: what keeps it out is no lack of cores, but the tuning. */
-  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null }
+  | { readonly why: 'cores'; readonly free: number; readonly needs: number; readonly holds: readonly Holds[]; readonly tuned: HeldTo | null; /** So many cores are free all the same, and only a ceiling keeps jobs from them. */ readonly ceiling?: Ceiling }
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. Nobody says what it is. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
@@ -222,7 +242,9 @@ export type Reason = { readonly on: Name } & (
   /** The computer that ran what it is to be compared with. */
   | { readonly why: 'with-its-pair'; readonly pair: Name }
   /** `alone`: the job that wants nothing beside it, while it runs or the computer is kept for it. `null`: this job wants quiet itself, or nobody has said which one does. */
-  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null }
+  | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null; /** The job that comes first there. */ readonly by?: Name }
+  /** `by`: the job that has it. */
+  | { readonly why: 'gpu-busy'; readonly by?: Name }
   | { readonly why: 'system'; readonly has: 'linux' | 'macos' }
   | { readonly why: 'out' | 'silent'; readonly since: number | null }
   | { readonly why: 'lacks'; readonly program: Name; readonly least: Name | null; readonly has: Name | null }
@@ -234,7 +256,7 @@ export const BARS = {
   away: ['out', 'silent', 'just-back', 'no-tools', 'docker', 'old-version', 'on-battery', 'hot', 'short-disk', 'only-own-jobs', 'group-waits'],
   busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'with-its-pair', 'not-heard-yet'],
 } as const;
-export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another'>;
+export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'gpu-busy' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another'>;
 /** `on`: where it runs, or what is kept for it: this computer, or another one with the same processor. What the reader may not see is `null`. `since`: when it began there, on the clock on the wall. `null`: it waits. */
 export type Alone = { readonly on: Name | null; readonly number: Name | null; readonly project: Name | null; readonly since: number | null };
 /** A job that holds cores there. What the reader may not see is `null`. */
