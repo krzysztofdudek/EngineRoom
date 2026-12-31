@@ -78,23 +78,23 @@ export async function exitOnMac(run: Mark): Promise<number> {
 }
 
 export const partOf = (folder: string) => `engineroom-${createHash('sha256').update(folder).digest('hex').slice(0, 12)}.slice`;
-/** Lays the programs in that folder, as the installer does, with a script of the test that says how a receiver begins. */
-function laidIn(root: string): string {
+/** Lays the programs in that folder, as the installer does, with a script of the test that says how a receiver begins. `more`: words that Node gets first. */
+function laidIn(root: string, more: readonly string[] = []): string {
   mkdirSync(join(root, 'one'), { recursive: true });
   for (const one of ['src', 'package.json']) cpSync(resolve(one), join(root, 'one', one), { recursive: true });
   symlinkSync('one', join(root, 'current'));
-  writeFileSync(join(root, 'start'), `#!/bin/sh\nname=$1; shift\nexec '${process.execPath}' "${root}/one/src/programs/$name.ts" "$@" ${TRIAL}\n`, { mode: 0o755 });
+  writeFileSync(join(root, 'start'), `#!/bin/sh\nname=$1; shift\nexec '${process.execPath}' ${more.map((word) => `'${word}' `).join('')}"${root}/one/src/programs/$name.ts" "$@" ${TRIAL}\n`, { mode: 0o755 });
   return join(root, 'one/src/programs/command.ts');
 }
 /**
  * The command that ships, for a home of a test. On a Mac it lies there as the installer lays it, because then a script of the test says how a receiver
  * begins that a command starts: its services would have the name that those of the owner of this Mac have, and here they get that of a trial.
  */
-export const commandIn = (home: string): string => IS_MAC ? laidIn(join(home, 'installed')) : resolve('src/programs/command.ts');
+export const commandIn = (home: string, more: readonly string[] = []): string => IS_MAC ? laidIn(join(home, 'installed'), more) : resolve('src/programs/command.ts');
 const rootIn = (home: string) => join(home, '.oma/engine-room/program');
 /** The same where the installer lays it, and it asks for a service of that name: the one of the owner of this computer has the name that ships. */
-export function installedIn(home: string, name: string): string {
-  const command = laidIn(rootIn(home));
+export function installedIn(home: string, name: string, more: readonly string[] = []): string {
+  const command = laidIn(rootIn(home), more);
   for (const one of ['linux', 'macos']) {
     const file = join(rootIn(home), 'one/src/talk/adapters/here', `${one}.ts`);
     const [before, ...after] = readFileSync(file, 'utf8').split("name = 'engine-room.receiver'");

@@ -7,23 +7,26 @@ import test, { type TestContext } from 'node:test';
 import { ran } from '../../driver/ends-with-test.ts';
 import { onlyGood } from '../../driver/good.ts';
 import { NOT_REAL } from '../../driver/real.ts';
-import { laysNode } from '../../driver/shipped.ts';
+import { CALM, laysNode } from '../../driver/shipped.ts';
 import { clearsOnMac, commandIn, installedIn, keptBySystem, until } from '../../driver/starts.ts';
 import { endsWithMe, IS_MAC, NOT_ALONE, SHORT, TRIAL } from '../../driver/system.ts';
 
-/** `installed`: the programs lie where the installer lays them, and ask for a service with the name of this trial. `calm`: they see a laptop on which nothing else works. */
-async function potter(t: TestContext, { installed = false, calm = false } = {}) {
+/** What test/driver/calm.ts says is free. */
+const CALM_FREE_MB = 11_718;
+
+/** `installed`: the programs lie where the installer lays them, and ask for a service with the name of this trial. They see a laptop on which nothing else works, or a job would wait for as long as this computer is busy. */
+async function potter(t: TestContext, { installed = false } = {}) {
   const home = realpathSync(mkdtempSync(join(SHORT, 'person-')));
   const [label, state] = [`${TRIAL}.receiver.${basename(home)}`, join(home, '.oma/engine-room/data/here.json')];
   t.after(IS_MAC ? clearsOnMac(home, [label]) : await endsWithMe(home, [label]));
   const [folder, go] = [join(home, 'kiln-log'), join(home, 'go')];
   mkdirSync(folder);
   writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'kiln-log', version: '0.9.0', scripts: { once: `echo began >> '${home}/began'; until [ -e '${go}' ]; do sleep 0.1; done`, test: `until [ -e '${go}' ]; do sleep 0.1; done`, firing: 'echo 1240 degrees' } }));
-  const env = { PATH: process.env.PATH, HOME: home, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS, ...calm && { NODE_OPTIONS: `--import=${new URL('../../driver/calm.ts', import.meta.url)}` } };
+  const env = { PATH: process.env.PATH, HOME: home, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS };
   for (const words of [['init', '-q', '-b', 'main'], ['add', '-A'], ['-c', 'user.name=Bob', '-c', 'user.email=bob@example.com', 'commit', '-qm', 'The log']]) assert.equal(spawnSync('git', words, { cwd: folder, env }).status, 0);
   const goes = () => { writeFileSync(go, ''); };
-  const PROGRAM = installed ? installedIn(home, label) : commandIn(home);
-  const node = laysNode(join(home, 'node'), 1);
+  const PROGRAM = installed ? installedIn(home, label, [CALM]) : commandIn(home, [CALM]);
+  const node = laysNode(join(home, 'node'), 1, [CALM]);
   return {
     goes, home,
     /** Who says that it is the receiver now. */
@@ -40,12 +43,13 @@ async function potter(t: TestContext, { installed = false, calm = false } = {}) 
 }
 
 test('real lease: a laptop without a card shows the job that runs and the one that waits, as the design does', { skip: NOT_REAL || NOT_ALONE, timeout: 25_000 }, async (t) => {
-  const { goes, lease, types } = await potter(t, { calm: true });
+  const { goes, lease, types } = await potter(t);
   const first = types('npm', 'test');
   await until(async () => /job 1 runs/.test(first.said()));
   const second = types('npm', 'run', 'firing');
   await until(async () => /job 2 is handed in/.test(second.said()));
   assert.match(await lease('status'), /^job 1 {2}npm test {8}runs for \d+ s\njob 2 {2}npm run firing {2}waits for \d+ s, until job 1 ends\n$/);
+  if (!IS_MAC) assert.equal(JSON.parse(await lease('status', '--json')).groups[0].computers[0].memory_free_mb, CALM_FREE_MB, 'the receiver sees the calm laptop too');
   goes();
   assert.deepEqual(await Promise.all([first.gone, second.gone]), [0, 0], `${first.said()}${second.said()}`);
   assert.match(first.said(), /\nlease: job 1 ran on this computer\n$/);
