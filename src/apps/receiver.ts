@@ -403,7 +403,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
     drops: (picture) => code.drop(picture),
     frees() { void sweeps(); },
-    own: (run) => { const one = taken.get(run); return one && !going.has(run) ? { over: one.over.promise } : undefined; },
+    own: (run) => { const one = taken.get(run); return one && !going.has(run) && !isEmptied(one) ? { over: one.over.promise } : undefined; },
     stir: () => news.ring(),
   });
 
@@ -652,12 +652,16 @@ export async function receiver(around: Around): Promise<Stopped> {
     }
     isClearing = false;
   }
-  /** Of a client's code nothing stays here once the queue has the result, and neither does what it printed. */
-  async function letsGo({ run, row }: Live): Promise<void> {
+  const isEmptied = ({ row: { now: { work, over, told_at } } }: Live) => work?.leaves_nothing === true && told_at !== null && over !== null && over.printed === 0 && over.files === null;
+  /** Of a client's code nothing stays here once the queue has the result, and neither does what it printed. A job that was typed here and gets the same result fetches it from the queue like any other. */
+  async function letsGo(one: Live): Promise<void> {
+    const { run, row } = one;
     const { over, up, told_at, work } = row.now;
     if (!work?.leaves_nothing || !over || !up || told_at === null) return;
-    const isNoted = over.printed === 0 && over.files === null;
-    if (isNoted || await row.change({ over: { ...over, printed: 0, files: null }, files: [] })) await shelf.drop(`runs/${run}`);
+    const isNoted = isEmptied(one);
+    going.add(run);
+    if (isNoted || await row.change({ over: { ...over, printed: 0, files: null }, files: [] })) { if (!await typed.lets(run)) owed.add(run); }
+    going.delete(run);
   }
   /** Of a run that was typed elsewhere only its end stays, as after its day, so that an earlier version reads it too. */
   async function forgetsEarly(one: Live): Promise<void> {

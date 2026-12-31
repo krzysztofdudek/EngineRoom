@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5
+
+### Fixed
+
+- Files and output of a job for a client could be missing on the computer where you typed it, although the job had run to its end. This happened when fetching them took longer than about 25 seconds, or when that computer slept meanwhile. Now the queue keeps them until 2 minutes after every computer where the job was typed has all of them, and for 24 hours at most. The computer that keeps the queue needs 0.8.5 for this.
+- When the same command for a client was typed on two computers and ran on one of them, that one could end up without the output and the files. Now it gets them too. Each computer that runs jobs needs 0.8.5 for this.
+
 ## 0.8.4 (2026-12-31)
 
 ### Fixed

@@ -30,9 +30,18 @@ async function waitsFor(queue: Queue, of: Name, ...open: readonly string[]) {
   for (let at = 0; at < 2; at += 1) await queue.says(of, { open: open.map(mark) });
   await queue.tick();
 }
+/** Fetches all that a run has printed and brought. */
+async function fetches(queue: Queue, of: Name, called: string, { run }: Start) {
+  await queue.asks.outputDown(of, { mark: mark(called), run, at: 4 });
+  const said = await queue.asks.fileDown(of, { mark: mark(called), run, nth: 0 });
+  assert.ok('bytes' in said, JSON.stringify(said));
+  for await (const _ of said.bytes.pieces());
+}
+/** All are heard every 20 seconds for so long. */
+async function heard(queue: Queue, ms: number) { for (let at = 0; at < ms; at += 20_000) await queue.later(20_000); }
 const outputOf = async (queue: Queue, of: Name, called: string, run: Mark) => { const said = await queue.asks.outputDown(of, { mark: mark(called), run, at: 0 }); return 'what' in said && said.what === 'printed' ? read(said.bytes) : said; };
 
-test('the code goes with the end of the job, and the output as soon as it is where the command was typed', async () => {
+test('the code goes with the end of the job, and the output two minutes after all of it was fetched', async () => {
   const queue = await desk();
   await queue.types(HERON, packed('j1'));
   const run = await only(queue);
@@ -43,6 +52,12 @@ test('the code goes with the end of the job, and the output as soon as it is whe
   assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
   assert.equal(await outputOf(queue, HERON, 'j1', run.run), 'one\n');
   await waitsFor(queue, HERON);
+  await heard(queue, 10 * MINUTE);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'its computer has heard the end, and is still fetching');
+  await fetches(queue, HERON, 'j1', run);
+  await heard(queue, 2 * MINUTE - 20_000);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
+  await heard(queue, 20_000);
   assert.deepEqual(lies(queue), []);
   assert.deepEqual((await queue.report(HERON)).map((one) => one.job), [1]);
   assert.equal(await queue.ends(ANVIL, run, 4, { files: { count: 1 } }), 'kept', 'whoever ran it may say so once more');
@@ -69,14 +84,22 @@ test('a result that two computers wait for stays until both have it', async () =
   assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
   assert.equal(await outputOf(queue, KETTLE, 'j2', run.run), 'one\n');
   await waitsFor(queue, KETTLE);
+  await fetches(queue, HERON, 'j1', run);
+  await heard(queue, 5 * MINUTE);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'one of them has not fetched it');
+  await fetches(queue, KETTLE, 'j2', run);
+  await heard(queue, 2 * MINUTE);
   assert.deepEqual(lies(queue), []);
 });
 
 test('the next job begins with nothing: it brings its code anew, and there is no result to remember', async () => {
   const queue = await desk();
   await queue.types(HERON, its('j1', { remember: true }));
-  await ends(queue, await only(queue));
+  const run = await only(queue);
+  await ends(queue, run);
   await waitsFor(queue, HERON);
+  await fetches(queue, HERON, 'j1', run);
+  await heard(queue, 2 * MINUTE);
   const next = await queue.types(HERON, its('j2', { remember: true }), null);
   assert.deepEqual(next, { number: '2', wants: ['code'], has: [] });
   assert.equal(await queue.asks.codeUp(HERON, { mark: mark('j2'), what: 'code' }, inPieces(CODE)), 'kept');
@@ -91,6 +114,8 @@ test('code that another job of the project still needs stays for it', async () =
   await queue.types(HERON, its('j2'));
   await ends(queue, run);
   await waitsFor(queue, HERON, 'j2');
+  await fetches(queue, HERON, 'j1', run);
+  await heard(queue, 2 * MINUTE);
   assert.deepEqual(lies(queue), ['code', 'work']);
   await queue.asks.order(HERON, { do: 'cancel', which: { mark: mark('j2') } });
   await queue.tick();
@@ -142,13 +167,44 @@ test('a queue that begins again takes at once what is a day old, also of a job t
   }
 });
 
-test('what a program that went away has not taken, the next one takes', async () => {
+test('a program that begins again does not know what was fetched, and lets go once its computer was heard for two minutes and asked for nothing', async () => {
   const queue = await desk();
   await queue.types(HERON, packed('j1'));
-  await ends(queue, await only(queue));
-  for (let at = 0; at < 2; at += 1) await queue.says(HERON, { open: [] });
+  const run = await only(queue);
+  await ends(queue, run);
+  await waitsFor(queue, HERON);
+  await queue.later(1_000);
   await queue.again();
+  await queue.asks.fileDown(HERON, { mark: mark('j1'), run: run.run, nth: 0 });
+  await heard(queue, 10 * MINUTE);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'the file is still on its way');
+  await queue.again();
+  await queue.later(1_000);
+  queue.quiet.add(HERON);
+  await heard(queue, 10 * MINUTE);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'a computer that sleeps asks for nothing either');
+  queue.quiet.delete(HERON);
+  await queue.later(1_000);
+  await heard(queue, 2 * MINUTE - 20_000);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
+  await heard(queue, 20_000);
+  assert.deepEqual(lies(queue), []);
+});
+
+test('a computer that has left the queue, or that ran the job itself and never asks, holds nothing back for a day', async () => {
+  const queue = await desk(THREE);
+  await queue.types(KETTLE, its('j1'));
+  await ends(queue, await only(queue));
+  await waitsFor(queue, KETTLE);
+  await queue.later(1_000);
+  assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
+  assert.equal(await queue.asks.order(KETTLE, { do: 'leave', of: null }), 'done');
   await queue.tick();
+  assert.deepEqual(lies(queue), []);
+  await queue.types(ANVIL, its('j2'));
+  await ends(queue, await only(queue));
+  await waitsFor(queue, ANVIL);
+  await heard(queue, 2 * MINUTE + 20_000);
   assert.deepEqual(lies(queue), []);
 });
 
@@ -194,7 +250,7 @@ test('a job that comes while the code of the last one goes is asked for its own'
   assert.deepEqual(await next, { number: '2', wants: ['code'], has: [] });
 });
 
-test('between two receivers a job of a client comes home whole, and the queue has nothing of it a moment later', async () => {
+test('between two receivers a job of a client comes home whole, and the queue has nothing of it some minutes later', async () => {
   const { clock, place, heron, anvil } = await two();
   await passes(clock, 5_000);
   const one = typed('j1');

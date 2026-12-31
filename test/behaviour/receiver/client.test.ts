@@ -59,6 +59,40 @@ test('what a dead worker has left is cleared when a receiver begins and after ea
   await passes(clock, 2_000);
   assert.deepEqual(anvil.clears.slice(1), [second, second + 60_000]);
 });
+test('a client gets all files, also when fetching them takes a minute or their computer sleeps for two minutes in the middle, and then the queue lets go', async () => {
+  for (const sleeps of [false, true]) {
+    let [isAsleep, asked] = [false, 0];
+    const { clock, place, heron } = await two({ heron: { ways: () => isAsleep ? 'nobody' : 'whole', async refuses(word) {
+      if (word !== 'fileDown') return null;
+      asked += 1;
+      if (sleeps && asked === 1) isAsleep = true;
+      if (!sleeps) await clock.until(clock.now() + 25_000);
+      return null;
+    } } });
+    const job = heron.types(ofClient('j1'));
+    if (sleeps) { while (!isAsleep) await passes(clock, 100); await passes(clock, 2 * HEARD); isAsleep = false; }
+    const over = await passing(clock, job.over);
+    assert.ok(typeof over === 'object' && 'what' in over, JSON.stringify(over));
+    assert.deepEqual([over.how, over.lacks, over.files && 'count' in over.files && over.files.count], ['ran', null, 2], `sleeps: ${sleeps}`);
+    await passes(clock, 3 * HEARD);
+    assert.deepEqual(place.shelf.names(), []);
+  }
+});
+test('a client who types the same where it runs gets all of it too', async () => {
+  const { clock, place, heron, anvil } = await two({ script: { ...SCRIPT, exit: 0, steps: [...SCRIPT.steps, { rest: 20_000 }] } });
+  const same = (mark: string) => { const job = ofClient(mark); return { ...job, found: { ...job.found, remember: true } }; };
+  const first = heron.types(same('j1'));
+  while (!first.states().includes('begun')) await passes(clock, 100);
+  const jobs = [first, anvil.types(same('j2'))];
+  for (const job of jobs) {
+    const over = await passing(clock, job.over);
+    assert.ok(typeof over === 'object' && 'what' in over, JSON.stringify(over));
+    assert.deepEqual([over.how, over.lacks, over.files && 'count' in over.files && over.files.count, job.text([...anvil.really.keys()][0] as never)], ['ran', null, 2, printedBy(SCRIPT)]);
+  }
+  assert.equal(anvil.really.size, 1);
+  await passes(clock, 4 * HEARD);
+  assert.deepEqual([place.shelf.names(), anvil.shelf.names().map((one) => one.split('/')[2])], [[], ['home', 'output']]);
+});
 test('while the computer that typed the job stays away, the one that ran it has nothing, and the queue lets go within a day', async () => {
   let isAway = false;
   const { clock, place, heron, anvil } = await two({ heron: { ways: () => isAway ? 'nobody' : 'whole' } });
