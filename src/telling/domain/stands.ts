@@ -77,8 +77,8 @@ export type MoreMoney = {
 /** `leaves`: it takes nothing new. */
 export type Standing = { readonly name: Name; readonly state: 'comes' | 'runs' | 'free'; readonly leaves: boolean };
 export type RentedComputer = Standing & { readonly empty?: Empty };
-/** It stays empty because `rent.emptyMinutes` of the tuning says `minutes`. 0: it never goes for that. */
-export type Empty = { readonly project: Name; readonly since: number; readonly until: number | null; readonly minutes: number };
+/** It stays empty because `rent.emptyMinutes` of the tuning says `minutes`. 0: it never goes for that. `money_ends`: the money is used up then. */
+export type Empty = { readonly project: Name; readonly since: number; readonly until: number | null; readonly minutes: number; readonly money_ends: boolean };
 export type WrongValue = Wrong;
 export type Unusual = { readonly what: What; readonly computer: Name | null; readonly since: number };
 export type Stands = {

@@ -3,7 +3,7 @@ import { asideFor, lastHour, MINUTE_MS, monthNow, ranThisMonth, thisMonth, today
 import type { Name } from '../../shared/domain/texts.ts';
 import { dayOf, type Limits, type Millionths } from './money.ts';
 import type { Around, Computer, Sees, State, Stopped } from './state.ts';
-import { isComing, mostOf, nextToRent, staysUntil, whyNot, type WhyNot } from './step.ts';
+import { endOfStay, isComing, mostOf, nextToRent, whyNot, type WhyNot } from './step.ts';
 
 const HOUR_MS = 60 * MINUTE_MS;
 const MONEY: readonly WhyNot[] = ['money-set-aside', 'money-of-the-day', 'money-of-the-month'];
@@ -15,11 +15,11 @@ export type Rented = {
   readonly today: Sum; readonly month: Sum;
   /** `billed`: the service has named this end. Otherwise it is that of the calendar. */
   readonly month_ends: { readonly at: number; readonly billed: boolean };
-  /** When the money ends if the last hour goes on like that, or those that never go for being empty cost more than it did. Nothing when a new day or month comes first, or when none is left already. */
+  /** When the money ends if the last hour goes on like that, or, with one there that never goes for being empty, when all that are there stay. Nothing when a new day or month comes first, or when none is left already. */
   readonly money_ends: { readonly at: number; readonly of: 'day' | 'month' } | null;
   /** What keeps away a computer for the next job, or for one of the usual length when none waits, and what that may cost. */
   readonly why_not: WhyNot | null; readonly next_cost: Millionths;
-  /** So many have to go before there is one more. Nothing when that would not help. */
+  /** So many have to go before there is one more. Nothing when that would not help, or when an empty one goes for whoever needs it. */
   readonly must_go: number | null;
   /** When it goes on by itself, so far as that is known. */
   readonly goes_on_at: number | null;
@@ -30,8 +30,8 @@ export type Rented = {
   readonly wanted: number; readonly ran_month_ms: number;
   /** Those of `there` that are not up yet, and those that take nothing new. */
   readonly coming: readonly Name[]; readonly leaving: readonly Name[];
-  /** Those that stay empty because the tuning says for how many minutes. `until`: nothing when no end is known. */
-  readonly empty: readonly { readonly name: Name; readonly project: Name; readonly since: number; readonly until: number | null; readonly minutes: number }[];
+  /** Those that stay empty because the tuning says for how many minutes. `until`: nothing when no end is known. `money_ends`: there is money until then and no longer. */
+  readonly empty: readonly { readonly name: Name; readonly project: Name; readonly since: number; readonly until: number | null; readonly minutes: number; readonly money_ends: boolean }[];
 };
 
 /** After how many of them, the next to go first, one more can be rented. */
@@ -55,13 +55,11 @@ export function rentedNow(state: State, sees: Sees, around: Around, minutes: num
   const stands = whyNot(state, to, per_minute, around);
   // Neither midnight nor one that goes brings enough for it.
   const why_not = !paid && next && (stands === null || MONEY.includes(stands)) ? 'over-the-limit' : stands;
-  const empty = computers.flatMap(({ name, project, phase, idle_since: since, passed_since, per_minute: price }) => {
-    if (tuning.emptyMinutes === null || phase !== 'up' || since === null || passed_since !== null) return [];
-    const its = Math.min(staysUntil(state, tuning, since), until ?? Infinity);
-    return [{ name, project, since, until: its === Infinity ? null : its, minutes: tuning.emptyMinutes, price }];
-  });
-  const stays = empty.reduce((sum, { price }) => sum + (tuning.emptyMinutes === 0 ? price : 0), 0);
-  const rate = Math.max(lastHour(state, now) / HOUR_MS, stays / MINUTE_MS);
+  const free = computers.flatMap((one) => one.phase === 'up' && one.idle_since !== null && one.passed_since === null ? [{ one, since: one.idle_since }] : []);
+  const { emptyMinutes } = tuning;
+  const empty = emptyMinutes === null ? [] : free.map(({ one, since }) => ({ name: one.name, project: one.project, since, minutes: emptyMinutes, ...endOfStay(state, one, since, around) }));
+  const staying = computers.filter(({ phase }) => phase !== 'empties' && phase !== 'goes').reduce((sum, one) => sum + one.per_minute, 0);
+  const rate = emptyMinutes === 0 && free.length ? staying / MINUTE_MS : lastHour(state, now) / HOUR_MS;
   const ends = !on || !limits || state.wanted === 0 || stopped || rate === 0 ? [] : ([['day', limits.day - day.spent, dayOf(now).to], ['month', limits.month - month.spent, its.to]] as const)
     .flatMap(([of, left, over]) => { const at = now + Math.max(0, left) / rate; return left > 0 && at < over ? [{ at: Math.round(at), of }] : []; }).toSorted((a, b) => a.at - b.at);
   const isUsedUp = why_not === 'money-of-the-day' || why_not === 'money-of-the-month';
@@ -69,10 +67,10 @@ export function rentedNow(state: State, sees: Sees, around: Around, minutes: num
   const goes_on_at = why_not && why_not in goesOn ? goesOn[why_not as keyof typeof goesOn] : null;
   return {
     limits, on, until, today: day, month, month_ends: { at: its.to, billed: billed?.ends_at != null }, money_ends: isUsedUp ? null : ends[0] ?? null,
-    why_not, next_cost: Math.ceil((to - now) / MINUTE_MS * per_minute - 1e-6), must_go: why_not === 'money-set-aside' || why_not === 'most-at-once' ? mustGo(state, to, per_minute, around) : null,
+    why_not, next_cost: Math.ceil((to - now) / MINUTE_MS * per_minute - 1e-6), must_go: (why_not === 'money-set-aside' || why_not === 'most-at-once') && (!free.length || state.starts_left === 0) ? mustGo(state, to, per_minute, around) : null,
     goes_on_at: goes_on_at !== null && until !== null && goes_on_at >= until ? null : goes_on_at, stopped, there: computers.map(({ name }) => name),
     wanted: mostOf(state, around.tuning), ran_month_ms: ranThisMonth(state, now),
     coming: computers.filter(isComing).map(({ name }) => name), leaving: computers.filter(({ phase }) => phase === 'empties' || phase === 'goes').map(({ name }) => name),
-    empty: empty.map(({ price: _, ...one }) => one),
+    empty,
   };
 }

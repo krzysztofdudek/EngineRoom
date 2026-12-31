@@ -1285,7 +1285,7 @@ They then run there one after the other. Another computer comes for them only wh
 
 It counts within moments, also for computers that are there already. It begins and ends nothing by itself: the computers that came for jobs stay, up to the number that may be there. When one has ended, because of a fault, the renting service or the money, the next one comes when a job waits for it.
 
-**One that stays costs money each minute,** and the limits hold for it. At most the next 31 minutes are set aside for it, and more only when half of that is over, so the rest of the money is there for jobs. When what is left of the day or the month does not do for the next 31 minutes, it goes at the end of the time that is paid. Jobs that still run there have their own money set aside, and none is cut off. An empty one keeps the picture that it began from. After you have made a new picture, `lease rent off` and then `lease rent on` let new ones come.
+**One that stays costs money each minute,** and the limits hold for it. At most the next ten minutes are set aside for it, and more only when half of that is over, so the rest of the money is there for jobs, and a lower limit holds for it within ten minutes. When what is left of the day or the month does not do for the next ten minutes, it goes at the end of the time that is paid. Jobs that still run there have their own money set aside, and none is cut off. An empty one keeps the picture that it began from. After you have made a new picture, `lease rent off` and then `lease rent on` let new ones come.
 
 It stands in nobody's way, however long it may stay. It goes at once
 
@@ -1294,7 +1294,7 @@ It stands in nobody's way, however long it may stay. It goes at once
 
 One that the service was told to end, and that is still there a minute later, counts as there until its time is over. While the service allows no start, no computer is given up for another one, because nothing would come in its place.
 
-One beside which a job waits that it could take, and which gets none for two minutes, goes. When only money kept the job from it, it did not come in vain. One that lacks a program stays like every empty one, because the next job of its project may need other things. One beside which a job still waits for a computer like it, and which cannot take that job, for example because a program there is too old, goes at once. A computer that was good and had nothing to do until its time was over does not count as one that failed.
+One beside which a job waits that it could take, and which gets none for two minutes, goes. When only money kept the job from it, it did not come in vain. One that lacks a program stays like every empty one, because the next job of its project may need other things. One beside which a job still waits for a computer like it, and which cannot take that job, for example because a program there is too old, goes at once. A computer that was good and had nothing to do until its time was over does not count as one that failed. One that began from another picture than the next one would says nothing of the next one, so it did not come in vain for a job that it cannot take.
 
 When all that are wanted are there and none is empty, a project with two or more gives one up for a project that has none. That computer takes no new job, ends what it runs, and goes; then one comes for the other project. No job is cut off. Two numbers keep this worth its money, because a new computer needs a paid minute to come up:
 
@@ -1326,7 +1326,15 @@ Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
 Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
 ```
 
-The first line then says when the money ends with those that stay counted in, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
+When the money does for no more than what is paid already, the line says so:
+
+```
+Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (emptyMinutes 0)
+```
+
+With an empty one there, no line says that nothing more is rented until one has ended, because the empty one gives way. The first line then says `no more are rented at once, and an empty one goes for a job that needs its place`, or `$0.90 more is set aside for what is there, and an empty one goes for a job that needs its money`.
+
+With `emptyMinutes` 0 and an empty one there, the end of the money is reckoned with all that are there at their price from now on, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 
@@ -1336,7 +1344,7 @@ Up to 1 rented computer from now on, when jobs wait and the money lasts. 2 of th
 [0]
 ```
 
-The number is kept with the limits of money, and from then on it holds in place of `rent.most` of the tuning, which holds while nobody has said a number (3 by default). A higher one brings more when jobs wait, never beyond the limits. With a lower one, those above it take no new job, first those on their way and the empty ones; no job is cut off. One that is about to go stays on its way out when the number rises again. With 0 all go and nothing new is rented, while renting stays on. Money under one cent is shown as `under $0.01`.
+The number is kept with the limits of money, and from then on it holds in place of `rent.most` of the tuning, which holds while nobody has said a number (3 by default). A higher one brings more when jobs wait, never beyond the limits. With a lower one, there or in the tuning, those above it take no new job, first those on their way and the empty ones; no job is cut off. One that is about to go stays on its way out when the number rises again. With 0 all go and nothing new is rented, while renting stays on. Money under one cent is shown as `under $0.01`.
 
 **Until an hour that you name:**
 

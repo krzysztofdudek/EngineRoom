@@ -29,10 +29,10 @@ test('whoever may steer reads the name of a group to take out, and still no job 
 test('the project of a rented computer that stays empty is read by whoever may steer, and by nobody else', () => {
   const { rented } = STANDS;
   assert.ok(rented);
-  const empty = { project: name('osprey/till'), since: at('12:00:00'), until: null, minutes: 0 };
+  const empty = { project: name('osprey/till'), since: at('12:00:00'), until: null, minutes: 0, money_ends: false };
   const stands: Stands = { ...STANDS, rented: { ...rented, more: { ...rented.more, each: [{ name: name('Rented 1'), state: 'free', leaves: false, empty }] } } };
   const each = (sees: Sees) => JSON.parse(JSON.stringify(rentForm(statusFor(sees, stands)).rented?.each)) as unknown;
-  assert.deepEqual(each(DESK), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'osprey/till', since: new Date(empty.since).toISOString().replace('.000', ''), until: null, minutes: 0 } }]);
+  assert.deepEqual(each(DESK), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'osprey/till', since: new Date(empty.since).toISOString().replace('.000', ''), until: null, minutes: 0, money_ends: false } }]);
   assert.deepEqual(each(LOOKS), [{ name: 'Rented 1', state: 'free', leaves: false }]);
 });
 test('a computer of the client reads its own jobs, no other computer and no money', () => {

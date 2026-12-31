@@ -209,7 +209,7 @@ Rented 7: runs: a job of another computer, and goes then`);
   assert.equal((await told({ ...QUIET, wanted: undefined, hours_month: undefined, each: undefined })), front, 'an older queue says none of this');
 });
 test('design: part 13, one that stays empty because of the tuning says since when, until when, and by which number', async () => {
-  const one = (nth: number, minutes: number, since: string, until: string | null = null) => ({ name: `Rented ${nth}`, state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until, minutes } });
+  const one = (nth: number, minutes: number, since: string, until: string | null = null) => ({ name: `Rented ${nth}`, state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until, minutes, money_ends: false } });
   const each = [one(1, 0, at('12:20')), one(2, 0, at('22:20', '2027-04-13')), one(3, 60, at('13:40'), at('14:40')), { ...one(4, 0, at('12:20')), leaves: true }];
   const out = await told({ ...QUIET, wanted: 4, hours_month: 12.5, each, money_ends: at('14:58'), money_of: 'day' });
   assert.equal(out, `${front} \u00b7 as it goes now renting ends for today at about 14:58
@@ -218,4 +218,13 @@ Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
 Rented 2 (brook/tidebook): empty since 22:20 on 13 April, stays (emptyMinutes 0)
 Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
 Rented 4: goes`);
+  const last = { ...one(1, 0, at('12:20'), at('15:43')) };
+  const short = await told({ ...QUIET, wanted: 4, hours_month: 12.5, each: [{ ...last, empty: { ...last.empty, money_ends: true } }] });
+  assert.equal(short.split('\n').at(-1), 'Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (emptyMinutes 0)');
+});
+test('with an empty one there nobody reads that one has to end first', async () => {
+  const each = [{ name: 'Rented 1', state: 'free', leaves: false }];
+  const says = async (more: Record<string, unknown>) => (await told({ ...QUIET, wanted: 1, hours_month: 1, each, computers: 1, ...more })).split('\n')[0]?.slice(`${front} \u00b7 `.length);
+  assert.equal(await says({ why_not: 'most-at-once' }), 'no more are rented at once, and an empty one goes for a job that needs its place');
+  assert.equal(await says({ why_not: 'money-set-aside', aside: 0.9 }), '$0.90 more is set aside for what is there, and an empty one goes for a job that needs its money');
 });

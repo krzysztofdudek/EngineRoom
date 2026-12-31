@@ -19,7 +19,7 @@ export const spentLine = ({ on, spent_today, limit_day, spent_month, limit_month
 export const runLines = (runs: readonly Run[], now: number): readonly string[] =>
   runs.map((one) => `${one.on}${one.project === null ? '' : ` (${one.project})`}: runs: job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`);
 
-type WhyNoMore = NonNullable<NonNullable<Status['rented']>['no_more']> & Pick<Rented, 'spent_today' | 'limit_day' | 'spent_month' | 'limit_month' | 'computers' | 'wanted'>;
+type WhyNoMore = NonNullable<NonNullable<Status['rented']>['no_more']> & Pick<Rented, 'spent_today' | 'limit_day' | 'spent_month' | 'limit_month' | 'computers' | 'wanted' | 'each'>;
 function untilGone({ must_go: must, computers }: WhyNoMore): string {
   if (must === null) return 'now';
   if (computers === 1) return 'until the one that is there has ended';
@@ -37,7 +37,8 @@ const tries = (at: string | null) => at === null ? '' : `, and the next try is a
 
 /** What keeps the next computer away. */
 function why(rented: WhyNoMore, now: number): readonly string[] {
-  const { why_not, aside, next_cost, goes_on_at, computers, stopped, stopped_at } = rented;
+  const { why_not, aside, next_cost, goes_on_at, computers, stopped, stopped_at, must_go, each } = rented;
+  const givesWay = must_go === null && each?.some(({ state, leaves }) => state === 'free' && !leaves);
   switch (why_not) {
     case null: return [];
     case 'off': return !computers ? [] : [computers === 1 ? 'the one that is there goes when its job has ended' : `the ${inWords(computers)} that are there go when their jobs have ended`];
@@ -55,8 +56,8 @@ function why(rented: WhyNoMore, now: number): readonly string[] {
       return [`nothing is rented for the next job: it may cost ${money(next_cost)}, and the limit of a whole ${day <= month ? 'day' : 'month'} is ${money(Math.min(day, month))}. Set a higher one with: ${SET_ONE}`];
     }
     // With none wanted the line of the numbers says it.
-    case 'most-at-once': return rented.wanted === 0 ? [] : [`no more are rented at once, so nothing more is rented ${untilGone(rented)}`];
-    case 'money-set-aside': return [`${money(aside)} more is set aside for what runs, so nothing more is rented ${untilGone(rented)}`];
+    case 'most-at-once': return rented.wanted === 0 ? [] : givesWay ? ['no more are rented at once, and an empty one goes for a job that needs its place'] : [`no more are rented at once, so nothing more is rented ${untilGone(rented)}`];
+    case 'money-set-aside': return [givesWay ? `${money(aside)} more is set aside for what is there, and an empty one goes for a job that needs its money` : `${money(aside)} more is set aside for what runs, so nothing more is rented ${untilGone(rented)}`];
     case 'money-of-the-day': return [usedUp((rented.limit_day ?? 0) - rented.spent_today, next_cost, 'today'), ...goesOn(goes_on_at, now)];
     case 'money-of-the-month': return [usedUp((rented.limit_month ?? 0) - rented.spent_month, next_cost, 'this month'), ...goesOn(goes_on_at, now)];
     default: return ['nothing more is rented now'];
@@ -82,7 +83,7 @@ function computerLines({ wanted, hours_month, each, runs }: Rented, now: number)
       if (shown.length) return shown.map((line) => `${line}${after}`);
       if (empty && !leaves) {
         const [since, until] = [empty.since, empty.until].map((at) => at === null ? null : `${clock(Date.parse(at))}${dayAfter(at, now)}`);
-        return [`${name} (${empty.project}): empty since ${since}, stays${until === null ? '' : ` until ${until}`} (emptyMinutes ${empty.minutes})`];
+        return [`${name} (${empty.project}): empty since ${since}, stays${until === null ? '' : ` until ${until}${empty.money_ends ? ', then the money is used up' : ''}`} (emptyMinutes ${empty.minutes})`];
       }
       return [`${name}: ${state === 'runs' ? `runs: a job of another computer${after}` : leaves ? 'goes' : state === 'comes' ? 'is coming up' : 'free'}`];
     }),

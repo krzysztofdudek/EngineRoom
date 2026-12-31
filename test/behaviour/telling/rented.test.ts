@@ -65,5 +65,5 @@ test('one that stays empty by the tuning says so beside its name, also after a n
   await queue.lives(300);
   const since = queue.state.computers[0]?.idle_since;
   assert.ok(since && queue.now() - since > 60 * MINUTE);
-  assert.deepEqual(each(), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until: null, minutes: 0 } }]);
+  assert.deepEqual(each(), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until: null, minutes: 0, money_ends: false } }]);
 });

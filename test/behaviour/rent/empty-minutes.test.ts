@@ -12,8 +12,8 @@ type Hands = NonNullable<Parameters<Queue['hands']>[1]>;
 const HARBOUR: Hands = { project: 'brook/harbour' };
 const there = (queue: Queue) => queue.service.boxes.filter((box) => queue.service.isThere(box)).length;
 const projects = (queue: Queue) => queue.state.computers.map(({ project }) => project).toSorted();
-const up = (queue: Queue) => queue.state.computers.filter(({ phase }) => phase === 'up').map(({ name }) => name);
-/** Time in looks of half a minute, in which all that are up speak. */
+const up = (queue: Queue) => queue.state.computers.filter(({ phase }) => phase === 'up' || phase === 'empties').map(({ name }) => name);
+/** Time in looks of half a minute, in which all that have come up speak. */
 async function passes(queue: Queue, minutes: number, each: () => void = () => {}) {
   for (let at = 0; at < minutes; at += 0.5) { await queue.looks(30, 30, 'Anvil', ...up(queue)); each(); }
 }
@@ -68,10 +68,12 @@ test('design: part 13, three stay through 20 hours without a job, one gives way 
   const DAY = 113_500_000;
   const queue = await empty(3, { emptyMinutes: 0 }, { from, limits: { day: DAY, month: 900_000_000 } });
   let aside = 0;
-  await passes(queue, 20 * 60, () => { aside = Math.max(aside, today(queue.state, queue.now()).aside); });
+  // What was set aside for a job that ended early is used first.
+  await passes(queue, 30);
+  await passes(queue, 19.5 * 60, () => { aside = Math.max(aside, today(queue.state, queue.now()).aside); });
   assert.deepEqual([there(queue), queue.service.boxes.length], [3, 3], 'none went, and none came');
-  assert.ok(aside <= 3 * 31 * PRICE, `never more than the next half hour is set aside: ${aside}`);
-  assert.ok(queue.service.said.filter((word) => word === 'longer').length < 300, 'the service hears of it now and then, and not with each look');
+  assert.ok(aside <= 3 * 10 * PRICE, `never more than the next ten minutes are set aside: ${aside}`);
+  assert.ok(queue.service.said.filter((word) => word === 'longer').length < 800, 'the service hears of it now and then, and not with each look');
 
   await queue.hands('x', HARBOUR);
   await queue.lives(240);
@@ -94,7 +96,7 @@ test('design: part 13, three stay through 20 hours without a job, one gives way 
   while (there(queue)) await passes(queue, 0.5);
   assert.equal(new Date(queue.now()).getDate(), 14, 'the money ended, and not the day');
   const cost = queue.service.boxes.reduce((sum, box) => sum + queue.service.costs(box), 0);
-  assert.ok(cost <= DAY && cost > DAY - 3 * 31 * PRICE, `${cost}`);
+  assert.ok(cost <= DAY && cost > DAY - 3 * 10 * PRICE, `${cost}`);
   assert.deepEqual([queue.state.failed, queue.state.pause], [0, null]);
 
   const boxes = queue.service.boxes.length;
@@ -155,7 +157,7 @@ test('how renting stands names those that stay, and the end of the money counts 
   assert.deepEqual(plain?.empty, []);
   const queue = await empty(2, { emptyMinutes: 0 }, { limits });
   const [now, since] = [queue.rent.now(20), queue.state.computers[0]?.idle_since];
-  assert.deepEqual(now?.empty, ['Rented 1', 'Rented 2'].map((name) => ({ name, project: 'brook/tidebook', since, until: null, minutes: 0 })));
+  assert.deepEqual(now?.empty, ['Rented 1', 'Rented 2'].map((name) => ({ name, project: 'brook/tidebook', since, until: null, minutes: 0, money_ends: false })));
   const left = limits.day - (now?.today.spent ?? 0);
   assert.equal(now?.money_ends?.at, Math.round(queue.now() + left / (2 * PRICE) * MINUTE));
   const until = queue.now() + 30 * MINUTE;
@@ -163,4 +165,79 @@ test('how renting stands names those that stay, and the end of the money counts 
   assert.deepEqual(queue.rent.now(20)?.empty.map((one) => one.until), [until, until]);
   const some = await empty(1, { emptyMinutes: 90 });
   assert.deepEqual(some.rent.now(20)?.empty.map(({ since: at, until: to, minutes }) => [to === at + 90 * MINUTE, minutes]), [[true, 90]]);
+});
+
+test('a sum of the service above the own one is never passed, also when its answers stop', async () => {
+  for (const which of ['day', 'month'] as const) for (const answers of [true, false]) {
+    const LIMIT = 200 * PRICE;
+    const queue = await empty(3, { emptyMinutes: 0 }, { limits: { day: 900_000_000, month: 900_000_000, [which]: LIMIT } });
+    const cost = () => queue.service.boxes.reduce((sum, box) => sum + queue.service.costs(box), 0);
+    const more = 30 * PRICE;
+    queue.tells = () => ({ spent: Math.round(cost() + more), ends_at: null });
+    await passes(queue, 11);
+    if (!answers) { queue.tells = null; queue.fates.spent = 'unheard'; }
+    for (let at = 0; there(queue) && at < 200; at += 1) await passes(queue, 1);
+    assert.equal(there(queue), 0);
+    assert.ok(cost() + more <= LIMIT, `${which} ${answers}: ${(cost() + more - LIMIT) / PRICE} minutes too much`);
+  }
+});
+
+test('a lower number in the tuning ends the empty ones above it, and one with a job only when that is over', async () => {
+  const queue = await empty(3, { emptyMinutes: 0 });
+  await queue.hands('d', { limits: { minutes: 60, quiet_minutes: null } });
+  await queue.lives(20);
+  await queue.starts('d');
+  queue.tuned = { most: 1 };
+  await passes(queue, 3);
+  assert.deepEqual([there(queue), queue.phases[String(queue.on('d'))]], [1, 'up']);
+  queue.tuned = { most: 0 };
+  await passes(queue, 3);
+  assert.deepEqual([there(queue), queue.over('d')], [1, null]);
+  await queue.ends('d');
+  await passes(queue, 2);
+  assert.equal(there(queue), 0);
+});
+
+test('after a new picture old empty ones that cannot take a job do not count against it, and a new one comes', async () => {
+  for (const many of [2, 3]) {
+    const queue = await empty(many, { emptyMinutes: 0 });
+    await passes(queue, 30);
+    queue.service.plan.from = 'picture two' as never;
+    const needs = { docker: false, arm: false, memory: false, programs: [{ name: 'pandoc' as never, least: '3' as never }] };
+    const version = (its: string) => ({ programs: [{ name: 'pandoc' as never, version: its as never }] });
+    await queue.hands('new', { needs });
+    await queue.lives(600, (spoken) => version(spoken > 900 ? '2.1' : '3.6'));
+    assert.deepEqual([queue.on('new') !== null, queue.service.boxes.length, queue.state.in_vain], [true, many + 1, []], `${many}`);
+  }
+});
+
+test('how renting stands says when the money lets one stay no longer, and when an empty one gives way it is not told as in the way', async () => {
+  const queue = await empty(3, { emptyMinutes: 0 }, { limits: { day: 113 * PRICE, month: 900_000_000 } });
+  assert.deepEqual([queue.rent.now(20)?.why_not, queue.rent.now(20)?.must_go], ['most-at-once', null]);
+  const ends = () => queue.rent.now(20)?.empty.map(({ money_ends }) => money_ends) ?? [];
+  while (there(queue) && !ends().includes(true)) await passes(queue, 0.5);
+  const one = queue.rent.now(20)?.empty.find(({ money_ends }) => money_ends);
+  assert.ok(one?.until && one.until > queue.now() && one.until - queue.now() <= 10 * MINUTE);
+  while (queue.rent.now(20)?.there.includes(one.name)) await passes(queue, 0.5);
+  assert.ok(Math.abs(queue.now() - one.until) <= MINUTE, 'and then it is gone');
+});
+
+test('a computer with a job counts beside the empty ones in the end of the money', async () => {
+  const limits = { day: 200 * PRICE, month: 900_000_000 };
+  const queue = await empty(3, { emptyMinutes: 0 }, { limits });
+  await queue.hands('d');
+  await queue.lives(20);
+  await queue.starts('d');
+  await queue.lives(10);
+  const now = queue.rent.now(20);
+  assert.ok(now);
+  assert.equal(now.money_ends?.at, Math.round(queue.now() + (limits.day - now.today.spent) / (3 * PRICE) * MINUTE));
+});
+
+test('a lowered limit takes hold within ten minutes', async () => {
+  const queue = await empty(3, { emptyMinutes: 0 });
+  await passes(queue, 60);
+  await queue.rent.order({ do: 'limit', limits: { day: 10 * PRICE, month: 900_000_000 } });
+  await passes(queue, 10.5);
+  assert.equal(there(queue), 0);
 });

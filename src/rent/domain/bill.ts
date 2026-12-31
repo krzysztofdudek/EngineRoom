@@ -15,13 +15,15 @@ export function asideFor({ took }: State, of: Name | null): number {
 
 const spellOf = ({ asked_at, paid_until, per_minute }: Computer): Spell => ({ from: asked_at, to: Math.max(asked_at, paid_until), per_minute });
 export type Sum = { readonly spent: Millionths; readonly aside: Millionths };
-/** What a time has cost until now, and what else is set aside for it. The higher of the own sum and that of the service counts. */
+/** What a time has cost until now, and what else is set aside for it. The higher of the own sum and that of the service counts, and what it told is as old as its answer. */
 function sumOf(state: State, within: Period, now: number, isMonth: boolean): Sum {
   const until = { from: within.from, to: Math.min(within.to, now) };
-  const own = costOfAll([...state.went, ...state.computers.map(spellOf)], until);
+  const all = [...state.went, ...state.computers.map(spellOf)];
+  const own = costOfAll(all, until);
   const { billed, grown } = state;
+  const since = billed ? costOfAll(all, { ...until, from: Math.max(until.from, billed.at) }) : 0;
   const isBilled = billed !== null && billed.at >= within.from && billed.at < within.to && (billed.ends_at === null || billed.ends_at > billed.at);
-  const told = isMonth ? isBilled ? billed.spent : 0 : grown?.from === within.from ? grown.spent : 0;
+  const told = isMonth ? isBilled ? billed.spent + since : 0 : grown?.from === within.from ? grown.spent + since : 0;
   return { spent: Math.max(own, told), aside: costOfAll(state.computers.map(spellOf), { from: Math.max(within.from, now), to: within.to }) };
 }
 export const monthNow = ({ billed }: State, now: number): Period => monthOf(now, billed?.ends_at ?? null);
@@ -42,12 +44,6 @@ export function noMoneyFor(state: State, from: number, to: number, per_minute: M
     if (spent + aside + cost > limit) why = 'money-set-aside';
   }
   return why;
-}
-/** The same at a later moment, when every computer is there until then: what they cost meanwhile is in each sum, also in those of the service. */
-export function asOf(state: State, now: number, at: number): State {
-  const cost = costOfAll(state.computers.map(spellOf), { from: now, to: at });
-  const { billed, grown } = state;
-  return { ...state, billed: billed && { ...billed, spent: billed.spent + cost }, grown: grown && { ...grown, spent: grown.spent + cost } };
 }
 /** What the line hears of it. */
 export function paysFor(state: State, { now, offer: { sizes } }: Around): NonNullable<Rents['pays']> | null {

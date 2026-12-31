@@ -155,7 +155,7 @@ It asks for the key of your account there the first time.
 
 - **The limit is counted before a job starts.** The queue sets aside the most that the job may cost, and rents nothing when that no longer fits. So no job is cut because the money ends.
 - **You allow it twice:** with `"rented": true` on the card, which then has to lie on the computer that keeps the queue too, and with `"rent": true` for that command in `lease.json`.
-- **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `emptyMinutes` in the tuning lets an empty one stay for longer.
+- **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `emptyMinutes` in the tuning lets an empty one stay longer.
 - **`lease rent`** shows what is spent. Up to 3 are there at once, and `lease rent size <n>` changes that. `lease rent off --now` ends them all.
 
 ## What it does not protect from
