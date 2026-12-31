@@ -1273,13 +1273,13 @@ Without the file it is the public release again. A file that cannot be read, or 
 lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer
 ```
 
-A look that did not see everything is a doubt where a client is expected: in a folder that a client's card names, and in a client's repository. It keeps the code away as well, and so does a repository anywhere whose addresses Git cannot read. The command names the place only to whoever typed it:
+A look that did not see everything is a doubt where a client is expected: in a folder that a client's card names, and in a client's repository. It keeps the code away as well. The command names the place only to whoever typed it:
 
 ```
 lease: /home/alice/harbour cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer
 ```
 
-The same holds there when more than 30,000 folders have to be looked through, or more than 100,000 files that no repository holds. The folders that such a card names come first and are counted apart from the rest of the home. Anywhere else a folder that does not open, or that lies beyond the first 30,000, is passed over, and a client's repository that lies there is not seen. Git counts files in two ways, SHA-1 and SHA-256, and a repository of a client with the other way cannot be compared at all.
+The same holds there when more than 30,000 folders have to be looked through, or more than 100,000 files that no repository holds. Each folder that such a card names, and each repository of a client, comes first and has a count of its own, apart from the rest of the home. Anywhere else three things are passed over, and a client's code there is not seen: a folder that does not open, one that lies beyond the first 30,000, and a repository that Git cannot read, such as a `.git` folder that was left behind or a working copy whose repository is gone. When its settings still name an address of a client, it is a client's repository. Without an answer of `ssh` an address counts as it is written. Git counts files in two ways, SHA-1 and SHA-256, and a repository of a client with the other way cannot be compared at all.
 
 What stands in many projects says nothing and does not count. By its name that is only `.gitignore`, `.editorconfig` and `tsconfig.json`, and a file of 200 bytes or less. By what stands in it, it is the text of a common licence, and what a starter lays into each new project: those of Next.js, Vite, ESLint, Tailwind, Svelte, Playwright, Gradle and Maven, in the table `src/code/domain/starters.ts`, which `test/starters.mjs` writes. A version that is newer than the table can keep a project of your own at home until the table is made anew.
 

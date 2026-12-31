@@ -115,11 +115,11 @@ export function folderOn(person: Person): Folder {
       const files = filesBelow(person, top, (name) => !person.repositories.has(top) || !isIgnored(person, top, name));
       return !person.room || !folderAt(person, top) || [...files.values()].some(({ shut }) => shut) ? 'could not ask' : treeOf(files);
     },
-    async repositories(below) {
+    async repositories(below, closely = []) {
       const isNear = (top: string) => below.some((root) => { const names = top === root ? [] : top.startsWith(`${root}/`) ? top.slice(root.length + 1).split('/') : null; return names !== null && names.length <= DEEPEST && !names.some((name) => name.startsWith('.')); });
       const all = [...Map.groupBy([...person.repositories.keys()].filter(isNear), (top) => mainOf(person, top))];
       const unread = all.find(([main]) => person.unsure.has(main))?.[0];
-      return { lying: all.map(([main, folders]) => ({ main: path(main), folders: folders.map(path), called: [], remotes: person.unsure.has(main) ? [] : remotesOf(main) })), missed: unread === undefined ? [] : [{ why: 'cannot-read', path: path(unread), expected: true }] };
+      return { lying: all.map(([main, folders]) => ({ main: path(main), folders: folders.map(path), called: [], remotes: person.unsure.has(main) ? [] : remotesOf(main) })), missed: unread === undefined ? [] : [{ why: 'cannot-read', path: path(unread), expected: closely.some(({ lies }) => lies(path(unread)) === 'in') }] };
     },
     async numbers(of) {
       const isOnly = (only: readonly string[] | undefined, name: string) => !only || isNamed(only, name);

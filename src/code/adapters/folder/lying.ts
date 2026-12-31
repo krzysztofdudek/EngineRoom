@@ -17,8 +17,8 @@ const isPassedOver = (name: string) => name.startsWith('.') || name === 'node_mo
 const MACHINES = 'OrbStack';
 
 /** `about` is the folder in which Git keeps a repository, the same for all its working copies. `called` are the ways to `folder` through a link. */
-export type Found = { readonly about: string; readonly folder: string | null; readonly called: readonly string[] };
-/** `expected`: it lies where a card names a client's folder, so what is there may be a client's. */
+export type Found = { readonly about: string; readonly folder: string | null; readonly called: readonly string[]; readonly expected: boolean };
+/** `expected`: it lies in a folder to look through `closely`, so what is there may be a client's. */
 export type Unseen = { readonly why: 'too-many' | 'cannot-read'; readonly path: string; readonly expected: boolean };
 export type Search = { readonly found: readonly Found[]; readonly missed: readonly Unseen[] };
 /** A folder of which somebody says what lies in it, from which folder on, and how a folder below that one stands to it. */
@@ -55,8 +55,8 @@ export async function repositoriesBelow(roots: readonly string[], closely: reado
       // One that cannot be read is no repository to Git either, and whoever asks it for the addresses hears so.
       const said = git.isDirectory() ? '' : await unless(readFile(`${folder}/.git`, 'utf8'), '');
       const [, leads] = /^gitdir: (.+)$/m.exec(said) ?? [];
-      out.set(folder, { about: leads === undefined ? `${folder}/.git` : resolve(folder, leads).replace(/\/worktrees\/[^/]+$/, ''), folder });
-    } else if (isBare(all.map(({ name }) => name))) { out.set(folder, { about: folder, folder: null }); return []; }
+      out.set(folder, { about: leads === undefined ? `${folder}/.git` : resolve(folder, leads).replace(/\/worktrees\/[^/]+$/, ''), folder, expected: how === 'in' });
+    } else if (isBare(all.map(({ name }) => name))) { out.set(folder, { about: folder, folder: null, expected: how === 'in' }); return []; }
     const next: Omit<Step, 'how'>[] = [];
     for (const one of all) {
       if (isPassedOver(one.name)) continue;
@@ -107,7 +107,7 @@ const FILES_MOST = 100_000;
 /** A file in such a folder, with what changes when somebody writes into it. */
 export type Loose = { readonly path: string; readonly bytes: number; readonly said: string };
 /**
- * All files below the root for which `lies` says `in`, but not those in one of the folders `but`, those of packages and those of Git itself.
+ * All files below the root for which `lies` says `in`, but not those of packages, of Git itself and of a folder `but` that is `in` too.
  * Where it says `above`, something further down may be in.
  */
 export async function filesBelow({ root, lies }: Named, but: ReadonlySet<string>): Promise<{ readonly files: readonly Loose[]; readonly missed: { readonly why: 'too-many-files' | 'cannot-read'; readonly path: string } | null }> {
@@ -118,7 +118,7 @@ export async function filesBelow({ root, lies }: Named, but: ReadonlySet<string>
   const open = [''];
   for (let way = open.pop(); way !== undefined; way = open.pop()) {
     const [folder, how] = [real === '/' && way ? way : `${real}${way}`, lies(root === '/' && way ? way : `${root}${way}`)];
-    if (how === 'beside' || but.has(folder)) continue;
+    if (how === 'beside' || (how === 'in' && but.has(folder))) continue;
     const all = await unless(readdir(folder, { withFileTypes: true }), []);
     if (all === 'cannot read') { if (how === 'in' || way === '') return { files, missed: { why: 'cannot-read', path: folder } }; continue; }
     if (isBare(all.map(({ name }) => name))) continue;

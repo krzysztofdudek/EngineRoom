@@ -33,7 +33,7 @@ export type Taken = {
 };
 /** What a look at this computer did not see. */
 export type Missed = { readonly why: 'too-many' | 'too-many-files' | 'cannot-read'; readonly path: WholePath };
-/** `expected`: it lies in a folder to look through `closely`, or is a repository that Git cannot read. */
+/** `expected`: it lies in a folder to look through `closely`. */
 export type Unseen = Missed & { readonly expected: boolean };
 export type NotTaken = { readonly not: 'still-changes' | 'changed-inside'; readonly names: readonly FileName[] } | { readonly not: 'cannot-read'; readonly path: WholePath };
 
@@ -79,7 +79,7 @@ export type Folder = {
   look(printed: Printed, forbidden: Forbidden, passed?: (through: readonly CommitNumber[]) => Promise<void>): Promise<Seen | null>;
   /**
    * The repositories below these folders, but not those that lie deep down or in a hidden folder. A link to a folder is followed once. One that Git cannot read
-   * has no address. `missed` is all that nobody could look at: a folder that does not open, such a repository, or what is left of too many folders.
+   * has only the addresses that stand in its settings. `missed` is all that nobody could look at: a folder that does not open, such a repository, or what is left of too many folders.
    * The folders `closely` come first and have a count of their own.
    */
   repositories(below: readonly WholePath[], closely?: readonly Named[]): Promise<{ readonly lying: readonly Lying[]; readonly missed: readonly Unseen[] }>;

@@ -824,7 +824,10 @@ real('working copies, a bare repository, and one that Git cannot read', async (c
   await computer.puts({ [`${SIDE}/new.ts`]: long('new'), 'broken/.git/x': '', 'node_modules/x/.git/x': '', 'Library/x/.git/x': '', 'OrbStack/skiff/x/.git/x': '' });
   await computer.git('', ['clone', '-q', '--bare', computer.path('tidebook'), computer.path('bare.git')]);
   const { lying, missed } = await computer.folder.repositories([computer.path('')]);
-  assert.deepEqual(missed, [{ why: 'cannot-read', path: computer.path('broken'), expected: true }]);
+  const unread = (expected: boolean) => [{ why: 'cannot-read', path: computer.path('broken'), expected }];
+  assert.deepEqual(missed, unread(false));
+  const closely = await computer.folder.repositories([computer.path('')], [{ root: computer.path('broken'), lies: () => 'in' }]);
+  assert.deepEqual(closely.missed, unread(true));
   assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, [...folders].toSorted(), remotes]).toSorted(), [
     [computer.path('bare.git'), [], [computer.path('tidebook')]], [computer.path('broken'), [computer.path('broken')], []], [computer.path('tidebook'), [computer.path(SIDE), computer.path('tidebook')].toSorted(), [URL]],
   ].toSorted());

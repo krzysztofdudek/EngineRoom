@@ -142,11 +142,44 @@ about('files in a folder that their card names as a link leads to it count', asy
   await takes(computer);
   assert.deepEqual(await goes(), met('fares.ts'));
 }, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/harbour'] } });
-about('a repository whose addresses nobody can read is a doubt, and it is named', async (computer, goes) => {
+/** What is left of repositories: a folder of Git without one, a working copy whose repository is gone, and settings that nobody can read. */
+const leftovers = async (computer: RealComputer, folder: string) => {
+  await mkdir(computer.path(`${folder}/left/.git/objects`), { recursive: true });
+  await computer.puts({ [`${folder}/copy/.git`]: `gitdir: ${computer.path('gone/.git/worktrees/copy')}\n` });
+  await clientHas(computer, `${folder}/broken`, { 'b.ts': long('b') }, {});
+  await computer.puts({ [`${folder}/broken/.git/config`]: '[remote "origin\n' });
+};
+about('a repository that Git cannot read is passed over where no client is expected', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'fares.ts': FARES });
+  await leftovers(computer, 'old');
+  assert.deepEqual(await goes(), GOES);
   await takes(computer);
-  await computer.puts({ 'booking/.git/config': '[remote "origin\n' });
+  assert.deepEqual(await goes(), met('fares.ts'));
+});
+about('a repository that Git cannot read is a doubt in the folder that their card names, and it is named', async (computer, goes) => {
+  await mkdir(computer.path('harbour/left/.git/objects'), { recursive: true });
+  assert.deepEqual(await goes(), unseen('cannot-read', computer.path('harbour/left')));
+}, NAMED);
+about('a repository around their folder that Git cannot read says nothing, and what lies in their folder counts', async (computer, goes) => {
+  await mkdir(computer.path('work/.git/objects'), { recursive: true });
+  await computer.puts({ 'work/harbour/fares.ts': FARES });
+  assert.deepEqual(await goes(), GOES);
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
+}, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/work/harb*'] } });
+about('a repository of theirs that Git cannot read is known by the address in its settings', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'a.ts': long('a') });
+  await computer.deletes('booking/.git/HEAD');
   assert.deepEqual(await goes(), unseen('cannot-read', computer.path('booking')));
+});
+about('without SSH an address counts as it is written', async (computer, goes) => {
+  await computer.puts({ '/bin/ssh*': '#!/bin/sh\nexit 255\n' });
+  await computer.git('tidebook', ['remote', 'set-url', 'origin', 'https://example.com/brook/tidebook']);
+  await clientHas(computer, 'maps', { 'm.ts': long('m') }, { origin: 'git@example.com:brook/maps.git' });
+  assert.deepEqual(await goes(), GOES);
+  await clientHas(computer, 'booking', { 'fares.ts': FARES }, { origin: 'git@example.com:osprey/booking.git' });
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
 });
 about('more folders than anybody looks through keep nothing at home, and do not use up the look at what their card names', async (computer, goes) => {
   await many(computer, 'many');
@@ -163,6 +196,31 @@ about('too many folders are a doubt in a repository of theirs', async (computer,
   await clientHas(computer, 'booking', { 'a.ts': long('a') });
   await many(computer, 'booking/out');
   assert.deepEqual(await goes(), unseen('too-many', computer.path('booking')));
+});
+about('the folders of a repository of theirs are counted apart from the rest of the home', async (computer, goes) => {
+  await many(computer, 'a/many');
+  await clientHas(computer, 'work/booking', { 'a.ts': long('a') });
+  await clientHas(computer, 'work/booking/src/deep/tools', { 'fares.ts': FARES }, { origin: 'https://example.org/gull/tools' });
+  assert.deepEqual(await goes(), GOES);
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
+});
+about('a home as people have one: every project of her own goes, and that of a client stays', async (computer, goes) => {
+  const own = ['tides', 'letters', 'maps'];
+  for (const name of own) await clientHas(computer, `repos/${name}`, { 'src/index.ts': long(name), 'a/same/index.ts': 'x' }, { origin: `https://example.com/brook/${name}` });
+  await clientHas(computer, 'repos/booking', { 'src/fares.ts': FARES, 'a/same/index.ts': 'x' });
+  await computer.git('repos/booking', ['worktree', 'add', '-q', computer.path('copies/one')]);
+  await computer.deletes('copies/one');
+  await clientHas(computer, 'copies/one', { 'new.ts': long('new') }, { origin: 'https://example.com/brook/one' });
+  await leftovers(computer, 'old');
+  await mkdir(computer.path('shut/deep'), { recursive: true });
+  await chmod(computer.path('shut'), 0);
+  await many(computer, 'a/many');
+  const whereTo = async (name: string) => { const { picture } = await pictures(typing(computer), computer, ['make'], name); return [picture.may_go !== 'home' && picture.may_go.rented, picture.to_rented]; };
+  for (const name of [...own.map((one) => `repos/${one}`), 'copies/one']) assert.deepEqual(await whereTo(name), [true, undefined], name);
+  assert.equal((await whereTo('repos/booking'))[0], false);
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
 });
 about('a repository in the folder of theirs is theirs, whatever its address says', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'a.ts': long('a') });
@@ -258,6 +316,15 @@ about('a working copy that Git has forgotten, and a repository beside its workin
   await computer.puts({ 'around/fares.ts': FARES });
   assert.deepEqual(await goes(), met('fares.ts'));
 });
+about('what lies at the place of a working copy that was deleted is not theirs, though Git still lists that', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'a.ts': long('a') });
+  await computer.git('booking', ['worktree', 'add', '-q', computer.path('side')]);
+  await computer.deletes('side');
+  await clientHas(computer, 'side', { 'own.ts': long('own') }, { origin: 'https://example.com/brook/side' });
+  await computer.puts({ 'side/new.ts': FARES });
+  await takes(computer);
+  assert.deepEqual(await goes(), GOES);
+});
 about('a repository of theirs that counts in another way cannot be compared, and it is named', async (computer, goes) => {
   await mkdir(computer.path('booking'));
   await computer.git('booking', ['init', '-q', '-b', 'main', '--object-format=sha256']);
@@ -272,12 +339,22 @@ about('of a repository of hers around their folder only that folder is theirs, n
   await computer.commits('work');
   await takes(computer, 'own.ts', long('own'));
   assert.deepEqual(await goes(), GOES);
+  await takes(computer, 'same/one/index.ts', 'x');
+  await computer.puts({ 'work/harbour/same/one/index.ts': 'x' });
+  await computer.commits('work');
+  assert.deepEqual(await goes(), GOES, 'the same small folder is no file');
   await takes(computer, 'x.ts', long('old'));
   assert.deepEqual(await goes(), met('x.ts'));
   await computer.deletes('tidebook/x.ts');
   await takes(computer);
   assert.deepEqual(await goes(), met('fares.ts'));
 }, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/work/harbour/**'] } });
+about('what is in no commit counts in their folder too, when a name with a star leads there through a repository of hers', async (computer, goes) => {
+  await clientHas(computer, 'work', { 'own.ts': long('own') }, { origin: 'https://example.com/brook/work' });
+  await computer.puts({ 'work/harbour/fares.ts': FARES });
+  await takes(computer);
+  assert.deepEqual(await goes(), met('fares.ts'));
+}, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/work/harb*'] } });
 about('an unchanged repository of theirs is counted once, and a new commit is seen', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'a.ts': long('a') });
   await takes(computer);

@@ -110,12 +110,16 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   }
   /** Out of what `git remote -v` says, the one that counts first. */
   async function addresses(text: string): Promise<readonly string[] | 'could not ask'> {
+    const all = await Promise.all(written(text).map(resolved));
+    return all.includes('could not ask') ? 'could not ask' : all;
+  }
+  /** The same as they are written, with whatever name a host has in the SSH settings of this person. */
+  function written(text: string): readonly string[] {
     const all = linesOf(text).map((line) => /^(\S+)\t(.*?) ?\((?:fetch|push)\)(?: \[.*\])?$/.exec(line) ?? []);
     const urls = [...new Set(all.map(([, , url = '']) => url))];
     // Without an `origin` nobody says which of several is meant.
     const origin = all.find(([, name]) => name === 'origin')?.[2] ?? (urls.length > 1 ? '' : urls[0]);
-    const said = await Promise.all([...origin === undefined ? [] : [origin], ...urls.filter((url) => url !== origin)].map(resolved));
-    return said.includes('could not ask') ? 'could not ask' : said;
+    return [...origin === undefined ? [] : [origin], ...urls.filter((url) => url !== origin)];
   }
   /** The host of an address may be a name that only the SSH settings of this person know. */
   async function resolved(url: string): Promise<string> {
@@ -392,6 +396,11 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     const said = await Promise.all(names.toSorted().map(async (name) => { const it = await there(stat(`${objects}/${name}`, { bigint: true })); return typeof it === 'string' ? name : `${name} ${it.mtimeNs} ${it.ctimeNs}`; }));
     return counted(objects, said.join('\n'), counts);
   }
+  /** Whether a folder that Git lists as a working copy still is one. Somebody can have deleted it and laid something else there. */
+  async function isCopyOf(about: string, folder: string): Promise<boolean> {
+    const { code, out, bad } = await asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
+    return code === 0 ? await there(realpath(out.replace(/\n$/, ''))) === await there(realpath(about)) : !/not a git repository/.test(bad);
+  }
   /** The files of a folder that are in no commit as they lie there. Where Git knows no files, as beside a repository without any or in a copy of which it has forgotten, all count. */
   async function changedIn(about: string, folder: string, places: ReadonlySet<string>): Promise<readonly string[]> {
     if (await there(lstat(folder)) === 'not there') return [];
@@ -484,12 +493,14 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       const all = [...Map.groupBy(found, ({ about }) => about)];
       for (let at_ = 0; at_ < all.length; at_ += ASKED_AT_ONCE) out.push(...(await Promise.all(all.slice(at_, at_ + ASKED_AT_ONCE).map(async ([about, places]) => {
         const { code, out: text } = await asks(['--git-dir', about, 'remote', '-v']);
-        const remotes = code === 0 ? await addresses(text) : 'could not ask';
+        // One that Git cannot read may still have its addresses in its settings. Without an answer of SSH an address counts as it is written.
+        const settings = code === 0 ? '' : await there(readFile(`${about}/config`, 'utf8'));
+        const remotes = code === 0 ? await Promise.all(written(text).map(async (url) => { const real = await resolved(url); return real === 'could not ask' ? url : real; })) : [...settings.matchAll(/^\s*url\s*=\s*"?([^"\s]+)/gm)].map(([, url]) => url as string);
         const main = about.replace(/\/\.git$/, '');
         if (!isWholePath(main)) return [];
         const folders = places.map(({ folder }) => folder).filter((one) => one !== null).filter(isWholePath);
-        if (remotes === 'could not ask') missed.push({ why: 'cannot-read', path: folders[0] ?? main, expected: true });
-        return [{ main, folders, called: places.flatMap(({ called }) => called).filter(isWholePath), remotes: remotes === 'could not ask' ? [] : remotes }];
+        if (code !== 0) missed.push({ why: 'cannot-read', path: folders[0] ?? main, expected: places.some(({ expected }) => expected) });
+        return [{ main, folders, called: places.flatMap(({ called }) => called).filter(isWholePath), remotes }];
       }))).flat());
       return { lying: out, missed };
     },
@@ -499,13 +510,18 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
         const about = typeof await there(lstat(`${main}/.git`)) === 'string' ? main : `${main}/.git`;
         if (only) {
           const { out: refs } = await asks(['--git-dir', about, 'show-ref', '--head']);
-          const counts = async () => linesOf(await git(['--git-dir', about, 'rev-list', '--objects', '--all', '--full-history', '--', ...only.flatMap((one) => [`:(top,glob)${one}`, `:(top,glob)${one}/**`])])).flatMap((line) => line.includes(' ') ? [line.slice(0, line.indexOf(' '))] : []);
+          const counts = async () => {
+            // Git names the folders there too, and two projects can have the same small one.
+            const files = new Set(await everIn(about));
+            return linesOf(await git(['--git-dir', about, 'rev-list', '--objects', '--all', '--full-history', '--', ...only.flatMap((one) => [`:(top,glob)${one}`, `:(top,glob)${one}/**`])])).map((line) => line.split(' ')[0] as string).filter((number) => files.has(number));
+          };
           for (const one of await counted(JSON.stringify([about, only]), refs, counts)) out.add(one);
           continue;
         }
         for (const one of await everIn(about)) if (one.startsWith('+')) commits.add(one.slice(1)); else out.add(one);
         const places = new Set(linesOf(await git(['--git-dir', about, 'worktree', 'list', '--porcelain'])).flatMap((line) => line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []));
-        const all = new Set([...folders, ...places].filter((one) => one !== about));
+        const all = new Set(folders.filter((one) => one !== about) as readonly string[]);
+        for (const place of places) if (place !== about && !all.has(place) && await isCopyOf(about, place)) all.add(place);
         for (const folder of all) for (const number of await changedIn(about, folder, all)) out.add(number);
       }
       return { files: out, commits };
