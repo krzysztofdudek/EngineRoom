@@ -73,6 +73,8 @@ const notOrdered = (how: 'no-room' | 'another-holder' | 'fault') => how === 'no-
 const runsOf = ({ run, before }: Job): readonly Run[] => run ? [run, ...before] : before;
 /** The line counts the looks without a job, and a receiver names a job until all of its result lies on its disk. */
 const HOME_AFTER = 2;
+/** A computer looks every 20 seconds and gives a dead connection up after 30, so with a longer gap than this between two words it slept, or its network was away. */
+const GAP_MS = 60_000;
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 const jobOf = (line: Line, mark: Mark) => line.jobs.find(({ asks }) => asks.mark === mark);
 /** A job whose code comes here, so that another computer can have it. */
@@ -261,13 +263,16 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     served.set(run, all.set(from, its));
     return its;
   }
-  /** Whoever typed this job has got all of the run since the job ended, and was still heard some minutes later, so that it would have asked again for what had not arrived. */
+  /** Since when each computer is heard without a gap, on the clock on the wall, so that a sleep of this computer is a gap too. */
+  const heardSince = new Map<Name, number>();
+  const heardAt = (from: Name) => holding.state.computers.find(({ name }) => name === from)?.heard_at ?? -Infinity;
+  /** Whoever typed this job has got all of the run since the job ended, and was then heard for some minutes without a gap, so that it would have asked again for what had not arrived. */
   function hasAll({ asks: { typed_on }, over_at }: Job, run: Mark): boolean {
     const [its, end] = [served.get(run)?.get(typed_on), lies<AllPrinted>(beside.end(run))];
     if (!its || !end || over_at === null) return false;
     const files = Array.from({ length: end.files && 'count' in end.files ? end.files.count : 0 }, (_, nth) => its.files.get(nth) ?? -Infinity);
-    const heard_at = holding.state.computers.find(({ name }) => name === typed_on)?.heard_at ?? -Infinity;
-    return [its.end, ...files].every((at) => at >= over_at && heard_at - at >= FILES_STAY);
+    const steady = heardAt(typed_on) - (heardSince.get(typed_on) ?? Infinity) >= FILES_STAY;
+    return steady && [its.end, ...files].every((at) => at >= over_at && heardAt(typed_on) - at >= FILES_STAY);
   }
   const isHome = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || hasAll(job, run));
   const stirReaders = (run: Mark) => { for (const job of holding.state.jobs) if (readBy(job, run)) stir(job.asks.typed_on, 'output'); };
@@ -371,6 +376,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
         if (refused) return refused;
         stirReaders(one.run);
       }
+      if (!heardSince.has(from) || clock.now() - heardAt(from) > GAP_MS) heardSince.set(from, clock.now());
       const refused = await move({ what: 'said', computer: from, ...look, there });
       return refused ?? (isLate ? no('not-there') : 'kept');
     }),

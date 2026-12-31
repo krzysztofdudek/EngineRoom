@@ -161,6 +161,22 @@ test('files go only some minutes after this queue has served all of them, whatev
   assert.ok(typeof await file('j3') === 'object');
 });
 
+test('after a gap the minutes in which a computer has to be heard begin anew, also when the queue itself slept', async () => {
+  const { queue, types, fetches, minutes, lie } = await withFiles();
+  queue.place.shelf.leaves(39 * GB);
+  await types('j1');
+  await fetches('j1');
+  await queue.later(61_000);
+  await minutes(9);
+  assert.deepEqual(lie(), ['j1']);
+  queue.clock.sleeps(60 * MINUTE);
+  await queue.later(1_000);
+  await minutes(9);
+  assert.deepEqual(lie(), ['j1']);
+  await minutes(2);
+  assert.deepEqual(lie(), []);
+});
+
 test('files that are home take 3 GB at most, and the oldest go first', async () => {
   const { types, fetches, minutes, lie } = await withFiles();
   for (const called of ['j1', 'j2', 'j3']) await types(called);

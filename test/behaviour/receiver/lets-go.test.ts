@@ -103,6 +103,29 @@ test('the receiver may end at any step while it lets go: all goes, and nothing r
     assert.deepEqual([anvil.receivers.length, anvil.shelf.names(), begansOf(anvil)], [2, [], [1]], `vanishes at ${step}`);
   }
 });
+test('whoever sleeps while the last piece of a file is on its way gets it after an hour, also when its next look comes first', async () => {
+  let [isAsleep, isHanging, asked] = [false, false, 0];
+  const way = { get slow() { return isAsleep ? 60 * MINUTE : 20; } };
+  const { clock, place, heron } = await two({ heron: {
+    ways: () => isAsleep ? 'nobody' : way,
+    async refuses(word) { if (word === 'fileDown') { asked += 1; while (isHanging) await clock.until(clock.now() + 1_000); } return null; },
+  } });
+  place.shelf.leaves(39 * GB);
+  const get = place.shelf.get.bind(place.shelf);
+  place.shelf.get = async (at, part) => { if (at.includes('/files/') && asked === 1) [isAsleep, isHanging] = [true, true]; return get(at, part); };
+  const job = heron.types(typed('j1'));
+  while (!isAsleep) await passes(clock, 10);
+  await passes(clock, 60 * MINUTE);
+  isAsleep = false;
+  await passes(clock, 30_000);
+  isHanging = false;
+  assert.deepEqual(filesOf(await passing(clock, job.over)), ['ran', null, 2]);
+  assert.ok(asked > 1);
+  await passes(clock, 9 * MINUTE);
+  assert.ok(place.shelf.names().some((one) => one.includes('/files/')));
+  await passes(clock, 3 * MINUTE);
+  assert.deepEqual(place.shelf.names().filter((one) => one.startsWith('runs/')), [], 'they go when it is heard all the time');
+});
 test('the same command typed later where the first one ran gets output and files from the queue', async () => {
   const { clock, heron, anvil } = await two({ script: GREEN });
   const same = (mark: string) => { const job = typed(mark); return { ...job, found: { ...job.found, remember: true } }; };
