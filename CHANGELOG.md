@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0
+## 0.12.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.12.0 for all of this.
 
