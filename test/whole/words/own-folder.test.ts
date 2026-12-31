@@ -9,6 +9,7 @@ import test, { type TestContext } from 'node:test';
 import { ran } from '../../driver/ends-with-test.ts';
 import { onlyGood } from '../../driver/good.ts';
 import { NOT_REAL } from '../../driver/real.ts';
+import { CALM, laysNode } from '../../driver/shipped.ts';
 import { clearsOnMac, commandIn, until } from '../../driver/starts.ts';
 import { endsWithMe, everybody, IS_MAC, NOT_ALONE, SHORT, TRIAL } from '../../driver/system.ts';
 
@@ -36,21 +37,22 @@ async function person(t: TestContext) {
   writeFileSync(join(folder, 'own.cjs'), '');
   const receiver = () => { try { return JSON.parse(readFileSync(join(state, 'here.json'), 'utf8')).number as number; } catch { /* None has begun. */ return undefined; } };
   const ends = () => { const number = receiver(); if (number !== undefined) try { process.kill(number, 'SIGKILL'); } catch { /* It has gone already. */ } };
-  const PROGRAM = commandIn(home);
+  // On a computer that is busy with other tests the second job would wait for as long as they run.
+  const [PROGRAM, node] = [commandIn(home, [CALM]), laysNode(join(home, 'node'), 1, [CALM])];
   return {
     home, folder, ends,
     /** Types it in a group of its own, as a program does that ends all it has started. */
     types(name: string, token: string) {
       const group = `engineroom-test-${process.pid}-${name}.scope`;
       assert.equal(spawnSync('mkfifo', [join(home, `${name}.go`)]).status, 0);
-      const [program, ...words] = [...IS_MAC ? [] : ['/usr/bin/systemd-run', '--user', '--scope', '--quiet', '--collect', `--unit=${group}`], process.execPath, PROGRAM, '--here', 'cpu', '--', 'docker', 'exec', name];
+      const [program, ...words] = [...IS_MAC ? [] : ['/usr/bin/systemd-run', '--user', '--scope', '--quiet', '--collect', `--unit=${group}`], node, PROGRAM, '--here', 'cpu', '--', 'docker', 'exec', name];
       const typed = spawn(program as string, words, { cwd: folder, detached: IS_MAC, env: { ...variables, TOKEN: token, ODD: 'two\nlines', NODE_OPTIONS: '--require ./own.cjs' }, stdio: ['ignore', 'pipe', 'pipe'] });
       let said = '';
       for (const from of [typed.stdout, typed.stderr]) from.setEncoding('utf8').on('data', (text: string) => { said += text; });
       const kills = () => { if (IS_MAC) process.kill(-(typed.pid as number), 'SIGKILL'); else spawnSync('/usr/bin/systemctl', ['--user', 'kill', '--signal=SIGKILL', group]); };
       return { kills, said: () => said, gone: new Promise<number | null>((resolves) => { typed.once('close', resolves); }).then((exit) => { onlyGood(said); return exit; }) };
     },
-    lease: (...words: readonly string[]) => ran(t, process.execPath, [PROGRAM, ...words], { cwd: folder, env: variables }),
+    lease: (...words: readonly string[]) => ran(t, node, [PROGRAM, ...words], { cwd: folder, env: variables }),
     began: (name: string) => until(async () => existsSync(join(home, `${name}.began`))),
     goesOn: (name: string) => { writeFileSync(join(home, `${name}.go`), 'go\n'); },
   };
