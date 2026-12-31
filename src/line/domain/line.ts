@@ -145,12 +145,8 @@ export type Happened =
   /** What the line of a computer has begun while this one was silent. It counts. */
   | { readonly what: 'meanwhile'; readonly computer: Name; readonly jobs: readonly Meanwhile[] }
   /** Only in the line of a computer that is in a queue. */
-  /** A run of a job that stays at home had its result. The queue knows no name of it, so only this line can learn from it. */
-  /**
-   * `exit` is `null` when it was ended before that: then only the memory counts, and only when it is more than what is known. `held_mb`:
-   * what was seen of it when nobody knows what it `used`.
-   */
-  | { readonly what: 'measured'; readonly mark: Mark; readonly run: Mark; readonly exit: number | null; readonly held_mb?: number | null; readonly cores: number; readonly told: number; readonly seconds: number; readonly used: Used | null }
+  /** A run of a job that stays at home had its result. The queue knows no name of it, so only this line can learn from it. `held_mb`: what was seen of it when nobody knows what it `used`. */
+  | { readonly what: 'measured'; readonly mark: Mark; readonly run: Mark; readonly exit: number; readonly held_mb?: number | null; readonly cores: number; readonly told: number; readonly seconds: number; readonly used: Used | null }
   /** The queue has not answered for half a minute awake. Until the next `told` this line decides for what was typed here. */
   | { readonly what: 'silent' }
   /** The whole answer of the queue: `standing`, `besideOf`, `changes` and `count` as they were there. An earlier version does not say the last two. */

@@ -174,18 +174,21 @@ function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Re
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer)) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && onCard(card, computer) };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left)), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view.line, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && onCard(view, card, computer) };
 }
-const onCard = (card: ReturnType<typeof cardFor>, { facts: { memory_mb } }: Computer) => card && card.takes_mb > 0 ? { card: { spare_mb: card.spare_mb, has_mb: memory_mb, guess: card.guess } } : {};
-/** Whether there is too little beside what runs that have just begun may still take. That is over in a minute or two, so nothing else may follow from it. */
+function onCard({ settings }: View, card: ReturnType<typeof cardFor>, { name, facts: { memory_mb } }: Computer) {
+  if (!card || card.takes_mb === 0) return {};
+  const isTooMuch = memory_mb !== null && card.takes_mb + card.spare_mb > memory_mb - on(settings, name).leaveMemoryGb * 1024;
+  return { card: { spare_mb: card.spare_mb, has_mb: isTooMuch ? memory_mb : null, guess: card.guess } };
+}
+/** Whether there is too little beside what runs that have just begun may still take. That is over in a minute or two, or in five for one on the graphics card, so nothing else may follow from it. */
 function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | null {
-  if (job.asks.now) return null;
   const guesses = guessesFor(view, job, computer);
   if (guesses.size === 0) return null;
   const [known, card] = [memoryFor(view.line, job.asks, isAged(view, job)), cardFor(view, job.asks, computer)];
   const needs = card ? card.takes_mb + card.spare_mb : known ?? guessOn(view.settings, computer.name);
   const left = memoryLeft(view, computer, false, guesses);
-  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...onCard(card, computer) };
+  return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...onCard(view, card, computer) };
 }
 /**
  * While the brake for memory holds and acts, no job starts on the group, whoever typed it and whatever it needs. An exception would fill
@@ -194,7 +197,8 @@ function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | 
 function isBraked(view: View, { name, facts }: Computer): Reason | null {
   const group = facts.group?.name ?? name;
   const its = view.line.shortages.find((one) => one.group === group);
-  return its?.held && isActing(view.settings, facts.group?.alone ?? name) ? { on: name, why: 'short-memory', free_mb: its.free_mb, needs_mb: null, kept_mb: null, brake_since: its.held.since } : null;
+  const head = facts.group?.alone ?? name;
+  return its?.held && isActing(view.settings, head) ? { on: name, why: 'short-memory', free_mb: its.free_mb, needs_mb: null, kept_mb: null, brake: { since: its.held.since, minutes: on(view.settings, head).brakeMemoryMostMinutes } } : null;
 }
 /** Whether nothing but such a guess keeps it from starting there. It is asked last, so then nothing else stands in the way. */
 export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean =>
@@ -204,11 +208,15 @@ export const waitsShortly = (view: View, job: Job, computer: Computer, kept: rea
 function waitsForMemory(view: View, job: Job, computer: Computer, kept: readonly Kept[]): 'guess' | 'brake' | null {
   const reason = closed(view, job, computer) === null ? busy(view, job, computer, kept) : null;
   if (reason?.why !== 'short-memory' || lacksMemory(view, job, computer) !== null) return null;
-  return reason.brake_since === undefined ? 'guess' : 'brake';
+  return reason.brake === undefined ? 'guess' : 'brake';
 }
-/** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
-const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>
-  !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= memoryAwaited(view, job, computer, true);
+/** Since a run ended there the computer has not said what is free now. */
+const isStale = ({ line }: View, computer: Computer) => {
+  const names = besides(line, computer).map(({ name }) => name);
+  return line.jobs.some(({ run, before }) => [...run ? [run] : [], ...before].some(({ on, ended }) => names.includes(on) && ended !== null && ended > (computer.heard ?? 0)));
+};
+/** Whether other jobs hold what it lacks, or held it at its last word. What anything else holds may not come free all day. */
+const jobsHoldMemory = (view: View, job: Job, computer: Computer) => isStale(view, computer) || !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= memoryAwaited(view, job, computer, true);
 /** Whoever has a lower turn gets the job first. No two step back for each other. */
 export const turnOf = (view: View, job: Job, { name, facts }: Computer) => (wentSilent(view, job, name) ? 2 : 0) + (facts.last ? 1 : 0);
 /** Another one is there for it, so this one steps back. One that is busy, or lacks the memory for now, is there too, however long that lasts. */

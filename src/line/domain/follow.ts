@@ -3,7 +3,7 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { withJob } from './give.ts';
 import type { Job, Note, Run } from './job.ts';
-import { ended, heldMore, jobOf, learned } from './life.ts';
+import { ended, jobOf, learned } from './life.ts';
 import type { AtQueue, Had, Happened, HeldBeside, Line, Meanwhile, Moment, Queue, RunBeside, Tell } from './line.ts';
 import { isOwn, isSilent, stillOn, strangersOn, besides, limitsOf, strangerWantsQuietOn, takenBy, takenByStranger, viewOf, wantsQuietOn } from './view.ts';
 import type { Settings } from './tuning.ts';
@@ -117,7 +117,6 @@ export function measured(line: Line, { mark, run, exit, cores, told: processes, 
   const begun = atQueue(line, mark).said.find((one) => one.tell === 'begun' && one.run === run);
   const wants = (begun?.tell === 'begun' && begun.fewer?.usual_cores) || cores;
   const next = own ? withJob(line, { ...job, run: { ...own, used } }) : line;
-  if (exit === null) return heldMore(next, job, used?.memory_mb ?? held_mb, now);
   return learned(next, job, { cores, wants, told: processes, seconds, used, held_mb }, { how: 'ran', exit }, now);
 }
 

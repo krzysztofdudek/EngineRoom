@@ -389,3 +389,13 @@ test('the brake for memory alone brings no rented computer, but a job goes to on
     assert.deepEqual([queue.on('a'), toRent(queue.state, { now: NOW + queue.awake, awake: queue.awake, key: '' }, settings)], [isThere ? 'Rented 1' : null, []]);
   }
 });
+
+test('what a job on the graphics card may still take brings no rented computer for the others', () => {
+  const settings = setting({ rents: RENTS });
+  const queue = hand(settings);
+  queue.begins();
+  queue.says('Anvil', { system: 'linux', gpu: true, memory_mb: 98_304, memory_free_mb: 36_864 });
+  queue.hands('card', { typed_on: 'Anvil', may_go: ['Anvil'], command: 'draw waves', gpu: true }); queue.starts('card');
+  queue.hands('a', { typed_on: 'Anvil', may_go: ['Anvil'], command: 'a', measured: { cores: 1, memory_mb: 14_336, seconds: 600 } });
+  assert.deepEqual([queue.on('card'), queue.on('a'), toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, settings)], ['Anvil', null, []]);
+});

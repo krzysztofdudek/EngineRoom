@@ -275,15 +275,17 @@ export function memoryFor(line: Line, asks: Handed, sure = false): number | null
   return asks.needs.memory ? Math.max(known ?? 0, 7168) : known;
 }
 /**
- * What a job for the graphics card takes there, and what stays free beside it. What only its entry suggests counts like a measure, and
- * without any a large guess does, because a model fills the memory in minutes. `null`: it wants no card.
+ * What a job for the graphics card takes there, and what stays free beside it. While its own words are not
+ * measured, what its entry suggests or else a large guess counts, because a model fills the memory in minutes, but never more than a
+ * quarter of the memory, so that it can start and be measured. `null`: it wants no card.
  */
 export function cardFor({ line, settings }: View, asks: Handed, { name, facts: { memory_mb } }: Computer): { readonly takes_mb: number; readonly spare_mb: number; readonly guess: boolean } | null {
   if (!asks.gpu) return null;
   const { guessCardMemoryGb, cardSpareGb } = on(settings, name);
   const atMost = (gb: number, part: number) => Math.floor(Math.min(gb * 1024, (memory_mb ?? Infinity) / part));
-  const guess = memoryKnown(line, asks) === null;
-  const takes_mb = Math.max(memoryFor(line, asks) ?? 0, guess ? atMost(guessCardMemoryGb, 4) : 0);
+  const guess = memoryKnown(line, asks, true) === null;
+  const suggested = memoryKnown(line, asks);
+  const takes_mb = Math.max(memoryFor(line, asks, true) ?? 0, guess ? atMost(suggested === null ? guessCardMemoryGb : suggested / 1024, 4) : 0);
   return { takes_mb, spare_mb: takes_mb === 0 ? 0 : atMost(cardSpareGb, 6), guess };
 }
 /** What has to be free there before it starts. `sure`: without what only an entry suggests, but for a job on the graphics card nothing ends that. */
@@ -294,24 +296,17 @@ export function memoryAwaited(view: View, { asks }: Job, computer: Computer, sur
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
 /** So long a run is measured before it has shown what an unknown command takes, and so long one on the graphics card, which loads a model first. */
-const [SHOWN_MS, CARD_SHOWN_MS] = [60_000, 600_000];
+const [SHOWN_MS, CARD_SHOWN_MS] = [60_000, 300_000];
 export const hasShown = ({ begun }: Run, { heard }: Computer, within = SHOWN_MS): boolean => begun !== null && heard !== null && heard - begun >= within;
-/**
- * What its earlier runs held is set aside for it from the start, or what it holds when that is more. For a job on the graphics card a
- * guess is set aside too, until it has shown what it takes.
- */
-function memoryOf(view: View, held: Held): number {
-  const { job: { asks }, run } = held;
-  const its = asks.gpu ? view.line.computers.find(({ name }) => name === run.on) : undefined;
-  const expected = its && !hasShown(run, its, CARD_SHOWN_MS) ? cardFor(view, asks, its)?.takes_mb : memoryFor(view.line, asks, true);
-  return Math.max(expected ?? 0, usesMemory(view, held));
-}
+/** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
+const memoryOf = (view: View, held: Held): number => Math.max(memoryFor(view.line, held.job.asks, true) ?? 0, usesMemory(view, held));
 /** What runs that have just begun may still take beside what they hold, by computer. */
 export type Guesses = ReadonlyMap<Name, number>;
 /**
  * The runs there and in its group for which this job waits because nobody knows yet what they take. One that is long on its way to its
  * beginning counts again once it begins. New ones that go on coming do not hold a job back for ever: of those that begin when it has
- * waited for a minute none counts, unless the job is unknown itself and theirs came before it.
+ * waited for a minute none counts, unless the job is unknown itself and theirs came before it. One on the graphics card may take much more,
+ * so it counts from its place on, also for a job with `--now`, and until a job has waited for `agedMinutes`.
  */
 export function guessesFor(view: View, job: Job, computer: Computer): Guesses {
   const { line, now, settings } = view;
@@ -322,11 +317,11 @@ export function guessesFor(view: View, job: Job, computer: Computer): Guesses {
     for (const held of heldOn(view, one.name)) {
       const { run, job: { asks, since } } = held;
       const from = run.begun ?? run.given;
-      // What one on the graphics card may take is set aside for everybody already.
-      if (asks.gpu || run.end || hasShown(run, one) || (run.begun === null && now.awake - run.given >= SHOWN_MS)) continue;
-      if (from >= job.since + SHOWN_MS && !(isUnknown && since <= job.since)) continue;
-      const guess = memoryFor(line, asks, true) === null ? memoryFor(line, asks) ?? guessOn(settings, one.name) : 0;
-      if (guess > 0) guesses.set(one.name, (guesses.get(one.name) ?? 0) + Math.max(0, guess - usesMemory(view, held)));
+      if (run.end || hasShown(run, one, asks.gpu ? CARD_SHOWN_MS : SHOWN_MS) || (!asks.gpu && (job.asks.now || (run.begun === null && now.awake - run.given >= SHOWN_MS)))) continue;
+      if (from >= job.since + (asks.gpu ? settings.agedMinutes * 60_000 : SHOWN_MS) && !(isUnknown && since <= job.since)) continue;
+      const card = cardFor(view, asks, one);
+      const guess = card ? card.takes_mb : memoryFor(line, asks, true) === null ? memoryFor(line, asks) ?? guessOn(settings, one.name) : 0;
+      if (guess > 0) guesses.set(one.name, (guesses.get(one.name) ?? 0) + Math.max(0, guess - memoryOf(view, held)));
     }
   }
   return guesses;
@@ -344,7 +339,7 @@ function memoryFree(view: View, computer: Computer, whole: boolean, guesses: Gue
   const all = besides(view.line, computer);
   // The largest of a group has the memory of all of them.
   const largest = all.reduce((most, one) => (one.facts.memory_mb ?? 0) > (most.facts.memory_mb ?? 0) ? one : most, computer);
-  const free = [[computer, [computer]] as const, [largest, all] as const].flatMap(([one, those]) => one.facts.memory_free_mb === null || isSilent(view, one) ? []
+  const free = [...largest === computer ? [] : [[computer, [computer]] as const], [largest, all] as const].flatMap(([one, those]) => one.facts.memory_free_mb === null || isSilent(view, one) ? []
     : [one.facts.memory_free_mb - those.flatMap((its) => stillOn(view, its)).reduce((sum, held) => sum + (whole ? 0 : memoryOf(view, held)) - usesMemory(view, held), 0) - keptOn(view, those, 'will_mb') - guessed(guesses, those)]);
   return free.length > 0 ? Math.min(...free) : null;
 }

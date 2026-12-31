@@ -24,7 +24,7 @@ export type Shortage = {
   readonly low_from: number | null; readonly calm_from: number | null;
   /** While it would hold. `lowest_mb`: the least that was free since then. */
   readonly held: { readonly from: number; readonly since: number; readonly lowest_mb: number } | null;
-  /** It let go because it had held for so long, and holds nothing until enough was free once. */
+  /** It let go because it had held for so long, and holds nothing until enough was free for as long as it takes to let go. */
   readonly spent: boolean;
   /** The least that was free in this hour of the wall clock, and when. `null`: no word has come in it yet. */
   readonly hour: { readonly nth: number; readonly lowest_mb: number; readonly at: number } | null;
@@ -63,12 +63,13 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
   const [once, low, ease] = [lineAt(brakeMemoryOnceGb, USUAL.once, memory_mb), lineAt(brakeMemoryGb, USUAL.low, memory_mb), lineAt(easeMemoryGb, USUAL.ease, memory_mb)];
   const low_from = free_mb < low ? old?.low_from ?? heard : null;
   const calm_from = free_mb >= Math.max(ease, low, once) ? old?.calm_from ?? heard : null;
+  const isCalm = calm_from !== null && heard - calm_from >= easeMemorySeconds * 1000;
   const hour = old?.hour && old.hour.lowest_mb <= free_mb ? old.hour : { nth: hourOf(now), lowest_mb: free_mb, at: now };
-  const so = { group: nameOf(head), free_mb, heard, low_from, calm_from, hour, spent: !!old?.spent && calm_from === null };
+  const so = { group: nameOf(head), free_mb, heard, low_from, calm_from, hour, spent: !!old?.spent && !isCalm };
   const held = old?.held;
   if (held) {
-    if (calm_from !== null && heard - calm_from >= easeMemorySeconds * 1000) return { ...so, held: null };
-    if (heard - held.from >= brakeMemoryMostMinutes * 60_000) return { ...so, held: null, spent: calm_from === null };
+    if (isCalm) return { ...so, held: null };
+    if (heard - held.from >= brakeMemoryMostMinutes * 60_000) return { ...so, held: null, spent: true };
     return { ...so, held: { ...held, lowest_mb: Math.min(held.lowest_mb, free_mb) } };
   }
   const isShort = free_mb < once || (low_from !== null && heard - low_from >= brakeMemoryMinutes * 60_000);

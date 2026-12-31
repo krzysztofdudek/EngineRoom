@@ -79,7 +79,8 @@ const CLOSED: readonly NonNullable<Group['limits']>[number][] = ['short-memory',
 /** Only while no new job would start. That the cores come back one by one changes nothing yet, so nobody has to read it. */
 const brakeLines = ({ name, brake, memory_brake: memory }: Group, now: number): readonly string[] => [
   ...!brake || brake.cores !== null ? [] : [`${name ?? 'a computer of another area'}: ${many(Math.round(brake.load), 'program')} want its ${many(brake.processors, 'processor')}. The brake is on trial, so jobs still start there`],
-  ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${gigabytes(memory.free_mb)} free of its memory. ${memory.trial ? 'The brake for memory is on trial, so jobs still start there' : `The brake for memory lets no new job start there${sinceTime(Date.parse(memory.since), now)}`}`],
+  ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${memory.trial ? `${gigabytes(memory.free_mb)} free of its memory. The brake for memory is on trial, so jobs still start there`
+    : `${gigabytes(memory.free_mb).replace(/ (is|are)$/, ' of its memory $1')} free. The brake for memory has let no new job start there${sinceTime(Date.parse(memory.since), now)}`}`],
 ];
 /** The jobs on a graphics card, and the cards that are free. They stand beside those on the cores. */
 function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limits }: Group, own: OwnJobs, now: number): string[] {

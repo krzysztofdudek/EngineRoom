@@ -90,11 +90,10 @@ export function putBack(line: Line, job: Job, end: NonNullable<Run['end']>, now:
 }
 
 /** `isLate`: it may have ended long before now, and nobody can say when. */
-export function cameOver(from: Line, job: Job, end: Result | NoResult, used: Used | null, now: Moment, isLate = false): Line {
-  if (!job.run || job.run.end) return from;
+export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Used | null, now: Moment, isLate = false): Line {
+  if (!job.run || job.run.end) return line;
   const { run: { on, run: its } } = job;
-  const held_mb = from.computers.find(({ name }) => name === on)?.there.find(({ run }) => run === its)?.memory_mb ?? null;
-  const line = end.how === 'ran' ? from : heldMore(from, job, used?.memory_mb ?? held_mb, now);
+  const held_mb = line.computers.find(({ name }) => name === on)?.there.find(({ run }) => run === its)?.memory_mb ?? null;
   const run: Run = { ...job.run, used, heard: true, begun: isResult(end) ? job.run.begun ?? job.run.given : job.run.begun, begun_at: isResult(end) ? job.run.begun_at ?? job.run.given_at : job.run.begun_at };
   if (!isResult(end)) return putBack(line, { ...job, run }, end, now);
   const whole: Job = { ...job, run: { ...run, end, ended: now.awake, ended_at: now.now } };
@@ -111,20 +110,6 @@ export function learned(line: Line, job: Job, run: Pick<Run, 'cores' | 'wants' |
   if (project === null || command === null || end.how !== 'ran' || seconds === null || run.told === 0 || run.cores < run.wants) return line;
   const next = remembered(line, job, project, command, 3, { ...run, seconds }, end, now);
   return entry === null || entry === command ? next : remembered(next, job, project, entry, 10, { ...run, seconds }, end, now);
-}
-/**
- * A job for the graphics card that was ended before its time, often because it took too much, has shown at least so much. That counts
- * when it is more than what its earlier runs held.
- */
-export function heldMore(line: Line, { asks: { gpu, project, command, entry, needs: { arm } } }: Job, memory_mb: number | null, { now }: Moment): Line {
-  if (!gpu || project === null || memory_mb === null) return line;
-  return [...new Set([command, entry])].reduce((next, words) => {
-    if (words === null) return next;
-    const old = next.known.find((one) => one.project === project && one.command === words && one.arm === arm);
-    if (memory_mb <= Math.max(0, ...old?.memory_mb ?? [])) return next;
-    const known: Known = { project, command: words, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now, memory_mb: [...old?.memory_mb ?? [], memory_mb].slice(words === command ? -3 : -10) };
-    return { ...next, known: [...next.known.filter((one) => one !== old), known] };
-  }, line);
 }
 const SHOWN_SECONDS = 60;
 function remembered(line: Line, job: Job, project: Name, command: CommandWord, runs: number, run: Pick<Run, 'cores' | 'used'> & { readonly seconds: number; readonly held_mb: number | null }, end: Result, now: Moment): Line {

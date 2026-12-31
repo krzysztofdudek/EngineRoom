@@ -1,5 +1,5 @@
 import { called, listed, long, many } from './pieces.ts';
-import { beside, isFull, name, neverRented, reasons } from './because.ts';
+import { beside, brakesOf, isFull, name, neverRented, reasons } from './because.ts';
 import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Reason, State, Trouble } from '../../talk/offers.ts';
@@ -61,13 +61,15 @@ function comesBack(number: Name, all: readonly Reason[]): string {
 function makesRoom(number: Name, all: readonly Reason[]): string {
   const those = all.flatMap((one) => one.why === 'short-memory' && one.card && one.needs_mb !== null ? [{ on: one.on, needs_mb: one.needs_mb, ...one.card }] : []);
   if (!those.length) return '';
-  const small = those.filter(({ needs_mb, spare_mb, has_mb }) => has_mb !== null && needs_mb + spare_mb > has_mb);
-  if (small.length < those.length) return `. It starts by itself once so much is free. Until then you can end other programs there, take a smaller model, or withdraw the job: lease cancel ${number}`;
+  const small = those.filter(({ has_mb }) => has_mb !== null);
+  if (small.length < those.length) return `. It starts by itself once so much is free. Until then you can take a smaller model, or withdraw the job: lease cancel ${number}`;
   const has = listed(small.map(({ on, has_mb }) => `${name(on)} has only ${Math.round((has_mb ?? 0) / 1024)} GB in all`));
   return `. ${has}, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel ${number}`;
 }
-const goesOn = (all: readonly Reason[]): string =>
-  all.some((one) => one.why === 'short-memory' && one.brake_since !== undefined) ? '. That is over as soon as enough memory is free, and after a while in any case, and then the job starts by itself' : '';
+function goesOn(all: readonly Reason[]): string {
+  const brakes = brakesOf(all);
+  return brakes.length ? `. That is over as soon as enough memory is free, and after ${many(Math.max(...brakes.map(({ minutes }) => minutes)), 'minute')} at most, and then the job starts by itself` : '';
+}
 export function waitsFor({ number, system, reasons: all, renting, never_rented, now }: Of<'waits-for'>): string {
   const never = neverRented(never_rented, all);
   const [taken, rents] = [all.filter(isCores), renting !== null ? RENTS[renting] : never === null ? '' : ` ${never.charAt(0).toUpperCase()}${never.slice(1)}.`];

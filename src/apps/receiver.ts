@@ -632,8 +632,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (job?.docker || (end.how !== 'ran' && (job?.copy === null || one.row.now.containers.length > 0))) await clearsOnce();
     untold.add(run);
     const [own, { began = null, over: ended = null }] = [typed.jobOf(start.mark), one.watched ?? {}];
-    const learns: Happened | null = own && staysHome(own) && (end.how === 'ran' || start.gpu) && began !== null
-      ? { what: 'measured', mark: start.mark, run, exit: end.how === 'ran' ? end.exit : null, held_mb: heldBy(one), cores: start.cores, told: start.told, seconds: Math.max(0, (ended?.at ?? clock.now()) - began) / SECOND, used: over.used } : null;
+    const learns: Happened | null = own && staysHome(own) && end.how === 'ran' && began !== null
+      ? { what: 'measured', mark: start.mark, run, exit: end.exit, held_mb: heldBy(one), cores: start.cores, told: start.told, seconds: Math.max(0, (ended?.at ?? clock.now()) - began) / SECOND, used: over.used } : null;
     // Together with the end, so that a receiver that begins again learns from each run once.
     while (!await (learns ? one.row.change({ over }, async (next) => await moves(learns, { [row('taken', run)]: writtenTaken(next) }) === null) : one.row.change({ over }))) await rest(LATER);
     prints();

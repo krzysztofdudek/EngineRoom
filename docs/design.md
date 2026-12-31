@@ -369,19 +369,19 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
 ```
 
-**A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, else what others under the same entry with `*` held, else what the computer where it was typed has measured, also for a job with `--here`. When nobody knows, it counts with 24 GB (`guessCardMemoryGb` in the tuning, 0 for no guess), but never with more than a quarter of the computer's memory, so 12 GB on one with 48. So a new job can start where people work, and a small computer with a card still runs such jobs. Beside that 10 GB have to stay free for everything else (`cardSpareGb`), but never more than a sixth of the memory. This holds with `--now` too, on an empty computer, and however long the job waits:
+**A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, or what the computer where it was typed has measured, also for a job with `--here`. When its own words have not run yet, that is a guess: what others under the same entry with `*` held, else 24 GB (`guessCardMemoryGb` in the tuning, 0 for no guess). A guess is never more than a quarter of the computer's memory, so 12 GB on one with 48. So a new job can start where people work, and a small computer with a card still runs such jobs. Beside that 10 GB have to stay free for everything else (`cardSpareGb`), but never more than a sixth of the memory. This holds with `--now` too, on an empty computer, and however long the job waits:
 
 ```
-lease: job 617 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 12 (a guess, because nobody has measured it) and 8 more that stay free. It starts by itself once so much is free. Until then you can end other programs there, take a smaller model, or withdraw the job: lease cancel 617
+lease: job 617 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 12 (a guess, because nobody has measured it) and 8 more that stay free. It starts by itself once so much is free. Until then you can take a smaller model, or withdraw the job: lease cancel 617
 ```
 
-When its runs held more than the computer can ever have free, waiting does not help, and the line says so:
+When its runs held so much that it can never be free there, with the room beside it and what stays free beside your own work, waiting does not help, and the line says so:
 
 ```
-lease: job 618 waits: no computer can run it now: Heron has 40 GB of free memory, and this job for the graphics card needs 52 and 8 more that stay free. Heron has only 48 GB in all, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel 618
+lease: job 618 waits: no computer can run it now: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 8 more that stay free. Heron has only 48 GB in all, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel 618
 ```
 
-It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. A guess, or a number from its entry, lasts until the run was measured for ten minutes, and its own number as long as it runs. Its memory counts for the next time also when the run was withdrawn or ended for its time.
+It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. Its own number lasts as long as it runs, and a guess until the run was measured for five minutes. Nothing is rented for a job that waits only for such a guess, and no computer is kept for it. A run that was withdrawn, or ended for its time, teaches nothing about memory. After half an hour the computer is kept for a job for the graphics card, as for any other that waits for memory which jobs hold, and smaller ones wait there until it begins.
 
 **A program of your own that takes much memory in a minute** can be named, with what it will take, in `~/.oma/engine-room/config/computer.json` of the computer on which you start it:
 
@@ -1464,21 +1464,21 @@ Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jo
 Where it acts, the line says so:
 
 ```
-Anvil: only 4 GB are free of its memory. The brake for memory lets no new job start there since 14:03
+Anvil: only 4 GB of its memory are free. The brake for memory has let no new job start there since 14:03
 ```
 
-It holds as soon as less than 5 GB are free at one look, or less than 8 GB for five minutes without a break. These are the numbers of a computer with 64 GB. With less or more memory they are the same share of it, so with 8 GB they are 0.6 and 1 GB. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It lets go when at least 10 GB of 64 were free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it lets go in any case, and holds anew only when 10 GB of 64 were free once. Of computers that share a processor only the one named as `alone` counts here too, its `memoryBrake` holds for all of them, and none of them starts a job. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
+It holds as soon as less than 5 GB are free at one look, or less than 8 GB for five minutes without a break. These are the numbers of a computer with 64 GB. With less or more memory they are the same share of it, so with 8 GB they are 0.6 and 1 GB. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It lets go when at least 10 GB of 64 were free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it lets go in any case, and holds anew only when 10 GB of 64 were free for a minute without a gap (`easeMemorySeconds`). One look with so much is not enough. Of computers that share a processor only the one named as `alone` counts here too, its `memoryBrake` holds for all of them, and none of them starts a job. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
 
-**What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free, and nobody waits for longer than those 30 minutes. A job that may run elsewhere goes there. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. The command that waits says why:
+**What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free. One such brake holds for 30 minutes at most. After that a job can still wait for something else, and the brake can hold again once enough was free. A job that may run elsewhere goes to another computer that has room, but not to one marked as `last`: that one leaves it to the others, as always. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. The command that waits says why:
 
 ```
-lease: job 620 waits: no computer can run it now. It needs macOS: Heron has 4 GB of free memory, and the brake for memory lets no new job start there since 14:03, and Anvil has Linux. That is over as soon as enough memory is free, and after a while in any case, and then the job starts by itself
+lease: job 620 waits: no computer can run it now. It needs macOS: Heron has 4 GB of free memory, and the brake for memory has let no new job start there since 14:03, and Anvil runs Linux. That is over as soon as enough memory is free, and after 30 minutes at most, and then the job starts by itself
 ```
 
 `lease status` says behind that job `waits until the brake for memory lets jobs start on Heron again`. With `--now` nothing waits:
 
 ```
-lease: no computer takes this job now, and --now does not wait: Heron has 4 GB of free memory, and the brake for memory lets no new job start there since 14:03. Job 621 is withdrawn
+lease: no computer takes this job now, and --now does not wait: Heron has 4 GB of free memory, and the brake for memory has let no new job start there since 14:03. Job 621 is withdrawn
 ```
 
 The numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `easeMemoryGb`, `easeMemorySeconds` and `brakeMemoryMostMinutes` in the tuning. One that is written there counts as it stands, however much memory the computer has. With 0 for both `brakeMemoryOnceGb` and `brakeMemoryGb` it never holds.

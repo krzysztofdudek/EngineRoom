@@ -38,7 +38,7 @@ const free = (mb: number) => mb < GB ? 'less than 1' : String(Math.floor(mb / GB
 /** What a job for the graphics card has to find, and what is there. */
 const forCard = ({ needs_mb, free_mb, spare_mb, guess }: Card) =>
   `has ${free(free_mb)} GB of free memory, and this job for the graphics card needs ${Math.ceil(needs_mb / GB)}${guess ? ' (a guess, because nobody has measured it)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}`;
-const braked = (free_mb: number, since: number, now: number) => `has ${free(free_mb)} GB of free memory, and the brake for memory lets no new job start there${sinceTime(since, now)}`;
+const braked = (free_mb: number, since: number, now: number) => `has ${free(free_mb)} GB of free memory, and the brake for memory has let no new job start there${sinceTime(since, now)}`;
 /** The same behind the name of a job in the status. */
 export const waitsForCard = ({ needs_mb, free_mb, spare_mb, guess }: Card, on: string) =>
   `, waits for ${Math.ceil(needs_mb / GB)} GB of free memory on ${on}${guess ? ' (a guess)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}, and ${free(free_mb)} GB ${free_mb < 2 * GB ? 'is' : 'are'} free`;
@@ -54,8 +54,8 @@ function quietFor({ on, number, project, since }: Alone, here: string | null, no
 }
 const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
 /** Only cores are missing there, and no limit that a person has set. */
-export const isFull = ({ why, tuned }: Bare): boolean => why === 'cores' && !tuned;
-function because(reason: Reason, now: number): string {
+export const isFull = ({ why, tuned }: Pick<Bare, 'why' | 'tuned'>): boolean => why === 'cores' && !tuned;
+function because(reason: Reason, now: number, runs: boolean): string {
   switch (reason.why) {
     case 'cores': return reason.tuned ? heldTo(reason.tuned) : `has fewer than ${many(reason.needs, 'free core')}`;
     case 'busy-beside': {
@@ -64,14 +64,14 @@ function because(reason: Reason, now: number): string {
       return `has ${needs === 1 ? 'no free core' : `${free || 'none'} of the ${needs} free cores that this job needs`}, because work outside the queue uses ${uses} of its ${of}${more}`;
     }
     case 'short-memory': {
-      const { free_mb: some, needs_mb: needs, kept_mb: kept, card, brake_since } = reason;
-      if (brake_since !== undefined && some !== null) return braked(some, brake_since, now);
+      const { free_mb: some, needs_mb: needs, kept_mb: kept, card, brake } = reason;
+      if (brake && some !== null) return braked(some, brake.since, now);
       const why = kept === null ? '' : `, because ${kept < GB ? 'some of it is' : gigabytes(kept)} ${FOR_PERSON}`;
       if (card && some !== null && needs !== null) return `${forCard({ needs_mb: needs, free_mb: some, ...card })}${why}`;
       return some === null || needs === null || some >= needs ? `${SHORT_MEMORY}${why}` : `has ${free(some)} GB of free memory and this job needs ${Math.ceil(needs / GB)}${why}`;
     }
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
-    case 'system': return `has ${called(reason.has)}`;
+    case 'system': return `${runs ? 'runs' : 'has'} ${called(reason.has)}`;
     case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
     case 'silent': return reason.since === null ? 'is silent' : `has been silent${sinceTime(reason.since, now)}`;
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
@@ -100,12 +100,14 @@ export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake 
   }
 }
 export const name = (on: string | null): string => on ?? 'this computer';
-export const reasons = (all: readonly Reason[], now: number): string => joined(all.map((one) => `${name(one.on)} ${because(one, now)}`));
+/** The brakes for memory that hold a job back. */
+export const brakesOf = (all: readonly Reason[]) => all.flatMap((one) => one.why === 'short-memory' && one.brake ? [one.brake] : []);
+export const reasons = (all: readonly Reason[], now: number): string => joined(all.map((one) => `${name(one.on)} ${because(one, now, brakesOf(all).length > 0)}`));
 
 /** A computer that this job was never meant for is no news beside one that will take it. */
 const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs'];
 /** What stands in the way beside too few free cores, which has a sentence of its own. When nothing is left to wait for, all of it. */
-export function beside<T extends Bare>(all: readonly T[]): readonly T[] {
+export function beside<T extends Omit<Bare, 'brake'>>(all: readonly T[]): readonly T[] {
   const news = all.filter((one) => !isFull(one) && !NEVER_MEANT.includes(one.why));
   return news.length || all.some(isFull) ? news : all;
 }

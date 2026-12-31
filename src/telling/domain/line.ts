@@ -126,7 +126,7 @@ function aloneIn(line: Line, one: Reason): Alone | null {
 }
 const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-memory' && one.card && one.needs_mb !== null && one.free_mb !== null
   ? { memory: { needsMb: one.needs_mb, freeMb: one.free_mb, spareMb: one.card.spare_mb, guess: one.card.guess } } : {};
-const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake_since !== undefined && one.free_mb !== null ? { brake: { since: one.brake_since, freeMb: one.free_mb } } : {};
+const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake && one.free_mb !== null ? { brake: { since: one.brake.since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
   return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];

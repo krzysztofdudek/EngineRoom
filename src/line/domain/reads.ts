@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
 
@@ -45,13 +45,14 @@ const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), co
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
 const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'].includes(code)) as readonly Bar[];
-const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card' | 'brake_since'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
+const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card' | 'brake'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
 const readCard = shape<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: flag });
+const readBrakes = shape<Brakes>({ since: whole, minutes: amount });
 /** Only a job for the graphics card, and one that the brake holds back, have more, and an older version never says it. */
 const readShort: Read<Reason> = (some) => {
-  const { card: raw, brake_since: from } = (some ?? {}) as { readonly card?: unknown; readonly brake_since?: unknown };
-  const [short, card, brake_since] = [readShortest(some), readCard(raw), whole(from)];
-  return short && { ...short, ...card && { card }, ...brake_since !== undefined && { brake_since } };
+  const more = (some ?? {}) as { readonly card?: unknown; readonly brake?: unknown };
+  const [short, card, brake] = [readShortest(some), readCard(more.card), readBrakes(more.brake)];
+  return short && { ...short, ...card && { card }, ...brake && { brake } };
 };
 export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }),

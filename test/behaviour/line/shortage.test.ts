@@ -51,10 +51,11 @@ test('it would let go at the second look with 10 GB that comes a minute after th
   assert.deepEqual(note?.does === 'let-go' && [note.free_mb, note.lowest_mb, note.seconds], [10 * GB, 4 * GB, 760]);
   assert.deepEqual(queue.does(20, anvil(4)), ['hold'], 'and it holds anew at once');
 });
-test('after 30 minutes it would let go whatever is free, and hold anew only when 10 GB were free once', () => {
+test('after 30 minutes it would let go whatever is free, and hold anew only when 10 GB were free for a minute', () => {
   const queue = place(anvil(4));
   assert.deepEqual([queue.does(1_780), queue.does(20), queue.does(7_200, anvil(3))], [[], ['let-go'], []]);
-  assert.deepEqual([queue.does(20, anvil(9.9)), queue.does(20, anvil(3)), queue.does(20, anvil(10)), queue.does(20, anvil(3))], [[], [], [], ['hold']]);
+  assert.deepEqual([queue.does(20, anvil(9.9)), queue.does(20, anvil(3)), queue.does(20, anvil(10)), queue.does(20, anvil(3))], [[], [], [], []]);
+  assert.deepEqual([queue.does(80, anvil(10)), queue.does(20, anvil(3))], [[], ['hold']]);
   const silent = place(anvil(4));
   assert.deepEqual([silent.does(1_800), silent.does(600, anvil(null)), silent.does(600, anvil(4))], [['let-go'], [], []], 'a silence is no memory that was free');
 });
@@ -70,7 +71,7 @@ test('in a group only the one that stands for it counts, and what is unknown or 
 test('the numbers come from the tuning, and an upper line below the lower one counts as the same', () => {
   const queue = place(anvil(12), setting({}, { brakeMemoryOnceGb: 2, brakeMemoryGb: 6, brakeMemoryMinutes: 1, brakeMemoryMostMinutes: 10, easeMemoryGb: 1, easeMemorySeconds: 20 }));
   assert.deepEqual([queue.does(60, anvil(5)), queue.does(20), queue.does(580), queue.does(20)], [[], ['hold'], [], ['let-go']]);
-  assert.deepEqual([queue.does(20, anvil(6)), queue.does(80, anvil(5)), queue.does(20, anvil(6)), queue.does(20)], [[], ['hold'], [], ['let-go']]);
+  assert.deepEqual([queue.does(40, anvil(6)), queue.does(80, anvil(5)), queue.does(20, anvil(6)), queue.does(20)], [[], ['hold'], [], ['let-go']]);
   assert.deepEqual(place(anvil(0.5), setting({}, { brakeMemoryOnceGb: 0, brakeMemoryGb: 0 })).does(3_600), [], 'with 0 it never holds');
 });
 
@@ -131,7 +132,7 @@ test('where it acts no job starts while it holds, and each one starts once it le
   const said = queue.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === 'usual');
   const reasons = said?.tell === 'waits' ? said.reasons : [];
   assert.deepEqual(reasons.map(({ on, why }) => [on, why]), [['Anvil', 'short-memory']]);
-  assert.ok(reasons[0]?.why === 'short-memory' && reasons[0].brake_since !== undefined && reasons[0].free_mb === 4 * GB);
+  assert.ok(reasons[0]?.why === 'short-memory' && reasons[0].brake?.minutes === 30 && reasons[0].free_mb === 4 * GB);
   assert.equal(queue.on('runs'), 'Anvil', 'what runs goes on');
   queue.goes(80, anvil(12));
   assert.deepEqual(Object.keys(all).filter((mark) => queue.on(mark) !== 'Anvil'), []);
@@ -148,7 +149,7 @@ test('--now says no and why', () => {
   const queue = place(anvil(4), ACTS);
   queue.hands('a', { ...mine, now: true });
   const { over } = queue.job('a');
-  assert.ok(over?.how === 'not-now' && over.reasons?.[0]?.why === 'short-memory' && over.reasons[0].brake_since !== undefined, JSON.stringify(over));
+  assert.ok(over?.how === 'not-now' && over.reasons?.[0]?.why === 'short-memory' && over.reasons[0].brake?.minutes === 30, JSON.stringify(over));
 });
 test('it holds all computers of the group, and those of no other one', () => {
   const desk = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
@@ -166,4 +167,10 @@ test('its lines are a share of the memory, and a number that is written counts a
   const back = place(small(0.5));
   assert.deepEqual([back.does(600, small(1.24)), back.does(80, small(1.25))], [[], ['let-go']]);
   assert.deepEqual(place(small(3), setting({}, { brakeMemoryOnceGb: 5 })).holds(), true);
+});
+test('one look with enough free every five minutes does not let it hold all day', () => {
+  const queue = place(anvil(4), ACTS);
+  let held = 0;
+  for (let at = 0; at < 4 * 3_600; at += 20) { queue.goes(20, anvil(at % 300 === 280 ? 11 : 4)); held += queue.holds() ? 20 : 0; }
+  assert.ok(held <= 1_800, `${held}`);
 });

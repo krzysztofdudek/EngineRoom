@@ -192,8 +192,10 @@ export type Job = {
 
 /** The tuning gives a computer so many jobs at once, or so many cores for all of them, and without that this job would have room there. */
 export type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
-/** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free, of `has_mb` in all. `guess`: nobody has measured what it needs. */
+/** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free. `has_mb`: all that the computer has, only when so much can never be free there. `guess`: nobody has measured what it needs. */
 export type OnCard = { readonly spare_mb: number; readonly has_mb: number | null; readonly guess: boolean };
+/** The brake for memory holds all new jobs back there since then, on the wall clock, and for so many minutes at most. */
+export type Brakes = { readonly since: number; readonly minutes: number };
 /** Why one computer does not take a job now. */
 export type Reason = { readonly on: Name } & (
   /** `free` cores are left for this job, and it `needs` so many to start. `tuned`: what keeps it out is no lack of cores, but the tuning. */
@@ -201,7 +203,7 @@ export type Reason = { readonly on: Name } & (
   /** The same, because everything outside of the jobs uses so many `of` all that are there, and `spare` more stay free for it. Nobody says what it is. */
   | { readonly why: 'busy-beside'; readonly free: number; readonly needs: number; readonly uses: number; readonly of: number; readonly spare: number }
   /** What is free for this job, and what the last runs of its command held, when that is more. `null`: nobody has said it, or measured it. `kept_mb`: so much is kept for the person's own work there, and without that the job would have room. */
-  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null; readonly card?: OnCard; /** Since when the brake for memory holds all new jobs back there, on the wall clock. `free_mb` is then what that computer said last. */ readonly brake_since?: number }
+  | { readonly why: 'short-memory'; readonly free_mb: number | null; readonly needs_mb: number | null; readonly kept_mb: number | null; readonly card?: OnCard; /** `free_mb` is then what that computer said last. */ readonly brake?: Brakes }
   /** `head`: the silent one of its group, for which the others wait. `null`: the queue itself is silent, or nobody has said it. */
   | { readonly why: 'group-waits'; readonly head: Name | null }
   /** Its disk is getting full, and with so little free it takes no job from others. */
