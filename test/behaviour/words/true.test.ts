@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nameOf, onDay } from '../../../sim/things/typing.ts';
-import { hand } from '../../../sim/things/queued.ts';
+import { hand, setting } from '../../../sim/things/queued.ts';
 import type { Reason } from '../../../src/talk/offers.ts';
 import { COULD_NOT } from '../../../src/telling/domain/codes.ts';
 import { silentOf, stateOf, type Standing } from '../../../src/talk/domain/becomes.ts';
@@ -87,6 +87,11 @@ function untrue({ uncut, state: { reasons, renting, left_out } }: Case, says: st
   // Of what it may not name it says nothing, so only the place of the job is left.
   // Somebody whose T3 is slow has a right to be found by name, and nobody else.
   for (const [, name] of says.matchAll(/T3 on (\w+) answers late/g)) if (!uncut.some((one) => one.why === 'busy-beside' && one.late?.on === name)) return `T3 on ${name} is not late`;
+  for (const [, name, idle, most, used, needs] of says.matchAll(/(\w+) has (\d+) free cores?, but jobs may use no more than (\d+) there, and (?:they do now|they use (\d+) now, while it needs (\d+))/g)) {
+    const its = uncut.find((one) => one.on === name && one.why === 'cores');
+    if (its?.why !== 'cores' || its.ceiling?.idle !== Number(idle) || its.ceiling.most !== Number(most) || Number(idle) < its.needs) return `the ceiling on ${name}`;
+    if (used === undefined ? its.ceiling.used < Number(most) : Number(used) + Number(needs) <= Number(most)) return `what jobs use on ${name}`;
+  }
   if (reasons.length === 0 && left_out) return /^lease: job 418 waits for its turn, and it is next\. When/.test(says) ? null : 'more than its place';
   if (/none is on/.test(says) && !uncut.every(({ why }) => why === 'silent' || why === 'system')) return 'one is on';
   for (const [, name] of says.matchAll(/waits for (\w+), which (?:shares its processor with \w+ and )?is not on/g)) if (!uncut.some((one) => (one.on === name && one.why === 'silent') || (one.why === 'group-waits' && one.head === name))) return `${name} is on`;
@@ -112,16 +117,20 @@ test('the sentence is true of all that the queue knows, for each reason alone an
   assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} untrue`);
 });
 test('the same from the first word of each computer on, with the reasons that the line finds itself', () => {
-  const FACTS = [{ cores: 1, processors: 1 }, { docker: false }, { system: 'macos' }, { battery: true }, { hot: true }, { disk_free_mb: 1 }, { cores: 0 }, null] as const;
+  const ALWAYS = [{ cores: 1, processors: 1 }, { docker: false }, { system: 'macos' }, { battery: true }, { hot: true }, { disk_free_mb: 1 }, { cores: 0 }, null] as const;
+  const used = { outside_cores: 0, inside_cores: 0 };
+  const BY_USE = [{ ...used, untouched_minutes: 0 }, { ...used, untouched_minutes: 60 }, { ...used, untouched_minutes: 60, outside_cores: 7 }, { ...used, t3: [{ on: null, ms: null, late: true }] }, { system: 'macos' }, { cores: 0 }, null] as const;
+  const DAYS = [[setting({}), ALWAYS, 1], [setting({}, { room: 'by-use' }), BY_USE, 7]] as const;
   const wrong: string[] = [];
   let count = 0;
-  for (const areas of AREAS) for (const heron of FACTS) for (const anvil of FACTS) {
-    const queue = hand();
+  const seen = new Set<string>();
+  for (const [settings, FACTS, cores] of DAYS) for (const areas of AREAS) for (const heron of FACTS) for (const anvil of FACTS) {
+    const queue = hand(settings);
     queue.begins('Heron', 'Anvil', 'Kettle');
     const speaks = () => { for (const [name, its, whose] of [['Heron', heron, ['brook']], ['Anvil', anvil, areas]] as const) if (its) queue.says(name, { ...its, areas: whose.map(nameOf) }, queue.state.jobs.some(({ run }) => run?.on === name) ? [queue.there(`full ${name}`)] : []); };
     speaks();
-    for (const name of ['Heron', 'Anvil']) queue.hands(`full ${name}`, { typed_on: name, may_go: [name], measured: { cores: 1, memory_mb: 100, seconds: 900 }, command: `make ${name}` });
-    queue.hands('waits', { area: OWN, system: 'linux', needs: { programs: [], arm: false, memory: false, docker: true }, measured: { cores: 8, memory_mb: 100, seconds: 900 } });
+    for (const name of ['Heron', 'Anvil']) queue.hands(`full ${name}`, { typed_on: name, may_go: [name], measured: { cores, memory_mb: 100, seconds: 900 }, command: `make ${name}` });
+    queue.hands('waits', { area: OWN, system: 'linux', needs: { programs: [], arm: false, memory: false, docker: true }, measured: { cores: cores === 1 ? 8 : 4, memory_mb: 100, seconds: 900 } });
     for (let passed = 0; passed < 200; passed += 50) { queue.pass(50); speaks(); }
     const tell = queue.stands('Heron').find((one) => one.tell === 'waits' && one.mark === 'waits');
     if (tell?.tell !== 'waits') continue;
@@ -131,10 +140,12 @@ test('the same from the first word of each computer on, with the reasons that th
     const one = caseOf(queue.state, tell.reasons as readonly Reason[], tell.renting, tell);
     const says = sentence(one.state);
     const why = untrue(one, says);
+    for (const kind of ['no more than', 'answers late', 'other programs']) if (says.includes(kind)) seen.add(kind);
     if (why) wrong.push(`${why}: ${one.uncut.map((its) => `${its.on} ${its.why}`).join(', ')}, ${one.state.left_out}: ${says}`);
   }
   assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} untrue`);
-  assert.ok(count > 100, String(count));
+  assert.ok(count > 200, String(count));
+  assert.deepEqual([...seen].sort(), ['answers late', 'no more than', 'other programs'], 'the states of both rules were there');
 });
 test('two states with one sentence are one cause, so nothing is printed twice', () => {
   const keys = new Map<string, string>();

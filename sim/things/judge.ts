@@ -33,7 +33,8 @@ const JOB_MOST_MS = 1_800_000;
 /** Work beside the queue that goes on for so long is known to it, and nothing may begin on what it uses. */
 const BESIDE_MS = 1_200_000;
 
-export function judge(computers: Readonly<Record<string, Its>>) {
+/** `byUse`: jobs count with what they use and not with what they were given, and one core in ten stays free whatever anybody has set. */
+export function judge(computers: Readonly<Record<string, Its>>, byUse = false) {
   const wrong: string[] = [];
   const say = (what: string) => { if (wrong.length < 20) wrong.push(what); };
   const jobs = new Map<Mark, { readonly asks: Handed; readonly at: number; readonly memory: number; readonly cores: number; over: Over | null; runs: number }>();
@@ -51,6 +52,9 @@ export function judge(computers: Readonly<Record<string, Its>>) {
   const forgotten = new Map<string, { readonly left: Set<string>; readonly toHear: Set<string> }>();
   const groupOf = (name: string) => Object.keys(computers).filter((one) => one === name || (computers[one]?.group && computers[one]?.group === computers[name]?.group));
   /** That of the one around the others is there for all of them, and of a group without it the most that one of them has. */
+  const processorsOf = (name: string) => computers[name]?.processors ?? 12;
+  const spareOf = (name: string) => Math.max(1, Math.round(processorsOf(name) / 10));
+  const countOf = ({ cores, needs }: Seen['programs'][number]) => byUse ? needs : cores;
   const memoryOf = (names: readonly string[]) => {
     const around = names.filter((name) => computers[name]?.group?.alone === name);
     return Math.max(...(around.length > 0 ? around : names).map((name) => computers[name]?.memory_mb ?? 32_768));
@@ -110,16 +114,16 @@ export function judge(computers: Readonly<Record<string, Its>>) {
         if (his > 0 && here.some((one) => one.beside > processors - (computers[one.name]?.cores ?? 0) / 2 - 1 || his > processors - number / 2 - 1)) light.delete(names); else if (!light.has(names)) light.set(names, now);
         const from = steadyBeside.get(names)?.from ?? now;
         const programs = here.flatMap((one) => one.programs);
-        const sum = programs.reduce((so, { cores }) => so + cores, 0);
+        const sum = programs.reduce((so, one) => so + countOf(one), 0);
         if (his >= 1 && programs.length > 1 && sum + his > processors && programs.some(({ run }) => (starts.get(run) ?? 0) > from + BESIDE_MS) && here.every(({ name }) => isSteady(name, now))) say(`${names} runs on ${sum} of ${processors} cores at ${now / 1000}, and ${his} are used beside the queue`);
       }
       // A job that is there for longer than any may be was asleep with its computer, and nobody could know that it is still there.
       const isShort = (run: Mark) => now - (starts.get(run) ?? now) < JOB_MOST_MS;
       for (const { name, programs, isThere, isAlone } of all) {
-        const cores = programs.reduce((sum, one) => sum + one.cores, 0);
-        taken.set(name, programs.reduce((sum, one) => sum + (isShort(one.run) ? one.cores : 0), 0));
+        const cores = programs.reduce((sum, one) => sum + countOf(one), 0);
+        taken.set(name, programs.reduce((sum, one) => sum + (isShort(one.run) ? countOf(one) : 0), 0));
         most[name] = Math.max(most[name] ?? 0, cores);
-        if (cores > (computers[name]?.cores ?? 0)) say(`${name} runs on ${cores} cores at ${now / 1000}`);
+        if (cores > (byUse ? processorsOf(name) - spareOf(name) : computers[name]?.cores ?? 0)) say(`${name} runs on ${cores} cores at ${now / 1000}`);
         if (!isThere || isAlone) since.delete(name); else if (!since.has(name)) since.set(name, now);
         if (queueIsThere && isThere && !isAlone) for (const { left } of forgotten.values()) left.delete(name);
         const alone = programs.find(({ mark }) => jobs.get(mark)?.asks.alone);
@@ -129,9 +133,10 @@ export function judge(computers: Readonly<Record<string, Its>>) {
         const sum = Object.entries(computers).reduce((so, [name, its]) => so + (its.group === group ? taken.get(name) ?? 0 : 0), 0);
         most[group.name] = Math.max(most[group.name] ?? 0, sum);
         const after = forgotten.get(group.name);
+        const allowed = byUse ? processorsOf(group.alone) - spareOf(group.alone) : group.cores;
         if (after?.left.size === 0 && after.toHear.size > 0) forgotten.set(group.name, { left: after.toHear, toHear: new Set() });
-        else if (sum <= group.cores && after?.left.size === 0) forgotten.delete(group.name);
-        if (sum > group.cores && !forgotten.has(group.name)) say(`the group ${group.name} runs on ${sum} cores at ${now / 1000}`);
+        else if (sum <= allowed && after?.left.size === 0) forgotten.delete(group.name);
+        if (sum > allowed && !forgotten.has(group.name)) say(`the group ${group.name} runs on ${sum} cores at ${now / 1000}`);
       }
       const runs = new Set(all.flatMap(({ programs }) => programs.map(({ mark }) => mark)));
       const landings = new Map([...jobs.values()].filter(({ asks, over }) => asks.landing && !over && runs.has(asks.mark)).map(({ asks }) => [asks.project, asks.tree]));

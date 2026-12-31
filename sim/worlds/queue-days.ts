@@ -54,7 +54,8 @@ export async function days(ask: DayAsk): Promise<Day> {
   const { computers: those } = ask;
   const isNames = (some: typeof those): some is readonly string[] => Array.isArray(some);
   const computers = those && !isNames(those) ? those : Object.fromEntries(Object.entries(COMPUTERS).filter(([name]) => !isNames(those) || those.includes(name)));
-  const judged = judge(computers);
+  const byUse = settings.everywhere.room === 'by-use';
+  const judged = judge(computers, byUse);
 
   const opens = async (shelf: ReturnType<typeof shelfForState>, of: string | null, clock: () => number, expects: readonly string[]): Promise<Holding | null> => {
     const held = await hold({
@@ -122,7 +123,7 @@ export async function days(ask: DayAsk): Promise<Day> {
     }
     const factsNow = (): Facts => ({ ...NOTHING_KNOWN, processors: 12, areas: null, docker: true, memory_mb: 32_768, memory_free_mb: 20_000, disk_free_mb: 200_000, load_percent: 0, ...tells(), ...its, ...Object.assign({}, ...passingOn(name).map(({ says }) => says)), ...ask.memory ? { memory_free_mb: freeWith(name) } : {} });
     const there = (): readonly There[] => [...programs.values()].map((one) => ({
-      run: one.run, mark: one.mark, begun: true, cores: one.cores, alone: one.alone, gpu: false, most_seconds: Math.max(0, 1800 - (awake - one.began) / 1000), core_seconds: null, memory_mb: ask.memory ? holds(one) : null,
+      run: one.run, mark: one.mark, begun: true, cores: one.cores, alone: one.alone, gpu: false, most_seconds: Math.max(0, 1800 - (awake - one.began) / 1000), core_seconds: byUse ? Math.round(one.needs * (awake - one.began) / 1000) : null, memory_mb: ask.memory ? holds(one) : null,
     }));
 
     /** All that had a result and that the queue has heard of. */

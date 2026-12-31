@@ -1,7 +1,7 @@
 // Whole days of a queue with five computers, judged by what they really ran. The world: sim/worlds/queue-days.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { called } from '../../../sim/things/queued.ts';
+import { called, setting } from '../../../sim/things/queued.ts';
 import { days, type Mishaps } from '../../../sim/worlds/queue-days.ts';
 
 const NO = {};
@@ -61,6 +61,16 @@ test('on days with more work than cores, where many run on fewer than they use, 
     const quiet = day.waits.filter(({ alone }) => alone).map(({ seconds }) => seconds / 60);
     assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
     assert.ok(quiet.length > 0 && Math.max(...quiet) <= 80, `seed ${seed}: ${quiet.join(', ')} minutes`);
+  }
+});
+
+test('by what is really used all jobs end too, no computer is asked for a core that has to stay free, and none stands empty for a job', async () => {
+  const settings = setting({}, { room: 'by-use' });
+  const nobody = { from: 600, to: 2400, says: { untouched_minutes: 60 } };
+  const beside = [{ on: 'Anvil', from: 0, to: 40_000, cores: 5, memory_mb: 0 }];
+  for (const [seed, mishaps] of [[1, NO], [2, { queueVanishes: 200, cuts: 400 }]] as const) {
+    const day = await days({ seed, jobs: 60, hours: 1, settings, mishaps, beside, passing: ['Heron', 'Gable'].map((on) => ({ on, ...nobody })) });
+    assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
   }
 });
 
