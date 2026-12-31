@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.4 (2026-12-31)
+
+The computer that keeps the queue needs 0.9.4 for all of this, and no other one does.
+
+### Changed
+
+- One project can now fill a computer while nobody else waits for it. Before, only three of its jobs ran there at once (`copies` in the tuning), also when the other cores stood empty. When a job of another project comes that could run there, it gets the next cores that come free. Only jobs that are known to take ten minutes or less start beyond the three. With less than 30 GB of the disk free the limit of three always holds.
+- A job that needs several cores now begins on fewer, at least half of them, when it is over sooner that way than by waiting for all. When nobody can tell how long the wait would be, it begins so after five minutes. Before, it waited half an hour for this, while jobs with one core took each core that came free. The command says on how many cores it runs, and its time limit grows with that. Jobs with `--alone` and commands with a number under `setAside` in the tuning still wait for all of their cores, and so do commands that were never measured.
+- `outsideMinutes` of the computer that a group names as `alone` now holds for the whole group. A value for another computer of that group has no effect on the cores and the memory that jobs get.
+
+### Fixed
+
+- After your own work on a computer had ended, its cores stayed closed to jobs for up to ten minutes, for example after the computer was switched on. Now jobs get them about two minutes later. A pause of some seconds still gives them none.
+- On a Mac with virtual machines, the jobs in a machine could count as your own work too, so fewer jobs started than there was room for. This happened when `outsideMinutes` was not the same for all of them, and for some minutes after they were switched on.
+
 ## 0.9.3 (2026-12-31)
 
 ### Added
