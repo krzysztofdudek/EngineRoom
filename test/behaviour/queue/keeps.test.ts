@@ -108,43 +108,89 @@ test('an ended job that could not be written down is written later, once, also b
   assert.deepEqual((await queue.report(HERON)).map((one) => one.job), [1, 2]);
 });
 
-test('files that whoever typed the job has take 3 GB at most, the oldest go first, and nothing of them stays while the disk has little room', async () => {
-  const GB = 1024 ** 3;
+const GB = 1024 ** 3;
+/** A queue with jobs that brought one file of 1.4 GB, or none. */
+async function withFiles() {
   const queue = await desk();
   const { shelf, state } = queue.place;
   const get = shelf.get.bind(shelf);
   shelf.get = async (at, part) => { const one = await get(at, part); return one === 'nothing' || !at.includes('/files/') ? one : { ...one, size: 1.4 * GB }; };
-  const runs: string[] = [];
-  const open: string[] = [];
-  const types = async (called: string) => {
-    open.push(called);
-    await queue.types(HERON, job(called, { same: mark(`s${called}`) }, { again: true }));
+  const runs = new Map<string, Start>();
+  async function types(called: string, files = 1, its = job(called, { same: mark(`s${called}`) })) {
+    await queue.types(HERON, its);
     const run = await only(queue);
-    runs.push(run.run);
+    runs.set(called, run);
     await queue.prints(ANVIL, run, 'one\n');
-    await queue.asks.fileUp(ANVIL, { mark: run.mark, run: run.run, nth: 0, name: name('report.txt') as never, length: 3, runs: false }, inPieces(text('all')));
-    assert.equal(await queue.ends(ANVIL, run, 4, { files: { count: 1 } }), 'kept');
+    if (files) await queue.asks.fileUp(ANVIL, { mark: run.mark, run: run.run, nth: 0, name: name('report.txt') as never, length: 3, runs: false }, inPieces(text('all')));
+    assert.equal(await queue.ends(ANVIL, run, 4, { files: files ? { count: files } : null }), 'kept');
+    await passes(queue.clock, 1_000);
+  }
+  const of = (called: string, run = called) => ({ mark: mark(called), run: (runs.get(run) as Start).run });
+  const output = (called: string, run?: string) => queue.asks.outputDown(HERON, { ...of(called, run), at: 4 });
+  async function file(called: string, run?: string) {
+    const said = await queue.asks.fileDown(HERON, { ...of(called, run), nth: 0 });
+    return 'refused' in said ? said.refused : said.bytes;
+  }
+  return {
+    queue, types, output, file,
+    async fetches(called: string, run?: string) { await output(called, run); const bytes = await file(called, run); assert.ok(typeof bytes === 'object'); for await (const _ of bytes.pieces()); },
+    async minutes(count: number) { for (let at = 0; at < count; at += 1) await queue.later(MINUTE); },
+    lie: () => [...runs].filter(([, { run }]) => shelf.names().some((one) => one.includes(run)) && [...state.rows.keys()].some((one) => one.startsWith('beside end ') && one.includes(run))).map(([called]) => called),
   };
-  const looks = async () => { for (let at = 0; at < 2; at += 1) await queue.says(HERON, { open: open.map(mark) }); await queue.tick(); };
-  const lie = () => runs.map((run) => shelf.names().filter((one) => one.includes(run)).length + [...state.rows.keys()].filter((one) => one.startsWith('beside ') && one.includes(run)).length);
-  for (const called of ['j1', 'j2', 'j3']) { await types(called); await passes(queue.clock, 1_000); }
-  await looks();
-  assert.deepEqual(lie(), [4, 4, 4], 'Heron has none of them yet');
-  open.shift();
-  await looks();
-  assert.deepEqual(lie(), [4, 4, 4], 'one alone fits');
-  open.splice(0);
-  await looks();
-  assert.deepEqual(lie(), [0, 4, 4]);
+}
+
+test('files go only some minutes after this queue has served all of them, whatever the other computer says of its jobs', async () => {
+  const { queue, types, output, file, fetches, minutes, lie } = await withFiles();
+  queue.place.shelf.leaves(39 * GB);
+  for (const called of ['j1', 'j2', 'j3', 'j4']) await types(called);
+  await fetches('j1');
+  await output('j2');
+  await file('j3');
+  await minutes(9);
+  assert.deepEqual(lie(), ['j1', 'j2', 'j3', 'j4']);
+  await minutes(2);
+  assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'of one only the output was fetched, of another the file was asked for and never read');
+  await fetches('j4');
+  await passes(queue.clock, 30 * MINUTE);
+  await queue.tick();
+  assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'nobody has heard since then whether it arrived');
+  await fetches('j2');
   await queue.again();
-  await queue.later(5_000);
-  await types('j4');
-  shelf.leaves(39 * GB);
-  await looks();
-  assert.deepEqual(lie(), [0, 0, 0, 4], 'nobody but the queue has the last one');
-  open.splice(0);
-  await looks();
-  assert.deepEqual(lie(), [0, 0, 0, 0]);
+  await minutes(30);
+  assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'another program does not know what was served');
+  assert.ok(typeof await file('j3') === 'object');
+});
+
+test('files that are home take 3 GB at most, and the oldest go first', async () => {
+  const { types, fetches, minutes, lie } = await withFiles();
+  for (const called of ['j1', 'j2', 'j3']) await types(called);
+  for (const called of ['j2', 'j3']) await fetches(called);
+  await minutes(12);
+  assert.deepEqual(lie(), ['j1', 'j2', 'j3'], 'two of them fit');
+  await fetches('j1');
+  await minutes(12);
+  assert.deepEqual(lie(), ['j2', 'j3']);
+});
+
+test('with little room output alone stays and is given again, and files stay for a later job that was given the same', async () => {
+  const { queue, types, output, fetches, minutes, lie } = await withFiles();
+  queue.place.shelf.leaves(39 * GB);
+  const same = (called: string, of = called) => on(job(called, { same: mark(`s${of}`), remember: true }), { exactly: mark(`e${of}`) });
+  await types('j1', 0, same('j1'));
+  await types('j2', 1, same('j2'));
+  await output('j1');
+  await fetches('j2');
+  await minutes(9);
+  for (const [called, of] of [['k1', 'j1'], ['k2', 'j2']] as const) await queue.types(HERON, same(called, of));
+  assert.deepEqual([await overOf(queue, 'k1'), await overOf(queue, 'k2')], [['ran'], ['ran']]);
+  await minutes(5);
+  assert.deepEqual(lie(), ['j1', 'j2'], 'nobody has fetched it for the second job');
+  await fetches('k2', 'j2');
+  await output('k1', 'j1');
+  await minutes(12);
+  assert.deepEqual(lie(), ['j1']);
+  await queue.types(HERON, same('l1', 'j1'));
+  assert.deepEqual([await overOf(queue, 'l1'), await queue.begins(ANVIL)], [['ran'], []]);
 });
 
 test('with a full disk no move is heard of, what runs goes on, and with room again nobody was late', async () => {

@@ -4,10 +4,10 @@ import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code
 import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
-import { FILES_STAY, fitResults, handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
+import { fitResults, handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
 import { newBell } from '../shared/domain/bell.ts';
 import { usedBetween, type Counted } from '../shared/domain/used.ts';
-import { TIGHT_ROOM } from '../shared/domain/room.ts';
+import { FILES_STAY, FILES_STAY_TIGHT, TIGHT_ROOM } from '../shared/domain/room.ts';
 import { rowOf, type Row } from '../shared/domain/row.ts';
 import { inOne, roomTogether } from '../shared/domain/together.ts';
 import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
@@ -314,8 +314,10 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** Something that the queue should hear at once is new. */
   const news = newBell();
   const taken = new Map<Mark, Live>();
-  /** Runs of which this computer is just letting go, and those of which it has. What lay here of them comes from the queue. */
-  const [going, gone] = [new Set<Mark>(), new Set<Mark>()];
+  /** Runs of which this computer is just letting go. What lies here of them is not to be counted on. */
+  const going = new Set<Mark>();
+  /** Runs whose files, and output when nobody can ask for it, still have to go from the shelf, and those that were typed here of which that was seen to. */
+  const [owed, laid] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
     const one = { run, watched, worked: new Map(), held: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
@@ -401,7 +403,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
     drops: (picture) => code.drop(picture),
     frees() { void sweeps(); },
-    own: (run) => { const one = taken.get(run); return one && !one.row.now.let_go && !going.has(run) ? { over: one.over.promise } : undefined; },
+    own: (run) => { const one = taken.get(run); return one && !going.has(run) ? { over: one.over.promise } : undefined; },
     stir: () => news.ring(),
   });
 
@@ -651,26 +653,34 @@ export async function receiver(around: Around): Promise<Stopped> {
     isClearing = false;
   }
   /** Of a client's code nothing stays here once the queue has the result, and neither does what it printed. */
-  async function letsGo({ run, row }: Live, isTight = false): Promise<void> {
-    const { over, up, told_at, work, files, let_go } = row.now;
-    if (!work || !over || !up || told_at === null) return;
-    if (!work.leaves_nothing) {
-      // Output alone is small, and with it a queue that has lost its state need not have the job run again.
-      if (!queue || gone.has(run) || going.has(run) || typed.awaits(run)) return;
-      if (!let_go && !isTight && !(files.length && clock.now() - told_at >= FILES_STAY)) return;
-      going.add(run);
-      if ((let_go || await row.change({ let_go: true, files: [] })) && await typed.lets(run)) gone.add(run);
-      going.delete(run);
-      return;
-    }
+  async function letsGo({ run, row }: Live): Promise<void> {
+    const { over, up, told_at, work } = row.now;
+    if (!work?.leaves_nothing || !over || !up || told_at === null) return;
     const isNoted = over.printed === 0 && over.files === null;
     if (isNoted || await row.change({ over: { ...over, printed: 0, files: null }, files: [] })) await shelf.drop(`runs/${run}`);
   }
+  /** Of a run that was typed elsewhere only its end stays, as after its day, so that an earlier version reads it too. */
+  async function forgetsEarly(one: Live): Promise<void> {
+    const { run, row: { now: { over, told_at } } } = one;
+    if (taken.get(run) !== one || !over || told_at === null || typed.awaits(run) || line.standing(name).some((tell) => tell.tell === 'start' && tell.run === run)) return;
+    const its: Ran = { at: told_at, end: over.end, let_go: true };
+    going.add(run);
+    if (await keeps({ [row('ran', run)]: writtenRan(its) }, [row('taken', run), row('watched', run)])) { taken.delete(run); ran.set(run, its); owed.add(run); }
+    going.delete(run);
+  }
   let emptied = -Infinity;
-  /** With little room on the disk nothing that nobody needs waits for its time. */
+  /** Lets go of what runs brought up to the queue, and of files that lie where the person finds them. With little room on the disk nothing that nobody needs waits for its time. */
   async function letsAllGo(): Promise<void> {
     const isTight = ((await shelf.free()) ?? Infinity) < TIGHT_ROOM;
-    for (const one of [...taken.values()]) await letsGo(one, isTight);
+    const until = clock.now() - (isTight ? FILES_STAY_TIGHT : FILES_STAY);
+    for (const one of [...taken.values()]) {
+      const { work, over, up, told_at, files, start: { mark } } = one.row.now;
+      if (!over || work?.leaves_nothing) continue;
+      if (typed.jobOf(mark)) { const home = files.length && !laid.has(one.run) ? typed.homeAt(one.run) : null; if (home !== null && home <= until) { laid.add(one.run); owed.add(one.run); } }
+      // Output alone is small, and with it a queue that has lost its state need not have the job run again.
+      else if (queue && work && up && told_at !== null && told_at <= until && files.length) await (said_ = said_?.then(() => forgetsEarly(one)));
+    }
+    for (const run of [...owed]) if (await typed.lets(run)) owed.delete(run);
     if (!isTight || clock.awake() - emptied < MINUTE) return;
     emptied = clock.awake();
     await empties(HOUR);
@@ -773,7 +783,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (old) { if (old.row.now.told_at !== null) await old.row.change({ told_at: null }); return; }
     const before = ran.get(start.run);
     if (before) {
-      const its: TakenRun = { ...newTaken(start), over: { end: before.end, used: null, printed: 0, files: null }, up: true };
+      const its: TakenRun = { ...newTaken(start), over: { end: before.let_go && clock.now() - before.at < DAY ? { how: 'lost' } : before.end, used: null, printed: 0, files: null }, up: true };
       if (!await keeps({ [row('taken', start.run)]: writtenTaken(its) }, [row('ran', start.run)])) return;
       ran.delete(start.run);
       taken.set(start.run, live(its, null));
@@ -812,8 +822,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     };
   }
   /** Results that the queue has had, for one that has forgotten them. Where nothing is left to give, the job has to run again. */
-  const had = (): readonly Had[] => [...taken.values()].flatMap(({ run, row: { now: { start: { mark }, work, over, told_at, let_go } } }) =>
-    over && told_at !== null && !work?.leaves_nothing && !let_go && RESULTS.some((how) => how === over.end.how) ? [{ mark, run }] : []);
+  const had = (): readonly Had[] => [...taken.values()].flatMap(({ run, row: { now: { start: { mark }, work, over, told_at } } }) =>
+    over && told_at !== null && !work?.leaves_nothing && RESULTS.some((how) => how === over.end.how) ? [{ mark, run }] : []);
   type Beside = Pick<Facts, 'load_percent' | 'outside_cores' | 'outside_memory_mb' | 'inside_cores' | 'inside_memory_mb' | 'used_cores' | 'used_memory_mb'>;
   let load: { readonly counted: Counted; readonly beside: Beside } | undefined;
   const tenths = (cores: number | null) => cores === null ? null : Math.round(cores * 10) / 10;
@@ -1083,11 +1093,7 @@ export async function receiver(around: Around): Promise<Stopped> {
       if (heard === 'news') { isTaken = false; continue; }
       if (heard !== 'no answer' && 'refused' in heard && heard.refused === 'not-there') {
         // The queue has lost some of a result that was up already.
-        const those = mine.ended.flatMap(({ run }) => taken.get(run) ?? []);
-        const have = those.filter(({ row: { now } }) => !now.let_go);
-        for (const one of have) if (await one.row.change({ up: false })) void rest(LATER).then(() => goesUp(one));
-        // It means one of them at least, so this is sure only once no other is left. Without its output a result is none, and the job runs again.
-        if (!have.length) for (const { row } of those) if (row.now.over) await row.change({ over: { ...row.now.over, end: { how: 'lost' }, printed: 0, files: null } });
+        for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ up: false })) void rest(LATER).then(() => goesUp(one)); }
       }
       if (heard === 'no answer' || 'refused' in heard) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
       for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ told_at: clock.now() })) void letsGo(one); }
@@ -1209,6 +1215,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     // It ended, and this program was gone before the line heard of it.
     if (one.row.now.over && line.state.jobs.some((job) => job.run?.run === one.run && !job.run.gone)) void tellsLine(one);
   }
+  // It let go of them, and was gone before they had gone.
+  for (const { name: run } of await shelf.list('runs')) if (isMark(run) && ran.get(run)?.let_go) owed.add(run);
   void clears();
   // Another queue than the one that was silent hears nothing of it.
   if (!queue && ordered.length) { ordered = []; await keeps({}, ['ordered']); }

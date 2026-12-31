@@ -17,8 +17,6 @@ export const MEASURED_MOST = 10;
 
 /** The files that a job brought home go this long after they came. */
 export const RESULT_STAYS = 3 * 24 * HOUR;
-/** Where a job ran, its files go this long after the queue has them: a queue that loses its state is mostly back before that, and asks for them. */
-export const FILES_STAY = 10 * 60_000;
 /** So long after it came a result never goes for room. */
 export const RESULT_STAYS_AT_LEAST = HOUR;
 

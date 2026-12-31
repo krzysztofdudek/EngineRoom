@@ -93,11 +93,12 @@ export function newBrings({ queue, shelf, clock, isFull, fills }: AroundBrings):
       calm = null;
       isLate(false);
       if ('refused' in said || said.what === 'nothing yet') {
-        if (asks.last === 'as it is' || ('refused' in said && asks.last)) { leaves(asks, null); continue; }
+        if (asks.last === 'as it is') { leaves(asks, null); continue; }
+        if ('refused' in said && asks.last) { leaves(asks, null, { isShort: true, broke: false }); continue; }
         if ('refused' in said) await rest(SECOND);
         continue;
       }
-      if (said.what === 'end') { leaves(asks, said.files, { isShort: at < said.printed, broke: !said.files && !asks.last }); continue; }
+      if (said.what === 'end') { leaves(asks, said.files, { isShort: at !== said.printed, broke: !said.files && !asks.last }); continue; }
       const fresh = follows(at, said.at, said.bytes.length);
       if (fresh === 'gap') { await rest(SECOND); continue; }
       const isShort = await isFull();

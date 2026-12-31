@@ -5,7 +5,7 @@ export { handsOn } from './domain/elsewhere.ts';
 export type { Ends, Program } from './domain/group.ts';
 export { missingIn, NOT_FOUND } from './domain/missing.ts';
 export { isHanging, isIdle, stirredBy, type Stirred } from './domain/quiet.ts';
-export { FILES_STAY, fitResults, RESULT_STAYS } from './domain/tidied.ts';
+export { fitResults, RESULT_STAYS } from './domain/tidied.ts';
 export type { Variables } from './domain/variables.ts';
 export { isForRoom, newRun, overOf, type RunOver, type Watched, type Why, type Wish } from './domain/watch.ts';
 export { readKept as readWatched, written as writtenWatched, type Kept as KeptRun } from './forms/watched.ts';

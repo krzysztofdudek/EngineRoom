@@ -14,7 +14,7 @@ const kindsOf = ({ shelf }: World['anvil']) => shelf.names().map((one) => one.sp
 const filesOf = (over: Over | Refusal | Unsure | 'no answer') => { assert.ok(typeof over === 'object' && 'what' in over, JSON.stringify(over)); return [over.how, over.lacks, over.files && 'count' in over.files ? over.files.count : over.files]; };
 const begansOf = ({ really }: World['anvil']) => [...really.values()].map(({ began }) => began);
 
-test('output and files go some minutes after the queue has them, and at once while the disk has little room', async () => {
+test('output and files go some minutes after the queue has them, and after one while the disk has little room', async () => {
   const { clock, heron, anvil } = await two();
   assert.deepEqual(filesOf(await passing(clock, heron.types(typed('j1')).over)), ['ran', null, 2]);
   await passes(clock, 9 * MINUTE);
@@ -23,19 +23,27 @@ test('output and files go some minutes after the queue has them, and at once whi
   assert.deepEqual(anvil.shelf.names(), []);
   anvil.shelf.leaves(39 * GB);
   await passing(clock, heron.types(typed('j2')).over);
-  await passes(clock, MINUTE);
+  await passes(clock, 2 * MINUTE);
   assert.deepEqual(anvil.shelf.names(), []);
 });
-test('the output of a job that brought no files stays for its day, but not while the disk has little room', async () => {
+test('the output of a job that brought no files stays for its day, also while the disk has little room', async () => {
   const { clock, heron, anvil } = await two({ script: { ...SCRIPT, made: [] } });
   await passing(clock, heron.types(typed('j1')).over);
+  anvil.shelf.leaves(39 * GB);
   await passes(clock, 30 * MINUTE);
   assert.deepEqual(kindsOf(anvil), ['output']);
-  anvil.shelf.leaves(39 * GB);
-  await passes(clock, MINUTE);
-  assert.deepEqual(kindsOf(anvil), []);
 });
-test('what the queue does not have, or what was typed on this very computer, stays also without room', async () => {
+test('what an earlier version finds of a run of which only its end is left is what it finds after its day', async () => {
+  const { clock, heron, anvil } = await two();
+  await passing(clock, heron.types(typed('j1')).over);
+  await passes(clock, 12 * MINUTE);
+  const run = [...anvil.really.keys()][0] as string;
+  const rows = [...anvil.state.rows].filter(([name]) => name.includes(run) && !name.startsWith('job '));
+  assert.deepEqual(rows.map(([name]) => name.split(' ').at(-1)), [`ran/${run}`]);
+  const { form, end } = JSON.parse(rows[0]?.[1] ?? '{}');
+  assert.deepEqual([form, end], [1, { how: 'ran', exit: 3 }]);
+});
+test('what the queue does not have stays also without room', async () => {
   const away = await two();
   const job = away.heron.types(typed('j1'));
   while (!job.states().includes('begun')) await passes(away.clock, 100);
@@ -45,13 +53,18 @@ test('what the queue does not have, or what was typed on this very computer, sta
   assert.equal(away.anvil.shelf.names().length, 2);
   await away.place.begin();
   assert.deepEqual([filesOf(await passing(away.clock, job.over)), begansOf(away.anvil)], [['ran', null, 2], [1]]);
-
-  const home = await two({ heron: { facts: COMPUTES }, anvil: { facts: { ...COMPUTES, cores: 0 } } });
-  await passing(home.clock, home.heron.types(typed('j1')).over);
-  const lay = home.heron.shelf.names();
-  home.heron.shelf.leaves(39 * GB);
-  await passes(home.clock, 30 * MINUTE);
-  assert.deepEqual([home.heron.shelf.names(), lay.length], [lay, 3]);
+});
+test('of a job typed where it runs the packed files go some minutes after they lie where the person finds them, unless the same can be given again', async () => {
+  for (const [script, left] of [[SCRIPT, ['home', 'output']], [GREEN, ['files', 'home', 'output']]] as const) {
+    const { clock, heron } = await two({ script, heron: { facts: COMPUTES }, anvil: { facts: { ...COMPUTES, cores: 0 } } });
+    const job = typed('j1');
+    const files = async () => filesOf(await passing(clock, heron.types({ ...job, found: { ...job.found, remember: true } }).over));
+    assert.deepEqual(await files(), ['ran', null, 2]);
+    await passes(clock, 9 * MINUTE);
+    assert.ok(kindsOf(heron).includes('files'));
+    await passes(clock, 2 * MINUTE);
+    assert.deepEqual([...new Set(kindsOf(heron))].toSorted(), left);
+  }
 });
 test('a queue that has lost its state after that has the job run again, and whoever typed it gets all', async () => {
   for (const isEmpty of [true, false]) {

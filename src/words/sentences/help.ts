@@ -84,7 +84,9 @@ What leaves this computer
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
   the output of a job and the files it brought, with the queue      24 hours, files 3 GB together
-  the same where it ran, until the queue has it                     and then 10 minutes, output alone 24 hours
+  the same, once your computer has fetched the files,
+    and the queue's disk has less than 40 GB free                   10 minutes
+  the same where it ran, once the queue has the files               10 minutes, or 1 with less than 40 GB free
   files that came back, on your computer                            3 days, 3 GB together
   one line about each job: command, tree, exit code, when, where    90 days
   the copy with what was installed in it, where it ran              24 hours after its last job, or less

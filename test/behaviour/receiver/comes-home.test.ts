@@ -7,16 +7,16 @@ import { printedBy, SCRIPT, two, typed } from '../../driver/two.ts';
 const RESTS = { ...SCRIPT, steps: [...SCRIPT.steps, { rest: 30_000 }, { print: 'out' as const, text: 'low tide at 10:31\n' }] };
 type World = Awaited<ReturnType<typeof two>>;
 /** Heron is without its network while the job ends on Anvil, and something happens to what lies at the queue. */
-async function ends(harms: null | ((world: World, run: string) => void | Promise<void>), script = RESTS) {
+async function ends(harms: null | ((world: World, run: string) => void | Promise<void>), script = RESTS, asks = typed('j1')) {
   let isAway = false;
   const world = await two({ script, heron: { ways: () => isAway ? 'nobody' : 'whole', ...harms && { suffers: 'loss' } } });
   const { clock, heron, anvil, place } = world;
   await passes(clock, 5_000);
-  const job = heron.types(typed('j1'));
+  const job = heron.types(asks);
   while (!job.states().includes('begun')) await passes(clock, 100);
   await passes(clock, 1_000);
   isAway = true;
-  await passes(clock, 60_000);
+  await passes(clock, 90_000);
   const run = [...anvil.really.keys()][0] as string;
   assert.ok(place.state.rows.has(`beside end ${run}`), 'the queue has all of it');
   await harms?.(world, run);
@@ -39,13 +39,18 @@ test('a result whose output or files are not whole at the queue says so, and any
   assert.deepEqual([both.isAll, both.lacks, both.files], [true, 'files', null]);
 });
 
-test('a result of whose output the queue no longer knows the end says so', async () => {
-  const over = await ends(async ({ place, queue }, run) => {
+test('a result of whose output the queue no longer knows the end says so, also when it was ended for its time', async () => {
+  const loses = async ({ place, queue }: World, run: string) => {
     await queue.close();
     place.state.puts(new Map([...place.state.rows].filter(([name]) => name !== `beside end ${run}`)));
     assert.equal(typeof await place.begin(), 'object');
-  });
+  };
+  const over = await ends(loses);
   assert.deepEqual([over.how, over.exit, over.lacks, over.files], ['ran', 3, 'output', null]);
+  const job = typed('j1');
+  const late = { ...RESTS, steps: [...RESTS.steps, { rest: 600_000 }] };
+  const ended = await ends(loses, late, { ...job, found: { ...job.found, limits: { ...job.found.limits, minutes: 1 } } });
+  assert.deepEqual([ended.how, ended.lacks], ['too-long', 'output']);
 });
 
 test('a job that made no files lacks nothing', async () => {

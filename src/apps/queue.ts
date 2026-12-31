@@ -6,7 +6,7 @@ import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type 
 import { fault } from '../shared/domain/fault.ts';
 import { isMark, isName, isServiceKey, isWholePath, type Bytes, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../shared/domain/texts.ts';
 import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shared/domain/together.ts';
-import { RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
+import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
 import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong } from '../talk/offers.ts';
@@ -253,6 +253,23 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   const isOld = ({ asks: { client }, over_at }: Job) => client && over_at !== null && clock.now() - over_at >= DAY_MS;
   /** Everybody has the result of a run who may read it, so nothing more of it has to come here. */
   const isRead = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || (job.over !== null && (job.missed >= HOME_AFTER || isOld(job))));
+  /** What each computer has got of a run from here: when it was last told the end of the output, and when all of a file had gone to it. Nothing of it is written down, so of what came before this program nobody knows whether it is home. */
+  const served = new Map<Mark, Map<Name, { end: number; readonly files: Map<number, number> }>>();
+  function servedTo(from: Name, run: Mark) {
+    const all = served.get(run) ?? new Map<Name, { end: number; readonly files: Map<number, number> }>();
+    const its = all.get(from) ?? { end: -Infinity, files: new Map<number, number>() };
+    served.set(run, all.set(from, its));
+    return its;
+  }
+  /** Whoever typed this job has got all of the run since the job ended, and was still heard some minutes later, so that it would have asked again for what had not arrived. */
+  function hasAll({ asks: { typed_on }, over_at }: Job, run: Mark): boolean {
+    const [its, end] = [served.get(run)?.get(typed_on), lies<AllPrinted>(beside.end(run))];
+    if (!its || !end || over_at === null) return false;
+    const files = Array.from({ length: end.files && 'count' in end.files ? end.files.count : 0 }, (_, nth) => its.files.get(nth) ?? -Infinity);
+    const heard_at = holding.state.computers.find(({ name }) => name === typed_on)?.heard_at ?? -Infinity;
+    return [its.end, ...files].every((at) => at >= over_at && heard_at - at >= FILES_STAY);
+  }
+  const isHome = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || hasAll(job, run));
   const stirReaders = (run: Mark) => { for (const job of holding.state.jobs) if (readBy(job, run)) stir(job.asks.typed_on, 'output'); };
   function lies<T>(name: string): T | undefined { const text = holding.beside.get(name); return text === undefined ? undefined : JSON.parse(text) as T; }
   function workOf(mark: Mark): Lies | undefined {
@@ -438,8 +455,12 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       // Asked before the piece, so that what comes in between is not cut off.
       const end = lies<AllPrinted>(beside.end(run));
       const piece = await shelf.piece(shelved.output(run), at);
+      const to = servedTo(from, run);
+      to.end = -Infinity;
       if (piece !== 'nothing') return { what: 'printed', run, ...piece };
-      if (end) return { what: 'end', ...end };
+      if (end) { if (at === end.printed) to.end = clock.now(); return { what: 'end', ...end }; }
+      // It ended with all of its output here, so some of what lay here is lost.
+      if (job.over && 'run' in job.over && job.over.run === run) return no('not-there');
       return its === 'is over' ? { what: 'end', printed: await shelf.length(shelved.output(run)), files: null } : { what: 'nothing yet' };
     },
     fileUp: (from, file, bytes) => inTurn(`run ${file.run}`, async () => {
@@ -467,9 +488,19 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
         all.push({ name: file.name, length: file.length, runs: file.runs, bytes });
       } while (several);
       const [first, ...more] = all;
+      const { files } = servedTo(from, run);
+      for (let at = nth; at < nth + Math.max(1, all.length); at += 1) files.delete(at);
       if (!first) return no('not-there');
       const also = more.map(({ bytes: { size }, ...its }) => ({ ...its, size }));
-      return { file: { mark, run, nth, name: first.name, length: first.length, runs: first.runs, ...also.length && { also } }, bytes: inOne(all.map(({ bytes }) => bytes)) };
+      const whole = inOne(all.map(({ bytes }) => bytes));
+      const bytes: Bytes = {
+        size: whole.size,
+        async *pieces() {
+          for await (const piece of whole.pieces()) { yield piece; if (piece === 'gone') return; }
+          for (const at of all.keys()) files.set(nth + at, clock.now());
+        },
+      };
+      return { file: { mark, run, nth, name: first.name, length: first.length, runs: first.runs, ...also.length && { also } }, bytes };
     },
     async order(from, order) {
       if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));
@@ -572,13 +603,13 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   /** Runs of clients that may have left something here. A job can leave the line before its output does. */
   const ofClients = new Set<Mark>();
   /** Lets go of a result that everybody has, and says whether nothing of it is left. Before that nobody new may be given it, and somebody may have been just now. */
-  async function letsGo(run: Mark, inLine: boolean): Promise<boolean> {
-    if (!isRead(run) || (inLine && await move({ what: 'let-go', run })) || !isRead(run)) return false;
+  async function letsGo(run: Mark, inLine: boolean, isFree: (run: Mark) => boolean): Promise<boolean> {
+    if (!isFree(run) || (inLine && await move({ what: 'let-go', run })) || !isFree(run)) return false;
     await inTurn(`run ${run}`, () => shelf.drop(`runs/${run}`));
     const drops = [...holding.beside.keys()].filter((name) => name.split(' ')[1] === run);
     return !drops.length || await holding.keep({ drops }) === 'kept';
   }
-  /** What the files of each run take that everybody has. No more come then, so each is measured once. */
+  /** What the files of each run take that is home. No more come then, so each is measured once. */
   const weighed = new Map<Mark, number>();
   async function takes(run: Mark): Promise<number> {
     const known = weighed.get(run);
@@ -589,19 +620,26 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     weighed.set(run, bytes);
     return bytes;
   }
-  /** Files that everybody has stay only for whoever types the same once more, so they may take no more than this, and nothing while the disk has little room. */
+  /** Files that are home stay only for whoever types the same once more, so they may take no more than this, and nothing while the disk has little room. Output alone is small, and stays its day. */
   async function fits(): Promise<void> {
-    const kept = new Set([...holding.beside.keys()].flatMap((name) => { const [what, run] = name.split(' '); return what === 'end' || what === 'file' ? [run] : []; }));
-    const over = holding.state.jobs.flatMap((job) => job.over && 'run' in job.over && job.over.of === null && kept.has(job.over.run) && isRead(job.over.run) ? [{ run: job.over.run, at: job.over_at ?? 0 }] : []);
-    for (const run of weighed.keys()) if (!kept.has(run)) weighed.delete(run);
-    if (!over.length) return;
+    if (!served.size) return;
+    const kept = new Set([...holding.beside.keys()].flatMap((name) => { const [what, run] = name.split(' '); return what === 'file' ? [run] : []; }));
+    for (const all of [served, weighed]) for (const run of all.keys()) if (!kept.has(run) && !holding.state.jobs.some((job) => readBy(job, run) === 'goes on')) all.delete(run);
+    const home = new Map<Mark, number>(), waits = new Set<Mark>();
+    for (const job of holding.state.jobs) {
+      if (!job.over || !('run' in job.over) || !kept.has(job.over.run)) continue;
+      const { over: { run }, over_at } = job;
+      if (hasAll(job, run)) home.set(run, Math.max(home.get(run) ?? 0, over_at ?? 0)); else waits.add(run);
+    }
+    for (const run of waits) home.delete(run);
+    if (!home.size) return;
     const most = ((await shelf.free()) ?? Infinity) < TIGHT_ROOM ? 0 : RESULTS_BYTES_MOST;
     let bytes = 0;
-    for (const { run } of over) bytes += await takes(run);
-    for (const { run } of over.toSorted((one, other) => one.at - other.at)) {
-      if (most > 0 && bytes <= most) return;
+    for (const run of home.keys()) bytes += await takes(run);
+    for (const [run] of [...home].toSorted(([, one], [, other]) => one - other)) {
+      if (bytes <= most) return;
       const its = await takes(run);
-      if ((its > 0 || most === 0) && await letsGo(run, true)) bytes -= its;
+      if (its > 0 && await letsGo(run, true, isHome)) bytes -= its;
     }
   }
   /** Lets go of the code of a client whose jobs are over, and of a result that everybody has. */
@@ -609,7 +647,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     const clients = holding.state.jobs.filter(({ asks }) => asks.client);
     const inLine = new Set(clients.flatMap((job) => [...runsOf(job).map((one) => one.run), ...job.over && 'run' in job.over ? [job.over.run] : []]));
     for (const run of inLine) if (!left.has(run)) ofClients.add(run);
-    for (const run of ofClients) if (await letsGo(run, inLine.has(run))) { left.add(run); ofClients.delete(run); }
+    for (const run of ofClients) if (await letsGo(run, inLine.has(run), isRead)) { left.add(run); ofClients.delete(run); }
     for (const job of clients) {
       const { mark } = job.asks;
       const its = job.over ? lies<Kept>(beside.work(mark)) : undefined;

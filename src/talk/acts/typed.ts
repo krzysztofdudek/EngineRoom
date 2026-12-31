@@ -88,6 +88,11 @@ export type TypedHere = {
   needs(run: Mark): boolean;
   /** Lets go of what lies here of a run that the queue has, but for output that somebody can still ask for. `false`: a job that was typed here has not all of it yet. */
   lets(run: Mark): Promise<boolean>;
+  /**
+   * Since when all files of a run of this computer lie where the person finds them, so that nobody reads the packed ones any more.
+   * Nothing when some do not, or when the same command may still be given this result.
+   */
+  homeAt(run: Mark): number | null;
   /** Whether a job that has no end yet gets the result of this run. */
   awaits(run: Mark): boolean;
   /** The pictures of those that have no end yet. */
@@ -369,6 +374,11 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     past: () => new Map([...all.values()].filter((one) => isOver(one) && isPast(one)).map(({ mark, row }) => [mark, leftFrom(row.now)])),
     forgets(mark) { all.delete(mark); },
     needs, awaits,
+    homeAt(run) {
+      const those = [...all.values()].filter((one) => one.run === run || one.row.now.result === run).map(({ row }) => row.now);
+      const isHome = ({ over, job: { found } }: Typed) => over?.lacks === null && over.files !== null && 'count' in over.files && !(found.remember && over.how === 'ran' && over.exit === 0);
+      return those.length && those.every(isHome) ? Math.max(...those.map(({ over_at }) => over_at ?? Infinity)) : null;
+    },
     lets: async (run) => !awaits(run) && await brings.drops(run, !needs(run)),
     pictures: () => [...all.values()].flatMap((one) => { const { picture } = one.row.now.job; return isOver(one) || !picture ? [] : [picture]; }),
     hears(tells) {
