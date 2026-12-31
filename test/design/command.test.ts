@@ -102,6 +102,8 @@ lease: job 440 was ended on Anvil
 `, 124);
 example('part 5, a disk is almost full', WORDS, { says: [over('617', { how: 'full-disk', exit: null })] },
   'lease: the job was ended, because the disk of Anvil is almost full and has no room for more of its output. Make room there, or let the command print less\nlease: job 617 was ended on Anvil\n', 124);
+example('part 5, hardly any memory and disk are left', WORDS, { says: [over('618', { how: 'full-disk', exit: 143, last_resort: { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 } })] },
+  'lease: the job was ended as a last resort, because Anvil had only 2 GB of memory and 11 GB of its disk left. It held 52 GB of memory. Type it again when more is free there, or make it smaller\nlease: job 618 was ended on Anvil\n', 124);
 example('part 5, a program is missing there', ['cpu', '--system', 'any', '--', 'npm', 'run', 'docs'], {
   found: { ...FOUND, kind: { command: null, name: null } },
   says: [

@@ -46,6 +46,11 @@ export type OnComputer = {
   readonly memoryBrake: 'notes' | 'acts';
   readonly brakeMemoryOnceGb: number | null; readonly brakeMemoryGb: number | null; readonly brakeMemoryMinutes: number; readonly brakeMemoryMostMinutes: number;
   readonly easeMemoryGb: number | null; readonly easeMemorySeconds: number;
+  /**
+   * With less than both free the computer ends its largest job, as a last resort. For the memory never more than a tenth of what the
+   * computer has. 0 in either: it never does.
+   */
+  readonly lastMemoryGb: number; readonly lastDiskGb: number;
 };
 /** What holds for one computer alone. Each of them only narrows what it says of itself. */
 export type OfComputer = {
@@ -83,6 +88,7 @@ export const DEFAULTS: Settings = {
     briefSeconds: 30, briefCores: 2, calmMinutes: 2,
     brakeLoad: 2, brakeSeconds: 30, easeLoad: 1.5, easeMinutes: 3, easeCoreSeconds: 60,
     memoryBrake: 'notes', brakeMemoryOnceGb: null, brakeMemoryGb: null, brakeMemoryMinutes: 5, brakeMemoryMostMinutes: 30, easeMemoryGb: null, easeMemorySeconds: 60,
+    lastMemoryGb: 3, lastDiskGb: 15,
   },
 };
 export const on = ({ everywhere, some }: Settings, name: Name): OnComputer => { const its = some.get(name); return its ? { ...everywhere, ...its } : everywhere; };
@@ -103,6 +109,7 @@ export const FIELDS = {
     guessCores: within(1, 64), guessMemoryGb: within(0, 1024), guessCardMemoryGb: within(0, 1024), cardSpareGb: within(0, 1024), copies: within(1, 100), briefSeconds: within(0, 600), briefCores: within(1, 64), calmMinutes: within(0, 15),
     brakeLoad: share, brakeSeconds: within(0, 3600), easeLoad: share, easeMinutes: within(0, 120), easeCoreSeconds: within(0, 3600),
     memoryBrake: one('notes', 'acts'), brakeMemoryOnceGb: within(0, 1024), brakeMemoryGb: within(0, 1024), brakeMemoryMinutes: within(0, 120), brakeMemoryMostMinutes: within(1, 1440), easeMemoryGb: within(0, 1024), easeMemorySeconds: within(0, 3600),
+    lastMemoryGb: within(0, 1024), lastDiskGb: within(0, 10_000),
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },
   ahead: share, setAside: within(1, 1024),

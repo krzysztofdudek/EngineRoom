@@ -1,6 +1,7 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
+import { resortedBetween } from './last-resort.ts';
 import { shortened } from './shortage.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -467,7 +468,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   }
   const all = waited({ ...given, view: { ...given.view, line } }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
-  return { state: done, tells: [...news(state, done, given, now, settings), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const))], refused: null };
+  return { state: done, tells: [...news(state, done, given, now, settings), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const))], refused: null };
 }
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 /** What holds now and did not hold before. */

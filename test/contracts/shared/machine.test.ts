@@ -27,6 +27,16 @@ function contract(side: string, open: (lie?: readonly string[]) => Machine, skip
     assert.ok(now.load === null || now.load >= 0, `${now.load}`);
     assert.deepEqual([typeof now.memory_short, typeof now.memory_spent, typeof now.battery, typeof now.hot, typeof now.gpu], ['boolean', 'boolean', 'boolean', 'boolean', 'boolean']);
   });
+  test(`${side} shared/machine: what is left of the memory and the disk is said by itself too, and is the same`, { skip }, async () => {
+    const machine = open();
+    const [before, room, after] = [await machine.now(), await machine.room(), await machine.now()];
+    if (before === 'could not ask' || room === 'could not ask' || after === 'could not ask') return assert.fail(JSON.stringify([before, room, after]));
+    assert.equal(room.memory, before.memory);
+    const near = (one: number, low: number, high: number) => assert.ok(one > Math.min(low, high) - room.memory * 0.1 && one < Math.max(low, high) + room.memory * 0.1, JSON.stringify([low, one, high]));
+    near(room.memory_free, before.memory_free, after.memory_free);
+    assert.equal(room.disk_free === null, before.disk_free === null);
+    near(room.disk_free ?? 0, before.disk_free ?? 0, after.disk_free ?? 0);
+  });
   test(`${side} shared/machine: the time that its processors have worked grows with work, and never goes back`, { skip }, async () => {
     const machine = open();
     const before = await machine.now();
@@ -110,7 +120,7 @@ test('real shared/machine: a card on which programs can calculate counts once th
 });
 test('real shared/machine: a Mac whose helper does not answer in time has said nothing', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
   const late = { ring: (_: number, what: () => void) => { what(); return () => {}; } };
-  assert.equal(await machineOnMac(tmpdir(), own, late).now(), 'could not ask');
+  assert.deepEqual([await machineOnMac(tmpdir(), own, late).now(), await machineOnMac(tmpdir(), own, late).room()], ['could not ask', 'could not ask']);
 });
 
 /** The programs that ship, on a Mac whose `/usr/bin` and whose places for Apple's command line tools are folders of the test. Each program that stands in for one of them opens a window. */

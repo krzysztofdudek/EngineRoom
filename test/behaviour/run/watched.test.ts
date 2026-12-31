@@ -20,6 +20,13 @@ test('a run that an earlier program kept is read, and written the same way', () 
   assert.deepEqual(SAVED.map((one) => JSON.stringify(writtenWatched(one))), kept);
 });
 
+test('a run that is ended as a last resort is kept as one with a full disk, which an earlier program reads', () => {
+  const run: Watched = { ...newRun(NOW), ends: { why: 'last-resort', at: NOW + 5 } };
+  const { ends } = writtenWatched(run);
+  assert.deepEqual(ends, { why: 'full-disk', at: NOW + 5, last: true });
+  assert.deepEqual(readWatched(JSON.parse(JSON.stringify(writtenWatched(run)))), run);
+});
+
 const WRONG: Readonly<Record<string, readonly unknown[]>> = {
   form: [0, 2, '1', null], progress: [null, {}, { ...CUT, form: 2 }], since: [null, '1', Number.NaN], inLine: [1, null], began: ['1', false],
   over: [{}, 'cut', { by: 'cut' }, { at: 1 }, { by: 'nobody', at: 1 }, { by: 'cut', at: '1' }], ends: [{}, 'late', { why: 'late' }, { at: 1 }, { why: 'tired', at: 1 }, { why: 'late', at: null }],
@@ -45,6 +52,7 @@ test('how a run ended, from what is kept of it', () => {
     ['cut at its limit', run(killed, { over: cut, ends: late }), { how: 'whole', cut: 'late', exit: 143, files: 'no-room' }],
     ['cut because it hung', run(killed, { over: cut, ends: hung }), { how: 'whole', cut: 'hung', exit: 143, files: 'no-room' }],
     ['cut because of a full disk', run(killed, { over: cut, ends: full }), { how: 'whole', cut: 'full-disk', exit: 143, files: 'no-room' }],
+    ['cut as a last resort', run(killed, { over: cut, ends: { why: 'last-resort', at: 4 } }), { how: 'whole', cut: 'last-resort', exit: 143, files: 'no-room' }],
     ['ended while its disk filled up', run(done, { over: itself, ends: full }), { how: 'whole', cut: null, exit: 3, files: 2 }],
     ['cut because nobody wants it', run(killed, { over: cut, ends: withdrawn }), { how: 'whole', cut: 'withdrawn', exit: 143, files: 'no-room' }],
     ['not prepared', run({ over: 'not-ready', notReady: { why: 'did-not-prepare', exit: 2 } }), { how: 'not-ready', notReady: { why: 'did-not-prepare', exit: 2 } }],

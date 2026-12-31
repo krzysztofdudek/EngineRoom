@@ -325,6 +325,14 @@ report 42 1290
 - **A receiver that stood still counts as one that started anew:** it first reads what was said meanwhile, and all times count from the moment in which it came back.
 - **Each run is watched from the moment in which it is given until it is over,** also while no connection can be opened.
 
+**The last resort** (design 5) is the receiver's own. While a run is there that is not over, it asks `machine.room()` every two seconds for three numbers: all memory, what is free of it, and what is free of the disk. On Linux that reads one file, and on a Mac a small helper answers that has been there since the first run began, apart from the one that is asked for everything else and may take seconds. An answer that takes more than five seconds counts as none. Nothing else is asked at that moment: which run is the largest follows from the last measure of each, which comes every second. `run/domain/last-resort.ts` judges it, reaches nothing, and is asked with each look.
+
+- **What it decides is a wish like the others,** and the worker is told to end as after any. But it has 10 seconds from the decision until its result is whole, whatever it says meanwhile, also when its disk refuses something or the receiver was away. Then the receiver has the system end the group.
+- **That it has ended one is kept** beside the line in the row `last-resort`, with the numbers and whether the memory or the disk has been above its line since. So a receiver that starts anew ends no second one and still knows what to say.
+- **Both ends say `full-disk`,** a code that older versions know, with the numbers beside it in `last_resort`. An older command, receiver or queue passes over that field and reads a job that was ended for want of disk. In the row `watched` it is `full-disk` too, with `last`.
+- **What it held** is learned although the run did not end by itself, but never more than the most that any computer of the line can give to jobs, or the next one would wait for ever. Its time is not learned.
+- **The two lines** come with `start`, as `last_memory_gb` and `last_disk_gb`. An older queue does not say them, and then the defaults hold.
+
 **A job outlives its receiver.** As soon as it has a job, a worker holds a door of its own, `runs/<run>/door` in the jobs' folder (part 9), and whoever comes there takes the place of the connection before. After an update the next receiver starts one more worker for that run, and it hears `pass-on`. It connects to the old one and from then on only copies bytes, both ways. The old one begins with `ask` and its `run`, and hears in `go-on` how much output the receiver has kept. It reports from there, and says once more any other call whose answer was lost. When nobody is at that door, the new worker closes, and the receiver asks the system what is left (part 5). A worker that stays alone for `seconds` and ten minutes more ends the job and itself.
 
 **Small files go together,** up to 8 MB in one `files`, and a larger one goes alone. For each call the receiver writes to the disk and keeps the state once, and for thousands of files that takes longer than their bytes. Nobody has more of them in memory than the piece that is just on its way. The call counts and is kept as a whole, so one that breaks off is said again as it was. This is what number 2 of the form has added: with a receiver of number 1 each file has a call of its own.
@@ -447,6 +455,7 @@ The queue gives a result from memory only while it has the output, so for such a
 |---|---|
 | The disk is full. | The move is refused, so no new place is given. The result of a command that is over waits in the receiver. |
 | A disk is almost full, with less than 2 GB free: where the job runs, with the queue, or where it was typed. | No more output is taken. A command that still runs is ended, and its worker has 30 seconds to end what it started. What it still holds of the output is dropped, so that nothing of it needs room. |
+| Less than 3 GB of the memory and less than 15 GB of the disk of a computer are free, in two looks in a row. | Its receiver ends the largest of its own jobs, whether the queue answers or not, and says so with the numbers. Its worker has 10 seconds. |
 | The file is damaged. | It is set aside under another name and a new one begins, as below. If that fails too, the message about the broken line in part 17 of the design comes. |
 | An older copy was put back, or the file is gone. | The new holder listens for up to a minute and gives nothing out. The computers tell which jobs they have typed and which run there. One that has heard a newer state than the holder has is asked which runs ended there within a day. Such a run counts, and its job does not run again. Of a client's job, and of one whose files have gone from there, nothing is left, so that one does run again. Numbers go on above the highest that anybody has seen. |
 | The money is unknown after that. | Nothing is rented until the renting service has said what was spent this month and which computers exist. |
@@ -510,6 +519,8 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file. The brake for memory has a `tell` and a form of its own (`memory`) and writes into the same file, at each change and once for each hour. `acts` stands there only where it held jobs back.
 
+**A job that was ended as a last resort** gives a `tell` of its own too, `last-resort`, once, when the line that decides hears of its end. It lies in the same file.
+
 **What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`. A silent computer is on it only when it has to be on (`mustBeOn`, design 14).
 
 **The codes that another program reads** stand in `src/telling/domain/codes.ts` and are closed for each number of the form (`codes-are-closed`). What fits none of them is `null`.
@@ -557,7 +568,7 @@ Each port has a real side in `src/<area>/adapters/`, a simulated side at `sim/po
 | `talk/newest` | the number of the newest release |
 | `rent/renting` | the renting service, and the way from each rented computer to the queue |
 | `guard/heavy` | the programs of this account, which file each runs and what memory it holds, and ending one |
-| `telling/record` | the lines about ended jobs, and those about the two brakes |
+| `telling/record` | the lines about ended jobs, and those about the two brakes and the last resort |
 | `words/terminal` | what is typed and printed |
 | `words/runs` | a command that runs without a worker; what the program under `who` prints |
 | `words/result` | the file of `LEASE_RESULT` |

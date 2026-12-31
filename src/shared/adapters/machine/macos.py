@@ -73,11 +73,12 @@ def guests():
 def inside():
     try: return guests()
     except Exception: return None
+def room(): return dict(memory=number(b'hw.memsize', ctypes.c_uint64), pages=pages())
 def look():
     heavy = pressure()
-    return dict(memory=number(b'hw.memsize', ctypes.c_uint64), pages=pages(), short=number(b'kern.memorystatus_vm_pressure_level', ctypes.c_int),
+    return dict(room(), short=number(b'kern.memorystatus_vm_pressure_level', ctypes.c_int),
         battery=battery(), heat=heavy, state=state() if heavy == 2 else None, inside=inside())
-for _ in sys.stdin:
-    try: said = look()
+for word in sys.stdin:
+    try: said = room() if word.strip() == 'room' else look()
     except Exception: said = None
     print(json.dumps(said), flush=True)

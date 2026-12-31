@@ -1,5 +1,6 @@
 // A line of the record, as it lies on the disk and as `lease report --json` prints it. Whoever measures the queue leans on it: a
 // field keeps its name and its meaning, and new ones only come.
+import { readLastResort, type LastResort } from '../../line/offers.ts';
 import { isCommandWord, isCommitNumber, isMark, isName, isSum, type CommandWord, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { BECAUSE, COULD_NOT, HOW, RUN_ENDED_BY, STAYS, WAITED_FOR, type Because, type CouldNot, type Fault, type How, type RunEndedBy, type Stays, type WaitedFor } from '../domain/codes.ts';
 import { faultOf, type Ended, type Known, type Nobody, type Try, type Waited } from '../domain/ended.ts';
@@ -20,6 +21,8 @@ type Whole = Bare & {
   readonly cores_told: number | null; readonly cores_used: number | null; readonly cpu_seconds: number | null; readonly memory_mb: number | null;
   readonly how: How; readonly exit: number | null; readonly because: Because | null; readonly fault: Fault | null; readonly stays: Stays | null; readonly here_after_fence: boolean | null;
   readonly from_memory: JobNumber | null; readonly with: JobNumber | null; readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
+  /** Its computer had hardly any memory and disk left, and it held the most. Older queues do not say it. */
+  readonly last_resort?: LastResort;
 };
 /** Of work that the reader may not see, and of work that never left its computer, only numbers and moments. */
 export type EndedForm = Bare | Whole;
@@ -33,7 +36,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     runs: known.runs.map(({ on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
-    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum,
+    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.lastResort && { last_resort: known.lastResort },
   };
 }
 
@@ -62,5 +65,6 @@ export function readEnded(some: unknown): Ended | undefined {
     how: code(HOW)(one.how), exit: or(count)(one.exit), because: or(code(BECAUSE))(one.because), stays: or(code(STAYS))(one.stays), hereAfterFence: or(yesOrNo)(one.here_after_fence),
     fromMemory: or(called)(one.from_memory), runsWith: or(called)(one.with), tree: or(text(isCommitNumber))(one.tree), commandSum: or(text(isSum))(one.command_sum),
   });
-  return known && { ...counted, known };
+  const lastResort = one.last_resort === undefined ? null : readLastResort(one.last_resort);
+  return known && lastResort !== undefined ? { ...counted, known: { ...known, ...lastResort && { lastResort } } } : undefined;
 }

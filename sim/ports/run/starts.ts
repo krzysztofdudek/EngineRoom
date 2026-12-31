@@ -12,7 +12,7 @@ export type Behind = (run: Mark, end: End, group: { atEnd(what: () => void): voi
 export type Waiting = (job: Mark, hang: (comes: (end: End) => void) => () => void, group: Parameters<Behind>[2]) => void;
 
 /** `silent`: the system gives no answer to any question, and starts nothing. `lacks`: something that it needs is missing. `frozen`: it holds the programs of every run still. */
-export function startsOf(groups: Groups, behind: Behind, { silent = () => false, lacks = () => false, frozen = () => false, uses = () => [{ of: 'worker', processor: 20, memory: 1_000_000, still: null }], words = () => [['node', 'worker.ts']], waiting = () => {} }: { readonly silent?: () => boolean; readonly lacks?: () => boolean; readonly frozen?: (run: Mark) => boolean; readonly uses?: (containers: readonly ContainerNumber[]) => readonly Uses[]; readonly words?: () => readonly (readonly string[])[] | 'could not ask'; readonly waiting?: Waiting } = {}): Starts & { /** What a command does for a job. */ starts(job: Mark): void } {
+export function startsOf(groups: Groups, behind: Behind, { silent = () => false, lacks = () => false, frozen = () => false, uses = () => [{ of: 'worker', processor: 20, memory: 1_000_000, still: null }], words = () => [['node', 'worker.ts']], waiting = () => {} }: { readonly silent?: () => boolean; readonly lacks?: () => boolean; readonly frozen?: (run: Mark) => boolean; readonly uses?: (containers: readonly ContainerNumber[], run: Mark) => readonly Uses[]; readonly words?: () => readonly (readonly string[])[] | 'could not ask'; readonly waiting?: Waiting } = {}): Starts & { /** What a command does for a job. */ starts(job: Mark): void } {
   const asked = async <T>(answer: () => T): Promise<T | 'could not ask'> => silent() ? 'could not ask' : answer();
   const doors = new Map<Mark, (end: End) => void>();
   function groupFor(run: Mark): Parameters<Behind>[2] {
@@ -50,7 +50,7 @@ export function startsOf(groups: Groups, behind: Behind, { silent = () => false,
     runs: (run) => asked(() => !groups.has(run) ? 'no' : frozen(run) ? 'frozen' : 'yes'),
     all: () => asked(() => [...groups.keys()]),
     end: (run) => asked(() => { for (const gone of [...groups.get(run) ?? []]) gone(); return 'asked' as const; }),
-    uses: (run, containers) => asked(() => groups.has(run) ? uses(containers) : []),
+    uses: (run, containers) => asked(() => groups.has(run) ? uses(containers, run) : []),
     words: (job) => asked(() => groups.has(job) ? words() : []),
   };
 }

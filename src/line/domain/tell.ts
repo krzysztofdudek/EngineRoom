@@ -6,6 +6,7 @@ import type { Job } from './job.ts';
 import type { Tell } from './line.ts';
 import { inOrder } from './order.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
+import { on } from './tuning.ts';
 import { fewerOf, heldOn, isSilent, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
@@ -31,7 +32,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       } else if (!run.heard && !run.end && line.listens === null && (!head || head === computer || head.outs.length > 0 || (isSilent(view, head) && !mayGoOnAlone(view, head)) || head.knows.includes(run.run))) {
         say(`start ${run.run}`, () => ({
           tell: 'start', to, mark: job.asks.mark, run: run.run, number: job.number, cores: run.cores, told: run.told, given_at: run.given_at, alone: job.asks.alone, gpu: job.asks.gpu,
-          ...limitsOf(settings, job.asks, run),
+          ...limitsOf(settings, job.asks, run), last_memory_gb: on(settings, to).lastMemoryGb, last_disk_gb: on(settings, to).lastDiskGb,
         }));
       }
     }

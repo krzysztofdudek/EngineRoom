@@ -1,5 +1,6 @@
 // Every sentence by its code, with the names and numbers that it needs. src/words/sentences/ makes the lines.
 import type { Found, MayGo, Note, Picture, Refused, Stays, Step, System } from '../../code/offers.ts';
+import type { LastResort } from '../../line/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
@@ -88,6 +89,8 @@ export type Says =
   /** The command was ended, and not what it had begun in a container that was there already. */
   | { readonly say: 'goes-on-inside' }
   | { readonly say: 'no-door' }
+  /** That computer had hardly any memory and disk left, and this job held the most. */
+  | { readonly say: 'last-resort'; readonly on: Name | null; readonly its: LastResort }
   /** The disk that keeps its output is almost full: that of `on`, of this computer when it is nothing, or of the queue. */
   | { readonly say: 'full-disk'; readonly of: 'queue' | { readonly on: Name | null } }
   | { readonly say: 'over'; readonly over: Over }

@@ -17,6 +17,11 @@ async function unlessMissing<T>(look: () => Promise<T>): Promise<T | null> {
   try { return await look(); } catch (error) { if (['ENOENT', 'ENODEV'].includes((error as NodeJS.ErrnoException).code ?? '')) return null; throw error; }
 }
 const said = (path: string): Promise<string | null> => unlessMissing(() => readFile(path, 'utf8'));
+function memoryIn(text: string) {
+  const kilobytes = (name: string) => Number(new RegExp(`^${name}: +(\\d+)`, 'm').exec(text)?.[1]);
+  return { all: kilobytes('MemTotal') * 1024, free: kilobytes('MemAvailable') * 1024 };
+}
+async function freeAt(folder: string): Promise<number | null> { const disk = await unlessMissing(() => statfs(folder)); return disk && disk.bavail * disk.bsize; }
 async function onBattery(): Promise<boolean> {
   const all = await unlessMissing(() => readdir(POWER)) ?? [];
   const those = await Promise.all(all.map(async (one) => ({ type: (await said(`${POWER}/${one}/type`))?.trim(), online: (await said(`${POWER}/${one}/online`))?.trim() })));
@@ -40,10 +45,15 @@ export async function hasCard(devices = '/dev'): Promise<boolean | 'could not as
 /** `folder`: where the jobs lie. `own`: the variables with which a job looks for its programs. */
 export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }): Machine => ({
   program: programsFor(own),
+  async room() {
+    try {
+      const { all, free } = memoryIn(await readFile('/proc/meminfo', 'utf8'));
+      return Number.isFinite(all) && Number.isFinite(free) ? { memory: all, memory_free: free, disk_free: await freeAt(folder) } : 'could not ask';
+    } catch { /* A system out of breath may open no file, and that is no word about its memory. */ return 'could not ask'; }
+  },
   async now() {
     const [stat, memory, worked, limit, current, holds, queued] = await Promise.all(['/proc/stat', '/proc/meminfo', `${GROUP}/cpu.stat`, `${GROUP}/cpu.max`, `${GROUP}/memory.current`, `${GROUP}/memory.stat`, '/proc/loadavg'].map(said));
-    const kilobytes = (name: string) => Number(new RegExp(`^${name}: +(\\d+)`, 'm').exec(memory ?? '')?.[1]);
-    const [all, free] = [kilobytes('MemTotal') * 1024, kilobytes('MemAvailable') * 1024];
+    const { all, free } = memoryIn(memory ?? '');
     const [user, nice, system, , , irq, softirq] = (/^cpu +([\d ]+)$/m.exec(stat ?? '')?.[1] ?? '').split(' ').map(Number);
     const own = workedIn(worked ?? '');
     const busy = Number.isFinite(own) ? own : [user, nice, system, irq, softirq].reduce<number>((sum, ticks) => sum + (ticks ?? NaN), 0) * TICK;
@@ -53,7 +63,7 @@ export const machineOn = (folder: string, own: { readonly PATH: string; readonly
     const processors = Math.max(1, most && each ? Math.min(cpus().length, Math.ceil(most / each)) : cpus().length);
     // One that may use only some of the processors would count programs that run on the others.
     const load = processors < cpus().length ? NaN : Number(queued?.split(' ')[0] ?? NaN);
-    const disk = await unlessMissing(() => statfs(folder));
-    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free: disk && disk.bavail * disk.bsize, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, gpu: await hasCard() };
+    const disk_free = await freeAt(folder);
+    return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, gpu: await hasCard() };
   },
 });

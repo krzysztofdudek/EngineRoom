@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1
+
+### Added
+
+- When a computer has less than 3 GB of memory and less than 15 GB of its disk free at the same time, it ends the job there that holds the most memory, as a last resort. Before, one job could fill the memory and then the disk until nobody could work there. The end of the job says how much was left, how much it held, and what to do. The job does not run again by itself, and the next one of the same command waits until as much memory is free. Only jobs of Engine Room are ended, one at a time, and none that holds less than a tenth of the memory. On a computer with less than 30 GB of memory a tenth of it takes the place of the 3 GB. Each computer that runs jobs needs 0.9.1 for this.
+- `lease status` says for a day on which computer a job was ended so, and the `<day>.brake.ndjson` files have a line for each with `"what": "last-resort"`. The computer that keeps the queue and the one where you type the command need 0.9.1 for this.
+- `lastMemoryGb` and `lastDiskGb` in the tuning change the two numbers, also for one computer. 0 in either switches it off.
+
 ## 0.9.0 (2026-12-31)
 
 ### Added

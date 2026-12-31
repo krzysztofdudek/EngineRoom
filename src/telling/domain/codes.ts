@@ -61,6 +61,9 @@ export const BRAKE_DOES = ['brake', 'let-go'] as const satisfies readonly Brakin
 export const OF_MEMORY = 'memory' as const;
 export const MEMORY_DOES = ['hold', 'let-go', 'lowest-of-hour'] as const satisfies readonly Lacking['does'][];
 
+/** A job that was ended as a last resort, in that file too. */
+export const LAST_RESORT = 'last-resort' as const;
+
 export type MemoryDoes = typeof MEMORY_DOES[number];
 export type BrakeDoes = typeof BRAKE_DOES[number];
 export type How = typeof HOW[number];

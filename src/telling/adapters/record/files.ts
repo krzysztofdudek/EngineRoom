@@ -3,6 +3,7 @@ import { addLines, folder, isNoRoom, remove } from '../../../careful/files.ts';
 import type { Ended } from '../../domain/ended.ts';
 import { brakeForm } from '../../forms/brake.ts';
 import { endedForm, readEnded } from '../../forms/ended.ts';
+import { lastResortForm } from '../../forms/last-resort.ts';
 import { memoryForm } from '../../forms/memory.ts';
 import type { Record } from '../../ports/record.ts';
 
@@ -29,6 +30,7 @@ export function recordIn(place: string): Record {
     add: (ended) => adds(dayOf(ended.endedAt), endedForm(ended)),
     brake: (change) => adds(`${dayOf(change.at)}.brake`, brakeForm(change)),
     memory: (change) => adds(`${dayOf(change.at)}.brake`, memoryForm(change)),
+    lastResort: (change) => adds(`${dayOf(change.at)}.brake`, lastResortForm(change)),
     async since(at) {
       const all = new Map<Ended['job'], Ended>();
       for (const day of (await days()).filter((one) => one >= dayOf(at))) {

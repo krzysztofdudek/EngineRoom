@@ -1,6 +1,6 @@
 import type { Says } from '../domain/says.ts';
 import type { Refused } from '../../line/offers.ts';
-import { long, many } from './pieces.ts';
+import { inGigabytes, long, many } from './pieces.ts';
 import { reasons } from './because.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -24,6 +24,9 @@ export const noDoor = (): string =>
 
 export const fullDisk = ({ of }: Of<'full-disk'>): string =>
   `lease: the job was ended, because the disk of ${of === 'queue' ? 'the computer that keeps the queue' : of.on ?? 'this computer'} is almost full and has no room for more of its output. Make room there, or let the command print less`;
+
+export const lastResort = ({ on, its: { memory_free_mb, disk_free_mb, held_mb } }: Of<'last-resort'>): string =>
+  `lease: the job was ended as a last resort, because ${on ?? 'this computer'} had ${memory_free_mb < 1024 ? '' : 'only '}${inGigabytes(memory_free_mb)} of memory and ${inGigabytes(disk_free_mb)} of its disk left. It held ${inGigabytes(held_mb)} of memory. Type it again when more is free there, or make it smaller`;
 
 export const notFound = ({ program, lone }: Of<'not-found'>): string =>
   `lease: ${program} was not found${lone ? '' : ' on any computer that this job may use'}: a typing mistake, a package that is not installed in the project, or a program to install`;

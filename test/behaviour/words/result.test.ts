@@ -38,6 +38,17 @@ test('a job that was ended for a full disk says in one sentence whose disk it wa
     assert.deepEqual((await reads(WORDS, evening)).says, { form: 1, job: '412', how: 'short-disk', exit: null, computer: on, result_of: null, ...CODE });
   }
 });
+test('a job that was ended as a last resort says how little was left, what it held and what to do', async () => {
+  const last_resort = { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 };
+  for (const [mine, on, its, front] of [[undefined, nameOf('Anvil'), last_resort, 'Anvil had only 2 GB of memory and 11 GB'], [LONE, nameOf('Heron'), { ...last_resort, memory_free_mb: 900 }, 'this computer had less than 1 GB of memory and 11 GB']] as const) {
+    const evening: Evening = { ...mine && { mine }, says: [begun('412'), over('412', { how: 'full-disk', exit: 143, on, elsewhere: false, last_resort: its })] };
+    const { exit, screen } = await types(WORDS, evening);
+    assert.equal(exit, 124);
+    assert.match(screen.err, new RegExp(`\\nlease: the job was ended as a last resort, because ${front} of its disk left\\. It held 52 GB of memory\\. Type it again when more is free there, or make it smaller\\nlease: job 412 was ended on `));
+    assert.doesNotMatch(screen.err, /almost full/);
+    assert.partialDeepStrictEqual((await reads(WORDS, evening)).says, { how: 'short-disk', exit: 143, last_resort: its });
+  }
+});
 test('on a laptop alone the disk is that of this computer, also when the job ran under its name', async () => {
   const { screen } = await types(WORDS, { mine: LONE, says: [begun('1'), over('1', { how: 'full-disk', exit: null, on: nameOf('Heron'), elsewhere: false })] });
   assert.match(screen.err, /because the disk of this computer is almost full and .*\nlease: job 1 was ended on this computer\n$/);

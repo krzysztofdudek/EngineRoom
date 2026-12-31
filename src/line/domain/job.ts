@@ -69,7 +69,11 @@ export type Used = {
  * disk of its computer, or of the one that keeps the queue, was too full for its output. Elsewhere it would fill the next one.
  */
 export const RESULTS = ['ran', 'too-long', 'hung', 'full-disk', 'full-queue'] as const;
-export type Result = { readonly how: (typeof RESULTS)[number]; readonly exit: number };
+export type Result = { readonly how: (typeof RESULTS)[number]; readonly exit: number } & Resort;
+/** What was free on the computer of a run when it was ended as a last resort, and what it held. In megabytes. */
+export type LastResort = { readonly memory_free_mb: number; readonly disk_free_mb: number; readonly held_mb: number };
+/** Beside `full-disk`: that computer had hardly any memory left either, and the run held the most of it. An older version passes over it and still reads that the run was ended. */
+export type Resort = { readonly last_resort?: LastResort };
 /** A run ended without a result, and why. */
 export type NoResult =
   | { readonly how: 'withdrawn' }

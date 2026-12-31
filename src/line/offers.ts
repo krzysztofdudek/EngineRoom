@@ -1,11 +1,12 @@
 export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } from './acts/hold.ts';
 export type { Brake, Braking } from './domain/brake.ts';
 export type { Lacking, Shortage } from './domain/shortage.ts';
+export { resortedIn, type Resorted } from './domain/last-resort.ts';
 export type { Computer, Facts, Group, Out, There } from './domain/computer.ts';
 export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';
 export { besideOf, meanwhileOf, newQueue, openOf, rememberedOf } from './domain/follow.ts';
-export { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Fewer, type Handed, type HeldTo, type Holds, type Job, type Measured, type NoResult, type Note, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Smaller, type RunEnd, type System, type Used, type Waited, type Why } from './domain/job.ts';
-export { readFacts, readHanded, readMeanwhile, readMeasured, readNoResult, readNote, readOut, readOver, readReason, readResult, readRun, readThere, readUsed, readWhy } from './domain/reads.ts';
+export { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Fewer, type Handed, type HeldTo, type Holds, type LastResort, type Resort, type Job, type Measured, type NoResult, type Note, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Smaller, type RunEnd, type System, type Used, type Waited, type Why } from './domain/job.ts';
+export { readFacts, readHanded, readLastResort, readMeanwhile, readMeasured, readNoResult, readNote, readOut, readOver, readReason, readResult, readRun, readThere, readUsed, readWhy } from './domain/reads.ts';
 export type { AtQueue, Had, Happened, Known, Line, Meanwhile, Moment, NoLeave, Queue, Refusal, RunBeside, Step, Tell, Whom } from './domain/line.ts';
 export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from './domain/renting.ts';
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';

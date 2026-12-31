@@ -4,7 +4,7 @@ import type { Ended, Waited } from '../../telling/offers.ts';
 
 const MOST_ROWS = 5;
 /** What a person would do nothing about is no end without a result. */
-const WITHOUT = ['too-long', 'hung', 'did-not-run', 'withdrawn', 'short-disk'] as const;
+const WITHOUT = ['too-long', 'hung', 'did-not-run', 'withdrawn', 'short-disk', 'last-resort'] as const;
 type Known = NonNullable<Ended['known']>;
 export type Without = (typeof WITHOUT)[number];
 type Work = { readonly command: string | null; readonly project: Name };
@@ -36,7 +36,7 @@ function areaOf(all: readonly [Known, ...Known[]]): AreaReport {
   // One row more takes no more room than the line that would count it.
   const shown = rows.length > MOST_ROWS + 1 ? rows.slice(0, MOST_ROWS) : rows;
   const rest = rows.slice(shown.length);
-  const ends = all.flatMap((one) => { const how = WITHOUT.find((code) => code === one.how); return how ? [{ ...workOf(one), how, because: one.because }] : []; });
+  const ends = all.flatMap((one) => { const how = one.lastResort ? 'last-resort' : WITHOUT.find((code) => code === one.how); return how ? [{ ...workOf(one), how, because: one.because }] : []; });
   return {
     area: all[0].area, jobs: all.length, work_seconds: sum(all.map(ranFor)), waited_seconds: sum(all.map(waitOf)), waited: shown, others: { count: rest.length, seconds: sum(rest.map(({ seconds }) => seconds)) },
     without: grouped(ends, (one) => JSON.stringify(one)).map((those) => ({ ...those[0], times: those.length })).toSorted((a, b) => b.times - a.times),

@@ -89,7 +89,7 @@ export async function watch(job: Job, known: Watched, holds: Holds, opens: Opens
   let looked = from;
   /** Whoever is frozen says nothing, so only a silent worker is asked for. Its time goes on where it spoke last. A run that nobody wants is not waited for. */
   async function thaws(waits: number) {
-    if (run.ends?.why === 'withdrawn' || await opens.runs() !== 'frozen' || watching.waits !== waits) return;
+    if (run.ends?.why === 'withdrawn' || run.ends?.why === 'last-resort' || await opens.runs() !== 'frozen' || watching.waits !== waits) return;
     frozen += now() - waits;
     looked = waits;
     holds.thawed?.();

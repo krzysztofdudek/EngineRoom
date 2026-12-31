@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isActing, isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isActing, isRentedName, resortedIn, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -10,12 +10,13 @@ import { seen, seesArea, type Sees } from './sees.ts';
 import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
-type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' }>;
+type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' }>;
 
 const MINUTE_MS = 60_000;
 /** So long a job may hold a computer that another one waits for, before that is unusual. */
 const HOLDS_LONG_MS = 20 * MINUTE_MS;
 const MB = 1_024;
+const DAY_MS = 86_400_000;
 /** A system that spoke so short a time ago is there, and one that has spoken again for so long has not only just woken. */
 const [SPEAKS_MS, AWAKE_MS] = [MINUTE_MS, 2 * MINUTE_MS];
 
@@ -66,6 +67,10 @@ function memoryBrakeOf({ shortages }: Line, settings: Settings, group: Name, of:
   const its = shortages.find((one) => one.group === group);
   return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb, acts: isActing(settings, of) } : null;
 }
+function lastResortOf({ jobs }: Line, all: readonly Kept[], now: Moment): Group['lastResort'] {
+  const those = resortedIn(jobs).flatMap(({ run: { on, ended_at: at }, its }) => at !== null && now.now - at < DAY_MS && all.some(({ name }) => name === on) ? [{ of: on, at, ...its }] : []);
+  return those.toSorted((a, b) => b.at - a.at)[0] ?? null;
+}
 function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
   const own = line.computers.filter(({ name }) => !isRentedName(name));
   const names = [...new Set(own.map(({ name, facts }) => facts.group?.name ?? name))];
@@ -85,7 +90,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const speak = there.length ? there : all;
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
-      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), computers,
+      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers,
     };
   });
 }
@@ -222,6 +227,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
       runs: runs.map((one): Try => ({ on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
       coresTold: last?.told ?? null, coresUsed: last?.used && lasted > 0 ? Math.round(last.used.core_seconds / lasted * 10) / 10 : null, cpuSeconds: last?.used?.core_seconds ?? null, memoryMb: last?.used?.memory_mb ?? null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
+      ...'exit' in over && over.last_resort && { lastResort: over.last_resort },
       fromMemory: 'from_memory' in over && over.from_memory ? other : null, runsWith: 'from_memory' in over && !over.from_memory ? other : null,
       tree: asks.tree, commandSum: null,
     },
@@ -242,7 +248,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one);
   switch (tell.tell) {
-    case 'ended': case 'brake': case 'memory': return null;
+    case 'ended': case 'brake': case 'memory': case 'last-resort': return null;
     case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons) };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;

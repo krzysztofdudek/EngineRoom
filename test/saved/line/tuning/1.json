@@ -31,6 +31,8 @@
   "brakeMemoryMostMinutes": 20,
   "easeMemoryGb": 12,
   "easeMemorySeconds": 80,
+  "lastMemoryGb": 2,
+  "lastDiskGb": 25,
   "ahead": { "brook/tidebook": 0.5 },
   "setAside": { "brook/harbour": { "npm run waves": { "value": 6, "on": ["Anvil"] } } },
   "computers": {

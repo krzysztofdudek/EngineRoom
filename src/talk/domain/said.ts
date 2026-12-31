@@ -1,7 +1,7 @@
 // What a receiver and the queue say in a `look`. The computer says all that it is and has, whole, and hears all that it has to know.
 import { isMark, isName, type Mark } from '../../shared/domain/texts.ts';
 import {
-  REFUSED, RESULTS, readFacts as readAllFacts, readMeanwhile, readNoResult, readNote, readResult, readThere, readUsed, readWhy,
+  REFUSED, RESULTS, readFacts as readAllFacts, readLastResort, readMeanwhile, readNoResult, readNote, readResult, readThere, readUsed, readWhy,
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
@@ -39,7 +39,7 @@ const reasons = listOf(readReason) as Read<readonly Reason[]>;
 const readStays = later(orNull(oneOf(...REFUSED)), null);
 type OverOf<H extends Over['how']> = With<Over, 'how', H>;
 const over: Read<Over> = either(
-  record<OverOf<'ran'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }),
+  withLater(record<Omit<OverOf<'ran'>, 'last_resort'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }), { last_resort: readLastResort }),
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
   withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
@@ -51,9 +51,9 @@ export const readBeside: Read<Beside> = listOf(record<Beside[number]>({ run: mar
 /** How often the jobs of the queue have changed, and the highest number that it has given. `null`: an earlier version does not say it. */
 export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'>;
 /** What goes to a computer. That a job ended, or what the brake would do, is for the keeper of the record alone. */
-export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' }>;
+export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' | 'last-resort' }>;
 export type Start = Extract<Tell, { tell: 'start' }>;
-export const readStart = record<Start>({ tell: oneOf('start'), to: name, mark, run: mark, number: name, cores: amount, told: count, alone: yesOrNo, gpu: yesOrNo, minutes: amount, quiet_minutes: amount, given_at: amount });
+export const readStart: Read<Start> = withLater(record<Omit<Start, 'last_memory_gb' | 'last_disk_gb'>>({ tell: oneOf('start'), to: name, mark, run: mark, number: name, cores: amount, told: count, alone: yesOrNo, gpu: yesOrNo, minutes: amount, quiet_minutes: amount, given_at: amount }), { last_memory_gb: amount, last_disk_gb: amount });
 const readKnownTell: Read<ToComputer> = either(
   record<TellOf<'what-ended'>>({ tell: oneOf('what-ended'), to: name }),
   record<TellOf<'look-for'>>({ tell: oneOf('look-for'), to: name, programs: listOf(name) }),

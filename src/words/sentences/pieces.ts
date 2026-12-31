@@ -4,7 +4,8 @@ import type { System } from '../../code/offers.ts';
 /** Why nobody knows under which name the settings of a project outside of it stand. */
 export const BEHIND_FOLDER = 'its origin is a folder and no address';
 /** What is free, in whole gigabytes and never more than there is. */
-export const gigabytes = (mb: number): string => mb < 2048 ? `${mb < 1024 ? 'less than ' : ''}1 GB is` : `${Math.floor(mb / 1024)} GB are`;
+export const inGigabytes = (mb: number): string => mb < 1024 ? 'less than 1 GB' : `${Math.floor(mb / 1024)} GB`;
+export const gigabytes = (mb: number): string => `${inGigabytes(mb)} ${mb < 2048 ? 'is' : 'are'}`;
 export const many = (count: number, one: string, more = `${one}s`): string => `${count} ${count === 1 ? one : more}`;
 export const listed = (all: readonly string[], last = 'and'): string =>
   all.length < 3 ? all.join(` ${last} `) : `${all.slice(0, -1).join(', ')}, ${last} ${all.at(-1)}`;

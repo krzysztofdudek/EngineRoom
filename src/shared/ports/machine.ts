@@ -30,8 +30,12 @@ export type Now = {
    */
   readonly inside: { readonly busy: number; readonly memory_held: number } | null;
 };
+/** What is left at this moment, in bytes. `disk_free` as in `Now`. */
+export type Room = Pick<Now, 'memory' | 'memory_free' | 'disk_free'>;
 export type Machine = {
   now(): Promise<Now | 'could not ask'>;
+  /** Only this, and at once, also while everything here is slow. It starts nothing new, and an answer that takes seconds is none. */
+  room(): Promise<Room | 'could not ask'>;
   /**
    * The version of a program that a job started here would find by its name on the path. `0` when it tells none, and `null` when
    * there is no such program. A whole path is never started: `0` when this account may read what lies there, a folder too.

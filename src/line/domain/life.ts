@@ -2,6 +2,7 @@
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
+import { heldFor } from './last-resort.ts';
 import { withJob } from './give.ts';
 import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
@@ -64,7 +65,7 @@ function hadCompany(line: Line, { on, begun, given }: Run): boolean {
   return others.some(({ name, there }) => known.some((one) => one.on === name && one.begun !== null && (one.ended ?? Infinity) > (begun ?? given))
     || there.some(({ run, begun: hasBegun }) => hasBegun && !known.some((one) => one.run === run)));
 }
-const resulted = (line: Line, job: Job, run: Run, { how, exit }: Result, now: Moment) => ended(line, job, { how, exit, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null }, now);
+const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Result, now: Moment) => ended(line, job, { how, exit, ...last_resort && { last_resort }, on: run.on, run: run.run, of: null, from_memory: false, missing: null, had_company: job.asks.alone ? hadCompany(line, run) : null, still_seconds: run.used?.still_seconds ?? null }, now);
 
 export const has = ({ facts }: Computer, program: Name) => facts.programs.some(({ name, version }) => name === program && version !== null);
 /** One that has said so already. Nobody has looked for the program anywhere else yet. */
@@ -107,9 +108,16 @@ export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Use
 export function learned(line: Line, job: Job, run: Pick<Run, 'cores' | 'wants' | 'told' | 'used'> & { readonly seconds: number | null; readonly held_mb: number | null }, end: Result, now: Moment): Line {
   const { project, command, entry } = job.asks;
   const { seconds } = run;
+  if (end.last_resort && project !== null && command !== null) return heldBy(line, job.asks, project, command, Math.max(run.used?.memory_mb ?? 0, end.last_resort.held_mb), now);
   if (project === null || command === null || end.how !== 'ran' || seconds === null || run.told === 0 || run.cores < run.wants) return line;
   const next = remembered(line, job, project, command, 3, { ...run, seconds }, end, now);
   return entry === null || entry === command ? next : remembered(next, job, project, entry, 10, { ...run, seconds }, end, now);
+}
+/** Of a run that was ended as a last resort only the memory counts: how long it would have run nobody knows. The entry learns nothing, because one such command says little of the others. */
+function heldBy(line: Line, { needs: { arm } }: Handed, project: Name, command: CommandWord, held_mb: number, now: Moment): Line {
+  const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
+  const known: Known = { project, command, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now.now, memory_mb: [...old?.memory_mb ?? [], heldFor(line, held_mb)].slice(-3) };
+  return { ...line, known: [...line.known.filter((one) => one !== old), known] };
 }
 const SHOWN_SECONDS = 60;
 function remembered(line: Line, job: Job, project: Name, command: CommandWord, runs: number, run: Pick<Run, 'cores' | 'used'> & { readonly seconds: number; readonly held_mb: number | null }, end: Result, now: Moment): Line {

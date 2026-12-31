@@ -209,9 +209,9 @@ test('real run/starts: a container of the run is one more group, at either place
   await lies('user.slice/user-7.slice/user@7.service', { 'cgroup.events': 'populated 1\nfrozen 0\n' });
   const kernel = (ms: number, bytes: number, files: number) => ({ 'cpu.stat': `usage_usec ${ms * 1_000}\nuser_usec 5\n`, 'memory.current': `${bytes}\n`, 'memory.stat': `anon 5\nfile ${files}\nshmem 0\n` });
   await lies(`system.slice/docker-${one}.scope`, kernel(1_500, 9_000, 2_000));
-  await lies(`docker/${other}`, kernel(20, 800, 0));
+  await lies(`docker/${other}`, { ...kernel(20, 800, 0), 'memory.swap.current': '5000\n' });
   const starts = startsOn({ number: 7, own: {}, worker: [], folder: groups, fresh: () => 'x', endOf: () => assert.fail('nothing starts here'), groups });
-  assert.deepEqual(await starts.uses(RUN, [one, other, gone]), [{ of: one, processor: 1_500, memory: 7_000, still: null }, { of: other, processor: 20, memory: 800, still: null }]);
+  assert.deepEqual(await starts.uses(RUN, [one, other, gone]), [{ of: one, processor: 1_500, memory: 7_000, still: null }, { of: other, processor: 20, memory: 800, swapped: 5_000, still: null }], 'what lies on the disk for want of memory stands beside it');
 });
 
 test('real run/starts: how long a run was held still is that of its longest group and never a sum, and a kernel that does not count says nothing', async (t) => {

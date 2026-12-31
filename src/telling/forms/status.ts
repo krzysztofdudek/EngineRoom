@@ -1,5 +1,5 @@
 // What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
-import type { HeldTo, NeverRented } from '../../line/offers.ts';
+import type { HeldTo, LastResort, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
@@ -42,6 +42,8 @@ type GroupForm = {
   readonly brake?: { readonly trial: boolean; readonly since: Instant; readonly load: number; readonly processors: number; readonly cores: number | null };
   /** The same of the brake for memory: only while it holds. `trial`: it only says so, and jobs still start. Older queues do not say it. */
   readonly memory_brake?: { readonly trial: boolean; readonly since: Instant; readonly free_mb: number };
+  /** The last job that was ended there as a last resort, for a day. Older queues do not say it. */
+  readonly last_resort?: { readonly at: Instant } & LastResort;
   readonly computers: readonly {
     readonly name: Name; readonly state: ComputerState; readonly since: Instant | null; readonly load_percent: number | null;
     readonly disk_free_mb: number | null; readonly memory_free_mb: number | null;
@@ -96,6 +98,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, only_own_jobs: one.onlyOwnJobs,
       ...one.brake && { brake: { trial: true, since: instant(one.brake.since), load: one.brake.load, processors: one.brake.processors, cores: one.brake.cores } },
       ...one.memoryBrake && { memory_brake: { trial: !one.memoryBrake.acts, since: instant(one.memoryBrake.since), free_mb: one.memoryBrake.freeMb } },
+      ...one.lastResort && { last_resort: { at: instant(one.lastResort.at), memory_free_mb: one.lastResort.memory_free_mb, disk_free_mb: one.lastResort.disk_free_mb, held_mb: one.lastResort.held_mb } },
       computers: one.computers.map(({ name, state, since, loadPercent, diskFreeMb, memoryFreeMb, gpu }) => ({ name, state, since: orNull(since), load_percent: loadPercent, disk_free_mb: diskFreeMb, memory_free_mb: memoryFreeMb, gpu })),
       runs: runs(one.runs), hidden: { jobs: one.hidden.jobs, cores: one.hidden.cores, computers: one.hidden.computers, gpu_jobs: one.hidden.gpuJobs },
     })),

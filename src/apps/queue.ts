@@ -175,6 +175,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
         if (tell.tell === 'ended') { owed = [...owed, { job: tell.job, usual: expectedOf(was, tell.job) }]; continue; }
         if (tell.tell === 'brake') { const { change } = tell; void inTurn('record', () => record.brake(change)); continue; }
         if (tell.tell === 'memory') { const { change } = tell; void inTurn('record', () => record.memory(change)); continue; }
+        if (tell.tell === 'last-resort') { const { change } = tell; void inTurn('record', () => record.lastResort(change)); continue; }
         stir(tell.to, 'tells');
         if (tell.tell === 'over') stir(tell.to, 'output');
         // Nothing starts in a group before the one that goes on alone for it knows of the run.

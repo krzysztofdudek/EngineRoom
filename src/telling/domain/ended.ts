@@ -1,5 +1,6 @@
 // One job that has ended, for whoever measures the queue. It is written once, and cut for each reader when he asks.
 import type { CommandWord, CommitNumber, Mark, Name, Sum } from '../../shared/domain/texts.ts';
+import type { LastResort } from '../../line/offers.ts';
 import type { Because, CouldNot, Fault, How, RunEndedBy, Stays, WaitedFor } from './codes.ts';
 import { seen, type Sees } from './sees.ts';
 import { inOrder, type JobNumber, type System, type Whose } from './stands.ts';
@@ -25,6 +26,8 @@ export type Known = Whose & {
   /** `fromMemory` names the job whose result was given again, and `runsWith` the one that ran for both. */
   readonly fromMemory: JobNumber | null; readonly runsWith: JobNumber | null;
   readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
+  /** Beside `short-disk`: its computer had hardly any memory left either. */
+  readonly lastResort?: LastResort;
 };
 export type Ended = Counted & { readonly known: Known | null };
 

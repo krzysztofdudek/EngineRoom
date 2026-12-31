@@ -77,6 +77,7 @@ export const trust = (): string => `What a job can do on this computer
   Whatever you can. It runs in your account, with your programs, keys and sign-ins. A package that a job installs can read them.
   All jobs on a computer share that account. While a client's job runs, another job there could read its copy.
   It works on a copy of your code and gets few of your variables. Neither would stop a program that means harm.
+  When a computer has less than 3 GB of memory and less than 15 GB of its disk free at the same time, Engine Room ends the job there that holds the most memory. It ends no program of yours for that.
 What leaves this computer
   With one computer Engine Room sends nothing. It has no server of its own, no account, and tells nobody that you use it.
   A job has your network, and could send away whatever you can read.

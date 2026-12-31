@@ -58,7 +58,7 @@ export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>,
   if (over.how === 'not-for-here') return over.how;
   const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
   switch (over.how) {
-    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks };
+    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks, ...over.last_resort && { last_resort: over.last_resort } };
     case 'withdrawn': return none;
     case 'not-now': return { ...none, reasons: over.reasons ?? [] };
     case 'replaced': return { ...none, by: over.by };

@@ -19,7 +19,7 @@ test('every field has a line in the example, and does what it says', () => {
   const settings = settingsAt(all, at);
   assert.deepEqual(settings, {
     agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
-    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, leaveMemoryGb: 4, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, guessMemoryGb: 4, guessCardMemoryGb: 32, cardSpareGb: 12, copies: 4, briefSeconds: 20, briefCores: 1, calmMinutes: 10, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, memoryBrake: 'notes', brakeMemoryOnceGb: 4, brakeMemoryGb: 7, brakeMemoryMinutes: 6, brakeMemoryMostMinutes: 20, easeMemoryGb: 12, easeMemorySeconds: 80 },
+    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, leaveMemoryGb: 4, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, guessMemoryGb: 4, guessCardMemoryGb: 32, cardSpareGb: 12, copies: 4, briefSeconds: 20, briefCores: 1, calmMinutes: 10, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, memoryBrake: 'notes', brakeMemoryOnceGb: 4, brakeMemoryGb: 7, brakeMemoryMinutes: 6, brakeMemoryMostMinutes: 20, easeMemoryGb: 12, easeMemorySeconds: 80, lastMemoryGb: 2, lastDiskGb: 25 },
     some: new Map([[ANVIL, { quietMinutes: 9, memoryBrake: 'acts' }], [GABLE, { quietMinutes: 7 }]]),
     computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound' }], [GABLE, { takes: 'own' }]]),
   });

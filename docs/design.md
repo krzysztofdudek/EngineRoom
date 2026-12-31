@@ -191,7 +191,7 @@ The usual time comes from green runs of exactly the same words, or else from the
 | The last line | Exit code | What happened |
 |---|---|---|
 | `lease: job 412 ran on Anvil` | the command's own | It came to its own end. 0 is green. |
-| `lease: job 433 was ended on Anvil` | 124 | It ran too long, it hung, or a disk was almost full. The line above says which. |
+| `lease: job 433 was ended on Anvil` | 124 | It ran too long, it hung, a disk was almost full, or its computer ran out of memory and disk. The line above says which. |
 | `lease: job 421 took the result of job 412` | 0 | The same command had passed on exactly this code (part 4). |
 | `… Nothing ran` | 2 | Refused. The line says what to do instead. |
 | any other | 75 or 76 | Not now, or no end: withdrawn, replaced, nowhere to run. The line says which, and what to do next. |
@@ -494,6 +494,7 @@ lease: the same command was handed in again from this folder and takes this one'
 | `ran longer than` | 124 | A loop, or a first run that needs more time. |
 | `the command hung` | 124 | Mostly: it waits for something that does not come. |
 | `is almost full` | 124 | When the command prints without end. Else somebody has to make room on that disk. |
+| `as a last resort` | 124 | Mostly: it took more memory than the computer had. |
 | `was not found on any computer` | 127 | A typing mistake, or something that is not installed. |
 | `ran on`, and no reason | 137 | The system ended it, mostly for lack of memory. |
 | `did not run` | 76 | No. |
@@ -597,6 +598,28 @@ lease: job 617 was ended on Anvil
 ```
 
 The line names the computer whose disk it is: the one where the job ran, `the computer that keeps the queue`, or `this computer`. `lease wait 617` still gives what was printed until then.
+
+### The computer has hardly any memory and disk left
+
+A job that takes more and more memory makes a computer swap, and the swap fills its disk, until nobody can work there. As a last resort Engine Room ends one job then:
+
+```
+lease: the job was ended as a last resort, because Anvil had only 2 GB of memory and 11 GB of its disk left. It held 52 GB of memory. Type it again when more is free there, or make it smaller
+lease: job 618 was ended on Anvil
+[124]
+```
+
+- **When:** less than 3 GB of the memory and less than 15 GB of the disk are free on the same computer, in two looks in a row, two seconds apart. One of the two alone ends nothing, and neither does a number that the system did not say. On a computer with less than 30 GB of memory the first line is a tenth of what it has.
+- **Which:** the job there that holds the most memory, with what is swapped out. It has to hold at least a tenth of the computer's memory: the line is never higher than that, so what such a job gives back lifts the free memory over it. When no job holds that much, its end would not help, and nothing is ended. Programs that are no job of Engine Room are never ended, however much they hold.
+- **One:** nothing more is ended until the memory or the disk has been above its line again.
+- **How:** its programs are asked to end, and after 10 seconds the system ends whatever is left. Most of what it would still have tidied up is tidied by Engine Room. From the moment at which both are short that takes about 15 seconds, and up to half a minute when the computer hardly answers.
+- **After it:** the job does not run again by itself, and whoever waited for the same run hears the same. What it held is remembered, so the next one of the same command waits until as much is free, or all that the computer can give.
+
+The computer itself decides this and asks nobody, so it holds also while the queue does not answer. The two numbers are `lastMemoryGb` and `lastDiskGb` in the tuning (part 14), and 0 in either switches it off. A computer that decides alone uses 3 and 15.
+
+**What a job holds** is what the system counts for its programs. On a Mac that includes what is compressed, swapped out or held for the graphics card. It does not include files that a program only maps into its memory, what a job's containers hold in the virtual machine of Docker, or work that it hands to a service of the person. On Linux it includes swap and the job's containers, and not the memory that a graphics card has of its own, which is not the computer's.
+
+**Each computer looks at itself.** A virtual machine sees only the memory and the disk that it was given. When all of the Mac around it is short and only the machine inside runs jobs, the machine notices nothing, and the receiver of the Mac has no job to end. So nothing is ended there.
 
 ### A program is missing
 
@@ -1483,6 +1506,14 @@ lease: no computer takes this job now, and --now does not wait: Heron has 4 GB o
 
 The numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `easeMemoryGb`, `easeMemorySeconds` and `brakeMemoryMostMinutes` in the tuning. One that is written there counts as it stands, however much memory the computer has. With 0 for both `brakeMemoryOnceGb` and `brakeMemoryGb` it never holds.
 
+**When a job was ended as a last resort** (part 5), `lease status` says it for a day, on a laptop alone too, so that whoever looks after the computer sees it:
+
+```
+Anvil: a job was ended at 14:05 as a last resort, because only 2 GB of memory and 11 GB of the disk were free. It held 52 GB of memory
+```
+
+This is no trial. Its numbers are `lastMemoryGb` (3) and `lastDiskGb` (15) in the tuning, for all computers or for one. The computer gets them with each job.
+
 How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
 
 ```
@@ -1546,6 +1577,8 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 **A group on which the brake would hold jobs back** (part 14) has the field `brake`, such as `{ "trial": true, "since": "2027-04-14T12:05:00Z", "load": 41, "processors": 10, "cores": null }`. `trial` says that it holds none back yet. `cores` is `null` while no new job would start, and then says how many cores all jobs there might have together, until that is the usual number. At any other time there is no `brake`. Nor is there one when this key may not see the computer whose numbers these are, the one that the group names as `alone`, and then `lease status` has no line about it either.
 
 **One on which the brake for memory holds** has the field `memory_brake` beside it. `trial` is `false` where it lets no new job start, and `true` where it only says that it would. An example is `{ "trial": true, "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`, with what is free now. A job that it holds back has `short-memory` among its `reasons`, with `brake` beside it, such as `{ "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`. The same holds for when it is missing.
+
+**One on which a job was ended as a last resort** within a day has the field `last_resort`, such as `{ "at": "2027-04-14T12:05:00Z", "memory_free_mb": 2210, "disk_free_mb": 11400, "held_mb": 53700 }`: what was free, and what the job held. Of several it is the last one. It is missing for whoever may not see that computer.
 
 These are all codes of this form:
 
@@ -1652,6 +1685,12 @@ Each job has these fields too:
 
 These are numbers of one moment and no averages, and `null` when nobody has said them. Where the brake acts, `hold` and `let-go` also have `"acts": true`. Without it the brake was on trial, and jobs still started. `lowest_free_mb` at a `let-go` is the least that was free while it held. A `let-go` with `null` as `memory_free_mb` came because nobody said it any more. `lowest-of-hour` comes once for each hour, whether the brake would hold or not, so that whoever looks more often can compare the dips. Its `at` is the moment of that look and not the end of the hour, so it can be earlier than that of the line before it. An hour in which the computer said nothing has no such line. When the queue begins anew, what it saw in that hour until then is lost.
 
+**A job that was ended as a last resort** (part 5) leaves a line there too, and this one tells what was done and not what would have been:
+
+```json
+{ "form": 1, "what": "last-resort", "group": "Desk", "at": "2027-04-14T12:05:00Z", "memory_free_mb": 2210, "disk_free_mb": 11400, "held_mb": 53700 }
+```
+
 **A job that starts several processes** finds in `LEASE_CORES` how many. A test runner that asks the system instead hears all the cores of the computer, and its processes then wait for each other. Without a queue the variable is not there, and the system is asked.
 
 **A program that runs checks,** such as a script of yours, types `lease cpu -- npm test` and takes the exit code. Two variables are there for it:
@@ -1665,7 +1704,7 @@ These are numbers of one moment and no averages, and `null` when nobody has said
   "tree": "5e0b7c41d9a2f6637b08cc1495ed20a7f1836be4" }
 ```
 
-`how` is `ran`, `too-long`, `hung`, `short-disk` (a disk was almost full, part 5), `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran.
+`how` is `ran`, `too-long`, `hung`, `short-disk` (a disk was almost full, or the job was ended as a last resort, part 5), `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran. After a last resort there is also `last_resort`, with `memory_free_mb`, `disk_free_mb` and `held_mb`. A line of `lease report --json` has the same field.
 
 ## 16. Before you trust it
 
@@ -1679,6 +1718,7 @@ What a job can do on this computer
   Whatever you can. It runs in your account, with your programs, keys and sign-ins. A package that a job installs can read them.
   All jobs on a computer share that account. While a client's job runs, another job there could read its copy.
   It works on a copy of your code and gets few of your variables. Neither would stop a program that means harm.
+  When a computer has less than 3 GB of memory and less than 15 GB of its disk free at the same time, Engine Room ends the job there that holds the most memory. It ends no program of yours for that.
 What leaves this computer
   With one computer Engine Room sends nothing. It has no server of its own, no account, and tells nobody that you use it. Only when somebody types lease help does it ask the public repository for the number of the newest version, and it says nothing about this computer.
   A job has your network, and could send away whatever you can read.
@@ -1830,6 +1870,7 @@ They end with 75, 75, 1 and 76. The third one is for an order, such as `lease ca
 - **Very much output:** it is passed on whole; from a rented computer 200 MB.
 - **Copies** go when a job ends, and every six hours without one. A copy goes 24 hours after its last job. While less than 40 GB of the disk are free, it goes 6 hours after its last job. All copies of an account together take at most 6 GB, and above that the one unused longest goes first. A copy that a job has never goes for that, nor the one used last, nor the one on which a job has just ended, even when they take more. What a copy takes is measured when a job there ends; ten copies that have no size yet are measured each time. It counts the room on the disk, a file with several names in one copy once, and a file that is also linked from outside the copy whole. What Docker keeps is not counted.
 - **The disk is almost full,** with less than 2 GB free: nothing new starts there, and a job that still prints is ended (part 5). A result that is there already waits for room.
+- **Hardly any memory and hardly any disk:** the largest job there is ended as a last resort (part 5). On a computer whose disk always has less than 15 GB free, the memory alone decides.
 - **The disk is getting full,** with less than 30 GB free: that computer runs only what was typed there, because each new copy needs room. `lease status` says so behind its name, `takes only its own jobs: 21 GB are free`, and a job that waits says `Heron takes only its own jobs, because only 21 GB are free there`.
 - **The laptop sleeps, or the clock jumps:** neither counts towards a limit or as hanging.
 - **The queue comes back with an older state:** the computers tell it the highest number they have seen, and it goes on above that.

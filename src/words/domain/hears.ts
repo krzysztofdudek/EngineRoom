@@ -124,7 +124,8 @@ export function ends(over: Over, asker: Asker, now: number): { readonly shows: r
   const shows: Shows[] = [];
   if (how === 'hung') shows.push({ held: 'programs' }, { say: 'hung', minutes: quiet_minutes });
   if (how === 'too-long') shows.push({ say: 'too-long', minutes });
-  if (how === 'full-disk') shows.push({ say: 'full-disk', of: { on: said } });
+  if (over.last_resort) shows.push({ say: 'last-resort', on: said, its: over.last_resort });
+  else if (how === 'full-disk') shows.push({ say: 'full-disk', of: { on: said } });
   if (how === 'full-queue') shows.push({ say: 'full-disk', of: 'queue' });
   if (how !== 'ran' && asker.in_container) shows.push({ say: 'goes-on-inside' });
   if (!asker.copies) shows.push({ ifHeld: 'no-door' });

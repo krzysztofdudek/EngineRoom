@@ -5,9 +5,12 @@ import type { Watched } from '../domain/watch.ts';
 
 /** The number of a run as its receiver keeps it. The one of an earlier program is read by the next, which takes the run up again. */
 export const FORM = 1;
-export type Kept = { readonly form: number; readonly progress: Progress } & Omit<Watched, 'progress'>;
+type Ends = NonNullable<Watched['ends']>;
+/** `last`: as a last resort. An earlier program does not know that, and reads that a disk was full. */
+export type Kept = { readonly form: number; readonly progress: Progress; readonly ends: { readonly why: Exclude<Ends['why'], 'last-resort'>; readonly at: number; readonly last?: true } | null } & Omit<Watched, 'progress' | 'ends'>;
 
-export const written = ({ progress, ...run }: Watched): Kept => ({ form: FORM, progress: writtenProgress(progress), ...run });
+const endsWritten = ({ why, at }: Ends): NonNullable<Kept['ends']> => why === 'last-resort' ? { why: 'full-disk', at, last: true } : { why, at };
+export const written = ({ progress, ends, ...run }: Watched): Kept => ({ form: FORM, progress: writtenProgress(progress), ...run, ends: ends && endsWritten(ends) });
 
 const isMoment = (some: unknown): some is number => typeof some === 'number' && Number.isFinite(some);
 const oneOf = <T>(some: unknown, codes: readonly T[]) => codes.find((code) => code === some);
@@ -20,7 +23,7 @@ export function readKept(some: unknown): Watched | undefined {
   if (form !== FORM || !progress || !isMoment(since) || typeof inLine !== 'boolean' || (began !== null && !isMoment(began))) return undefined;
   const [by, ground] = [oneOf(how?.by, ['itself', 'cut'] as const), oneOf(why?.why, WHY)];
   const isOver = by && isMoment(how?.at) ? { by, at: how.at } : null;
-  const isEnding = ground && isMoment(why?.at) ? { why: ground, at: why.at } : null;
+  const isEnding = ground && isMoment(why?.at) ? { why: ground === 'full-disk' && why.last === true ? 'last-resort' as const : ground, at: why.at } : null;
   if ((over !== null && !isOver) || (ends !== null && !isEnding)) return undefined;
   return { progress, since, inLine, began, over: isOver, ends: isEnding };
 }

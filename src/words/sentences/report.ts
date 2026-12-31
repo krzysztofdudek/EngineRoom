@@ -33,7 +33,7 @@ function forWhat({ why, on }: WaitedRow['what'][number]): string {
     case 'code-on-its-way': return 'for its code to arrive';
   }
 }
-const HOW: Readonly<Record<Without, string>> = { 'too-long': 'ran too long', hung: 'hung', 'did-not-run': 'could not run', withdrawn: 'withdrawn', 'short-disk': 'a disk was almost full' };
+const HOW: Readonly<Record<Without, string>> = { 'too-long': 'ran too long', hung: 'hung', 'did-not-run': 'could not run', withdrawn: 'withdrawn', 'short-disk': 'a disk was almost full', 'last-resort': 'ended as a last resort' };
 const BECAUSE: Readonly<Record<NonNullable<AreaReport['without'][number]['because']>, string>> = {
   'no-place': 'no computer could take it', 'no-program': 'a program was missing', 'no-memory': 'too little memory', 'lost-twice': 'its computer lost it twice', 'not-prepared': 'its copy could not be prepared',
   'not-believed': 'its result could not be believed', 'again-in-folder': 'ended from outside, in the folder itself',

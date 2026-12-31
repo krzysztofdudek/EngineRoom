@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { HeldTo, NeverRented, Wrong } from '../../line/offers.ts';
+import type { HeldTo, LastResort, NeverRented, Wrong } from '../../line/offers.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
 export const SYSTEMS = ['any', 'linux', 'macos'] as const;
@@ -24,8 +24,10 @@ export type Computer = {
 export type Braked = { readonly of: Name; readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
 /** What the brake for memory would do there: no new job would start. */
 export type MemoryBraked = { readonly of: Name; readonly since: number; readonly freeMb: number; /** It holds jobs back, and does not only say that it would. */ readonly acts: boolean };
+/** A job was ended there as a last resort within a day. The last one. `of`: the computer whose numbers these are. */
+export type ResortedTo = { readonly of: Name; readonly at: number } & LastResort;
 /** One computer, or several that share a processor. */
-export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly computers: readonly Computer[] };
+export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null; readonly computers: readonly Computer[] };
 
 /** What a job is called. A number in the queue, and `Heron-1` when the line of a computer has begun it while the queue was silent. */
 export type JobNumber = number | Name;

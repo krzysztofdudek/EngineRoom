@@ -109,7 +109,7 @@ export function told(line: Line, { tells, beside, changes, highest }: Extract<Ha
 }
 
 /** What a run used that the queue has given to a job of which it knows no name. */
-export function measured(line: Line, { mark, run, exit, cores, told: processes, seconds, used, held_mb = null }: Extract<Happened, { what: 'measured' }>, now: Moment): Line {
+export function measured(line: Line, { mark, run, exit, cores, told: processes, seconds, used, held_mb = null, last_resort }: Extract<Happened, { what: 'measured' }>, now: Moment): Line {
   const job = jobOf(line, mark);
   const own = job?.run?.run === run ? job.run : null;
   // What this line decides itself it learns with the end of the run.
@@ -117,7 +117,7 @@ export function measured(line: Line, { mark, run, exit, cores, told: processes, 
   const begun = atQueue(line, mark).said.find((one) => one.tell === 'begun' && one.run === run);
   const wants = (begun?.tell === 'begun' && begun.fewer?.usual_cores) || cores;
   const next = own ? withJob(line, { ...job, run: { ...own, used } }) : line;
-  return learned(next, job, { cores, wants, told: processes, seconds, used, held_mb }, { how: 'ran', exit }, now);
+  return learned(next, job, { cores, wants, told: processes, seconds, used, held_mb }, last_resort ? { how: 'full-disk', exit, last_resort } : { how: 'ran', exit }, now);
 }
 
 /** What a computer says to its queue of what that may have lost. `ended`: all runs that had a result here within a day. */
@@ -156,5 +156,6 @@ export function keyOf(tell: Tell): string {
     case 'ended': return `ended ${tell.job.asks.mark}`;
     case 'brake': return `brake ${tell.change.group} ${tell.change.at}`;
     case 'memory': return `memory ${tell.change.does} ${tell.change.group} ${tell.change.at}`;
+    case 'last-resort': return `last-resort ${tell.change.group} ${tell.change.at}`;
   }
 }

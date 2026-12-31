@@ -65,7 +65,7 @@ test('the queue hears what a computer has begun alone, and the computer what run
 test('a computer hears of every way in which a job of its own can end', async () => {
   const { clock, kept, anvil } = await network();
   const overs: readonly Ending[] = [
-    ...(['ran', 'too-long', 'hung', 'full-disk', 'full-queue'] as const).map((how) => ({ how, exit: 1, on: HERON, run: RUN, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null })), ...(['withdrawn', 'not-now', 'not-for-here'] as const).map((how) => ({ how })),
+    ...(['ran', 'too-long', 'hung', 'full-disk', 'full-queue'] as const).map((how) => ({ how, exit: 1, on: HERON, run: RUN, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null })), { how: 'full-disk', exit: 143, on: HERON, run: RUN, of: null, from_memory: false, missing: null, had_company: null, still_seconds: null, last_resort: { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 } }, ...(['withdrawn', 'not-now', 'not-for-here'] as const).map((how) => ({ how })),
     { how: 'replaced', by: HERON }, { how: 'did-not-run', because: 'nobody-can', reasons: [], stays: null },
     { how: 'not-now', reasons: [{ on: HERON, why: 'short-memory', free_mb: 9_000, needs_mb: 24_576, kept_mb: null, card: { spare_mb: 10_240, has_mb: null, guess: true } }] },
     { how: 'not-now', reasons: [{ on: HERON, why: 'short-memory', free_mb: 4_000, needs_mb: null, kept_mb: null, brake: { since: 1_800_000_000_000, minutes: 30 } }] },

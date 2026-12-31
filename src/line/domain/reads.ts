@@ -1,9 +1,9 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Handed, type HeldTo, type Holds, type Job, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
+import { BARS, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Handed, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
-import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, type Read } from './read.ts';
+import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, text, whole, withLater, type Read } from './read.ts';
 
 const [mark, name, command] = [text(isMark), text(isName), text(isCommandWord)];
 const names = list(name);
@@ -26,7 +26,9 @@ export const readHanded: Read<Handed> = shape<Handed>({
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
 });
 
-export const readResult = shape<Result>({ how: one(...RESULTS), exit: whole });
+export const readLastResort = shape<LastResort>({ memory_free_mb: amount, disk_free_mb: amount, held_mb: amount });
+const orResort = <T extends object>(read: Read<T>): Read<T & Resort> => withLater<T, Required<Resort>>(read, 'last_resort', readLastResort);
+export const readResult: Read<Result> = orResort(shape<Omit<Result, 'last_resort'>>({ how: one(...RESULTS), exit: whole }));
 export const readNoResult: Read<NoResult> = either<NoResult>(
   shape<Extract<NoResult, { how: 'withdrawn' }>>({ how: one('withdrawn') }), shape<Extract<NoResult, { how: 'lost' }>>({ how: one('lost') }),
   shape<Extract<NoResult, { how: 'not-prepared' }>>({ how: one('not-prepared'), exit: whole }),
@@ -76,7 +78,7 @@ const readNotNow: Read<Over> = (some) => {
   return over && reasons ? { ...over, reasons } : over;
 };
 export const readOver: Read<Over> = either<Over>(
-  shape<Extract<Over, { on: unknown }>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) }),
+  orResort(shape<Omit<Extract<Over, { on: unknown }>, 'last_resort'>>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })),
   shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
   shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }),
 );

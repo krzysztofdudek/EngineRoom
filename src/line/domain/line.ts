@@ -2,10 +2,11 @@
 // laptop alone, and for a computer whose queue is silent.
 import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Brake, Braking } from './brake.ts';
+import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
-import type { Fewer, Handed, Job, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
+import type { Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, System, Used } from './job.ts';
 
 export type Moment = {
   /** The wall clock, which can jump. For people, for a day of memory, and for what a person says ends at a time. */
@@ -146,7 +147,7 @@ export type Happened =
   | { readonly what: 'meanwhile'; readonly computer: Name; readonly jobs: readonly Meanwhile[] }
   /** Only in the line of a computer that is in a queue. */
   /** A run of a job that stays at home had its result. The queue knows no name of it, so only this line can learn from it. `held_mb`: what was seen of it when nobody knows what it `used`. */
-  | { readonly what: 'measured'; readonly mark: Mark; readonly run: Mark; readonly exit: number; readonly held_mb?: number | null; readonly cores: number; readonly told: number; readonly seconds: number; readonly used: Used | null }
+  | { readonly what: 'measured'; readonly mark: Mark; readonly run: Mark; readonly exit: number; readonly held_mb?: number | null; readonly cores: number; readonly told: number; readonly seconds: number; readonly used: Used | null; /** It was ended as a last resort. */ readonly last_resort?: LastResort }
   /** The queue has not answered for half a minute awake. Until the next `told` this line decides for what was typed here. */
   | { readonly what: 'silent' }
   /** The whole answer of the queue: `standing`, `besideOf`, `changes` and `count` as they were there. An earlier version does not say the last two. */
@@ -168,7 +169,7 @@ export type Tell =
   /** The code of a job is still missing where the line is kept. */
   | { readonly tell: 'code'; readonly to: Name; readonly mark: Mark }
   /** `cores` are set aside for it, `told` is how many processes it is told to start. */
-  | { readonly tell: 'start'; readonly to: Name; readonly mark: Mark; readonly run: Mark; readonly number: Name; readonly cores: number; readonly told: number; readonly alone: boolean; readonly gpu: boolean; readonly minutes: number; readonly quiet_minutes: number; readonly given_at: number }
+  | { readonly tell: 'start'; readonly to: Name; readonly mark: Mark; readonly run: Mark; readonly number: Name; readonly cores: number; readonly told: number; readonly alone: boolean; readonly gpu: boolean; readonly minutes: number; readonly quiet_minutes: number; readonly given_at: number; /** `lastMemoryGb` and `lastDiskGb` of the tuning. An older version does not say them. */ readonly last_memory_gb?: number; readonly last_disk_gb?: number }
   /** `not-counting`: another run of the job counts, or nobody knows this one. */
   | { readonly tell: 'end'; readonly to: Name; readonly run: Mark; readonly why: 'withdrawn' | 'not-counting' }
   | {
@@ -196,6 +197,8 @@ export type Tell =
   /** For the keeper of the record too, once for each time that the brake would hold or let go. */
   | { readonly tell: 'brake'; readonly to: null; readonly change: Braking }
   /** The same of the brake for memory, and once for each hour the least that was free. */
-  | { readonly tell: 'memory'; readonly to: null; readonly change: Lacking };
+  | { readonly tell: 'memory'; readonly to: null; readonly change: Lacking }
+  /** A job was ended as a last resort. For the keeper of the record too, once for each. */
+  | { readonly tell: 'last-resort'; readonly to: null; readonly change: Resorted };
 
 export type Step = { readonly state: Line; readonly tells: readonly Tell[]; readonly refused: Refusal | null };

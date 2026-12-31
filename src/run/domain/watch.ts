@@ -11,12 +11,14 @@ export const OBEYS = MINUTE;
 export const TIDIES = 10 * MINUTE;
 /** So much longer when this disk refused something, because the result may only wait for room. */
 export const NO_ROOM = 10 * MINUTE;
+/** So long a run has that is ended as a last resort. Until then its worker may end its programs politely and bring its files. */
+export const LAST = 10 * SECOND;
 /** A worker that is there says something within so long. Whoever did not look for longer has stood still. */
 export const SPEAKS = 5 * SECOND;
 
-/** What somebody else wants of a run: a person or a newer run took the job back, the measuring says that it hangs, or a disk is too full for its output. */
+/** What somebody else wants of a run: a person or a newer run took the job back, the measuring says that it hangs, or a disk is too full for its output. `last-resort`: its computer has hardly any memory and disk left. */
 const FULL = ['full-disk', 'full-queue'] as const;
-export const WISHES = ['withdrawn', 'hung', ...FULL] as const;
+export const WISHES = ['withdrawn', 'hung', ...FULL, 'last-resort'] as const;
 export type Wish = (typeof WISHES)[number];
 export const WHY = ['late', ...WISHES] as const;
 export type Why = (typeof WHY)[number];
@@ -64,7 +66,9 @@ export function endsAt(run: Watched, wish: Wish | null, seconds: number, now: nu
  * its time once more. No worker can bring that about, and none can fill this disk past the limit. With a full disk nothing of
  * the result waits for room, so a worker has only the time to end its programs and containers.
  */
-export function lastFor({ over, ends }: Watched, { back, refused, emptied }: Watching): number {
+export function lastFor({ progress, over, ends }: Watched, { back, refused, emptied }: Watching): number {
+  // Nobody gets more time while the computer stands still: not whoever was away, and not one whose words found no room.
+  if (ends?.why === 'last-resort' && over?.by !== 'itself' && !progress.ended) return ends.at + LAST;
   if (isForRoom(ends) && over?.by !== 'itself' && (refused || !over)) return Math.max(ends?.at ?? 0, back) + SILENT;
   const last = over && ends?.why !== 'withdrawn' ? Math.max(over.at, back) + TIDIES : ends ? Math.max(ends.at, back) + OBEYS : Infinity;
   return Math.min(emptied === null ? Infinity : Math.max(emptied, back) + SILENT, last + (refused ? NO_ROOM : 0));

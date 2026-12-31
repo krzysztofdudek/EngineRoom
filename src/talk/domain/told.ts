@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, NEVER_RENTED, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Smaller, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -91,7 +91,7 @@ export const HOW = ['ran', 'too-long', 'hung', 'did-not-run', 'withdrawn', 'repl
 export type How = (typeof HOW)[number];
 /** Why files stayed behind, or how many there are. */
 export type Files = { readonly count: number } | { readonly left: 'too-large' | 'no-room' };
-/** How a job ended. With `full-disk` it was the disk of `on`, or of this computer when that is nothing. `why` belongs to `did-not-run`. With `let-go` the queue does not let this computer in any more, so nobody here can say whether it ran, and `other` is every code that this version does not know. What nobody knows is `null`. */
+/** How a job ended. With `full-disk` it was the disk of `on`, or of this computer when that is nothing, and `last_resort` says that its memory was short too. `why` belongs to `did-not-run`. With `let-go` the queue does not let this computer in any more, so nobody here can say whether it ran, and `other` is every code that this version does not know. What nobody knows is `null`. */
 export type Over = {
   readonly what: 'over'; readonly number: Name; readonly how: How; readonly on: Name | null; readonly exit: number | null;
   /** It did not run where it was typed. */
@@ -114,7 +114,7 @@ export type Over = {
   readonly still_seconds: number | null;
   /** What did not come here whole, though the result counts. With `output` nobody knows how much is missing, nor of the files. */
   readonly lacks: 'output' | 'files' | null;
-};
+} & Resort;
 
 /** Why nothing came of a question. `other` is every code that this version does not know. */
 export const REFUSED = [
@@ -239,11 +239,11 @@ export const readFiles: Read<Files> = either(record<{ readonly count: number }>(
 const WHY = ['nowhere', 'lost-twice', 'not-believed', 'not-prepared', 'own-folder', 'stays-home', 'looks-like-password', 'let-go'] as const;
 /** `null` is said, and what this version does not know is `other`. */
 const why: Read<Over['why']> = (some) => some === null ? null : typeof some === 'string' ? WHY.find((one) => one === some) ?? 'other' : undefined;
-export const readOver = record<Over>({
+export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort'>>({
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
   by: orNull(name), result_of: orNull(name), files: orNull(either(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), left)), why,
   stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
-});
+}), { last_resort: readLastResort });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });
 export const readRefusal: Read<Refusal> = known<Refusal>('refused', {

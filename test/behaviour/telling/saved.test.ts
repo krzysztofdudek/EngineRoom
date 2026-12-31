@@ -7,6 +7,7 @@ import { refusalForm, statusForm } from '../../../src/telling/forms/status.ts';
 import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
 import { brakeForm } from '../../../src/telling/forms/brake.ts';
 import { memoryForm } from '../../../src/telling/forms/memory.ts';
+import { lastResortForm } from '../../../src/telling/forms/last-resort.ts';
 import { at, DESK, name, STANDS } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 import { MINUTES } from '../../driver/minutes.ts';
@@ -14,6 +15,7 @@ import { savedOf, statusOf } from '../../driver/saved.ts';
 import lines from '../../saved/telling/ended/1.json' with { type: 'json' };
 import brakes from '../../saved/telling/brake/1.json' with { type: 'json' };
 import lacks from '../../saved/telling/memory/1.json' with { type: 'json' };
+import resort from '../../saved/telling/last-resort/1.json' with { type: 'json' };
 import status from '../../saved/telling/status/1.json' with { type: 'json' };
 
 test('the status is written as its first number wrote it', () => {
@@ -64,6 +66,23 @@ test('a line about the brake for memory is written as its first number wrote it'
     memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, acts: false, lowest_mb: 3_120, seconds: 260 }),
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
   ], lacks);
+});
+test('a line about a last resort is written as its first number wrote it', () => {
+  assert.deepEqual(lastResortForm({ group: name('Anvil'), at: at('12:05:00'), memory_free_mb: 2_209.6, disk_free_mb: 11_400, held_mb: 53_700.2 }), resort);
+});
+test('that a job was ended as a last resort stands in the status of its group, for whoever may see the computer whose numbers they are', () => {
+  const its = { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 };
+  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, lastResort: { of: name('Anvil'), at: at('12:05:00'), ...its } })) };
+  const { groups } = statusForm(statusFor(DESK, stands));
+  assert.deepEqual(groups[0]?.last_resort, { at: '2027-04-14T12:05:00Z', ...its });
+  assert.ok(groups.slice(1).every((one) => !('last_resort' in one)));
+});
+test('the line of such a job in the record says it beside what an older reader knows, and is read back', () => {
+  const lastResort = { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 };
+  const one = ended(618, '10:04:31', { how: 'short-disk', lastResort });
+  const written = JSON.parse(JSON.stringify(endedForm(one)));
+  assert.deepEqual([written.how, written.last_resort], ['short-disk', lastResort]);
+  assert.deepEqual(readEnded(written), one);
 });
 test('what the brake would do stands in the status of its group, for whoever may see the computer whose numbers they are', () => {
   const brake = { of: name('Anvil'), since: at('12:10:00'), load: 41, processors: 10, cores: null };
