@@ -12,6 +12,7 @@ export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from '.
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
 export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, newLine, standing, step } from './domain/step.ts';
 export { coresTogether, mayRunOn } from './domain/view.ts';
+export { wholeOf, type InUse, type Whole } from './domain/whole.ts';
 export { DEFAULTS, isActing, isAlmostFull, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
 export { count, either, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
 export { read as readTuning } from './forms/tuning.ts';

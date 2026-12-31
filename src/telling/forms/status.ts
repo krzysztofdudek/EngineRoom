@@ -36,6 +36,10 @@ type GroupForm = {
     readonly on?: readonly Name[] | null;
   }[] | null;
   readonly limits: readonly Limit[] | null;
+  /** Cores of the whole processor, and those that jobs may have there when nothing else is in the way. Older queues do not say it. */
+  readonly processors?: number; readonly ceiling?: number;
+  /** Cores that everything on that processor uses, how many of them jobs use, and when that was measured. All three `null` when nobody can say it for the whole, or the reader may not see the computer that did. Older queues do not say it. */
+  readonly used_cores?: number | null; readonly used_by_jobs?: number | null; readonly used_at?: Instant | null;
   /** Its disk is getting full, and until there is room it takes no job from others. Older queues do not say it. */
   readonly only_own_jobs?: boolean | null;
   /** Only while the brake would hold jobs back. `trial`: it holds none. `cores`: so many for all jobs, and `null` while no new one would start. Older queues do not say it. */
@@ -96,6 +100,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
       name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, only_own_jobs: one.onlyOwnJobs,
+      processors: one.whole.processors, used_cores: one.whole.used && one.whole.used.cores, used_by_jobs: one.whole.used && one.whole.used.jobs, ceiling: one.whole.ceiling, used_at: one.whole.used && instant(one.whole.used.at),
       ...one.brake && { brake: { trial: true, since: instant(one.brake.since), load: one.brake.load, processors: one.brake.processors, cores: one.brake.cores } },
       ...one.memoryBrake && { memory_brake: { trial: !one.memoryBrake.acts, since: instant(one.memoryBrake.since), free_mb: one.memoryBrake.freeMb } },
       ...one.lastResort && { last_resort: { at: instant(one.lastResort.at), memory_free_mb: one.lastResort.memory_free_mb, disk_free_mb: one.lastResort.disk_free_mb, held_mb: one.lastResort.held_mb } },

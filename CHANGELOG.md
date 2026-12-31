@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3
+
+### Added
+
+- `lease status --json` says for each group how much of its whole processor is in use, jobs included. The new fields are `processors`, `used_cores`, `used_by_jobs`, `ceiling` (the cores that jobs may have there) and `used_at`. Virtual machines on a Mac count once. When nobody can measure the whole, or you may not see the computer that does, `used_cores`, `used_by_jobs` and `used_at` are `null`. `load_percent` is still only the work beside the jobs. The computer that keeps the queue needs 0.9.3 for this.
+
 ## 0.9.2 (2026-12-31)
 
 ### Added

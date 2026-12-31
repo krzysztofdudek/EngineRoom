@@ -37,6 +37,20 @@ export function playing(computers: ReadonlyMap<Name, Partial<Facts>> = COMPUTERS
     what: 'said', computer: one, facts: facts.get(one) ?? FACTS, open: null, highest: 0, knows: [], changes: null, had: null,
     there: line.jobs.flatMap(({ asks, run }) => run?.on === one && !run.end ? [{ run: run.run, mark: asks.mark, begun: run.begun !== null, cores: run.cores, alone: asks.alone, gpu: asks.gpu, most_seconds: 1_800, core_seconds: null, memory_mb: null }] : []),
   })));
+  const tenths = (cores: number) => Math.round(cores * 10) / 10;
+  /**
+   * What its jobs use, three quarters of what they were given and 1.5 on the graphics card, and beside them as much as `load_percent` says. The systems inside a Mac
+   * are in its numbers. Only the status hears it, so that no example decides anything by it.
+   */
+  function uses(one: Name): Facts {
+    const its = facts.get(one) ?? FACTS;
+    const those = names.filter((other) => other !== one && its.group && facts.get(other)?.group?.name === its.group.name);
+    const inside = its.system === 'macos' ? tenths(those.reduce((sum, other) => sum + (uses(other).used_cores ?? 0), 0)) : null;
+    const jobs = line.jobs.reduce((sum, { asks, run }) => sum + (run?.on === one && !run.end && run.begun !== null ? asks.gpu ? 1.5 : run.cores * 0.75 : 0), 0);
+    const used = Math.min(its.processors, (its.load_percent ?? 0) / 100 * its.processors + (inside ?? 0) + jobs);
+    return { ...its, used_cores: tenths(used), outside_cores: tenths(used - jobs), inside_cores: inside };
+  }
+  const measured = (): Line => ({ ...line, computers: line.computers.map((one) => ({ ...one, facts: uses(one.name) })) });
   const until = (now: number) => { for (; last < now; last = Math.min(now, last + 20_000)) says(last); };
   const happens = (time: string, ...all: readonly Happened[]) => { until(at(time)); move(at(time), all); };
   const runOf = (job: string) => { const run = line.jobs.find(({ asks }) => asks.mark === mark(job))?.run; if (!run) throw new Error(`${job} has no run`); return { computer: run.on, run: run.run }; };
@@ -53,7 +67,7 @@ export function playing(computers: ReadonlyMap<Name, Partial<Facts>> = COMPUTERS
     ends(time: string, called: string) { until(at(time)); const its = runOf(called); happens(time, { what: 'over', ...its, end: { how: 'ran', exit: 0 }, used: { core_seconds: 900, memory_mb: 1_800, still_seconds: null } }, { what: 'gone', ...its }); },
     changes(time: string, one: Name, more: Partial<Facts>) { until(at(time)); facts.set(one, { ...FACTS, ...facts.get(one), ...more }); says(at(time)); },
     falls(time: string, one: Name) { until(at(time)); quiet.add(one); },
-    stands(time: string): Stands { until(at(time)); const now = moment(at(time)); return standsOf(line, names.flatMap((one) => standing(line, one, now, TUNED)), now, TUNED); },
+    stands(time: string): Stands { until(at(time)); const now = moment(at(time)); return standsOf(measured(), names.flatMap((one) => standing(line, one, now, TUNED)), now, TUNED); },
   };
 }
 const TIDES = { project: name('brook/tidebook'), title: name('Tides page'), command: given(isCommandWord, 'npm test') };

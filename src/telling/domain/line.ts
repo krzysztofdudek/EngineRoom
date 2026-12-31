@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isActing, isRentedName, resortedIn, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isActing, isRentedName, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -91,6 +91,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
       held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers,
+      whole: all[0] ? wholeOf(line, now, settings, all[0]) : { processors: 0, ceiling: 0, used: null },
     };
   });
 }

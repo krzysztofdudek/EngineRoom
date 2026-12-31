@@ -10,6 +10,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 12,
+      "used_by_jobs": 4.5,
+      "ceiling": 8,
+      "used_at": "2027-04-14T12:09:40Z",
       "computers": [
         {
           "name": "Anvil",
@@ -59,6 +64,11 @@
         "short-memory"
       ],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 10.6,
+      "used_by_jobs": 0,
+      "ceiling": 6,
+      "used_at": "2027-04-14T12:09:40Z",
       "memory_brake": { "trial": true, "since": "2027-04-14T12:09:00Z", "free_mb": 310 },
       "computers": [
         {
@@ -86,6 +96,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": null,
+      "used_by_jobs": null,
+      "ceiling": 4,
+      "used_at": null,
       "computers": [
         {
           "name": "Gable",

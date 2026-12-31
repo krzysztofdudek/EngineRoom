@@ -23,7 +23,8 @@ test('the status is written as its first number wrote it', () => {
   const { rented, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
   const { wanted, computers, hours_month, ...first } = rented;
-  assert.deepEqual({ ...rest, rented: first }, status, 'and what came later stands beside the old fields');
+  const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, ...one }: Record<string, unknown>) => one);
+  assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
 for (const [example, stands, reader] of MINUTES) test(`the status is written as its example says: ${example}`, () => {
   assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), statusOf(example));

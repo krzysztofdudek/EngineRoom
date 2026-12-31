@@ -1579,11 +1579,13 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
 { "form": 1, "at": "2027-04-14T12:10:00Z", "may_steer": true,
   "groups": [
     { "name": "Anvil", "cores": 8, "given": 6, "held": [], "limits": [], "only_own_jobs": false,
+      "processors": 12, "used_cores": 11.1, "used_by_jobs": 2.6, "ceiling": 8, "used_at": "2027-04-14T12:09:50Z",
       "computers": [{ "name": "Anvil", "state": "works", "since": null, "load_percent": 71, "disk_free_mb": 210000, "memory_free_mb": 9200 }],
       "runs": [{ "number": 478, "on": "Anvil", "project": "brook/tidebook", "title": "Tides page", "since": "2027-04-14T12:06:05Z", "usual_seconds": 360, "state": "runs" },
                { "number": 469, "on": "Anvil", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T11:50:05Z", "usual_seconds": null, "state": "runs" }],
       "hidden": { "jobs": 0, "cores": 0, "computers": 0 } },
     { "name": "Gable", "cores": 4, "given": 2, "held": [], "limits": [], "only_own_jobs": false,
+      "processors": 8, "used_cores": null, "used_by_jobs": null, "ceiling": 4, "used_at": null,
       "computers": [], "runs": [], "hidden": { "jobs": 1, "cores": 2, "computers": 1 } }
   ],
   "waiting": [
@@ -1602,6 +1604,18 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
 ```
 
 A group is one computer, or several that share a processor (part 11). `only_own_jobs` is `true` while its disk is getting full (part 17). With a key, `out` and `in` take the name of a group and mean all of it. When only some of a group are out, `on` in `held` names them, and the line of `lease status` does too: `Desk cpu: Mill out of the queue`. `null` means the whole group. Computers that this key may not see are left out, so the list can be empty. Gable works only for an area that this key may not see, so the computer is only counted. Its group still has a name, because this key may take it out. For a key made with `--may look`, and on a computer that may not steer, the `name`, `held`, `limits` and `only_own_jobs` of such a group are `null`, and so is `computer` in `unusual`. Without `--json` its lines say `a computer of another area`. The `on` of a job that this key may see is `null` when it may not see the computer on which it runs. A computer that works for several areas is named to whoever may see one of them, and the jobs of the others are counted under `hidden`. Work that may not leave its computer is counted whatever the key, because Kettle does not know its name. `starts_about` is a guess. So is `ends_at`, when the money sets it; with `--until` it is that hour, if it comes first. `"rented": null` means that there is no renting, and any other `null` that something is not known or does not apply.
+
+**How much of its processor is in use** stands in five fields of each group:
+
+| Field | What it says |
+|---|---|
+| `processors` | the cores of the processor |
+| `used_cores` | how many of them everything there uses, jobs included, with one decimal |
+| `used_by_jobs` | how many of those jobs use, also jobs of areas that the reader may not see. A job on the graphics card counts with what it uses of the processor |
+| `ceiling` | the cores that jobs may have there when nothing else is in the way: the lowest of what the computers, their group, the tuning and the processor allow |
+| `used_at` | when it was measured |
+
+`used_cores` is what was in use since the computer spoke last, mostly for 5 to 20 seconds, and no average over minutes. Of computers that share a processor it is what the one around the virtual machines measures, because their work is in its numbers already. `load_percent` of a computer is something else: only the work beside the jobs. `used_cores`, `used_by_jobs` and `used_at` are `null` together when nobody can say it for the whole: the computer that measures it is silent, or a machine that has jobs is silent or does not say what they use. They never say a part. They are `null` too when the reader may not see the computer that measured it. An older queue does not have these five fields.
 
 **A group on which the brake would hold jobs back** (part 14) has the field `brake`, such as `{ "trial": true, "since": "2027-04-14T12:05:00Z", "load": 41, "processors": 10, "cores": null }`. `trial` says that it holds none back yet. `cores` is `null` while no new job would start, and then says how many cores all jobs there might have together, until that is the usual number. At any other time there is no `brake`. Nor is there one when this key may not see the computer whose numbers these are, the one that the group names as `alone`, and then `lease status` has no line about it either.
 

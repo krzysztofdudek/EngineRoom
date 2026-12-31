@@ -10,6 +10,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 9.7,
+      "used_by_jobs": 1.2,
+      "ceiling": 8,
+      "used_at": "2027-04-14T12:09:50Z",
       "computers": [
         {
           "name": "Anvil",
@@ -77,6 +82,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 9.7,
+      "used_by_jobs": 1.2,
+      "ceiling": 6,
+      "used_at": "2027-04-14T12:09:50Z",
       "computers": [
         {
           "name": "Heron",
@@ -124,6 +134,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": null,
+      "used_by_jobs": null,
+      "ceiling": 4,
+      "used_at": null,
       "computers": [],
       "runs": [],
       "hidden": {
@@ -140,6 +155,11 @@
       "held": [],
       "limits": [],
       "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": null,
+      "used_by_jobs": null,
+      "ceiling": 4,
+      "used_at": null,
       "computers": [],
       "runs": [],
       "hidden": {

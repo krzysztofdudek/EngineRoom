@@ -9,7 +9,7 @@ export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly
 /** `on` is nothing when the reader may see the job and not the computer. */
 export type SeenRuns = Omit<Runs, 'on'> & { readonly on: Name | null };
 export type SeenGroup = {
-  readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null;
+  readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null; readonly whole: Group['whole'];
   readonly computers: readonly Computer[]; readonly runs: readonly SeenRuns[]; readonly hidden: Hidden;
 };
 export type SeenStands = {
@@ -27,7 +27,7 @@ function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[
   // A virtual machine shares the numbers of the computer around it, and whoever sees only the machine learns nothing of that one.
   const ifSeen = <Its extends { readonly of: Name }>(its: Its | null) => its && computers.some(({ name }) => name === its.of) ? its : null;
   return {
-    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: ifSeen(group.brake), memoryBrake: ifSeen(group.memoryBrake), lastResort: ifSeen(group.lastResort),
+    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: ifSeen(group.brake), memoryBrake: ifSeen(group.memoryBrake), lastResort: ifSeen(group.lastResort), whole: { ...group.whole, used: ifSeen(group.whole.used) },
     // Why somebody holds a computer are his own words, and may name what nobody else may see.
     held: named ? group.held.map(({ why, on, ...one }) => {
       const [out, seen] = [on ?? group.computers.map(({ name }) => name), computers.map(({ name }) => name)];

@@ -18,7 +18,7 @@ const SECRET = /osprey|Osprey|Booking|till\/|Till|Figures|Skiff|carol/;
 test('whoever may look and not steer reads no word of another area, only how many jobs and cores', () => {
   const status = told(LOOKS);
   assert.doesNotMatch(JSON.stringify(status), /osprey|Booking|till\/|Figures|Skiff|Gable/);
-  assert.deepEqual(status.groups.slice(2), [2, 2].map((given) => ({ name: null, cores: 4, given, held: null, limits: null, only_own_jobs: null, computers: [], runs: [], hidden: { jobs: 1, cores: 2, computers: 1, gpu_jobs: 0 } })));
+  assert.deepEqual(status.groups.slice(2), [2, 2].map((given) => ({ name: null, cores: 4, given, held: null, limits: null, only_own_jobs: null, processors: 12, used_cores: null, used_by_jobs: null, ceiling: 4, used_at: null, computers: [], runs: [], hidden: { jobs: 1, cores: 2, computers: 1, gpu_jobs: 0 } })));
   assert.equal(status.waiting_hidden, 1);
 });
 test('whoever may steer reads the name of a group to take out, and still no job of it', () => {
