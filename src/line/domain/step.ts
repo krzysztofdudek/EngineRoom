@@ -3,7 +3,7 @@ import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shortened } from './shortage.ts';
-import { endOfMode, givesCores, processorOf, saidBetween, stillSaid } from './by-hand.ts';
+import { endOfMode, givesCores, goesOn, processorOf, saidBetween, stillSaid } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -32,7 +32,7 @@ const countOf = (number: Name) => Number(number.slice(number.lastIndexOf('-') + 
 
 /** A line that nobody has held yet. `of` stands before its numbers: that of a computer whose queue is silent. `null`: plain numbers. */
 export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
-  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [] });
+  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [], pauses: [] });
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
@@ -278,7 +278,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
     }
     // Whoever pauses once more says another end of the same pause.
     case 'pause': return happened.by !== null ? 'may-not-steer' : { ...line, pause: { since: line.pause?.since ?? now.now, until: happened.until, because: happened.because } };
-    case 'go-on': return happened.by !== null ? 'may-not-steer' : line.pause ? { ...line, pause: null } : line;
+    case 'go-on': return happened.by !== null ? 'may-not-steer' : goesOn(line, now.now);
     case 'mode': {
       const named = meant(line, happened.of);
       const [first] = named;

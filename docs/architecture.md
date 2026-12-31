@@ -125,7 +125,7 @@ A line of the job that would show as `lease:` gets the mark of the design, in th
 | the queue | Kettle | all computers, with their cores |
 | Heron while the queue is silent | Heron's receiver | Heron and its cores; jobs are called `Heron-1` |
 
-**What a person says by hand for a while** is part of that state: `pause` and `modes`, in `line/domain/by-hand.ts`. Both hold moments of the wall clock, and each move looks first whether one has passed, so a restart or a sleep changes nothing about their end. The pause is one reason of its own for every computer (`out`) and stands before all others, so the rest of the decision does not know of it. A mode changes the settings and not the decision: `withModes` lays the ceilings of a full processor (`raised`) over them before anybody looks at the line. While nobody has said a word, both hand back the very same objects, and every decision is as before. An earlier version passes over the two fields.
+**What a person says by hand for a while** is part of that state: `pause` and `modes`, in `line/domain/by-hand.ts`. Both hold moments of the wall clock, and each move looks first whether one has passed, so a restart or a sleep changes nothing about their end. The pause is one reason of its own for every computer (`out`) and stands before all others, so the rest of the decision does not know of it. A mode changes the settings and not the decision: `withModes` lays the ceilings of a full processor (`raised`) over them before anybody looks at the line. While nobody has said a word, both hand back the very same objects, and every decision is as before. `pauses` keeps the pauses of nine days that are over, only for `state` and what counts as slow (`waitedIn`); no decision reads them. An earlier version passes over the three fields.
 
 ### Two jobs never run where only one may
 
@@ -547,7 +547,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **A number that somebody has set** is compared by the queue at each tick (`changedIn`) with what it saw last. That lies in the row `settings` beside the line and is kept after the record has the change, so a stop between the two can write a change twice and never loses one. The first look writes nothing, because there is nothing to compare with.
 
-**What a page shows first** (`standing`, `state`, `today`) is worked out when somebody asks for the status, from the same reasons that the command gets, and never at a decision. `whyOf` makes one code out of the reasons of a job. For `today` and for what counts as slow the queue reads the record of seven days, once an hour, and keeps only times and areas of it.
+**What a page shows first** (`standing`, `state`, `today`) is worked out when somebody asks for the status, from the same reasons that the command gets, and never at a decision. `whyOf` makes one code out of all reasons of a job, once for both `standing` and `state`, and drops the name and the numbers of a computer that the reader may not see. For `today` and for what counts as slow the queue reads the record of seven days, once an hour, and keeps only times and areas of it.
 
 **What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`. A silent computer is on it only when it has to be on (`mustBeOn`, design 14).
 

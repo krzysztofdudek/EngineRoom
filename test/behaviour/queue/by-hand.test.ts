@@ -134,3 +134,15 @@ test('the record keeps each change of a number that somebody has set, also one t
   await queue.later(10_000);
   assert.deepEqual(record.changes.slice(2).map(({ name: its, from, to }) => [its, from, to]), [['rent.limit.day', null, 6], ['rent.limit.month', null, 40]]);
 });
+test('a queue that begins anew still knows that a pause was no waiting', async () => {
+  const queue = await queueOn({ computers: [[HERON, LAPTOP], [ANVIL, { ...FACTS, cores: 2 }]] });
+  await queue.types(HERON, job('j1')); await queue.begins(ANVIL);
+  await queue.asks.order(KETTLE, pause());
+  await queue.types(HERON, job('j2', { same: mark('s2') }, { again: true }));
+  await queue.later(HOUR);
+  await queue.asks.order(KETTLE, { do: 'go-on' });
+  await queue.again();
+  for (let at = 0; at < 12; at += 1) await queue.later(10_000);
+  const { state, waiting } = await queue.status(KETTLE);
+  assert.deepEqual([waiting.length, state?.waiting_since, state?.is], [1, '1970-01-01T00:00:00Z', 'well']);
+});

@@ -9,7 +9,7 @@ const formOf = (groups: readonly Group[], more: object = {}) => JSON.stringify({
   form: 1, waiting: [], waiting_hidden: 0, unusual: [], rented: null, groups: groups.map((one) => ({ held: [], limits: [], runs: [], given: 0, cores: 8, processors: 12, ceiling: 8, mode: null, computers: [{ name: one.name, state: 'free', since: null, gpu: null }], hidden: { jobs: 0, cores: 0, computers: 0 }, ...one })), ...more,
 });
 const HELD = { by: 'person', why: 'lunch', until: at('18:00'), on: null };
-const PAUSED = { pause: { on: true, by: 'person', since: at('10:12'), until: at('18:00'), running: 3, reaches: { computers: 5, hidden: 1 } }, state: { is: 'paused' } };
+const PAUSED = { pause: { on: true, by: 'person', since: at('10:12'), until: at('18:00'), running: 3, reaches: { computers: 5, hidden: 1 } }, state: { is: 'paused', paused: { until: at('18:00') } } };
 const says = async (words: readonly string[], evening: Evening = {}) => { const { exit, orders, screen } = await types(words, evening); return [exit, orders, screen.shown] as const; };
 
 test('a pause says how long it lasts, what runs on, and how it ends', async () => {
@@ -62,4 +62,13 @@ test('lease status says the pause once, and each mode with its end', async () =>
   assert.match(short, /^paused: no new job begins on any computer until 18:00 \("lunch"\)\. It ends with: lease go on\n/);
   assert.match(short, /\nAnvil is out of the queue · Anvil is full until 18:00\n/);
   assert.match(whole, /^paused: .*\nwaiting: nothing\nAnvil cpu: Anvil out of the queue and full until 18:00\nHeron cpu: free/);
+});
+test('whoever may not end the pause reads of it too, without its reason, also when something is broken', async () => {
+  const held = [{ ...HELD, why: null }];
+  const form = formOf([{ name: 'Anvil', held }, { name: 'Heron', held }], { state: { is: 'broken', paused: { until: at('18:00') } } });
+  for (const words of [['status'], ['status', '--all']]) {
+    const { out } = (await types(words, { form })).screen;
+    assert.match(out, /^paused: no new job begins on any computer until 18:00\n/);
+    assert.doesNotMatch(out, /out of the queue/);
+  }
 });

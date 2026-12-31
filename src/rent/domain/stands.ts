@@ -65,12 +65,15 @@ export function rentedNow(state: State, sees: Sees, around: Around, minutes: num
   const price = computers.reduce((sum, one) => sum + one.per_minute, 0);
   const endOf = (rate: number): readonly { readonly at: number; readonly of: 'day' | 'month' }[] => !limits || rate === 0 ? [] : ([['day', limits.day - day.spent, dayOf(now).to], ['month', limits.month - month.spent, its.to]] as const)
     .flatMap(([of, left, over]) => { const at = now + Math.max(0, left) / rate; return left > 0 && at < over ? [{ at: Math.round(at), of }] : []; }).toSorted((a, b) => a.at - b.at);
+  // Without money for one minute more each goes when what is set aside for it is over.
+  const isSpent = limits !== null && (limits.day <= day.spent || limits.month <= month.spent);
+  const ends_with_these = computers.length === 0 ? null : isSpent ? Math.max(...computers.map(({ paid_until }) => paid_until)) : endOf(price / MINUTE_MS)[0]?.at ?? null;
   const ends = !on || state.wanted === 0 || stopped ? [] : endOf(rate);
   const isUsedUp = why_not === 'money-of-the-day' || why_not === 'money-of-the-month';
   const goesOn = { 'money-of-the-day': dayOf(now).to, 'money-of-the-month': its.to, pause: pause?.until ?? null, 'starts-of-the-day': pause?.until ?? null } as const;
   const goes_on_at = why_not && why_not in goesOn ? goesOn[why_not as keyof typeof goesOn] : null;
   return {
-    limits, on, until, switched: state.switched, price_hour: price * 60, ends_with_these: isUsedUp ? null : endOf(price / MINUTE_MS)[0]?.at ?? null, today: day, month, month_ends: { at: its.to, billed: billed?.ends_at != null }, money_ends: isUsedUp ? null : ends[0] ?? null,
+    limits, on, until, switched: state.switched, price_hour: price * 60, ends_with_these, today: day, month, month_ends: { at: its.to, billed: billed?.ends_at != null }, money_ends: isUsedUp ? null : ends[0] ?? null,
     why_not, next_cost: Math.ceil((to - now) / MINUTE_MS * per_minute - 1e-6), must_go: (why_not === 'money-set-aside' || why_not === 'most-at-once') && (!free.length || state.starts_left === 0) ? mustGo(state, to, per_minute, around) : null,
     goes_on_at: goes_on_at !== null && until !== null && goes_on_at >= until ? null : goes_on_at, stopped, there: computers.map(({ name }) => name),
     wanted: mostOf(state, around.tuning), ran_month_ms: ranThisMonth(state, now),

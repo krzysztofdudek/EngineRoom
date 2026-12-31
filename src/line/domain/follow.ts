@@ -50,7 +50,7 @@ export function movedTo(line: Line, self: Name | null, queue: Line['queue']): Li
   if (line.of === of && (line.queue === null) === (queue === null)) return its;
   const isPlain = (number: Name) => /^[0-9]+$/.test(number);
   // What was said by hand was said for the line as it stood.
-  return { ...its, of, queue, pause: null, modes: [], jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
+  return { ...its, of, queue, pause: null, modes: [], pauses: [], jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
 }
 
 /** From now on this line decides. Its jobs that the queue has never numbered get numbers of its own. */

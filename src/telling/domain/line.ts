@@ -95,7 +95,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const speak = there.length ? there : all;
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
-      held: [...line.pause ? [{ by: 'person', why: line.pause.because, until: line.pause.until, on: null } as const] : [], ...heldIn(all, now.now)], limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers, mode: all[0] ? modeOf(line, now, settings, all[0]) : null,
+      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers, mode: all[0] ? modeOf(line, now, settings, all[0]) : null,
       whole: all[0] ? wholeOf(line, now, settings, all[0]) : { processors: 0, ceiling: 0, used: null },
     };
   });
@@ -183,7 +183,7 @@ export function standsOf(line: Line, told: readonly Tell[], now: Moment, setting
   const groups = groupsOf(line, now, settings);
   return {
     at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
-    pause: line.pause, lately, typed: line.jobs.map(({ asks }) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
+    pause: line.pause, pauses: line.pauses, lately, typed: line.jobs.map(({ asks }) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }

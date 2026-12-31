@@ -5,7 +5,7 @@ import { statusFor } from '../../../src/telling/domain/status.ts';
 import { statusForm } from '../../../src/telling/forms/status.ts';
 import { latelyOf, type Lately } from '../../../src/telling/domain/today.ts';
 import type { NotThere, Stands, Waits } from '../../../src/telling/domain/stands.ts';
-import { at, DESK, name, STANDS } from '../../driver/alice.ts';
+import { at, DESK, GABLE, name, STANDS } from '../../driver/alice.ts';
 import { ended } from '../../driver/ended.ts';
 
 const NOW = at('12:10:00');
@@ -83,4 +83,45 @@ test('whoever sees only some areas counts the other jobs and reads no name of th
   const typed = [first, { ...first, area: name('Osprey Ferries'), project: name('osprey/booking'), typedOn: name('Gable') }].map(({ area, outside, typedOn, project }) => ({ area, outside, typedOn, project, typedAt: NOW - MINUTE }));
   const { today, pause, standing_hidden, waiting_hidden } = formOf({ typed, waits: STANDS.waits }, LOOKS);
   assert.deepEqual([today?.jobs, today?.by_project.map(({ jobs }) => jobs), today?.hidden, pause, standing_hidden], [2, [1], 1, undefined, waiting_hidden]);
+});
+test('a job that a rented computer will take ends by itself, and state and standing give the same reason', () => {
+  const MAC = reason('Heron', 'system');
+  const old = { sinceAt: NOW - 60 * MINUTE };
+  const cases: readonly (readonly [string, Partial<Waits>, Partial<Stands>, readonly (string | null)[]])[] = [
+    ['all rented ones are busy', { reasons: [MAC, reason('Rented 1', 'cores', { cores: { needs: 4, free: 0 } })], onlyRented: true }, {}, ['cores', 'by-itself', null]],
+    ['one is on its way', { reasons: [MAC], onlyRented: true, mayBeRented: true }, {}, ['cores', 'by-itself', null]],
+    ['somebody has taken the own one out', { reasons: [reason('Anvil', 'out')], mayBeRented: true }, { groups: STANDS.groups.map((one) => ({ ...one, held: [{ by: 'person', why: null, until: null, on: null }] })) }, ['cores', 'by-itself', null]],
+    ['renting has stopped', { reasons: [MAC], onlyRented: true, mayBeRented: true }, { rented: { ...rented, more: { ...rented.more, whyNot: 'stopped' } } }, ['system', 'person', null]],
+  ];
+  for (const [said, waits, more, wanted] of cases) {
+    assert.deepEqual(whyOf({ ...old, notRented: null, neverRented: null, ...waits }, more), wanted, said);
+    const { state, standing } = formOf({ ...more, waits: [one({ ...old, notRented: null, neverRented: null, ...waits })] });
+    if (state?.is === 'slow') assert.deepEqual([state.why, state.ends_by], [standing?.[0]?.why, standing?.[0]?.ends_by], said);
+  }
+});
+test('of a computer that the reader may not see standing gives the reason, and neither its name nor its numbers', () => {
+  const [its] = formOf({ waits: [one({ reasons: [reason('Gable', 'cores', { cores: { needs: 4, free: 3 }, ceiling: { idle: 5, most: 4 } })] })] }, LOOKS).standing ?? [];
+  assert.deepEqual([its?.why, its?.on, its?.free_cores, its?.ceiling], ['ceiling', null, null, null]);
+});
+test('the words of a pause go only to whoever may steer, and everybody else hears of it and its end', () => {
+  const pause = { since: NOW - MINUTE, until: NOW + MINUTE, because: name('demo for Till') };
+  const stopped = [{ what: 'renting-stopped', computer: null, since: NOW } as const];
+  for (const sees of [LOOKS, GABLE]) for (const unusual of [[], stopped]) {
+    const form = formOf({ pause, unusual }, sees);
+    assert.equal(JSON.stringify(form).includes('demo'), false);
+    assert.deepEqual(form.state?.paused, { until: '2027-04-14T12:11:00Z' });
+    assert.ok(form.groups.filter(({ held }) => held).every(({ held }) => held?.[0]?.by === 'person' && held[0].why === null));
+  }
+  assert.equal(formOf({ pause }).groups[0]?.held?.[0]?.why, 'demo for Till');
+});
+test('time in a pause makes nothing slow, and moves no limit for what is slow', () => {
+  const night = { from: NOW - 480 * MINUTE, to: NOW - 5 * MINUTE };
+  const is = (minutes: number, pauses: Stands['pauses'], lately: Lately | null = null) => { const { state } = formOf({ waits: [one({ reasons: [FULL], sinceAt: NOW - minutes * MINUTE })], pauses, lately }); return [state?.is, state?.since]; };
+  assert.deepEqual(is(490, [night]), ['well', null], 'it has waited for 15 minutes beside the night');
+  assert.deepEqual(is(508, [night]), ['slow', '2027-04-14T12:07:00Z'], '28 minutes before the pause and 2 after it');
+  assert.deepEqual(is(490, []), ['slow', '2027-04-14T04:30:00Z']);
+  const days = [1, 2, 3, 4, 5].map((nth) => NOW - nth * DAY);
+  const lately: Lately = { midnight: 0, jobs: days.map((typedAt) => ({ area: first.area, outside: 'counts', typedAt, waited: 481 * MINUTE })) };
+  const nights = days.map((typedAt) => ({ from: typedAt + MINUTE, to: typedAt + 481 * MINUTE }));
+  assert.equal(is(11, nights, lately)[0], 'slow');
 });

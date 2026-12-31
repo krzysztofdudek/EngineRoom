@@ -4,7 +4,7 @@ import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.t
 import type { Brake, Braking } from './brake.ts';
 import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
-import type { Mode, ModeOf, Pause, Said } from './by-hand.ts';
+import type { Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
@@ -93,7 +93,7 @@ export type Line = {
   readonly shortages: readonly Shortage[];
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
-  readonly pause: Pause | null; readonly modes: readonly ModeOf[];
+  readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[];
 };
 
 /** A run that the line of a computer began while its queue was silent. */

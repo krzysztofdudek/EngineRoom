@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { Ceiling, HeldTo, LastResort, Mode, NeverRented, Pause, Whole, Wrong } from '../../line/offers.ts';
+import type { Ceiling, HeldTo, LastResort, Mode, NeverRented, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
 import type { Lately, Typed } from './today.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
@@ -91,6 +91,8 @@ export type Stands = {
   readonly unusual: readonly Unusual[];
   /** A person has paused all work. */
   readonly pause: Pause | null;
+  /** Those that are over. */
+  readonly pauses: readonly Span[];
   /** All that were typed within a day and more, and what the record says of the days before. Nothing when nobody has asked it. */
   readonly typed: readonly Typed[]; readonly lately: Lately | null;
   /** Values of the tuning that are none, with what holds in their place. */

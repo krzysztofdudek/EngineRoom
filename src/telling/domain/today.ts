@@ -1,4 +1,5 @@
 // How many jobs there were today, and how many there usually are by this hour. What was asked of the record is kept in `Lately`, without a name.
+import type { Span } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Ended } from './ended.ts';
 import { seen, seenJob, type Sees } from './sees.ts';
@@ -43,10 +44,16 @@ export function todayFor(sees: Sees, typed: readonly Typed[], lately: Lately | n
 }
 
 const MINUTE_MS = 60_000;
+/** How long something waited in that time. While all work was paused nobody waited for the queue. */
+export const waitedIn = ({ from, to }: Span, pauses: readonly Span[]): number => pauses.reduce((sum, one) => sum - Math.max(0, Math.min(to, one.to) - Math.max(from, one.from)), to - from);
+/** When it had waited for so long. */
+export function waitedFor(ms: number, from: number, pauses: readonly Span[]): number {
+  return pauses.toSorted((a, b) => a.from - b.from).reduce((at, one) => one.to > from && one.from < at ? at + one.to - Math.max(from, one.from) : at, from + ms);
+}
 /** So long a job waits before that is slow: longer than nine of ten did in the last days, and never less than ten minutes. */
-export function slowAfter(lately: Lately | null): number {
+export function slowAfter(lately: Lately | null, pauses: readonly Span[]): number {
   const jobs = lately?.jobs ?? [];
   if (new Set(jobs.map(({ typedAt }) => midnightOf(typedAt))).size < DAYS_LEAST) return 30 * MINUTE_MS;
-  const waited = jobs.flatMap((one) => one.waited === null ? [] : [one.waited]).toSorted((a, b) => a - b);
+  const waited = jobs.flatMap((one) => one.waited === null ? [] : [waitedIn({ from: one.typedAt, to: one.typedAt + one.waited }, pauses)]).toSorted((a, b) => a - b);
   return Math.max(10 * MINUTE_MS, waited[Math.ceil(waited.length * 0.9) - 1] ?? 0);
 }

@@ -91,7 +91,7 @@ export type Status = {
   readonly pause?: PauseForm;
 };
 type StandingForm = { readonly project: Name | null; readonly count: number; readonly why: StandsStill | null; readonly since: Instant; readonly ends_by: EndsBy | null; readonly on: Name | null; readonly needs_cores: number | null; readonly free_cores: number | null; readonly ceiling: number | null };
-type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null };
+type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null; /** All work is paused until then. Whoever may not pause reads it here alone. */ readonly paused?: { readonly until: Instant | null } };
 type Reaches = { readonly reaches: { readonly computers: number; readonly hidden: number } };
 type PauseForm = ({ readonly on: false } | { readonly on: true; readonly by: HeldBy; readonly since: Instant; readonly until: Instant | null; readonly running: number }) & Reaches;
 
@@ -140,7 +140,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
     wrong_tuning: wrongTuning.map(({ path, why, holds }) => ({ path, why, holds })),
     standing: standing.map((one) => ({ project: one.project, count: one.count, why: one.why, since: instant(one.since), ends_by: one.endsBy, on: one.on, needs_cores: one.needs, free_cores: one.free, ceiling: one.most })), standing_hidden: waitsHidden,
-    state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince) },
+    state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince), ...state.paused && { paused: { until: orNull(state.paused.until) } } },
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
     ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },
   };

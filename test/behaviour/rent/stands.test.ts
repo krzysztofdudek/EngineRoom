@@ -45,3 +45,12 @@ test('when the money ends is told only when it ends before the day or the month 
   assert.equal(told({ went: [went(60)], limits: { day: 720 * PRICE, month: 100_000 * CENT } }).money_ends, null);
   assert.deepEqual(told({ went: [went(60)], limits: { day: 720 * PRICE, month: 180 * PRICE } }).money_ends, { at: NOW + 2 * HOUR, of: 'month' });
 });
+
+test('while computers are there it is told when the money ends with them, also when none more can be paid', () => {
+  const ends = (limit: number, its: Partial<State> = {}) => told({ went: [went(60)], computers: [one(1)], limits: { day: limit * PRICE, month: 100_000 * CENT }, ...its }).ends_with_these;
+  assert.equal(told({ went: [went(60)], computers: [one(1)], limits: { day: 83 * PRICE, month: 100_000 * CENT } }).why_not, 'money-of-the-day');
+  assert.equal(ends(83), NOW + 23 * MINUTE);
+  assert.equal(ends(60), NOW + 21 * MINUTE, 'until what is set aside is over');
+  assert.equal(ends(83, { computers: [] }), null, 'nothing is spent');
+  assert.equal(ends(2_000), null, 'midnight comes first');
+});

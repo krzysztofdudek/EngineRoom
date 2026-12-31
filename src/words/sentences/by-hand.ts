@@ -15,14 +15,14 @@ export function untilTime(until: string | number | null | undefined, now: number
 }
 /** What a job waits for then, whatever each computer says. */
 export const PAUSED = 'waits until work goes on';
-export const isAllPaused = ({ state, pause }: Status): boolean => state?.is === 'paused' || pause?.on === true;
+export const isAllPaused = ({ state, pause }: Status): boolean => state?.paused !== undefined || pause?.on === true;
 /** Without what the pause of all work holds there. An older page reads that among the rest, so it stands first. */
 export const heldAlone = (form: Status, { held }: Group): NonNullable<Group['held']> => (held ?? []).slice(isAllPaused(form) ? 1 : 0);
 /** Nothing while work goes on. */
 export function pauseLine(form: Status, now: number): readonly string[] {
   if (!isAllPaused(form)) return [];
   const said = form.groups.flatMap(({ held }) => held?.slice(0, 1) ?? [])[0];
-  return [`paused: no new job begins on any computer${untilTime(said?.until, now)}${said?.why == null ? '' : ` ("${said.why}")`}${form.pause ? '. It ends with: lease go on' : ''}`];
+  return [`paused: no new job begins on any computer${untilTime(form.state?.paused?.until, now)}${said?.why == null ? '' : ` ("${said.why}")`}${form.pause ? '. It ends with: lease go on' : ''}`];
 }
 export const modeOf = ({ mode }: Group, now: number): readonly string[] => mode && mode.by !== 'seen' ? [`${mode.is}${untilTime(mode.until, now)}`] : [];
 
