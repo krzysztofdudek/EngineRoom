@@ -283,7 +283,7 @@ export function cardFor({ line, settings }: View, asks: Handed, { name, facts: {
   const { guessCardMemoryGb, cardSpareGb } = on(settings, name);
   const atMost = (gb: number, part: number) => Math.floor(Math.min(gb * 1024, (memory_mb ?? Infinity) / part));
   const guess = memoryKnown(line, asks) === null;
-  const takes_mb = Math.max(memoryFor(line, asks) ?? 0, guess ? atMost(guessCardMemoryGb, 2) : 0);
+  const takes_mb = Math.max(memoryFor(line, asks) ?? 0, guess ? atMost(guessCardMemoryGb, 4) : 0);
   return { takes_mb, spare_mb: takes_mb === 0 ? 0 : atMost(cardSpareGb, 6), guess };
 }
 /** What has to be free there before it starts. `sure`: without what only an entry suggests, but for a job on the graphics card nothing ends that. */

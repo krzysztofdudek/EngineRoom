@@ -157,8 +157,8 @@ test('it holds all computers of the group, and those of no other one', () => {
   queue.hands('a', { ...mine, may_go: ['Mill'], typed_on: 'Mill' });
   assert.equal(queue.on('a'), null);
   const both = place({ ...anvil(4), Gable: { cores: 4, memory_mb: 64 * GB, memory_free_mb: 20 * GB } }, ACTS);
-  both.hands('b', { ...mine, may_go: ['Anvil', 'Gable'] });
-  assert.equal(both.on('b'), 'Gable');
+  both.hands('b', { ...mine, may_go: ['Anvil'] }); both.hands('c', { ...mine, may_go: ['Anvil', 'Gable'], command: 'c' });
+  assert.deepEqual([both.on('b'), both.on('c')], [null, 'Gable']);
 });
 test('its lines are a share of the memory, and a number that is written counts as it stands', () => {
   const small = (free: number) => anvil(free, { memory_mb: 8 * GB });

@@ -21,7 +21,7 @@ export type OnComputer = {
   /** Memory for a command of which nobody knows it, until its run was measured for a minute. 0: it counts with none. */
   readonly guessMemoryGb: number;
   /**
-   * The same for a job on the graphics card, but never more than half of the memory there. It holds until the run was measured for ten
+   * The same for a job on the graphics card, but never more than a quarter of the memory there. It holds until the run was measured for ten
    * minutes, and it does not end because the job has waited for long. Beside what such a job takes `cardSpareGb` stay free, but never
    * more than a sixth of the memory.
    */

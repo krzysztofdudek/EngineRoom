@@ -96,10 +96,10 @@ test('design: part 3, memory that is kept for a program of the person', async ()
   assert.match(await shows(null, 'Heron', 'Anvil'), /, waits for free memory \(Heron has too little free memory, because some is kept for the person's own work there, and Anvil has too little/);
 });
 test('design: part 3, a job for the graphics card that waits for memory', async () => {
-  const memory = { needs_mb: 24_576, free_mb: 10_500, spare_mb: 10_240, guess: true };
+  const memory = { needs_mb: 12_288, free_mb: 10_500, spare_mb: 8_192, guess: true };
   const shows = (on: string | null, ...those: object[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], gpu: true, not_rented: null, why: 'no-free-memory', on, reasons: those }] }), time: '14:10' }).then(({ screen }) => screen.out);
-  assert.match(await shows('Heron', { ...row('Heron', 'short-memory'), memory }), /, waits for 24 GB of free memory on Heron \(a guess\) and 10 more that stay free, and 10 GB are free\n/);
-  assert.match(await shows(null, { ...row('Heron', 'short-memory'), memory: { ...memory, guess: false } }, row('Anvil', 'short-memory')), /, waits for free memory \(Heron has 10 GB of free memory, and this job for the graphics card needs 24 and 10 more that stay free\)\n/);
+  assert.match(await shows('Heron', { ...row('Heron', 'short-memory'), memory }), /, waits for 12 GB of free memory on Heron \(a guess\) and 8 more that stay free, and 10 GB are free\n/);
+  assert.match(await shows(null, { ...row('Heron', 'short-memory'), memory: { ...memory, guess: false } }, row('Anvil', 'short-memory')), /, waits for free memory \(Heron has 10 GB of free memory, and this job for the graphics card needs 12 and 8 more that stay free\)\n/);
 });
 test('design: part 14, a job that waits for the brake for memory', async () => {
   const brake = { since: new Date(onDay('14:03')).toISOString(), free_mb: 4_710 };
