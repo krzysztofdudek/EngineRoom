@@ -58,7 +58,7 @@ cardWhy('618', forCard(53_248, 8_192, 49_152, false), 'can never begin on Heron:
 example('part 3, not now for the graphics card', ['gpu', '--now', ...WORDS.slice(1)], { says: [over('619', { how: 'not-now', on: null, exit: null, reasons: [forCard(53_248, 10_240, 65_536, false)] })] },
   'lease: no computer takes this job now, and --now does not wait: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 10 more that stay free. Job 619 is withdrawn\n', 75);
 const braked: Reason = { on: HERON, why: 'short-memory', free_mb: 4_710, needs_mb: null, kept_mb: null, brake: { since: onDay('14:03'), minutes: 30 } };
-example('part 14, held back by the brake for memory', WORDS, saysWhy('620', braked, LINUX), whyOf('620', 'waits for memory: Heron has 4 GB left, and no new job begins there until more is free.'), 143);
+example('part 14, held back by the brake for memory', WORDS, saysWhy('620', braked, LINUX), whyOf('620', 'waits for memory: Heron has 4 GB left, and no new job begins there until more is free, for half an hour at most.'), 143);
 example('part 14, not now for the brake for memory', ['cpu', '--now', ...WORDS.slice(1)], { says: [over('621', { how: 'not-now', on: null, exit: null, reasons: [braked] })] },
   'lease: no computer takes this job now, and --now does not wait: Heron has 4 GB of free memory, and the brake for memory has let no new job start there since 14:03. Job 621 is withdrawn\n', 75);
 example('part 3, on fewer cores than usual', WORDS, { says: [begun('614', { fewer: { cores: 1, usual_cores: 3, minutes: 90, usual_minutes: 30 } }), over('614')] },

@@ -96,7 +96,7 @@ test('of memory it says how much the job needs and how much there is, and only w
   assert.equal(await memory(1_000, 1_024), `waits for memory: it needs 1 GB, and Heron has less than 1 to give. ${END}`);
   assert.equal(await memory(3_100, 6_100, { kept_mb: 600 }), `waits for memory: it needs 6 GB, and Heron has 3 to give. Some is kept for the person's own work there. ${END}`);
   assert.equal(await memory(null, 6_000), `waits for memory: Heron has too little to give. ${END}`);
-  assert.equal(await memory(2_048, null, { brake: { since: onDay('09:12'), minutes: 20 } }), `waits for memory: Heron has 2 GB left, and no new job begins there until more is free. ${END}`);
+  assert.equal(await memory(2_048, null, { brake: { since: onDay('09:12'), minutes: 30 } }), `waits for memory: Heron has 2 GB left, and no new job begins there until more is free, for half an hour at most. ${END}`);
   assert.equal(await memory(7_168, 12_288, { card: { spare_mb: 2_048, has_mb: null, guess: false } }), `waits for memory: it needs 12 GB and 2 more that stay free, and Heron has 7 to give. ${END}`);
   assert.match(await memory(7_168, 24_576, { card: { spare_mb: 2_048, has_mb: 16_384, guess: false } }) ?? '', /^can never begin on Heron: for the graphics card it needs 24 GB and 2 more that stay free, and Heron has 16 GB in all\. Take a smaller model, .* Withdraw this one: lease cancel 418$/);
 });

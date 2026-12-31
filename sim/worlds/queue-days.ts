@@ -20,7 +20,7 @@ export type Mishaps = {
 };
 /** What somebody does on a computer beside the queue, from one second of the day to another. */
 export type Beside = { readonly on: string; readonly from: number; readonly to: number; readonly cores: number; readonly memory_mb: number };
-export type DayAsk = { readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free. */ readonly memory?: boolean };
+export type DayAsk = { readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free: in a group the one around the others for all of them, and each machine inside for itself alone. */ readonly memory?: boolean };
 /** `own`: how many words each computer has said of its runs. */
 export type Day = Judged & { readonly journal: readonly string[]; readonly moves: number; readonly own: Readonly<Record<string, number>> };
 
@@ -220,11 +220,12 @@ export async function days(ask: DayAsk): Promise<Day> {
     };
   }
   const all = Object.entries(computers).map(([name, its]) => computer(name, its));
-  /** What nothing holds there now. All with the same processor have the same memory. */
+  /** What nothing holds there now, as it can be seen there. A machine sees its own memory and nothing around it. */
   function freeWith(name: string) {
     const its = computers[name];
-    const here = all.filter((one) => one.name === name || (its?.group && computers[one.name]?.group === its.group));
-    return Math.max(0, Math.max(...here.map((one) => computers[one.name]?.memory_mb ?? 32_768))
+    const isInside = its?.group && its.group.alone !== name;
+    const here = all.filter((one) => one.name === name || (!isInside && its?.group && computers[one.name]?.group === its.group));
+    return Math.max(0, (its?.memory_mb ?? 32_768)
       - here.reduce((sum, one) => sum + reallyBeside(one.name, 'memory_mb') + [...one.programs.values()].reduce((so, some) => so + one.holds(some), 0), 0));
   }
 

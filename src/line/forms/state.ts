@@ -4,7 +4,8 @@ import { MODES, type ByHand, type ModeOf, type Pause, type Span } from '../domai
 import { NO_USE, type Ended, type Facts, type Out } from '../domain/computer.ts';
 import type { Job, Reason } from '../domain/job.ts';
 import type { AtQueue, Known, Line, RunBeside } from '../domain/line.ts';
-import { count, flag, list, one, orNull, orUnsaid, shape, sift, text, whole } from '../domain/read.ts';
+import { amount, count, flag, list, one, orNull, orUnsaid, shape, sift, text, whole } from '../domain/read.ts';
+import { goingOn, lastingOf, type Lasting } from '../domain/shortage.ts';
 import { readAtQueue, readBeside, readEnded, readFacts, readKept, readKnown, readOut } from '../domain/reads.ts';
 
 export const FORM = 1;
@@ -19,6 +20,8 @@ export type Head = {
   readonly jobs: readonly Mark[];
   /** Only what somebody has said. An older version passes over it, and forgets it when it writes. */
   readonly pause?: Pause; readonly modes?: ByHand['modes']; readonly pauses?: ByHand['pauses'];
+  /** Only when the brake for memory holds a computer or has let one go while it still lacks memory. An older version passes over it too. */
+  readonly lacks_memory?: readonly Lasting[];
   readonly queue: { readonly silent: boolean; readonly jobs: readonly Omit<AtQueue, 'said'>[]; readonly beside: readonly RunBeside[]; readonly changes: number | null; readonly highest: number | null } | null;
 };
 export type OneComputer = { readonly name: Name; readonly heard_at: number; readonly facts: Facts; readonly outs: readonly Out[]; readonly ended: readonly Ended[] | null };
@@ -30,11 +33,13 @@ export type Row = { readonly kind: 'line'; readonly key: null; readonly holds: H
 /** What changes with every word of a computer is not kept. It says it again before anybody asks for it. */
 const PASSING = { memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, load_percent: null, load: null, outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null, asleep: false };
 const lasting = (facts: Facts): Facts => ({ ...facts, ...PASSING });
-const headOf = ({ holder, of, count: highest, changes, awake, jobs, queue, pause, modes, pauses }: Line): Head => ({
+const headOf = ({ holder, of, count: highest, changes, awake, jobs, queue, pause, modes, pauses, shortages }: Line): Head => ({
   form: FORM, holder, of, count: highest, changes, awake, jobs: jobs.map(({ asks }) => asks.mark),
   queue: queue && { silent: queue.silent, jobs: queue.jobs.map(({ mark, kept, on, agreed }) => ({ mark, kept, on, agreed })), beside: queue.beside, changes: queue.changes, highest: queue.highest },
-  ...pause && { pause }, ...modes.length > 0 && { modes }, ...pauses.length > 0 && { pauses },
+  ...pause && { pause }, ...modes.length > 0 && { modes }, ...pauses.length > 0 && { pauses }, ...lastingOf(shortages).length > 0 && { lacks_memory: lastingOf(shortages) },
 });
+/** The least that was free changes with many words, so it goes along only when something else does. */
+const brakesIn = ({ shortages }: Line) => JSON.stringify(lastingOf(shortages).map(({ group, held, spent }) => [group, held?.from, spent]));
 const computerOf = ({ name, heard_at, facts, outs, ended }: Line['computers'][number]): OneComputer => ({ name, heard_at, facts: lasting(facts), outs, ended });
 
 /** 0.2.0 does not know these. It would lay the whole job aside for one of them, and a person can go back to it. */
@@ -72,6 +77,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   for (const one of before?.known ?? []) if (!after.known.some(({ project, command, arm }) => project === one.project && command === one.command && arm === one.arm)) drops.push({ kind: 'known', key: keyOf(one), holds: one });
   // Jobs that came, went or changed their order are among the rows above, or the lists differ.
   const isSame = before !== null && puts.length === 0 && drops.length === 0 && Math.floor(before.awake / STEP_MS) === Math.floor(after.awake / STEP_MS) && before.holder === after.holder && before.count === after.count && before.changes === after.changes && before.pause === after.pause && before.modes === after.modes
+    && (before.shortages === after.shortages || brakesIn(before) === brakesIn(after))
     && (before.jobs === after.jobs || before.jobs.every((job, at) => after.jobs[at] === job)) && (before.queue === after.queue || same(headOf(before).queue ?? {}, headOf(after).queue ?? {}));
   if (!isSame) puts.push({ kind: 'line', key: null, holds: headOf(after) });
   return { puts, drops };
@@ -80,7 +86,8 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
 const readPause = shape<Pause>({ since: whole, until: orNull(whole), because: orNull(text(isName)) });
 const readMode = shape<ModeOf>({ of: text(isName), is: one(...MODES), since: whole, until: whole });
 const readSpan = shape<Span>({ from: whole, to: whole });
-const readHead = shape<Omit<Head, 'pause' | 'modes' | 'pauses'>>({
+const readLasting = shape<Lasting>({ group: text(isName), held: orNull(shape<NonNullable<Lasting['held']>>({ from: whole, since: whole, lowest_mb: amount })), spent: flag });
+const readHead = shape<Omit<Head, 'pause' | 'modes' | 'pauses' | 'lacks_memory'>>({
   form: count, holder: count, of: orNull(text(isName)), count, changes: orUnsaid(count), awake: whole, jobs: list(text(isMark)),
   queue: orNull(shape<NonNullable<Head['queue']>>({ silent: flag, jobs: list(readAtQueue), beside: list(readBeside), changes: orUnsaid(count), highest: orUnsaid(count) })),
 });
@@ -90,7 +97,7 @@ const readComputer = shape<OneComputer>({ name: text(isName), heard_at: whole, f
  * `newer`: a later version wrote it. Nothing: not even its head can be read.
  */
 export function read(first: unknown, rows: { readonly jobs: readonly unknown[]; readonly computers: readonly unknown[]; readonly known: readonly unknown[] }): { readonly line: Line; readonly wrong: number } | 'newer' | undefined {
-  const { form, pause, modes, pauses } = (first ?? {}) as { readonly form?: unknown; readonly pause?: unknown; readonly modes?: unknown; readonly pauses?: unknown };
+  const { form, pause, modes, pauses, lacks_memory: lacks } = (first ?? {}) as { readonly form?: unknown; readonly pause?: unknown; readonly modes?: unknown; readonly pauses?: unknown; readonly lacks_memory?: unknown };
   if (typeof form === 'number' && form > FORM) return 'newer';
   const head = readHead(first);
   if (!head) return undefined;
@@ -98,7 +105,7 @@ export function read(first: unknown, rows: { readonly jobs: readonly unknown[]; 
   const named = new Map(jobs.all.map((job) => [job.asks.mark, job]));
   return {
     line: {
-      holder: head.holder, of: head.of, count: head.count, counted: 0, changes: head.changes ?? 0, knew: 0, had: [], awake: head.awake, listens: null, expects: [], brakes: [], shortages: [], known: known.all, pause: readPause(pause) ?? null, modes: sift(Array.isArray(modes) ? modes : [], readMode).all, pauses: sift(Array.isArray(pauses) ? pauses : [], readSpan).all,
+      holder: head.holder, of: head.of, count: head.count, counted: 0, changes: head.changes ?? 0, knew: 0, had: [], awake: head.awake, listens: null, expects: [], brakes: [], shortages: sift(Array.isArray(lacks) ? lacks : [], readLasting).all.map(goingOn), known: known.all, pause: readPause(pause) ?? null, modes: sift(Array.isArray(modes) ? modes : [], readMode).all, pauses: sift(Array.isArray(pauses) ? pauses : [], readSpan).all,
       computers: computers.all.map((one) => ({ ...one, ended: one.ended ?? [], heard: null, back: null, steady_since: null, inside_worked: null, there: [], knows: [], owes: false, outside: NO_USE, inside: NO_USE, used: NO_USE, lately: [], on_card: [], short_from: null, short_since: null, no_card_since: null, old_since: null })),
       jobs: head.jobs.flatMap((mark) => named.get(mark) ?? []), queue: head.queue && { silent: head.queue.silent, beside: head.queue.beside, changes: head.queue.changes, highest: head.queue.highest ?? 0, orders: [], jobs: head.queue.jobs.map((one) => ({ ...one, said: [] })) },
     },

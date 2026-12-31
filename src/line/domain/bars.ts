@@ -8,7 +8,7 @@ import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { HOLDS_MINUTES } from './shortage.ts';
 import { isForGood } from './soonest.ts';
 import { of, on } from './tuning.ts';
-import { besides, cardFor, ceilingOf, coresFor, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, GUESS_MB, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
 
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
@@ -172,11 +172,15 @@ function wouldTake(view: View, job: Job, computer: Computer): boolean {
  * and none that starts now or not at all. `sure`: no guess counts. A job for the graphics card waits for a guess too, whatever it was typed with.
  */
 function lacksMemory(view: View, job: Job, computer: Computer, sure = false): Reason | null {
-  let lacks: Reason | null = null;
-  for (const count of countsFor(view, job)) if (!(lacks = lacksBy(view, job, computer, sure, count))) return null;
-  return lacks;
+  return leastOf(countsFor(view, job, computer).map((count) => lacksBy(view, job, computer, sure, count)));
 }
-function lacksBy(view: View, job: Job, computer: Computer, sure: boolean, count: Count): Reason | null {
+type Lacks = Extract<Reason, { why: 'short-memory' }>;
+/** By one count that lacks nothing it may begin. Else whoever asks hears the one that lacks least. */
+function leastOf(all: readonly (Lacks | null)[]): Reason | null {
+  const missing = ({ needs_mb, free_mb, card }: Lacks) => (needs_mb ?? 0) + (card?.spare_mb ?? 0) - (free_mb ?? 0);
+  return all.reduce((least, one) => least && one && missing(one) < missing(least) ? one : one && least);
+}
+function lacksBy(view: View, job: Job, computer: Computer, sure: boolean, count: Count): Lacks | null {
   const kept = memoryKept(view, computer);
   const isEmptyThere = isEmpty(view, computer);
   const isSure = sure || job.asks.now || isEmptyThere || isAged(view, job);
@@ -189,26 +193,29 @@ function lacksBy(view: View, job: Job, computer: Computer, sure: boolean, count:
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer), count) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(card, computer) };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, job, computer, card) };
 }
-function cardThere(card: ReturnType<typeof cardFor>, { facts: { memory_mb } }: Computer) {
+/** That it can never begin there is said only when that is true by each count. */
+function cardThere(view: View, { asks }: Job, computer: Computer, card: ReturnType<typeof cardFor>) {
+  const { memory_mb } = computer.facts;
   if (!card || card.takes_mb === 0) return {};
-  const isTooMuch = memory_mb !== null && card.takes_mb + Math.min(card.spare_mb, spareOf(memory_mb)) > memory_mb;
+  const isTooMuch = memory_mb !== null && COUNTS.every((count) => {
+    const its = cardFor(view, asks, computer, count);
+    return !!its && its.takes_mb + Math.min(its.spare_mb, spareOf(memory_mb)) > memory_mb;
+  });
   return { card: { spare_mb: card.spare_mb, has_mb: isTooMuch ? memory_mb : null, guess: card.guess } };
 }
 /** Whether there is too little beside what runs that have just begun may still take. That is over in a minute or two, or in five for one on the graphics card, so nothing else may follow from it. */
 function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | null {
   const guesses = guessesFor(view, job, computer);
   if (guesses.size === 0) return null;
-  let lacks: Reason | null = null;
-  for (const count of countsFor(view, job)) {
+  return leastOf(countsFor(view, job, computer).map((count): Lacks | null => {
     const [known, card] = [memoryFor(view, job.asks, isAged(view, job), runsThere(view, job, computer, count)), cardFor(view, job.asks, computer, count)];
     const needs = card || known !== null ? memoryAwaited(view, job, computer, isAged(view, job), count) : GUESS_MB;
     const left = memoryLeft(view, computer, count, false, guesses);
     if (needs === 0 || left === null || left >= needs) return null;
-    lacks = { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: card?.takes_mb || known, kept_mb: null, ...cardThere(card, computer) };
-  }
-  return lacks;
+    return { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: card?.takes_mb || known, kept_mb: null, ...cardThere(view, job, computer, card) };
+  }));
 }
 /**
  * While the brake for memory holds, no job starts on the group, whoever typed it and whatever it needs. An exception would fill
@@ -235,7 +242,7 @@ const isStale = ({ line }: View, computer: Computer) => {
   return line.jobs.some(({ run, before }) => [...run ? [run] : [], ...before].some(({ on, ended }) => names.includes(on) && ended !== null && ended > (computer.heard ?? 0)));
 };
 /** Whether other jobs hold what it lacks, or held it at its last word. What anything else holds may not come free all day. */
-const jobsHoldMemory = (view: View, job: Job, computer: Computer) => isStale(view, computer) || !isEmpty(view, computer) && countsFor(view, job).some((count) => (memoryLeft(view, computer, count, true) ?? Infinity) >= memoryAwaited(view, job, computer, true, count));
+const jobsHoldMemory = (view: View, job: Job, computer: Computer) => isStale(view, computer) || !isEmpty(view, computer) && COUNTS.some((count) => (memoryLeft(view, computer, count, true) ?? Infinity) >= memoryAwaited(view, job, computer, true, count));
 /** Whoever has a lower turn gets the job first. No two step back for each other. */
 export const turnOf = (view: View, job: Job, { name, facts }: Computer) => (wentSilent(view, job, name) ? 2 : 0) + (facts.last ? 1 : 0);
 /** Another one is there for it, so this one steps back. One that is busy, or lacks the memory for now, is there too, however long that lasts. */
@@ -296,7 +303,7 @@ export const runsOn = (view: View, all: readonly Computer[]): ReadonlySet<Run> =
 export function without(view: View, runs: ReadonlySet<Run>): View {
   const names = new Set([...runs].map(({ run }) => run));
   const computers = view.line.computers.map((one) => {
-    const freed = besides(view.line, one).flatMap(({ there }) => there).reduce((sum, { run, memory_mb }) => sum + (names.has(run) ? memory_mb ?? 0 : 0), 0);
+    const freed = insideOf(view.line, one).flatMap(({ there }) => there).reduce((sum, { run, memory_mb }) => sum + (names.has(run) ? memory_mb ?? 0 : 0), 0);
     return { ...one, ...one.free_before != null && { free_before: one.free_before + freed }, there: one.there.filter(({ run }) => !names.has(run)), facts: { ...one.facts, memory_free_mb: one.facts.memory_free_mb === null ? null : one.facts.memory_free_mb + freed } };
   });
   return view.with({ line: { ...view.line, computers }, held: new Map([...view.held].map(([name, all]) => [name, all.filter(({ run }) => !runs.has(run))])) });

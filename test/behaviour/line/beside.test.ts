@@ -236,7 +236,7 @@ test('after an hour a job begins with what is free, is told so, and gets more ti
   // Nobody learns from one that was silent either, so it goes on speaking.
   queue.goes(4);
   queue.ends('wide', undefined, { core_seconds: 480, memory_mb: 500 });
-  assert.deepEqual(queue.state.known, [], 'what it used is not what the command takes');
+  assert.deepEqual(queue.state.known.map(({ cores, given, seconds }) => [cores, given, seconds]), [[[], [], []]], 'what it used is not what the command takes');
   queue.goes(40, { Anvil: { cores: 8, outside_cores: 0 } });
   queue.hands('again', takes(8)); queue.starts('again');
   assert.deepEqual(begun(), [null], 'one with its usual cores hears nothing of it');
@@ -530,7 +530,7 @@ test('a receiver that says nothing of such a program has nothing set aside, and 
   assert.equal(older.on('large'), 'Anvil');
   const queue = place(beside(2));
   queue.hands('huge', takes(1, 15.5 * GB));
-  assert.deepEqual(queue.why('huge'), { on: 'Anvil', why: 'short-memory', free_mb: 1 * GB, needs_mb: 15.5 * GB, kept_mb: null });
+  assert.deepEqual(queue.why('huge'), { on: 'Anvil', why: 'short-memory', free_mb: 4 * GB, needs_mb: 15.5 * GB, kept_mb: null });
 });
 test('a job that stays at home says all that it needs, also while a program of the person takes the memory', () => {
   for (const held of [0, 12, 27]) {
@@ -575,9 +575,9 @@ function seen(first: Readonly<Record<string, Its>>, later?: Readonly<Record<stri
 test('what the machines on a Mac use counts once, and what nobody else tells of stays counted', () => {
   const TABLE: readonly (readonly [what: string, computers: Readonly<Record<string, Its>>, uses: readonly unknown[]])[] = [
     ['one is in the queue and one is not', { Anvil: MAC, Heron: MACHINE }, [4, 6_900]],
-    ['it looked and found none', { Anvil: { ...MAC, inside_cores: 0, inside_memory_mb: 0 }, Heron: MACHINE }, [7, 4_400]],
-    ['it cannot tell', { Anvil: { ...MAC, inside_cores: null, inside_memory_mb: null }, Heron: MACHINE }, [7, 4_400]],
-    ['the machine is of an earlier version', { Anvil: MAC, Heron: { ...MACHINE, used_cores: null, used_memory_mb: null } }, [7, 4_400]],
+    ['it looked and found none', { Anvil: { ...MAC, inside_cores: 0, inside_memory_mb: 0 }, Heron: MACHINE }, [7, 4_976]],
+    ['it cannot tell', { Anvil: { ...MAC, inside_cores: null, inside_memory_mb: null }, Heron: MACHINE }, [7, 4_976]],
+    ['the machine is of an earlier version', { Anvil: MAC, Heron: { ...MACHINE, used_cores: null, used_memory_mb: null } }, [7, 4_976]],
     ['the machine says that it uses more than the Mac sees of all', { Anvil: MAC, Heron: { ...MACHINE, used_cores: 9, used_memory_mb: 9_900 } }, [2, 10_400]],
     ['both are in no queue', { Anvil: MAC }, [6, 5_400]],
     ['the Mac stands in no group', { Anvil: { ...MAC, group: null }, Heron: { ...MACHINE, group: null } }, [6, 5_400]],

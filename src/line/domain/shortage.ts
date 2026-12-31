@@ -30,6 +30,11 @@ export type Shortage = {
   /** The least that was free in this hour of the wall clock, and when. `null`: no word has come in it yet. */
   readonly hour: { readonly nth: number; readonly lowest_mb: number; readonly at: number } | null;
 };
+/** What of it outlasts a new start of the line: that it holds and since when, or that it has let go. */
+export type Lasting = Pick<Shortage, 'group' | 'held' | 'spent'>;
+export const lastingOf = (all: readonly Shortage[]): readonly Lasting[] => all.flatMap(({ group, held, spent }) => held || spent ? [{ group, held, spent }] : []);
+/** The same again, before anybody has said what is free now. */
+export const goingOn = ({ group, held, spent }: Lasting): Shortage => ({ group, held, spent, free_mb: held?.lowest_mb ?? 0, heard: held?.from ?? 0, low_from: null, calm_from: null, hour: null });
 type Seen = {
   readonly group: Name; readonly at: number;
   /** `null`: it lets go because nobody says it any more. */
@@ -59,6 +64,8 @@ function unknown(old: Shortage | undefined): Shortage | null {
 }
 function next(view: View, head: Computer, old: Shortage | undefined): Shortage | null {
   const { heard, facts: { memory_free_mb: free_mb, memory_mb } } = head;
+  // A line that begins anew has not heard everybody yet, and that is no silence.
+  if (heard === null && view.line.listens !== null) return old ?? null;
   if (free_mb === null || heard === null || isSilent(view, head) || togetherOn(view, head).usual === 0) return unknown(old);
   // Only its own words move it on, so one low number that stands for long is not a shortage that lasts.
   if (old?.heard === heard) return old;

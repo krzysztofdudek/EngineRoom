@@ -16,6 +16,8 @@ export type Judged = {
   readonly crowded: number; readonly beside: number;
   /** Seconds in which jobs and somebody's own work together wanted more memory than a computer has. */
   readonly full: number;
+  /** The most MB by which that was too much. */
+  readonly over_mb: number;
   /** Seconds that each job waited until it began. */
   readonly waits: readonly { readonly system: Handed['system']; readonly alone: boolean; readonly seconds: number }[];
 };
@@ -39,7 +41,7 @@ export function judge(computers: Readonly<Record<string, Its>>) {
   const steadyBeside = new Map<string, { readonly cores: number; readonly from: number }>();
   /** Since when others use so little beside the queue that half of any job fits, for all that share a processor. */
   const light = new Map<string, number>();
-  let [beside, crowded, full] = [0, 0, 0];
+  let [beside, crowded, full, over_mb] = [0, 0, 0, 0];
   const records = new Map<Mark, number>();
   const most: Record<string, number> = {};
   const starts = new Map<Mark, number>();
@@ -48,7 +50,11 @@ export function judge(computers: Readonly<Record<string, Its>>) {
   /** After an older copy of its state the queue has to hear all of a group, and then each of them has to hear what the others run. Until then nobody can know it. */
   const forgotten = new Map<string, { readonly left: Set<string>; readonly toHear: Set<string> }>();
   const groupOf = (name: string) => Object.keys(computers).filter((one) => one === name || (computers[one]?.group && computers[one]?.group === computers[name]?.group));
-  const memoryOf = (names: readonly string[]) => Math.max(...names.map((name) => computers[name]?.memory_mb ?? 32_768));
+  /** That of the one around the others is there for all of them, and of a group without it the most that one of them has. */
+  const memoryOf = (names: readonly string[]) => {
+    const around = names.filter((name) => computers[name]?.group?.alone === name);
+    return Math.max(...(around.length > 0 ? around : names).map((name) => computers[name]?.memory_mb ?? 32_768));
+  };
   /** The computers that were there for long enough, so that the queue knows it. One of a group waits for its head. */
   const isSteady = (name: string, now: number) => now - queueSince >= CALM_MS && groupOf(name).every((one) => now - (since.get(one) ?? now) >= CALM_MS);
   const fits = (asks: Handed, name: string) => {
@@ -97,8 +103,9 @@ export function judge(computers: Readonly<Record<string, Its>>) {
         const used = here.reduce((sum, one) => sum + one.programs.reduce((so, { needs }) => so + needs, 0), 0);
         const processors = computers[here[0]?.name ?? '']?.processors ?? 12;
         crowded += Math.min(his, used, Math.max(0, his + used - processors));
-        const holds = here.reduce((sum, one) => sum + one.memory + one.programs.reduce((so, some) => so + some.holds, 0), 0);
-        if (holds > memoryOf(names.split(' '))) full += 1;
+        const holdOf = (one: Seen) => one.memory + one.programs.reduce((so, some) => so + some.holds, 0);
+        const over = Math.max(here.reduce((sum, one) => sum + holdOf(one), 0) - memoryOf(names.split(' ')), ...here.map((one) => holdOf(one) - (computers[one.name]?.memory_mb ?? 32_768)));
+        if (over > 0) { full += 1; over_mb = Math.max(over_mb, over); }
         if (steadyBeside.get(names)?.cores !== his) steadyBeside.set(names, { cores: his, from: now });
         if (his > 0 && here.some((one) => one.beside > processors - (computers[one.name]?.cores ?? 0) / 2 - 1 || his > processors - number / 2 - 1)) light.delete(names); else if (!light.has(names)) light.set(names, now);
         const from = steadyBeside.get(names)?.from ?? now;
@@ -141,7 +148,7 @@ export function judge(computers: Readonly<Record<string, Its>>) {
       const closed = new Set(all.flatMap(({ name, isOpen }) => isOpen ? [] : [name]));
       /** The last one counts only for a job that no other computer could ever run. */
       const isFor = (asks: Handed, name: string) => !closed.has(name) && (!computers[name]?.last || !Object.keys(computers).some((one) => !computers[one]?.last && fits(asks, one)));
-      const hasMemory = (name: string, memory: number) => memory === 0 || memoryOf(groupOf(name)) - all.reduce((sum, one) => sum + (groupOf(name).includes(one.name) ? one.memory : 0), 0) >= memory + 2048;
+      const hasMemory = (name: string, memory: number) => memory === 0 || (computers[name]?.memory_mb ?? 32_768) >= memory + 2048 && memoryOf(groupOf(name)) - all.reduce((sum, one) => sum + (groupOf(name).includes(one.name) ? one.memory : 0), 0) >= memory + 2048;
       if (steady) for (const { asks, memory, cores } of waiting) {
         const free = Object.keys(computers).find((name) => fits(asks, name) && isFor(asks, name) && isEmpty(name) && (isLight(name) || isRoomFor(name, cores)) && hasMemory(name, memory));
         const behind = asks.landing && landings.has(asks.project) && landings.get(asks.project) !== asks.tree;
@@ -161,7 +168,7 @@ export function judge(computers: Readonly<Record<string, Its>>) {
     says(): Judged {
       const ended: Record<string, number> = {};
       for (const [mark, { over }] of jobs) { if (!over) say(`${mark} never ended`); const how = over?.how ?? 'never'; ended[how] = (ended[how] ?? 0) + 1; }
-      return { wrong, typed: jobs.size, ended, began, lost, most, idle: longest / 1000, beside: beside * LOOK_MS / 1000, crowded: crowded * LOOK_MS / 1000, full: full * LOOK_MS / 1000, waits };
+      return { wrong, typed: jobs.size, ended, began, lost, most, idle: longest / 1000, beside: beside * LOOK_MS / 1000, crowded: crowded * LOOK_MS / 1000, full: full * LOOK_MS / 1000, over_mb, waits };
     },
   };
 }

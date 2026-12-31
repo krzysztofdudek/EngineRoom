@@ -307,7 +307,7 @@ test('nobody learns the cores of a command from a run that had fewer', () => {
   const queue = beside([300, 300, 300], {});
   queue.starts('wide'); queue.pass(150); queue.said();
   queue.ends('wide', undefined, { core_seconds: 450, memory_mb: 500 });
-  assert.equal(queue.state.known.some(({ command }) => command === 'wide'), false);
+  assert.deepEqual(queue.state.known.filter(({ command }) => command === 'wide').map(({ cores, given, seconds }) => [cores, given, seconds]), [[[], [], []]], 'only what it held');
 });
 
 test('while a limit is reached anyway, a short job of others still fills the cores of the one that waits', () => {

@@ -557,7 +557,7 @@ test('from a run that the queue gave to a job without names its computer learns 
   const few = begun({}, { processors: 8, outside_cores: 4 });
   assert.equal(few.queue.runOf('a').cores, 3);
   learns(few.own, few.run, { cores: 3 });
-  assert.deepEqual(knows(few.own), []);
+  assert.deepEqual([knows(few.own), few.own.state.known[0]?.by_cores], [[[[], [], []]], [{ cores: 3, memory_mb: 100, on: 'Heron' }]], 'only what it held');
   const lost = begun({});
   learns(lost.own, lost.run, { told: 0 });
   assert.deepEqual(knows(lost.own), [], 'nobody knows what a run was given that was found again');

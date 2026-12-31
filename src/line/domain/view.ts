@@ -292,18 +292,21 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
 };
 const HELD = 0.75;
 const knownBy = once(({ line }, _: void) => Map.groupBy(line.known, ({ command }) => command));
-const shownBy = once((view, { project, command, entry, gpu, needs: { arm } }: Handed): { readonly by: 'itself' | 'others'; readonly shown: Shown } | null => {
+const shownBy = once((view, { project, command, entry, gpu, needs: { arm } }: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
   const find = (words: Handed['command']) => project === null || words === null ? undefined : knownBy(view).get(words)?.find((one) => one.project === project && one.arm === arm);
   const own = find(command);
-  if (own) return { by: 'itself', shown: byItself(own) };
+  const sure = own ? byItself(own) : null;
+  // Of a command that has only run on fewer cores than it wants nothing but the memory is known.
+  if (own && [own.cores, own.seconds, own.red_seconds].some((numbers) => numbers.length > 0)) return { sure, shown: sure };
   const others = find(entry);
   // One high run of a few would keep every new command for the card waiting, and none of them could lower the number.
-  return others ? { by: 'others', shown: byOthers(others, gpu) } : null;
+  const guess = others ? byOthers(others, gpu) : null;
+  return { sure, shown: sure && guess ? { ...guess, last_mb: sure.last_mb, memory_mb: sure.memory_mb, by_cores: sure.by_cores } : sure ?? guess };
 });
 /** Those of its own words. Only when there is none, those of the entry that named it, which are a guess about this command. `sure`: no guess. */
 function shownOf(view: View, asks: Handed, sure = false): Shown | null {
   const its = shownBy(view, asks);
-  return its && (!sure || its.by === 'itself') ? its.shown : null;
+  return sure ? its.sure : its.shown;
 }
 /**
  * What its last runs used. A computer may hold a run to what it was given, so when the last one used that up and none of the last ten
@@ -312,9 +315,9 @@ function shownOf(view: View, asks: Handed, sure = false): Shown | null {
 function byItself({ seconds, red_seconds, cores, given, memory_mb, by_cores = [] }: Known): Shown {
   const [used, last, had] = [mostOf(cores), cores.at(-1), given.at(-1)];
   const grows = used !== null && last !== undefined && !!had && last >= HELD * had && had >= Math.max(...given) ? { had, to: Math.max(used, 2 * had) } : null;
-  // An older version has kept the three alone, so they count until as many runs stand beside them.
-  const all = by_cores.map((one) => one.memory_mb);
-  return { seconds, red_seconds, cores: used, last_mb: mostOf(memory_mb), memory_mb: mostOf(all.length < memory_mb.length ? [...all, ...memory_mb] : all), by_cores: all.length < memory_mb.length ? [] : by_cores, grows };
+  // Ten runs on few cores would hide what it holds on all of them, and an older version has kept the three alone.
+  const most = mostOf([...memory_mb, ...by_cores.map((one) => one.memory_mb)]);
+  return { seconds, red_seconds, cores: used, last_mb: mostOf(memory_mb) ?? most, memory_mb: most, by_cores: by_cores.length < memory_mb.length ? [] : by_cores, grows };
 }
 /** So much that eight of ten runs fit. Of fewer than five it is the most. With a `share` of a half it is the middle, and the lower one of two. */
 const usual = (numbers: readonly number[], share = 0.8) => [...numbers].sort((a, b) => a - b)[Math.ceil(share * numbers.length) - 1] ?? null;
@@ -338,8 +341,8 @@ const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b
 /** How long its runs mostly took, when somebody has measured it. */
 export const secondsKnown = (view: View, asks: Handed, sure = false): number | null => middle(shownOf(view, asks, sure)?.seconds ?? []) ?? saidOf(asks, sure)?.seconds ?? null;
 /** How long it mostly runs, or nothing when nobody knows. */
-export function usualSeconds(view: View, asks: Handed): number | null {
-  const seconds = secondsKnown(view, asks);
+export function usualSeconds(view: View, asks: Handed, sure = false): number | null {
+  const seconds = secondsKnown(view, asks, sure);
   return asks.short ? Math.min(seconds ?? 60, 60) : seconds;
 }
 export const expectedSeconds = once((view, asks: Handed) => usualSeconds(view, asks) ?? view.settings.unknownSeconds);
@@ -370,10 +373,11 @@ const CARD_GUESS_MB = 24_576;
 /**
  * How the memory of a computer is counted for a job. `now`: by what is free, less what runs there may still grow and a spare of a tenth.
  * `late`: as it was counted before 0.12.0, with a spare of 1 GB. A job that has waited for `agedMinutes` may begin by either of them, or a
- * computer that is always rather full would never take it.
+ * computer that is always rather full would never take it. Where no job runs it may do so at once, because waiting frees nothing there.
  */
 export type Count = 'now' | 'late';
-export const countsFor = (view: View, job: Job): readonly Count[] => isAged(view, job) ? ['now', 'late'] : ['now'];
+export const countsFor = (view: View, job: Job, computer: Computer): readonly Count[] => isAged(view, job) || isEmpty(view, computer) ? COUNTS : ['now'];
+export const COUNTS: readonly Count[] = ['now', 'late'];
 const LATE_SPARE_MB = 1_024;
 /** Then a job for the graphics card leaves so much more free, but never more than a sixth of the memory. */
 const LATE_CARD_SPARE_MB = 10_240;
@@ -405,6 +409,11 @@ export function memoryAwaited(view: View, job: Job, computer: Computer, sure: bo
 }
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
+/** The same as this one can have seen it at its own last word. What a run in its group took after that is still in the number of what is free here. */
+function seenBy(view: View, { name, heard }: Computer, held: Held): number {
+  const there = view.line.computers.find((one) => one.name === held.run.on);
+  return there && there.name !== name && (there.heard ?? 0) >= (heard ?? 0) ? there.held_before?.get(held.run.run) ?? 0 : usesMemory(view, held);
+}
 /** What the jobs of one computer hold, what was reckoned for them, and what some of them hold beyond that. */
 export function memoryReckoned(view: View, computer: Computer): { readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number } {
   let [jobs_mb, reckoned_mb, over_mb] = [0, 0, 0];
@@ -465,7 +474,7 @@ function memoryFree(view: View, one: Computer, those: readonly Computer[], { cou
   const { facts: { memory_free_mb: last, memory_mb }, free_before } = one;
   if (last === null || isSilent(view, one)) return null;
   const free = count === 'late' ? last : Math.min(last, free_before ?? last) - spareOf(memory_mb);
-  return free - those.flatMap((its) => stillOn(view, its)).reduce((sum, held) => sum + (whole ? 0 : memoryOf[count](view, held)) - usesMemory(view, held), 0) - keptOn(view, those, 'will_mb') - guessed(guesses, those);
+  return free - those.flatMap((its) => stillOn(view, its)).reduce((sum, held) => sum + (whole ? 0 : memoryOf[count](view, held)) - seenBy(view, one, held), 0) - keptOn(view, those, 'will_mb') - guessed(guesses, those);
 }
 /** The same from all that there is, less what everything else holds on average. */
 function memoryBeside(view: View, all: readonly Computer[], { count, whole, guesses }: Counted): number | null {
@@ -478,28 +487,30 @@ const leftThere = (view: View, one: Computer, those: readonly Computer[], counte
 /** Memory that is left for one more job there and in its group, or nothing when nobody has said how much there is. `whole`: as if no job ran. `guesses`: less these. */
 export const memoryLeft = (view: View, computer: Computer, count: Count = 'now', whole = false, guesses = NONE): number | null => whole || guesses !== NONE ? leftBy(view, computer, { count, whole, guesses }) : leftNow[count](view, computer);
 const leftNow = { now: once((view, computer: Computer) => leftBy(view, computer, { count: 'now', whole: false, guesses: NONE })), late: once((view, computer: Computer) => leftBy(view, computer, { count: 'late', whole: false, guesses: NONE })) };
-/** The largest of a group has the memory of all of them. */
-const largestOf = (all: readonly Computer[], computer: Computer) => all.reduce((most, one) => (one.facts.memory_mb ?? 0) > (most.facts.memory_mb ?? 0) ? one : most, computer);
+/** The one around the others of its group, by its name, because a machine inside may say as much memory as it has. What that one says of the memory goes for all of them. */
+const isOuter = ({ name, facts }: Computer) => facts.group === null || facts.group.alone === name;
+/** All whose jobs lie in the memory of which this one speaks. */
+export const insideOf = (line: Line, computer: Computer): readonly Computer[] => isOuter(computer) ? besides(line, computer) : [computer];
 /** The jobs of a virtual machine have to fit into its own memory, and all of the group into that of the computer around it. */
 function leftBy(view: View, computer: Computer, counted: Counted): number | null {
-  const all = besides(view.line, computer);
-  const largest = largestOf(all, computer);
-  const places = [...largest === computer ? [] : [[computer, [computer]] as const], [largest, all] as const];
-  const each = counted.count === 'now' ? places.map(([one, those]) => leftThere(view, one, those, counted))
-    : [memoryBeside(view, [computer], counted), memoryBeside(view, all, counted), ...places.map(([one, those]) => memoryFree(view, one, those, counted))];
-  const known = each.filter((one) => one !== null);
-  return known.length > 0 ? Math.min(...known) : null;
+  return least([isOuter(computer) ? null : leftIn(view, computer, [computer], counted), leftTogether(view, besides(view.line, computer), counted)]);
+}
+const least = (all: readonly (number | null)[]): number | null => { const known = all.filter((one) => one !== null); return known.length > 0 ? Math.min(...known) : null; };
+const leftIn = (view: View, one: Computer, those: readonly Computer[], counted: Counted): number | null =>
+  counted.count === 'now' ? leftThere(view, one, those, counted) : least([memoryFree(view, one, those, counted), memoryBeside(view, those, counted)]);
+/** In a group of which nobody speaks for the memory of all, the most that one of them has is taken for it. */
+function leftTogether(view: View, all: readonly Computer[], counted: Counted): number | null {
+  const around = all.find(isOuter);
+  return around ? leftIn(view, around, all, counted) : memoryBeside(view, all, counted);
 }
 /** The same line and computer as if no program ran there and in its group for which the person has memory kept. */
 export const withoutPrograms = once((view, computer: Computer): readonly [View, Computer] => {
   const all = besides(view.line, computer);
   const held = (one: Computer) => one.facts.kept_memory?.held_mb ?? 0;
-  const most = mostOf(all.flatMap(({ facts }) => facts.memory_mb ?? []));
   const without = (one: Computer): Computer => {
     if (!all.includes(one)) return one;
-    const { memory_mb, memory_free_mb: free } = one.facts;
-    // The largest of a group has the memory of all of them.
-    const comes = memory_mb === most ? all.reduce((sum, its) => sum + held(its), 0) : held(one);
+    const { memory_free_mb: free } = one.facts;
+    const comes = insideOf(view.line, one).reduce((sum, its) => sum + held(its), 0);
     return {
       ...one, ...one.free_before != null && { free_before: one.free_before + comes }, facts: { ...one.facts, kept_memory: null, memory_free_mb: free === null ? null : free + comes },
       outside: { ...one.outside, memory_mb: one.outside.memory_mb === null ? null : Math.max(0, one.outside.memory_mb - held(one)) },
@@ -508,12 +519,12 @@ export const withoutPrograms = once((view, computer: Computer): readonly [View, 
   return [view.with({ line: { ...view.line, computers: view.line.computers.map(without) } }), without(computer)];
 });
 /** The same as `coresSpared`, of the memory. For a guess none is kept. */
-export const memorySpared = (view: View, job: Job, computer: Computer): number => Math.max(...countsFor(view, job).map((count) => sparedBy(view, job, computer, count)));
+export const memorySpared = (view: View, job: Job, computer: Computer): number => Math.max(...countsFor(view, job, computer).map((count) => sparedBy(view, job, computer, count)));
 function sparedBy(view: View, job: Job, computer: Computer, count: Count): number {
   const needs = memoryAwaited(view, job, computer, true, count);
   if (needs === 0) return Infinity;
-  const left = memoryLeft(view, largestOf(besides(view.line, computer), computer), count);
   const counted: Counted = { count, whole: false, guesses: NONE };
+  const left = leftTogether(view, besides(view.line, computer), counted);
   const own = count === 'now' ? leftThere(view, computer, [computer], counted) : memoryBeside(view, [computer], counted);
   return left === null ? Infinity : left + Math.max(0, needs - (own ?? Infinity)) - needs;
 }
@@ -630,14 +641,16 @@ const [STEP_MB, STEP_SECONDS] = [256, 30];
 export function measuredFrom(now: View, asks: Handed, its: Computer): Measured | null {
   // A program of the person goes again, so what it takes is no reason to say less.
   const [view, computer] = withoutPrograms(now, its);
-  const shown = shownOf(view, asks);
+  // What only others under its entry suggest goes along when nothing is known of its own words, and is called a guess.
+  const own = shownOf(view, asks, true);
+  const shown = own ?? shownOf(view, asks);
   if (!shown) return null;
-  const [held, seconds] = [memoryKnown(view, asks), usualSeconds(view, asks)];
+  const [held, seconds] = [memoryKnown(view, asks), usualSeconds(view, asks, own !== null)];
   const memory_mb = held === null ? null : Math.max(0, Math.min(held, asks.gpu ? Infinity : memoryBeside(view, [computer], { count: 'now', whole: true, guesses: NONE }) ?? Infinity));
   return {
     cores: shown.cores !== null ? wantsFor(view, asks, computer) : null,
     memory_mb: memory_mb === null ? null : Math.floor(memory_mb / STEP_MB) * STEP_MB, seconds: seconds === null ? null : Math.ceil(seconds / STEP_SECONDS) * STEP_SECONDS,
-    ...!shownOf(view, asks, true) && { guess: true },
+    ...!own && { guess: true },
   };
 }
 

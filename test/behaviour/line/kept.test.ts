@@ -191,7 +191,7 @@ test('a word that changes nothing for long is not written', async () => {
   await line.move(says());
   const lies = at.shelf.rows;
   at.passes(1_000);
-  await line.move({ what: 'said', computer: called('Anvil'), facts: facts({ load_percent: 40, memory_free_mb: 9 }), there: [], open: null, highest: 0, knows: [], changes: null, had: null });
+  await line.move({ what: 'said', computer: called('Anvil'), facts: facts({ load_percent: 40, memory_free_mb: 9_000 }), there: [], open: null, highest: 0, knows: [], changes: null, had: null });
   assert.equal(at.shelf.rows, lies);
   await line.move(says(7));
   assert.notEqual(at.shelf.rows, lies);
@@ -326,4 +326,30 @@ test('only its own name changes, not that of a computer that ran a job for it, a
   await next.close();
   const queue = await at.opens({ of: null });
   assert.deepEqual([queue.state.of, queue.state.jobs.map(({ asks }) => asks.typed_on), queue.state.computers.map(({ name }) => name)], [null, ['Heron'], ['Heron']]);
+});
+
+test('that the brake for memory holds a computer, since when, and that it has let go outlast a new start of the queue', async () => {
+  const at = place();
+  let line = await at.opens();
+  const low = { what: 'said', computer: called('Anvil'), facts: facts({ memory_free_mb: 900 }), there: [], open: null, highest: 0, knows: [], changes: null, had: null } as const;
+  const goes = async (minutes: number) => { for (let nth = 0; nth < minutes * 6; nth += 1) { at.passes(10_000); await line.move(low); } };
+  const shown = () => line.state.shortages.map(({ held, spent }) => [held !== null, spent]);
+  const anew = async () => { await line.close(); line = await at.opens(); };
+  await line.move(low);
+  const since = line.state.shortages[0]?.held?.since;
+  await goes(20);
+  await anew();
+  assert.deepEqual([shown(), line.state.shortages[0]?.held?.since], [[[true, false]], since], 'before anybody has spoken');
+  await goes(8);
+  assert.deepEqual(shown(), [[true, false]]);
+  await goes(3);
+  assert.deepEqual(shown(), [[false, true]], 'after half an hour in all');
+  await anew();
+  await goes(40);
+  assert.deepEqual(shown(), [[false, true]], 'and it does not hold anew');
+  // An older version writes a row without it, and that is one of which nobody knows.
+  const { lacks_memory, ...older } = JSON.parse(at.shelf.rows.get('line') ?? '{}') as { readonly lacks_memory?: unknown };
+  assert.ok(lacks_memory);
+  assert.deepEqual(read(older, { jobs: [], computers: [], known: [] }), { ...read({ ...older, lacks_memory: [] }, { jobs: [], computers: [], known: [] }) as object });
+  assert.notEqual(read({ ...older, lacks_memory: 'broken' }, { jobs: [], computers: [], known: [] }), undefined);
 });

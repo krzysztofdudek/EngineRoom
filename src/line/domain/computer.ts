@@ -102,6 +102,8 @@ export type Computer = {
   readonly there: readonly There[];
   /** What it said to be free in the word before its last one. Nothing when it was silent between them. */
   readonly free_before?: number | null;
+  /** What each run there held at its last word but one, in a group. The computer around it may have looked before the last one. */
+  readonly held_before?: ReadonlyMap<Mark, number>;
   /** As in `Facts`: what is no job, how much of that whole systems inside it are, and all together. */
   readonly outside: Use; readonly inside: Use; readonly used: Use;
   /** Cores that something else than jobs used there, by each of its words of the last two minutes. */

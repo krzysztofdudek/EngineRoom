@@ -191,6 +191,20 @@ test('one that needs more than ever comes free beside everything else hears that
   // A tenth stays free beside whatever else runs there.
   assert.deepEqual([has(43.5), has(43)], [[48 * GB, 'Heron'], [null, 'Heron']]);
 });
+test('that it can never start is said only when its last three runs are too large as well', () => {
+  const says = (last: number, once: number) => {
+    const by_cores = [once, last, last, last].map((gb) => ({ cores: 0, memory_mb: gb * GB, on: called('Heron') }));
+    const queue = heron(48, 40, setting({}), { known: [{ ...knows(last * GB), memory_mb: [last * GB, last * GB, last * GB], by_cores }] });
+    queue.hands('small', { typed_on: 'Heron', may_go: ['Heron'], command: 'small', measured: { cores: 1, memory_mb: 0, seconds: 9_000 } }); queue.starts('small');
+    queue.goes(1);
+    queue.hands('a', CARD);
+    const why = queue.why('a');
+    const never = why?.why === 'short-memory' ? why.card?.has_mb : undefined;
+    queue.goes(31);
+    return [never, queue.on('a')];
+  };
+  assert.deepEqual([says(8, 45), says(45, 45)], [[null, 'Heron'], [48 * GB, null]]);
+});
 test('what an entry suggests for the card is the middle of what its runs held, and the lower one of two', () => {
   const of = (...held: number[]) => {
     const queue = heron(96, 9, setting({}), { known: [{ ...knows(0, 'draw *'), memory_mb: held.map((one) => one * GB) }] });

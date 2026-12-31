@@ -3,7 +3,7 @@ import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { withJob } from './give.ts';
-import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Used } from './job.ts';
+import { KILLED, RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
 import { besides, isOwn, mayRunOn } from './view.ts';
 
@@ -64,8 +64,6 @@ function hadCompany(line: Line, { on, begun, given }: Run): boolean {
   return others.some(({ name, there }) => known.some((one) => one.on === name && one.begun !== null && (one.ended ?? Infinity) > (begun ?? given))
     || there.some(({ run, begun: hasBegun }) => hasBegun && !known.some((one) => one.run === run)));
 }
-/** The system has ended it from outside, mostly for lack of memory. */
-const KILLED = 137;
 /** Whether nothing was noted on that computer while the run was there: no lack of memory, no silence, and nobody held it still. */
 function wasInOrder({ computers }: Line, { on, begun, given, used }: Run): boolean {
   const one = computers.find(({ name }) => name === on);
@@ -104,7 +102,7 @@ export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Use
   const { run: { on, run: its } } = job;
   const held_mb = line.computers.find(({ name }) => name === on)?.there.find(({ run }) => run === its)?.memory_mb ?? null;
   const run: Run = { ...job.run, used, heard: true, begun: isResult(end) ? job.run.begun ?? job.run.given : job.run.begun, begun_at: isResult(end) ? job.run.begun_at ?? job.run.given_at : job.run.begun_at };
-  if (!isResult(end)) return putBack(cutOff(line, job.asks, { ...run, held_mb }), { ...job, run }, end, now);
+  if (!isResult(end)) return putBack(end.how === 'withdrawn' ? line : cutOff(line, job.asks, { ...run, held_mb }), { ...job, run }, end, now);
   const whole: Job = { ...job, run: { ...run, end, ended: now.awake, ended_at: now.now } };
   if (job.over || run.ends) return withJob(cutOff(line, job.asks, { ...run, held_mb }), whole);
   const next = withJob(line, whole);
@@ -121,7 +119,11 @@ export function learned(line: Line, job: Job, run: Pick<Run, 'on' | 'cores' | 'w
   if (end.how !== 'ran') return cutOff(line, job.asks, run);
   if (seconds === null || run.told === 0) return line;
   // How long it takes and how many cores it uses shows only on all of its cores. What it held there counts all the same.
-  if (run.cores < run.wants) return isShown(job, end, seconds) ? withRow(line, job.asks, (old) => ({ ...old, by_cores: ranOn(old, run) })) : line;
+  if (run.cores < run.wants) {
+    if (!isShown(job, end, seconds) || memoryOf(run) === null) return line;
+    const isKnown = line.known.some((one) => isOf(one, job.asks));
+    return withRow(isKnown ? line : { ...line, known: [...line.known, { project, command, arm: job.asks.needs.arm, at: now.now, ...NEVER_WHOLE }] }, job.asks, (old) => ({ ...old, by_cores: ranOn(old, run) }));
+  }
   const next = remembered(line, job, project, command, 3, { ...run, seconds }, end, now);
   return entry === null || entry === command ? next : remembered(next, job, project, entry, 10, { ...run, seconds }, end, now);
 }
@@ -132,12 +134,15 @@ function ranOn(old: Pick<Known, 'by_cores'> | undefined, run: Held): NonNullable
   const [all, memory_mb] = [old?.by_cores ?? [], memoryOf(run)];
   return memory_mb === null ? all : [...all, { cores: run.cores, memory_mb, on: run.on }].slice(-10);
 }
+/** A command that no run has shown on all of its cores. */
+const NEVER_WHOLE = { seconds: [], red_seconds: [], cores: [], given: [], memory_mb: [] } satisfies Partial<Known>;
+const isOf = (one: Known, { project, command, needs: { arm } }: Handed) => one.project === project && one.command === command && one.arm === arm;
 /** Of a command that nobody knows a part of a run says nothing. */
-function withRow(line: Line, { project, command, needs: { arm } }: Handed, change: (old: Known) => Known): Line {
-  const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
+function withRow(line: Line, asks: Handed, change: (old: Known) => Known): Line {
+  const old = line.known.find((one) => isOf(one, asks));
   return old ? { ...line, known: [...line.known.filter((one) => one !== old), change(old)] } : line;
 }
-/** A run that did not come to its end would have held no less, so it teaches only when it held more than all others. */
+/** A run that did not come to its end would have held no less, so it teaches only when it held more than all others. One that a person withdrew teaches nothing. */
 const cutOff = (line: Line, asks: Handed, run: Held): Line => withRow(line, asks, (old) =>
   (memoryOf(run) ?? 0) > Math.max(...old.memory_mb, ...old.by_cores?.map(({ memory_mb }) => memory_mb) ?? [], 0) ? { ...old, by_cores: ranOn(old, run) } : old);
 /** A job for the graphics card that fails at once has not loaded yet what it takes. */

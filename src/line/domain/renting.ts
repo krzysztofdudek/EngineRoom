@@ -2,7 +2,7 @@
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { closed, isBusy, programsOf, reasonsOf, waitsShortly } from './bars.ts';
 import type { Facts } from './computer.ts';
-import type { Job, Run } from './job.ts';
+import { KILLED, type Job, type Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
 import { cameAt, coresThere, isRentedName, isSmall, noneComes, sizeFor, type NotThere, type Size } from './rents.ts';
@@ -92,7 +92,7 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
 type Command = { readonly project: Name; readonly command: CommandWord };
 /**
  * Commands that ran out of memory on a rented computer, as long as their jobs stand in the line, and those of which a run on no more
- * cores has passed there since.
+ * cores has come to its end there since, and not for lack of memory.
  */
 export function tooLargeThere(line: Line): { readonly large: readonly Command[]; readonly passed: readonly Command[] } {
   const all = new Map<string, Command & { short: Run | null; readonly ran: Run[] }>();
@@ -103,7 +103,7 @@ export function tooLargeThere(line: Line): { readonly large: readonly Command[];
       const key = `${project}\n${command}`;
       const its = all.get(key) ?? { project, command, short: null, ran: [] };
       all.set(key, its);
-      if (one.end.how === 'ran') its.ran.push(one); else if ((one.ended ?? 0) >= (its.short?.ended ?? 0)) its.short = one;
+      if (one.end.how === 'ran') { if (one.end.exit !== KILLED) its.ran.push(one); } else if ((one.ended ?? 0) >= (its.short?.ended ?? 0)) its.short = one;
     }
   }
   const [large, passed]: [Command[], Command[]] = [[], []];

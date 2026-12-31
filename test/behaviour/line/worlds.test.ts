@@ -1,6 +1,7 @@
 // Whole days of a queue with five computers, judged by what they really ran. The world: sim/worlds/queue-days.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { called } from '../../../sim/things/queued.ts';
 import { days, type Mishaps } from '../../../sim/worlds/queue-days.ts';
 
 const NO = {};
@@ -21,6 +22,15 @@ test('jobs that fill the memory of two laptops all end, and none waits while a l
     const day = await days({ seed, jobs: 100, hours: 3, mishaps: NO, memory: true, computers: { Anvil: its, Gable: its } });
     assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0], `seed ${seed}`);
   }
+});
+
+test('two computers that share their memory and say different numbers of it are filled too far only by commands that never ran before', async () => {
+  const desk = { name: called('Desk'), cores: 9, alone: called('Heron') };
+  const computers = { Heron: { cores: 6, system: 'macos', arm: true, memory_mb: 14_336, group: desk }, Skiff: { cores: 6, memory_mb: 14_336, group: desk }, Anvil: { cores: 8, memory_mb: 12_288 } } as const;
+  const day = await days({ seed: 6, jobs: 90, hours: 3, mishaps: NO, memory: true, computers });
+  assert.deepEqual([day.wrong, day.ended.never ?? 0], [[], 0]);
+  // For such a command 2 GB are reckoned, and it may hold 6.
+  assert.ok(day.over_mb < 2_048, `${day.over_mb}`);
 });
 
 test('while the disk, the battery or the heat of the only other computer keeps jobs away the last one takes none of them, and all end when that has passed', async () => {

@@ -53,7 +53,7 @@ function heldTo({ on, needs, free: some, tuned, ceiling }: Why<'cores'>): string
 }
 function forMemory({ on, needs_mb: needs, free_mb: some, kept_mb: kept, card, brake }: Why<'short-memory'>, number: string, isAll = true): string {
   const its = name(on);
-  if (brake) return `waits for memory: ${its} has ${some === null ? 'too little' : `${free(some)} GB`} left, and no new job begins there until more is free.`;
+  if (brake) return `waits for memory: ${its} has ${some === null ? 'too little' : `${free(some)} GB`} left, and no new job begins there until more is free, for ${brake.minutes === 30 ? 'half an hour' : many(brake.minutes, 'minute')} at most.`;
   const beside = card?.spare_mb ? ` and ${Math.ceil(card.spare_mb / GB)} more that stay free` : '';
   const short = card?.has_mb == null ? null : `for the graphics card it needs ${Math.ceil((needs ?? 0) / GB)} GB${beside}, and ${its} has ${Math.floor(card.has_mb / GB)} GB in all.`;
   if (short) return !isAll ? `waits: ${short}` : `can never begin on ${its}: ${short} Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel ${number}`;
