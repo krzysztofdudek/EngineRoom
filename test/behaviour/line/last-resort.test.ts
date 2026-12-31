@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { readOver, readResult } from '../../../src/line/offers.ts';
-import type { Mark } from '../../../src/shared/domain/texts.ts';
+import type { CommandWord, Mark } from '../../../src/shared/domain/texts.ts';
 import { standsOf } from '../../../src/telling/domain/line.ts';
 
 const ITS = { memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 20_000 };
@@ -35,29 +35,25 @@ test('it is told once, does not run again, and another job that waits for the sa
   assert.deepEqual([gone.tells.filter(({ tell }) => tell === 'last-resort' || tell === 'given'), queue.on('a'), queue.job('a').before], [[], 'Anvil', []]);
 });
 
-test('what it held is learned, and neither its time nor its cores, so that the next one waits for as much', () => {
-  const queue = queueOf();
-  queue.hands('a');
-  queue.starts('a');
-  queue.pass(60);
-  queue.ends('a', END, USED);
-  assert.deepEqual(queue.state.known.map(({ command, memory_mb, seconds, red_seconds, cores }) => [command, memory_mb, seconds, red_seconds, cores]), [['npm test', [20_000], [], [], []]]);
-  queue.says('Anvil', { memory_mb: 65_536, memory_free_mb: 15_000, outside_memory_mb: 50_000 });
-  queue.hands('b');
-  assert.deepEqual([queue.on('b'), queue.job('b').waited.at(-1)?.why], [null, 'no-free-memory']);
-  queue.says('Anvil', { memory_mb: 65_536, memory_free_mb: 60_000, outside_memory_mb: 5_000 });
-  queue.pass(300);
-  queue.says('Anvil', { memory_mb: 65_536, memory_free_mb: 60_000, outside_memory_mb: 5_000 });
-  assert.equal(queue.on('b'), 'Anvil');
-});
-
-test('it is learned as no more than a computer here can ever give, or the next one would wait for good', () => {
-  const queue = queueOf({ memory_mb: 16_384, memory_free_mb: 14_000 });
-  queue.hands('a');
-  queue.starts('a');
-  queue.ends('a', END, USED);
-  const [held = 0] = queue.state.known[0]?.memory_mb ?? [];
-  assert.ok(held > 8_000 && held <= 16_384 - 2_048, `${held}`);
+const FREE = { memory_mb: 49_152, memory_free_mb: 28_000, outside_memory_mb: 20_480 };
+test('the next one of the same words waits for a third of the memory of that computer at most, also with a larger one in the line that may not run it', () => {
+  for (const [held_mb, learned] of [[48_000, 16_384], [9_000, 9_000]] as const) {
+    const queue = queueOf(FREE);
+    const here = { may_go: ['Anvil', 'Heron'], entry: 'npm *' as CommandWord };
+    queue.says('Heron', { cores: 0, memory_mb: 131_072, memory_free_mb: 100_000 });
+    queue.hands('a', here);
+    queue.starts('a');
+    queue.pass(60);
+    queue.ends('a', { ...END, last_resort: { ...ITS, held_mb } }, USED);
+    assert.deepEqual(queue.state.known.map(({ command, memory_mb, seconds, red_seconds, cores }) => [command, memory_mb, seconds, red_seconds, cores]), [['npm test', [learned], [], [], []]], 'nothing under its entry, and neither its time nor its cores');
+    queue.says('Anvil', { ...FREE, memory_free_mb: learned - 1_000, outside_memory_mb: 49_152 - learned + 1_000 });
+    queue.hands('b', here);
+    assert.deepEqual([queue.on('b'), queue.job('b').waited.at(-1)?.why], [null, 'no-free-memory']);
+    queue.says('Anvil', FREE);
+    queue.pass(300);
+    queue.says('Anvil', FREE);
+    assert.equal(queue.on('b'), 'Anvil');
+  }
 });
 
 test('a computer hears its two lines with each run, its own where it has some', () => {

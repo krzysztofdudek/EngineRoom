@@ -12,8 +12,8 @@ const [PYTHON, ALONE] = ['/usr/bin/python3', ['-I', '-S']];
 const [ASKS, CARD] = [fileURLToPath(new URL('macos.py', import.meta.url)), fileURLToPath(new URL('macos-card.py', import.meta.url))];
 /** So long it may take to answer. A Mac that is out of breath needs seconds for it. */
 const ANSWERS = 10_000;
-/** The same for the memory alone, which it says without starting or listing anything. */
-const ANSWERS_ROOM = 5_000;
+/** So long a look at the memory alone waits. The helper itself has longer, because one that is ended would have to start anew just then. */
+const [WAITS_FOR_ROOM, ANSWERS_ROOM] = [5_000, 30_000];
 /** A card that is broken can keep whoever asks for it waiting. Only the first look waits for it a little, and one that said nothing for so long is asked anew. */
 const [FIRST, CARD_MOST] = [1_000, 60_000];
 type Said = { readonly memory: number; readonly pages: Pages; readonly short: number; readonly battery: boolean; readonly heat: number; readonly state: number | null; readonly inside: Now['inside'] };
@@ -28,6 +28,7 @@ export function machineOnMac(folder: string, own: { readonly PATH: string; reado
   const ask = startAsking(python, [...ALONE, ASKS], ANSWERS, ring);
   // A program of its own: the other one answers one question after the other, and may wait for seconds with one of them.
   const asksRoom = startAsking(python, [...ALONE, ASKS], ANSWERS_ROOM, ring);
+  let roomSaid: ReturnType<typeof asksRoom> | undefined;
   let card: Now['gpu'] = 'could not ask';
   let [asked, isFirst] = [undefined as Promise<void> | undefined, true];
   /** A card neither comes nor goes, so one answer is enough. What Metal brings along would stay in a program for as long as that runs. */
@@ -44,7 +45,10 @@ export function machineOnMac(folder: string, own: { readonly PATH: string; reado
   return {
     program: programsFor(own),
     async room() {
-      const said = JSON.parse(await asksRoom('room') ?? 'null') as Pick<Said, 'memory' | 'pages'> | null;
+      roomSaid ??= asksRoom('room').finally(() => { roomSaid = undefined; });
+      const answer = roomSaid;
+      const text = await new Promise<string | undefined>((resolve) => { const calm = ring(WAITS_FOR_ROOM, () => resolve(undefined)); void answer.then((its) => { calm(); resolve(its); }); });
+      const said = JSON.parse(text ?? 'null') as Pick<Said, 'memory' | 'pages'> | null;
       if (!said) return 'could not ask';
       try { return { memory: said.memory, memory_free: Math.max(0, said.memory - heldOnMac(said.pages)), disk_free: await freeAt(folder) }; } catch { /* Nobody knows how much of the disk is free then. */ return 'could not ask'; }
     },

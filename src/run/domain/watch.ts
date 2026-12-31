@@ -55,9 +55,9 @@ export type Watching = {
 export const limitOf = ({ since, inLine, began, over }: Watched, seconds: number): number =>
   over ? Infinity : began !== null ? began + seconds * SECOND : inLine ? Infinity : since + seconds * SECOND;
 
-/** Whether the worker has to end, and why. A withdrawal counts also when the limit came first: then nobody waits any more for what is tidied up. */
+/** Whether the worker has to end, and why. A withdrawal counts also when the limit came first: then nobody waits any more for what is tidied up. A last resort is quicker than that, so it stays. */
 export function endsAt(run: Watched, wish: Wish | null, seconds: number, now: number): Watched['ends'] {
-  if (wish === 'withdrawn') return run.ends?.why === wish ? run.ends : { why: wish, at: now };
+  if (wish === 'withdrawn' && run.ends?.why !== 'last-resort') return run.ends?.why === wish ? run.ends : { why: wish, at: now };
   return run.ends ?? (wish ? { why: wish, at: now } : now >= limitOf(run, seconds) ? { why: 'late', at: now } : null);
 }
 

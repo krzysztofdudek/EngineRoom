@@ -15,6 +15,7 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import { isMark, isName, type Name, type WholePath } from '../../../src/shared/domain/texts.ts';
 import type { Machine } from '../../../src/shared/ports/machine.ts';
 import { NOT_REAL } from '../../driver/real.ts';
+import { until } from '../../driver/starts.ts';
 import { IS_MAC, printed, TRIAL } from '../../driver/system.ts';
 
 function contract(side: string, open: (lie?: readonly string[]) => Machine, skip: string | false = false) {
@@ -121,6 +122,32 @@ test('real shared/machine: a card on which programs can calculate counts once th
 test('real shared/machine: a Mac whose helper does not answer in time has said nothing', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
   const late = { ring: (_: number, what: () => void) => { what(); return () => {}; } };
   assert.deepEqual([await machineOnMac(tmpdir(), own, late).now(), await machineOnMac(tmpdir(), own, late).room()], ['could not ask', 'could not ask']);
+});
+/** It stands in for the helper of a Mac: it answers once somebody writes into the way beside it, and each helper leaves a line. */
+const SLOW = `#!/bin/sh
+echo began >>"$(dirname "$0")/began"
+while read -r _; do
+  read -r _ <"$(dirname "$0")/way"
+  echo '{"memory":1000,"pages":{"size":1,"internal":300,"purgeable":100,"wired":50,"compressor":50}}'
+done
+`;
+test('real shared/machine: a Mac that answers late keeps its helper, and the next look has that answer', { skip: NOT_REAL }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'person-'));
+  t.after(() => rm(root, { recursive: true }));
+  await promisify(execFile)('mkfifo', [join(root, 'way')]);
+  await writeFile(join(root, 'helper'), SLOW, { mode: 0o755 });
+  // The first look waits until its helper is there and not for its answer, and every other alarm never comes.
+  let alarm: (() => void) | undefined;
+  const clock = { ring: (after: number, what: () => void) => { if (after < 10_000) alarm ??= what; return () => {}; } };
+  const mac = machineOnMac(root, own, clock, join(root, 'helper'));
+  const first = mac.room();
+  await until(async () => existsSync(join(root, 'began')));
+  alarm?.();
+  assert.equal(await first, 'could not ask');
+  const second = mac.room();
+  await writeFile(join(root, 'way'), 'on\n');
+  assert.partialDeepStrictEqual(await second, { memory: 1000, memory_free: 700 });
+  assert.equal(await readFile(join(root, 'began'), 'utf8'), 'began\n');
 });
 
 /** The programs that ship, on a Mac whose `/usr/bin` and whose places for Apple's command line tools are folders of the test. Each program that stands in for one of them opens a window. */

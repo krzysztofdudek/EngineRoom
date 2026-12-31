@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inventedClock, type Clock } from '../../../sim/things/clock.ts';
-import { passes } from '../../../sim/things/passing.ts';
+import { passes, passing } from '../../../sim/things/passing.ts';
 import { computerIn, type Computer } from '../../../sim/things/receiving.ts';
 import { ANVIL } from '../../../sim/worlds/two-computers.ts';
 import type { Mark } from '../../../src/shared/domain/texts.ts';
@@ -12,19 +12,20 @@ import { COMPUTES, its, networkless, SCRIPT, two, typed } from '../../driver/two
 const GB = 1_073_741_824;
 const [SECOND, MINUTE] = [1_000, 60_000];
 const ENDLESS = { ...SCRIPT, exit: 143, steps: Array.from({ length: 900 }, (_, nth) => [{ print: 'out', text: `line ${nth}\n` }, { rest: 1_000 }] as const).flat() };
-const DEAF = { ...ENDLESS, obeys: false };
+/** Told to end, it goes on tidying up for a minute. */
+const DEAF = { ...ENDLESS, tidies: MINUTE };
 type There = ReturnType<typeof computerIn>;
 
 /** A computer with 64 GB, of which others hold 10. Each run holds what `holds` says, in gigabytes, as long as it is there. */
 function memoryOf(clock: Clock) {
-  const world = { holds: (_run: Mark): { readonly memory: number; readonly swapped?: number } => ({ memory: 1 }), disk: 35 as number | null, answers: true, there: undefined as There | undefined};
+  const world = { holds: (_run: Mark): { readonly memory: number } => ({ memory: 1 }), disk: 35 as number | null, others: 10, answers: true, isSilent: () => false, there: undefined as There | undefined};
   const held = () => [...world.there?.groups.keys() ?? []].reduce((sum, run) => sum + world.holds(run).memory, 0);
   const room = () => {
-    return { free: Math.max(0.5, 54 - held()), disk: world.disk };
+    return { free: Math.max(0.5, 64 - world.others - held()), disk: world.disk };
   };
   const parts: Partial<Computer> = {
-    machine: () => { if (!world.answers) return 'could not ask'; const { free, disk } = room(); return { memory: 64 * GB, memory_free: free * GB, memory_held: (64 - free) * GB, disk_free: disk === null ? null : disk * GB }; },
-    uses: (_, run) => { const { memory, swapped = 0 } = world.holds(run); return [{ of: `worker ${run}`, processor: clock.now(), memory: memory * GB, swapped: swapped * GB, still: null }]; },
+    machine: () => { if (!world.answers || world.isSilent()) return 'could not ask'; const { free, disk } = room(); return { memory: 64 * GB, memory_free: free * GB, memory_held: (64 - free) * GB, disk_free: disk === null ? null : disk * GB }; },
+    uses: (_, run) => [{ of: `worker ${run}`, processor: clock.now(), memory: world.holds(run).memory * GB, still: null }],
   };
   return { world, parts };
 }
@@ -59,7 +60,7 @@ test('a job that takes nearly all of the memory within five minutes, and the dis
     let began: number | null = null;
     // It grows by ten gigabytes in a minute, and what no longer fits goes to the disk.
     const grown = () => began === null ? 0 : (all.clock.now() - began) / MINUTE * 10.4;
-    real.world.holds = () => { began ??= all.clock.now(); return { memory: Math.min(grown(), 52), swapped: Math.max(0, grown() - 40) }; };
+    real.world.holds = () => { began ??= all.clock.now(); return { memory: Math.min(grown(), 52) }; };
     Object.defineProperty(real.world, 'disk', { get: () => 35 - Math.max(0, grown() - 25) });
     return { ...all, ...real };
   })();
@@ -103,8 +104,8 @@ test('one sign alone, one look alone and a number that is not known end nothing'
   [world.holds, world.answers] = [() => ({ memory: 52 }), false];
   await passes(clock, MINUTE);
   goesOn('the system says nothing');
-  world.answers = true;
   world.disk = 20;
+  world.answers = true;
   await passes(clock, 5 * SECOND);
   for (let nth = 0; nth < 10; nth += 1) { world.disk = 11; await passes(clock, 1_900); world.disk = 20; await passes(clock, 2_100); }
   goesOn('never two looks in a row');
@@ -112,47 +113,55 @@ test('one sign alone, one look alone and a number that is not known end nothing'
   assert.notEqual(await within(clock, job.over, MINUTE), 'no answer');
 });
 
-test('it ends the largest of several, counting what lies on the disk for want of memory, and no other one until there was room again', async () => {
-  const { clock, world, anvil } = alone({}, { cores: 8 });
-  const jobs = ['a1', 'a2', 'a3'].map((one) => anvil.types(typed(one)));
-  for (const job of jobs) await begins(clock, job);
-  const runs = [...anvil.groups.keys()];
-  assert.equal(runs.length, 3);
-  // The second one holds less in the memory, and more in all.
-  const sizes = new Map(runs.map((run, nth) => [run, [{ memory: 25 }, { memory: 18, swapped: 20 }, { memory: 9 }][nth] ?? { memory: 0 }]));
-  // What the first one gives back another program takes at once.
-  world.holds = (run) => sizes.get(run) ?? { memory: 0 };
-  world.disk = 11;
-  const [first, second, third] = jobs as [typeof jobs[0] & {}, typeof jobs[0] & {}, typeof jobs[0] & {}];
-  isEnded(await within(clock, second.over, MINUTE), { held_mb: 38 * 1024 });
-  assert.equal(anvil.groups.size, 2);
-  await passes(clock, 5 * SECOND);
-  sizes.set(runs[0] as Mark, { memory: 43 });
-  isEnded(await within(clock, first.over, MINUTE), { held_mb: 43 * 1024 }, 'the memory had been above its line meanwhile');
-  await passes(clock, MINUTE);
-  assert.equal(third.states().at(-1), 'begun', 'the smallest one goes on');
-});
+const LONG = { ...ENDLESS, steps: Array.from({ length: 400 }, () => [{ print: 'out', text: 'goes on\n' }, { rest: 20_000 }] as const).flat() };
+const longer = (mark: string) => { const its = typed(mark); return { ...its, found: { ...its.found, limits: { minutes: 120, quiet_minutes: null } } }; };
+const REST = 30 * MINUTE;
 
-test('after one nothing more is ended while neither the memory nor the disk has been above its line, also by a new receiver', async () => {
-  for (const vanish of [false, true]) {
-    const { clock, world, anvil } = alone();
-    const jobs = ['a1', 'a2'].map((one) => anvil.types(typed(one)));
+test('it ends the one of several that holds the most in the memory, and then no other for half an hour, whatever the numbers do, also with a new receiver', async () => {
+  for (const vanishes of [false, true]) {
+    const { clock, world, anvil } = alone({ script: LONG }, { cores: 8 });
+    const jobs = ['a1', 'a2', 'a3'].map((one) => anvil.types(longer(one)));
     for (const job of jobs) await begins(clock, job);
     const runs = [...anvil.groups.keys()];
-    const gone = () => !anvil.groups.has(runs[0] as Mark);
-    // Whatever the first one gives back is taken at once.
-    world.holds = (run) => ({ memory: run === runs[0] ? 32 : gone() ? 52 : 20 });
+    const gone = () => 3 - anvil.groups.size;
+    // Each end gives something back for a moment, and then a program of the person has it.
+    world.holds = (run) => ({ memory: [15, 26, 11][runs.indexOf(run)] ?? 0 });
     world.disk = 11;
-    assert.notEqual(await within(clock, (jobs[0] as typeof jobs[0] & {}).over, MINUTE), 'no answer');
-    if (vanish) anvil.receivers.at(-1)?.end();
-    await passes(clock, MINUTE);
-    assert.ok(anvil.groups.has(runs[1] as Mark), `vanishes: ${vanish}`);
-    world.disk = 20;
+    isEnded(await within(clock, (jobs[1] as typeof jobs[0] & {}).over, MINUTE), { held_mb: 26 * 1024 });
+    const at = clock.now();
     await passes(clock, 5 * SECOND);
-    world.disk = 11;
-    await passes(clock, 30 * SECOND);
-    assert.equal(anvil.groups.size, 0, 'the disk had room meanwhile');
+    world.others = 36;
+    if (vanishes) anvil.receivers.at(-1)?.end();
+    await passes(clock, REST - MINUTE);
+    assert.equal(gone(), 1, `vanishes: ${vanishes}`);
+    isEnded(await within(clock, (jobs[0] as typeof jobs[0] & {}).over, 2 * MINUTE), { held_mb: 15 * 1024 });
+    assert.ok(clock.now() - at > REST - 20 * SECOND);
+    assert.equal(gone(), 2);
   }
+});
+
+test('a computer that says nothing at every second look is helped all the same', async () => {
+  const { clock, world, anvil } = alone();
+  const job = anvil.types(typed('a1'));
+  await begins(clock, job);
+  [world.holds, world.disk] = [() => ({ memory: 52 }), 11];
+  world.isSilent = () => Math.floor(clock.now() / (2 * SECOND)) % 2 === 0;
+  isEnded(await within(clock, job.over, 20 * SECOND), { held_mb: 52 * 1024 });
+});
+
+test('whoever cancels it meanwhile gives it no more time, and the record still says why it was ended', async () => {
+  const { clock, world, anvil } = alone({ script: DEAF });
+  const job = anvil.types(typed('a1'));
+  await begins(clock, job);
+  await passes(clock, 5 * SECOND);
+  [world.holds, world.disk] = [() => ({ memory: 52 }), 11];
+  await passes(clock, 7 * SECOND);
+  const since = clock.now();
+  assert.equal(await passing(clock, anvil.command.order({ do: 'cancel', which: { mark: typed('a1').mark } })), 'done');
+  while (anvil.groups.size > 0) await passes(clock, 100);
+  assert.ok(clock.now() - since <= 12 * SECOND, `it took ${clock.now() - since}`);
+  await passes(clock, 5 * SECOND);
+  assert.deepEqual(anvil.record.resorts.map(({ held_mb }) => held_mb), [52 * 1024]);
 });
 
 test('when no job holds a good part of the memory none is ended', async () => {

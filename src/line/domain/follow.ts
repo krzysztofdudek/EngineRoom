@@ -117,7 +117,7 @@ export function measured(line: Line, { mark, run, exit, cores, told: processes, 
   const begun = atQueue(line, mark).said.find((one) => one.tell === 'begun' && one.run === run);
   const wants = (begun?.tell === 'begun' && begun.fewer?.usual_cores) || cores;
   const next = own ? withJob(line, { ...job, run: { ...own, used } }) : line;
-  return learned(next, job, { cores, wants, told: processes, seconds, used, held_mb }, last_resort ? { how: 'full-disk', exit, last_resort } : { how: 'ran', exit }, now);
+  return learned(next, job, { on: job.asks.typed_on, cores, wants, told: processes, seconds, used, held_mb }, last_resort ? { how: 'full-disk', exit, last_resort } : { how: 'ran', exit }, now);
 }
 
 /** What a computer says to its queue of what that may have lost. `ended`: all runs that had a result here within a day. */

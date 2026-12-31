@@ -133,8 +133,8 @@ export function startsOn({ number, own, worker, folder, fresh, endOf, groups = '
       const names = await of(run);
       const all = [...names.map((name) => [name, `${place}/${name}`]), ...containers.flatMap((one) => [`system.slice/docker-${one}.scope`, `docker/${one}`].map((at) => [one, `${groups}/${at}`]))];
       return (await Promise.all(all.map(async ([name = '', at]): Promise<readonly Uses[]> => {
-        const [time, current, holds, swap] = await Promise.all(['cpu.stat', 'memory.current', 'memory.stat', 'memory.swap.current'].map((file) => unlessGone(() => readFile(`${at}/${file}`, 'utf8'))));
-        return time === undefined || current === undefined || holds === undefined ? [] : [{ of: name, processor: workedIn(time), memory: heldIn(current, holds), ...swap !== undefined && { swapped: Number(swap) }, still: names.includes(name) ? await stillAt(at ?? '') : null }];
+        const [time, current, holds] = await Promise.all(['cpu.stat', 'memory.current', 'memory.stat'].map((file) => unlessGone(() => readFile(`${at}/${file}`, 'utf8'))));
+        return time === undefined || current === undefined || holds === undefined ? [] : [{ of: name, processor: workedIn(time), memory: heldIn(current, holds), still: names.includes(name) ? await stillAt(at ?? '') : null }];
       }))).flat();
     }),
   };

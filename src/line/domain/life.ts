@@ -2,7 +2,6 @@
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
-import { heldFor } from './last-resort.ts';
 import { withJob } from './give.ts';
 import { RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
@@ -105,18 +104,21 @@ export function cameOver(line: Line, job: Job, end: Result | NoResult, used: Use
 }
 
 /** The last three runs of a command say how long it takes and what it needs, and the last ten of an entry what an unknown command under it does. */
-export function learned(line: Line, job: Job, run: Pick<Run, 'cores' | 'wants' | 'told' | 'used'> & { readonly seconds: number | null; readonly held_mb: number | null }, end: Result, now: Moment): Line {
+export function learned(line: Line, job: Job, run: Pick<Run, 'on' | 'cores' | 'wants' | 'told' | 'used'> & { readonly seconds: number | null; readonly held_mb: number | null }, end: Result, now: Moment): Line {
   const { project, command, entry } = job.asks;
   const { seconds } = run;
-  if (end.last_resort && project !== null && command !== null) return heldBy(line, job.asks, project, command, Math.max(run.used?.memory_mb ?? 0, end.last_resort.held_mb), now);
+  if (end.last_resort && project !== null && command !== null) return heldBy(line, job.asks, project, command, Math.min(end.last_resort.held_mb, (line.computers.find(({ name }) => name === run.on)?.facts.memory_mb ?? 0) / 3), now);
   if (project === null || command === null || end.how !== 'ran' || seconds === null || run.told === 0 || run.cores < run.wants) return line;
   const next = remembered(line, job, project, command, 3, { ...run, seconds }, end, now);
   return entry === null || entry === command ? next : remembered(next, job, project, entry, 10, { ...run, seconds }, end, now);
 }
-/** Of a run that was ended as a last resort only the memory counts: how long it would have run nobody knows. The entry learns nothing, because one such command says little of the others. */
+/**
+ * Of a run that was ended as a last resort only the memory counts: how long it would have run nobody knows. It is never more than a third of
+ * what its computer has, or the next one could wait for good, however small somebody makes it. The entry learns nothing.
+ */
 function heldBy(line: Line, { needs: { arm } }: Handed, project: Name, command: CommandWord, held_mb: number, now: Moment): Line {
   const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
-  const known: Known = { project, command, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now.now, memory_mb: [...old?.memory_mb ?? [], heldFor(line, held_mb)].slice(-3) };
+  const known: Known = { project, command, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now.now, memory_mb: [...old?.memory_mb ?? [], held_mb].slice(-3) };
   return { ...line, known: [...line.known.filter((one) => one !== old), known] };
 }
 const SHOWN_SECONDS = 60;

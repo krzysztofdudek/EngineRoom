@@ -7,8 +7,6 @@ import type { ContainerNumber, Mark } from '../../shared/domain/texts.ts';
  */
 export type Uses = {
   readonly of: string; readonly processor: number; readonly memory: number;
-  /** What the system has moved from its memory to the disk, where `memory` does not count that already. A Mac counts it there. */
-  readonly swapped?: number;
   /** The longest time for which the system held it or a group within it still, in milliseconds. `null`: nobody counts that, and nobody does for a container. */
   readonly still: number | null;
 };

@@ -3,7 +3,7 @@ export { watch, type Holds, type Noted, type Opens } from './acts/watch.ts';
 export { clearing, tidying, work, type Around } from './acts/work.ts';
 export { handsOn } from './domain/elsewhere.ts';
 export type { Ends, Program } from './domain/group.ts';
-export { largestOf, lookedAt, ROOM_AGAIN, NOT_LOOKED, type Looked } from './domain/last-resort.ts';
+export { largestOf, lookedAt, ROOM_AGAIN } from './domain/last-resort.ts';
 export { missingIn, NOT_FOUND } from './domain/missing.ts';
 export { isHanging, isIdle, stirredBy, type Stirred } from './domain/quiet.ts';
 export { fitResults, RESULT_STAYS } from './domain/tidied.ts';
