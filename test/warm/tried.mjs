@@ -49,7 +49,16 @@ await Promise.all(all.map(async ({ what, file }) => {
   if ((what in RED) !== (why !== undefined)) wrong.push(what);
   console.log(`${why === undefined ? 'green' : 'red  '} ${what}${why ? `  (${why})` : ''}`);
 }));
-console.log(wrong.length ? `FAULT our runner is mistaken about: ${wrong.join('; ')}` : `${all.length} of ${all.length} as they should be`);
+
+/** Works for longer than its limit, and only a slow computer may take so long. */
+const LONG = "import { pbkdf2 } from 'node:crypto'; test('one', async () => { const { promise, resolve } = Promise.withResolvers(); pbkdf2('a', 'b', 2_000_000, 32, 'sha512', resolve); await promise; });";
+writeFileSync(join(place, 'tried/long.test.js'), HEAD + LONG);
+for (const [what, slow, isRight] of [['a test over its limit on a calm computer', 1, false], ['the same on one that is a hundred times slower', 100, true]]) {
+  const { told: [one] } = await runs({ files: ['tried/long.test.js'], jobs: 1, cwd: place, clock: 200, slow: () => slow });
+  if (one?.ok !== isRight) wrong.push(what);
+  console.log(`${one?.ok ? 'green' : 'red  '} ${what}${one?.why ? `  (${one.why.split('\n')[0]})` : ''}`);
+}
+console.log(wrong.length ? `FAULT our runner is mistaken about: ${wrong.join('; ')}` : `${all.length + 2} of ${all.length + 2} as they should be`);
 
 /** A project in which each file of tests notices something else. */
 const FILES = {

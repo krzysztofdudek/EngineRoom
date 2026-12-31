@@ -12,7 +12,7 @@ import { programsOnMac } from '../../../src/run/adapters/programs/macos.ts';
 import { unitOf } from '../../../src/run/domain/group.ts';
 import type { Running, Started } from '../../../src/run/ports/programs.ts';
 import { DOES, HIDES, HIDING, invented, ODDLY_NAMED, onThis, SHEDS, STAYS, UNASKED, type Computer, type Kind, type Stands } from '../../driver/programs.ts';
-import { NOT_REAL } from '../../driver/real.ts';
+import { NO_NAMESPACE, NOT_REAL } from '../../driver/real.ts';
 import { APART, childrenOf, IS_MAC, NOT_ALONE, printed } from '../../driver/system.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { realClock } from '../../../src/shared/adapters/clock/node.ts';
@@ -35,7 +35,7 @@ async function left({ programs }: Computer): Promise<readonly Running[]> {
 const commands = async (computer: Computer) => (await left(computer)).map(({ command }) => command).sort();
 
 function contract(side: string, open: (t: TestContext, stands: Stands) => Promise<Computer>, skip: string | false) {
-  const about = (what: string, does: (computer: Computer) => Promise<void>, stands: Stands = { alone: false }) => test(`${side} run/programs: ${what}`, { skip: skip || (side === 'real' && stands.alone && NOT_ALONE) }, async (t) => does(await open(t, stands)));
+  const about = (what: string, does: (computer: Computer) => Promise<void>, stands: Stands = { alone: false }) => test(`${side} run/programs: ${what}`, { skip: skip || (side === 'real' && ((stands.alone && NOT_ALONE) || (stands.small && NO_NAMESPACE))) }, async (t) => does(await open(t, stands)));
 
   about('says what a program prints, and of its end what a shell would', async (computer) => {
     for (const prepares of [false, true]) {

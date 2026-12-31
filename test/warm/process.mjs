@@ -93,10 +93,15 @@ process.on('beforeExit', () => {
 function watches(what) { stands = what; if (what) process.channel?.unref(); else process.channel?.ref(); }
 /** A test that was cut may still go on, and then nothing here is as it was. Whoever gave it has to begin a new process. */
 let isSpoiled = false;
+/** How much slower than a calm computer this one is. test/warm/pool.mjs says so again and again, where somebody measures it. */
+let slow = 1;
 setInterval(() => {
   if (!now) return;
-  const { user, system } = process.cpuUsage(now.used);
-  if ((user + system) / 1000 > now.most || performance.now() - now.began > now.clock) now.hangs(`it did not end within ${now.most / 1000} s`);
+  const [{ user, system }, at] = [process.cpuUsage(now.used), performance.now()];
+  now.waited += (at - now.looked) / slow;
+  now.looked = at;
+  if ((user + system) / 1000 > now.most) now.hangs(`it did not end within ${now.most / 1000} s of processor time`);
+  else if (now.waited > now.clock) now.hangs(`it did not end within ${((at - now.began) / 1000).toFixed(1)} s, and may take ${now.clock / 1000} s on a calm computer`);
 }, LOOKS_MS).unref();
 
 async function does(what, most = HANGS_MS, clock = most * WAITS_TIMES) {
@@ -104,12 +109,13 @@ async function does(what, most = HANGS_MS, clock = most * WAITS_TIMES) {
   let fails;
   const fault = new Promise((_, reject) => { fails = reject; });
   fault.catch(() => {});
-  now = { began: performance.now(), used: process.cpuUsage(), most, clock, fails, hangs(how) { isSpoiled = true; fails(new Error(how)); } };
+  const fresh = () => ({ began: performance.now(), looked: performance.now(), waited: 0, used: process.cpuUsage() });
+  now = { ...fresh(), most, clock, fails, hangs(how) { isSpoiled = true; fails(new Error(how)); } };
   watches(() => now.hangs('it waits for something that nobody will ever do'));
   const ended = async (run) => { try { await Promise.race([run(), fault]); } catch (error) { return error ?? new Error('it threw nothing'); } return null; };
   // A rejection that nobody handles is told only after everything that could still handle it.
   let error = await ended(async () => { await what({ after: (one) => { last.push(one); }, mock: { method(of, name, other) { const was = of[name]; of[name] = other; last.push(() => { of[name] = was; }); } } }); await new Promise((resolve) => { setImmediate(resolve); }); });
-  for (const one of last) { now = { ...now, began: performance.now(), used: process.cpuUsage() }; error = await ended(one) ?? error; }
+  for (const one of last) { now = { ...now, ...fresh() }; error = await ended(one) ?? error; }
   now = null;
   watches(null);
   return error;
@@ -208,7 +214,7 @@ async function measures() {
 }
 for (let nth = 0; nth < 4; nth += 1) await measures();
 const deeds = { run, judge, ends };
-process.on('message', async ({ do: what, ...asked }) => { process.send(await deeds[what](asked)); if (what === 'run') await measures(); });
+process.on('message', async ({ do: what, slow: times, ...asked }) => { slow = times ?? 1; if (what === undefined) return; process.send(await deeds[what](asked)); if (what === 'run') await measures(); });
 // Whoever gives the tests is gone, so nobody hears any more how they end.
 process.once('disconnect', () => process.exit(1));
 process.send('ready');

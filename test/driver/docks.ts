@@ -17,6 +17,7 @@ import type { dockerOn } from '../../src/run/adapters/docker/linux.ts';
 import type { Docker, Shares } from '../../src/run/ports/docker.ts';
 import { realClock } from '../../src/shared/adapters/clock/node.ts';
 import { isMark, type ContainerNumber, type Mark } from '../../src/shared/domain/texts.ts';
+import { NO_NAMESPACE } from './real.ts';
 import { endsWithMe } from './system.ts';
 
 export type Job = {
@@ -136,7 +137,7 @@ export function handsAt(socket: string): Hands {
 
 export type Own = { readonly folder: string; readonly socket: string; /** Until it goes on, it answers nobody. */ stops(): Promise<void>; goesOn(): void; /** Takes everything out of it. */ empties(): Promise<void>; ends(): Promise<void> };
 /** Why no Docker of its own can start here, or nothing. */
-export const NO_DOCKER: string | false = ['dockerd', 'containerd', 'runc'].every((name) => ['/usr/bin', '/usr/sbin'].some((folder) => existsSync(join(folder, name)))) && existsSync('/usr/bin/python3') ? false : 'no parts of a Docker here';
+export const NO_DOCKER: string | false = ['dockerd', 'containerd', 'runc'].every((name) => ['/usr/bin', '/usr/sbin'].some((folder) => existsSync(join(folder, name)))) && existsSync('/usr/bin/python3') ? NO_NAMESPACE : 'no parts of a Docker here';
 
 /** Starts one, with rights of its own in its namespace or without. */
 export async function throwaway(rootless: boolean): Promise<Own> {

@@ -7,7 +7,7 @@ import { receiving, type Room } from '../../driver/at-the-door.ts';
 import { putAway } from '../../driver/copies.ts';
 import { STAYS } from '../../driver/programs.ts';
 import { asks, boxOf, NO_DOCKER, throwaway } from '../../driver/docks.ts';
-import { NOT_REAL } from '../../driver/real.ts';
+import { NO_NAMESPACE, NOT_REAL } from '../../driver/real.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isMark } from '../../../src/shared/domain/texts.ts';
 import { APART, connectionsOf, IS_MAC, NOT_ALONE, printed } from '../../driver/system.ts';
@@ -103,7 +103,7 @@ test('real worker: a job with Docker has one more door, behind it only its own c
   await clean(room, tmp);
 });
 
-test('real worker: on a full disk the output still arrives, and the files say why they do not', { skip }, async (t) => {
+test('real worker: on a full disk the output still arrives, and the files say why they do not', { skip: skip || NO_NAMESPACE }, async (t) => {
   const room = await receiving(t, { program: WORKER, alone: false, small: 700, command: ['sh', '-c', 'echo "$TMPDIR"; head -c 2000000 /dev/zero | tr "\\0" x; head -c 900000 /dev/urandom > "$TMPDIR/large"'], bring: ['$TMPDIR/large'] });
   const one = await room.opens();
   const { progress } = await room.answers(one);
@@ -113,7 +113,7 @@ test('real worker: on a full disk the output still arrives, and the files say wh
   assert.equal(room.neighbour(), true);
 });
 
-test('real worker: a disk that is full at any place while the copy is laid is said to be full', { skip }, async (t) => {
+test('real worker: a disk that is full at any place while the copy is laid is said to be full', { skip: skip || NO_NAMESPACE }, async (t) => {
   const sizes = [20, 45, 60, 80, 110, 130, 140, 150, 160, 170, 400];
   const ends = await Promise.all(sizes.map(async (small) => {
     const room = await receiving(t, { program: WORKER, alone: false, small, command: ['true'] });
@@ -124,7 +124,7 @@ test('real worker: a disk that is full at any place while the copy is laid is sa
   assert.deepEqual(ends, sizes.map((small) => small < 400 ? [small, 'not-ready', 'no-room', 0] : [small, 'whole', undefined, 0]));
 });
 
-test('real worker: on a small disk a second job of one folder gives its place back at once, and the first one goes on', { skip }, async (t) => {
+test('real worker: on a small disk a second job of one folder gives its place back at once, and the first one goes on', { skip: skip || NO_NAMESPACE }, async (t) => {
   const room = await receiving(t, { program: WORKER, alone: false, small: 16_000, prepare: 'head -c 3000000 /dev/urandom > large', command: ['wc', '-c', '../large'] });
   const [has, goesOn] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   const first = await room.opens();

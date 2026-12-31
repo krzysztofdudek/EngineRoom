@@ -6,6 +6,7 @@
 //   … --all                            these too
 //   node test/real.mjs <test file>…    these alone
 //   … --services                       on a Mac also those that lay short services with launchd, each named engine-room-trial
+// It ends with 1 when something is wrong, and with 3 when all that ran is right but this system did not let every test run.
 // Others may run beside it: a job of the person's own queue has written down which folder is its own. Any other folder that is not from here
 // goes away by itself, and only one that stays was left.
 import './node.mjs';
@@ -16,8 +17,10 @@ import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { greens, reachedBy } from './warm/green.mjs';
+import { pace } from './warm/pace.mjs';
 import { runs } from './warm/pool.mjs';
 
+/** So long a test may take on a calm computer, by the clock. On one that is slower just now it gets as much longer, as test/warm/pace.mjs measures. */
 const TEST_HANGS_MS = 40_000;
 /** These tests wait for programs most of the time, so more of them than there are cores go on at once. */
 const FOR_A_CORE = 3;
@@ -49,30 +52,40 @@ const MODULES = join(tmpdir(), `test-modules-${HERE}`);
 const known = (() => { try { return JSON.parse(readFileSync(TIMES, 'utf8')); } catch { return {}; } })();
 /** Outside the queue others need the computer too. */
 const cores = Number(process.env.LEASE_CORES) || Math.min(availableParallelism(), 2);
-const env = { ENGINE_ROOM_RUN: 'real', ENGINE_ROOM_SERVICES: services ? 'yes' : 'no', TESTS_LEAVE_OUT: 'simulated ', NODE_COMPILE_CACHE: MODULES };
+/** The same as test/driver/ does for a Docker of its own and for a small disk. A Mac has another way to a small disk, and no such Docker. */
+const tried = process.platform === 'linux' ? spawnSync('unshare', ['-rm', 'sh', '-c', 'mount -t tmpfs none /tmp'], { encoding: 'utf8' }) : { status: 0 };
+const noNamespace = tried.status === 0 ? '' : `this system gives this account no namespace of its own, and a Docker of its own or a small disk needs one (${(tried.error?.message ?? tried.stderr).trim().split('\n')[0]})`;
+const env = { ENGINE_ROOM_NO_NAMESPACE: noNamespace, ENGINE_ROOM_RUN: 'real', ENGINE_ROOM_SERVICES: services ? 'yes' : 'no', TESTS_LEAVE_OUT: 'simulated ', NODE_COMPILE_CACHE: MODULES };
 const green = greens(root, services ? 'services' : 'real');
 const asBefore = new Map(given.length || process.argv.includes('--all') || process.env.PLANTED ? [] : files.flatMap((file) => { const its = green.told(file); return its ? [[file, its]] : []; }));
 const anew = files.filter((file) => !asBefore.has(file));
 const atOnce = Math.min(FOR_A_CORE * cores, anew.reduce((all, file) => all + (known[file]?.filter((ms) => ms > 0).length ?? Infinity), 0));
-const { told, broken, ended } = await runs({ files: anew, jobs: atOnce, cwd: root, env, times: known, clock: TEST_HANGS_MS, firstRed: Boolean(process.env.PLANTED) });
+const measured = await pace();
+let slowest = 1;
+const slow = () => { const now = measured.now(); slowest = Math.max(slowest, now); return now; };
+const { told, broken, ended } = await runs({ files: anew, jobs: atOnce, cwd: root, env, times: known, clock: TEST_HANGS_MS, slow, firstRed: Boolean(process.env.PLANTED) });
+await measured.ends();
 const times = {};
 for (const { file, nth, ms } of told) (times[file] ??= [])[nth] = Math.ceil(ms ?? 0);
 try { writeFileSync(TIMES, JSON.stringify({ ...known, ...Object.fromEntries(Object.entries(times).map(([file, its]) => [file, Array.from(its, (ms) => ms ?? 0)])) })); } catch (error) { console.log(`the times are not kept for the next run: ${error.message}`); }
 const reached = reachedBy(ended);
+/** Not run because of this system alone, so on another day or another computer it does run. */
+const isRefused = ({ skipped, because }) => Boolean(skipped && noNamespace && because === noNamespace);
 if (!process.env.PLANTED) for (const file of anew) {
   const its = told.filter((one) => one.file === file);
-  const isGood = its.every((one) => one.ok || one.skipped) && !broken.some((one) => one.files.includes(file)) && !ended.some((one) => one.left.length && one.files.includes(file));
+  const isGood = its.every((one) => (one.ok || one.skipped) && !isRefused(one)) && !broken.some((one) => one.files.includes(file)) && !ended.some((one) => one.left.length && one.files.includes(file));
   if (isGood) green.keep(file, reached(file), its.map(({ said, why, late, ...one }) => one));
 }
 told.push(...[...asBefore.values()].flat());
 let red = false;
 let sum = 0;
 let notRun = 0;
+const refused = told.filter(isRefused);
 const real = new Set();
 const took = [];
 for (const file of files) {
   const its = told.filter((one) => one.file === file);
-  const [tests, failed, others] = [its.filter((one) => !one.skipped && one.name.startsWith('real ')), its.filter((one) => one.ok === false), its.filter((one) => one.skipped && one.name.startsWith('real '))];
+  const [tests, failed, others] = [its.filter((one) => !one.skipped && one.name.startsWith('real ')), its.filter((one) => one.ok === false), its.filter((one) => one.skipped && one.name.startsWith('real ') && !isRefused(one))];
   sum += tests.length;
   if (!asBefore.has(file)) took.push(...tests);
   const silent = others.filter(({ because }) => typeof because !== 'string');
@@ -84,7 +97,7 @@ for (const file of files) {
   for (const { name, said } of its) if (said?.trim()) console.log(`${name} said:\n  ${said.trim().replaceAll('\n', '\n  ')}`);
   const lost = broken.some(({ files: those }) => those.includes(file));
   const isCut = Boolean(process.env.PLANTED) && told.some((one) => one.ok === false);
-  if (!lost && !isCut && !tests.length && !others.length) { console.log(`FAULT ${file} ran no real test`); red = true; }
+  if (!lost && !isCut && !tests.length && !others.length && !its.some(isRefused)) { console.log(`FAULT ${file} ran no real test`); red = true; }
   red ||= failed.length > 0 || silent.length > 0;
 }
 for (const { files: those, why } of broken) { console.log(`FAILED to run ${those.join(', ')}: ${why}`); red = true; }
@@ -105,11 +118,14 @@ if (services && process.platform === 'darwin') for (const label of new Set(laid(
   red = true;
   spawnSync('/bin/launchctl', ['bootout', `gui/${process.getuid()}/${label}`]);
 }
+if (refused.length) console.log(`NOT RUN HERE ${refused.length} tests in ${new Set(refused.map(({ file }) => file)).size} files, because ${noNamespace}: ${[...new Set(refused.map(({ file }) => file))].sort().join(', ')}`);
 console.log(`Real: ${[...real].sort().join(', ')}.`);
-console.log(`${sum} tests on this computer, ${notRun ? `${notRun} not run here, ` : ''}${((performance.now() - began) / 1000).toFixed(2)} s, ${atOnce} at once`);
+console.log(`${sum} tests on this computer, ${notRun + refused.length ? `${notRun + refused.length} not run here, ` : ''}${((performance.now() - began) / 1000).toFixed(2)} s, ${atOnce} at once, on a computer that was up to ${slowest.toFixed(1)} times slower than a calm one`);
 if (asBefore.size) console.log(`${asBefore.size} of ${files.length} files are as green as before: nothing that they read has changed, and --all runs them too`);
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
 console.log(`time: ${files.map((file) => ({ file, ms: took.reduce((all, one) => all + (one.file === file ? one.ms : 0), 0) })).toSorted((a, b) => b.ms - a.ms).map(({ file, ms }) => `${file} ${seconds(ms)}`).join(', ')}`);
 console.log(`longest: ${took.toSorted((a, b) => b.ms - a.ms).slice(0, 25).map(({ name, ms }) => `${seconds(ms)} ${name}`).join(' · ')}`);
 if (!sum) console.log('FAULT not one real test was run');
-process.exitCode = !sum || red || left.length || stay.length ? 1 : 0;
+const isRed = !sum || red || left.length > 0 || stay.length > 0;
+if (refused.length) console.log(`${isRed ? 'NOT ALL' : 'NOT GREEN, though all that ran is right'}: ${refused.length} tests have not run, and they have to run on a computer that lets them`);
+process.exitCode = isRed ? 1 : refused.length ? 3 : 0;

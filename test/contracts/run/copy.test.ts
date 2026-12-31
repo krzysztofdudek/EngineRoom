@@ -12,7 +12,7 @@ import type { Code } from '../../../src/passage/offers.ts';
 import type { LeftRun } from '../../../src/run/domain/boxes.ts';
 import { isFileName, isMark, isSum, type Bytes } from '../../../src/shared/domain/texts.ts';
 import { closes, invented, isWhole, lacks, onDisk, putAway, sets, shortens, type Computer, type Lies, type Worker as Copy } from '../../driver/copies.ts';
-import { NOT_REAL } from '../../driver/real.ts';
+import { NO_NAMESPACE, NOT_REAL } from '../../driver/real.ts';
 import { IS_MAC } from '../../driver/system.ts';
 
 const HOUR = 3_600_000;
@@ -29,7 +29,7 @@ const fetches = async (copy: Copy, sum: typeof SUM, bytes: Bytes) => { const how
 const sorted = (files: Lies) => Object.fromEntries(Object.entries(files).toSorted(([a], [b]) => a < b ? -1 : 1));
 
 function contract(side: string, open: (t: TestContext) => Promise<Computer>, skip: string | false) {
-  const about = (what: string, does: (computer: Computer, copy: Copy, tmp: string) => Promise<void>) => test(`${side} run/copy: ${what}`, { skip }, async (t) => {
+  const about = (what: string, does: (computer: Computer, copy: Copy, tmp: string) => Promise<void>, { small = false } = {}) => test(`${side} run/copy: ${what}`, { skip: skip || (side === 'real' && small && NO_NAMESPACE) }, async (t) => {
     const computer = await open(t);
     const copy = computer.worker();
     const begun = await copy.begin(RUN);
@@ -619,7 +619,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
 
   about('makes room on a full disk, although it finds none for itself', async ({ full }) => {
     assert.deepEqual(await full(), [['no-room', []], ['no-room', [COPY, SECOND]], ['begun', []]]);
-  });
+  }, { small: true });
 
   about('leaves a run alone whose worker holds it, also when the computer has slept and another job is over before that worker says a word', async ({ one, bundle, passes, now, tmps, puts, lies, worker }, copy, tmp) => {
     await takes(copy, one, bundle(one));

@@ -5,11 +5,13 @@ import { fork } from 'node:child_process';
 const PROCESS = new URL('process.mjs', import.meta.url);
 /** Longer than any test may take there. After that the process answers nobody any more, so it runs in a circle. */
 const SILENT_MS = 120_000;
+/** So often a process hears how slow this computer is just now. */
+const TELLS_MS = 500;
 /** Node would make its fastest code of nearly all of the program, in each process anew, and the tests are over before that pays. It throws young things away less often too. */
 const THRIFTY = ['--efficiency-mode', '--max-semi-space-size=64'];
 
-/** `asks` gives the answer, or what became of the process instead. */
-export function worker({ cwd, env = {}, holds, silent = SILENT_MS }) {
+/** `asks` gives the answer, or what became of the process instead. `slow`: how much slower than a calm computer this one is now, and every limit by the clock is as much longer. */
+export function worker({ cwd, env = {}, holds, silent = SILENT_MS, slow = () => 1 }) {
   const child = fork(PROCESS, { cwd, env: { ...process.env, ...env }, execArgv: [...THRIFTY, ...holds ? [`--max-old-space-size=${holds}`] : []], stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' });
   let [said, gone, heard] = ['', null, null];
   for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (part) => { said = (said + part).slice(-20_000); });
@@ -22,9 +24,16 @@ export function worker({ cwd, env = {}, holds, silent = SILENT_MS }) {
       const first = await ready;
       if (gone) return { gone };
       if (first?.gone) return first;
-      const timer = setTimeout(() => { gone = `it gave no answer for ${silent / 1000} s`; child.kill('SIGKILL'); }, silent);
-      const answer = await new Promise((resolve) => { heard = resolve; child.send(what, (error) => { if (error) resolve({ gone: gone ?? error.message }); }); });
-      clearTimeout(timer);
+      let [left, before] = [silent, performance.now()];
+      const tells = () => {
+        const [now, times] = [performance.now(), slow()];
+        left -= (now - before) / times;
+        before = now;
+        if (left <= 0) { gone = `it gave no answer for ${silent / 1000} s`; child.kill('SIGKILL'); } else if (times > 1 && child.connected) child.send({ slow: times }, () => {});
+      };
+      const timer = setInterval(tells, Math.min(TELLS_MS, silent));
+      const answer = await new Promise((resolve) => { heard = resolve; child.send({ ...what, slow: slow() }, (error) => { if (error) resolve({ gone: gone ?? error.message }); }); });
+      clearInterval(timer);
       return answer;
     },
     /** What it has printed since somebody asked last. */
@@ -34,14 +43,15 @@ export function worker({ cwd, env = {}, holds, silent = SILENT_MS }) {
 }
 
 /** `times`: what each test took last, by file and name order. With `firstRed` nothing begins any more once one is red. */
-export async function runs({ files, jobs, cwd, env, times = {}, silent, most, clock, firstRed = false }) {
+export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, most, clock, firstRed = false }) {
   const cost = (file) => (times[file] ?? [100]).reduce((sum, ms) => sum + ms, 0);
   const open = files.toSorted((a, b) => cost(b) - cost(a)).map((file) => ({ file, next: 0, count: Infinity, broken: false }));
   const left = ({ file, next }) => (times[file] ?? []).slice(next).reduce((sum, ms) => sum + ms, 0);
   const [told, broken, ended] = [[], [], []];
   const isOver = () => firstRed && (broken.length > 0 || told.some((one) => one.ok === false));
   await Promise.all(Array.from({ length: jobs }, async () => {
-    let its = worker({ cwd, env, silent });
+    const begins = () => worker({ cwd, env, silent, slow });
+    let its = begins();
     let ran = new Set();
     /** Its last deeds, and what it has used. */
     const closes = async () => {
@@ -65,13 +75,13 @@ export async function runs({ files, jobs, cwd, env, times = {}, silent, most, cl
       if (answer.gone || answer.broken) {
         broken.push({ files: [one.file], why: answer.gone ?? answer.broken });
         one.broken = true;
-        if (answer.gone) { its = worker({ cwd, env, silent }); ran = new Set(); }
+        if (answer.gone) { its = begins(); ran = new Set(); }
         continue;
       }
       one.count = answer.count;
       if (answer.late?.length) broken.push({ files: [one.file], why: `something that a test left behind failed after it: ${answer.late.join('\n')}` });
       if (answer.name !== undefined) told.push({ ...answer, nth, said: its.said() });
-      if (answer.isSpoiled) { await closes(); its = worker({ cwd, env, silent }); ran = new Set(); }
+      if (answer.isSpoiled) { await closes(); its = begins(); ran = new Set(); }
     }
     await closes();
   }));
