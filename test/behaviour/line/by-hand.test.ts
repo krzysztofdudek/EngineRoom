@@ -67,6 +67,38 @@ test('whoever pauses once more says another end of the same pause, and going on 
   queue.hands('a', FOUR); queue.speaks();
   assert.deepEqual([queue.state.pause, queue.on('a')], [null, null], 'Anvil was out before, and stays out');
 });
+test('a pause that is said once more without an end keeps the end and the reason that were said', () => {
+  const queue = anvil();
+  const again = (until: number | null, because: string | null) => saidIn(queue.move({ what: 'pause', until, because: because === null ? null : called(because), by: null }));
+  pause(queue, HOUR);
+  const { state: { pause: first } } = queue;
+  queue.pass(60);
+  assert.deepEqual([again(null, null), queue.state.pause], [[], first], 'nothing is different, so the record gets no line');
+  again(null, 'tea');
+  assert.deepEqual(queue.state.pause, { ...first, because: 'tea' });
+  again(nowOf(queue) + 7_200_000, null);
+  assert.deepEqual([queue.state.pause?.until, queue.state.pause?.because], [nowOf(queue) + 7_200_000, 'tea'], 'an end that is said holds');
+  goOn(queue); again(null, null); queue.pass(60); again(null, null);
+  assert.deepEqual([queue.state.pause?.until, queue.state.pause?.because], [null, null], 'one without an end stays so');
+  goOn(queue); pause(queue, 60); queue.pass(61); again(null, null);
+  assert.deepEqual([queue.state.pause?.until, queue.state.pause?.since], [null, nowOf(queue)], 'one that is over is not gone on with');
+});
+test('the same mode once more keeps an end that was said, and the usual one begins anew', () => {
+  const queue = anvil();
+  const until = () => queue.state.modes[0]?.until;
+  for (const is of ['full', 'shared'] as const) {
+    mode(queue, 'Anvil', is, HOUR);
+    const end = until();
+    queue.pass(60);
+    assert.deepEqual([saidIn(mode(queue, 'Anvil', is)), until()], [[], end], is);
+  }
+  mode(queue, 'Anvil', 'full');
+  assert.equal(until(), nowOf(queue) + 12 * HOUR * 1_000, 'another mode is another word');
+  queue.pass(60); mode(queue, 'Anvil', 'full');
+  assert.equal(until(), nowOf(queue) + 12 * HOUR * 1_000);
+  mode(queue, 'Anvil', 'full', 60); queue.pass(61); mode(queue, 'Anvil', 'full');
+  assert.equal(until(), nowOf(queue) + 12 * HOUR * 1_000, 'one that is over is not gone on with');
+});
 test('only who may steer says any of it', () => {
   const queue = anvil();
   for (const done of [pause(queue, null, 'Anvil'), goOn(queue, 'Anvil'), mode(queue, 'Anvil', 'full', null, 'Heron')]) assert.equal(done.refused, 'may-not-steer');

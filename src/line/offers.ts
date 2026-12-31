@@ -1,5 +1,5 @@
 export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } from './acts/hold.ts';
-export { MODES, processorOf, type Mode, type ModeOf, type Pause, type Said, type Span } from './domain/by-hand.ts';
+export { MODE_MS, MODES, processorOf, type Mode, type ModeOf, type Pause, type Said, type Span } from './domain/by-hand.ts';
 export type { Brake, Braking } from './domain/brake.ts';
 export type { Lacking, Shortage } from './domain/shortage.ts';
 export { resortedIn, type Resorted } from './domain/last-resort.ts';

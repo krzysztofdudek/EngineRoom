@@ -938,7 +938,7 @@ work goes on
 ```
 
 - **No new job begins,** for any area, neither one with `--now` nor one with `--here`. What waits, and what is handed in meanwhile, keeps its place. Nothing that runs is ended.
-- **It ends at its hour by itself,** also when the queue was restarted or its computer slept meanwhile. An hour that is over today means tomorrow. Without `--until` it lasts until `lease go on`. Another `lease pause` gives it another end and another reason.
+- **It ends at its hour by itself,** also when the queue was restarted or its computer slept meanwhile. An hour that is over today means tomorrow. Without `--until` it lasts until `lease go on`. Another `lease pause` changes only what it says: `--until` gives the pause another end, and `--because` another reason. Without `--until` an end that was said stays, and the answer is `all work is paused already, until 18:00 ("lunch"). To change the end: lease pause --until <hour>`.
 - **It ends alone.** A computer that is out by a word of its own stays out, and the answer says so: `work goes on. Still out of the queue, by a word of its own: Anvil`.
 - **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once. With `emptyMinutes` in the tuning (part 13) both stay for as long as that says, and with 0 they never go for being empty.
 - **It is the queue that pauses.** A computer for which the queue is silent goes on with its own line (part 11) and does not know of the pause.
@@ -959,7 +959,7 @@ Anvil is as the settings say again: jobs may use up to 8 of its 12 cores
 - **`full`** gives jobs every core of the processor but those that `leaveCores` of the tuning keeps free (one). The numbers of cores in `computer.json`, of the group and of the tuning do not hold meanwhile, but it never gives fewer cores than they do. A limit of jobs in the tuning does, and so do memory, disk, heat and the two brakes. What the person's own work uses is still taken off.
 - **`shared`** means what the settings say. That holds anyhow while nobody has said a word, so it only takes the place of a `full`.
 - **It holds for the whole processor.** The name of any computer of a group means all of them: `Heron and Mill are full until 22:00: jobs may use up to 9 of the 10 cores of the processor that they share`.
-- **It always has an end:** the hour that is said, or the beginning of the weekday (`--until saturday`), else 12 hours, and 14 days at most. A second word takes the place of the first. When it ends, the jobs that run keep their cores, and new ones wait until there is room again.
+- **It always has an end:** the hour that is said, or the beginning of the weekday (`--until saturday`), else 12 hours, and 14 days at most. A second word takes the place of the first. Only when it says the same mode without an end, an end that was said stays: `Anvil is full already, until 22:00: jobs may use up to 11 of its 12 cores. To change the end: lease full "Anvil" --until <hour>`. The usual 12 hours begin anew. When it ends, the jobs that run keep their cores, and new ones wait until there is room again.
 - **A computer that gives no cores to jobs** runs one at a time, so there is nothing to raise: `lease: that computer runs one job at a time and gives no cores, so there is nothing to raise. Nothing changed`, with 1.
 
 A computer may say `full` and `shared` about itself too, as with `lease out`. Of several that share a processor only the one that the group names as `alone` may, because the word holds for all of them.

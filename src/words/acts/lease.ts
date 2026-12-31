@@ -226,7 +226,7 @@ async function byHand(what: ByHandTyped, shown: Show, { receiver, clock, mine }:
   }
   if (what.do === 'pause') await shown.answer({ say: 'is-paused', until: at, because: what.because, form, now: clock.now() });
   else if (what.do === 'go-on') await shown.answer({ say: 'goes-on', form });
-  else await shown.answer({ say: 'has-mode', of: typeof came === 'object' ? came.whom : [mine.name === null ? null : what.of], is: what.ends ? null : what.is, form, now: clock.now() });
+  else await shown.answer({ say: 'has-mode', of: typeof came === 'object' ? came.whom : [mine.name === null ? null : what.of], is: what.ends ? null : what.is, until: at, form, now: clock.now() });
   return DONE;
 }
 /** What the queue says first counts, and only then this computer forgets it. */

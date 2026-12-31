@@ -23,6 +23,15 @@ export const endOfMode = (until: number | null, now: number): number => Math.min
 const PAUSES_STAY = 9 * DAY;
 export const goesOn = <Its extends ByHand>(its: Its, now: number): Its => its.pause === null ? its
   : { ...its, pause: null, pauses: [...its.pauses.filter(({ to }) => now - to < PAUSES_STAY), { from: its.pause.since, to: Math.max(its.pause.since, Math.min(now, its.pause.until ?? now)) }] };
+/** Whoever pauses once more changes only what they say. An end that was said stays, and so does a reason. */
+export function pausedAgain<Its extends ByHand>(line: Its, { until, because }: Pick<Pause, 'until' | 'because'>, now: number): Its {
+  const its = line.pause?.until != null && now >= line.pause.until ? goesOn(line, now) : line;
+  const { pause } = its;
+  const next = { since: pause?.since ?? now, until: until ?? pause?.until ?? null, because: because ?? pause?.because ?? null };
+  return pause && pause.until === next.until && pause.because === next.because ? its : { ...its, pause: next };
+}
+/** The usual end was said by nobody, so the same word once more begins it anew. */
+export const hasSaidEnd = ({ since, until }: Pick<ModeOf, 'since' | 'until'>): boolean => until !== since + MODE_MS.usual;
 /** All that share a processor go by one name. */
 export const processorOf = ({ name, facts }: Pick<Computer, 'name' | 'facts'>): Name => facts.group?.name ?? name;
 

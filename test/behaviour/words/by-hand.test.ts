@@ -18,6 +18,14 @@ test('a pause says how long it lasts, what runs on, and how it ends', async () =
     'all work is paused until 18:00 ("lunch"): no new job begins on any of the 5 computers, and the 3 jobs that run go on to their end. It ends earlier with: lease go on\n']);
   assert.deepEqual(await says(['pause'], { mine: LONE, form: formOf([{ name: 'here' }], { pause: { on: true, running: 0, reaches: { computers: 1, hidden: 0 } } }) }), [0, [{ do: 'pause', until: null, because: null }], 'all work is paused: no new job begins. It ends with: lease go on\n']);
 });
+test('said once more without an end, a pause and a mode say which end stays and how to change it', async () => {
+  const form = formOf([{ name: 'Anvil', held: [HELD] }], PAUSED);
+  assert.equal((await says(['pause'], { form }))[2], 'all work is paused already, until 18:00 ("lunch"). To change the end: lease pause --until <hour>\n');
+  const endless = formOf([{ name: 'Anvil', held: [{ ...HELD, until: null }] }], { pause: { ...PAUSED.pause, until: null, running: 0 }, state: { is: 'paused', paused: { until: null } } });
+  assert.equal((await says(['pause'], { form: endless }))[2], 'all work is paused ("lunch"): no new job begins on any of the 5 computers. It ends with: lease go on\n');
+  const full = formOf([{ name: 'Anvil', mode: { is: 'full', by: 'person', since: at('10:12'), until: at('18:00') }, ceiling: 11 }]);
+  assert.equal((await says(['full', 'Anvil'], { form: full }))[2], 'Anvil is full already, until 18:00: jobs may use up to 11 of its 12 cores. To change the end: lease full "Anvil" --until <hour>\n');
+});
 test('an hour that is over today is that of tomorrow, and a day of the week begins at midnight', async () => {
   const until = async (word: string) => { const [, [order]] = await says(['full', 'Heron', '--until', word], { form: formOf([]) }); return order?.do === 'mode' && order.until; };
   const day = (days: number, hours = 0) => new Date(2027, 3, 14 + days, hours).getTime();

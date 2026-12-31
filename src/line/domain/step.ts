@@ -3,7 +3,7 @@ import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shortened } from './shortage.ts';
-import { endOfMode, givesCores, goesOn, processorOf, saidBetween, stillSaid } from './by-hand.ts';
+import { endOfMode, givesCores, goesOn, hasSaidEnd, pausedAgain, processorOf, saidBetween, stillSaid } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -277,7 +277,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
         : { ended: [...one.ended.filter((end) => now.now < end.at + ON_ITS_WAY_MS && (end.as !== as || end.of_group === !isForGroup(one, of))), { as, at: now.now, of_group: isForGroup(one, of) }] });
     }
     // Whoever pauses once more says another end of the same pause.
-    case 'pause': return happened.by !== null ? 'may-not-steer' : { ...line, pause: { since: line.pause?.since ?? now.now, until: happened.until, because: happened.because } };
+    case 'pause': return happened.by !== null ? 'may-not-steer' : pausedAgain(line, happened, now.now);
     case 'go-on': return happened.by !== null ? 'may-not-steer' : goesOn(line, now.now);
     case 'mode': {
       const named = meant(line, happened.of);
@@ -287,8 +287,10 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       const all = line.computers.filter((one) => processorOf(one) === of);
       if (!all.every((one) => mayTakeOut(happened.by, one, of))) return 'may-not-steer';
       const others = only(line.modes, (one) => one.of !== of);
+      const its = line.modes.find((one) => one.of === of);
       if (happened.is === null) return { ...line, modes: others };
       if (happened.is === 'full' && !all.some((one) => givesCores(settings, one))) return 'gives-no-cores';
+      if (happened.until === null && its?.is === happened.is && now.now < its.until && hasSaidEnd(its)) return line;
       return { ...line, modes: [...others, { of, is: happened.is, since: now.now, until: endOfMode(happened.until, now.now) }] };
     }
     case 'leaves': {

@@ -109,10 +109,10 @@ export type Says =
   | { readonly say: 'is-in'; readonly of: readonly (Name | null)[]; readonly still: boolean; readonly later: boolean }
   | { readonly say: 'out-or-in-unsure' }
   /** `form`: how the queue stands after it, or nothing when that did not come in time. */
-  | { readonly say: 'is-paused'; readonly until: number | null; readonly because: Name | null; readonly form: Status | null; readonly now: number }
+  | { readonly say: 'is-paused'; /** The end and the reason that were typed. */ readonly until: number | null; readonly because: Name | null; readonly form: Status | null; readonly now: number }
   | { readonly say: 'goes-on'; readonly form: Status | null }
   /** `of`: all that share the processor. `is`: nothing when the word is over. */
-  | { readonly say: 'has-mode'; readonly of: readonly (Name | null)[]; readonly is: 'full' | 'shared' | null; readonly form: Status | null; readonly now: number }
+  | { readonly say: 'has-mode'; readonly of: readonly (Name | null)[]; readonly is: 'full' | 'shared' | null; /** The end that was typed. */ readonly until: number | null; readonly form: Status | null; readonly now: number }
   /** `here`: this computer has left itself. `later`: its queue did not answer. `whom`: the computers whose pause has ended with that. */
   | { readonly say: 'has-left'; readonly of: Name | null; readonly here: boolean; readonly later: boolean; readonly whom: readonly (Name | null)[] }
   /** `no-queue`: this computer is in none. `keeps-none`: none is kept here. `file`: the queue has let go of it, and `computer.json` still names the queue. */
