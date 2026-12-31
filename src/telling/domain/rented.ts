@@ -14,11 +14,12 @@ const dollars = (money: number) => money / DOLLAR;
 
 /** Nothing before somebody has set a limit. */
 export function moneyOf(line: Line, renting: Renting): Money | null {
-  const { limits, on, until, today, month, month_ends, money_ends, why_not, next_cost, must_go, goes_on_at, stopped, there, wanted, ran_month_ms, coming, leaving } = renting.now;
+  const { limits, on, until, today, month, month_ends, money_ends, why_not, next_cost, must_go, goes_on_at, stopped, there, wanted, ran_month_ms, coming, leaving, empty } = renting.now;
   if (!limits) return null;
   const theirs = line.jobs.flatMap(({ asks: { area, may_go } }) => area !== null && may_go !== 'home' && may_go.rented ? [area] : []);
   const ends = [...until === null ? [] : [until], ...money_ends ? [money_ends.at] : []];
   const busy = new Set(line.jobs.flatMap(({ run }) => run && !run.gone && isRentedName(run.on) ? [run.on] : []));
+  const emptyOf = (its: Name) => empty.flatMap(({ name, ...one }) => name === its && !busy.has(name) ? [{ empty: one }] : [])[0];
   return {
     areas: [...new Set([...renting.areas, ...theirs])].toSorted(), on, currency: 'USD',
     works: busy.size,
@@ -29,7 +30,7 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
       whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, isAwaited: renting.jobs.some(({ not }) => not === null), there,
       // To a hundredth, and upwards, so that a short while is not nothing.
       wanted, hoursMonth: Math.ceil(ran_month_ms / (HOUR_MS / 100)) / 100,
-      each: there.map((name) => ({ name, state: busy.has(name) ? 'runs' : coming.includes(name) ? 'comes' : 'free', leaves: leaving.includes(name) })),
+      each: there.map((name) => ({ name, state: busy.has(name) ? 'runs' : coming.includes(name) ? 'comes' : 'free', leaves: leaving.includes(name), ...emptyOf(name) })),
     },
   };
 }

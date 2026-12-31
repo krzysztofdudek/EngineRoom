@@ -512,10 +512,10 @@ test('one that stands empty although a job waits for it is not kept', async () =
 });
 
 test('how many and how soon can be tuned, and money cannot', () => {
-  assert.deepEqual(readTuning(undefined), { tuning: { most: 3, waitSeconds: 20 }, wrong: [] });
+  assert.deepEqual(readTuning(undefined), { tuning: { most: 3, waitSeconds: 20, emptyMinutes: null }, wrong: [] });
   const { tuning } = readTuning({ most: 5 });
-  assert.deepEqual(tuning, { most: 5, waitSeconds: 20 });
-  assert.deepEqual(readTuning({ most: 'all', waitSeconds: 40, day: 100 }, tuning), { tuning: { most: 5, waitSeconds: 40 }, wrong: [{ path: ['rent', 'most'], why: 'wrong-value', holds: 5 }, { path: ['rent', 'day'], why: 'unknown-field', holds: null }] });
+  assert.deepEqual(tuning, { most: 5, waitSeconds: 20, emptyMinutes: null });
+  assert.deepEqual(readTuning({ most: 'all', waitSeconds: 40, day: 100 }, tuning), { tuning: { most: 5, waitSeconds: 40, emptyMinutes: null }, wrong: [{ path: ['rent', 'most'], why: 'wrong-value', holds: 5 }, { path: ['rent', 'day'], why: 'unknown-field', holds: null }] });
   assert.deepEqual(readTuning([], tuning).tuning, tuning);
   assert.deepEqual(readTuning({}, tuning).tuning, TUNING, 'without a word the default holds, and nothing that held long ago');
 });
@@ -532,7 +532,7 @@ test('renting as the first version kept it is read again to the last field, and 
   assert.deepEqual(read({ ...kept, later: 'something' }), read(kept), 'a field that nobody knows is passed over');
   assert.equal(form, 1);
   assert.deepEqual([read({ ...kept, form: 2 }), read({ ...kept, limits: { day: -1, month: 1 } }), read({ ...kept, computers: 0 }), read(null)], [undefined, undefined, undefined, undefined]);
-  assert.deepEqual(readTuning(JSON.parse(savedOf('rent/tuning', 1))), { tuning: { most: 2, waitSeconds: 90 }, wrong: [] });
+  assert.deepEqual(readTuning(JSON.parse(savedOf('rent/tuning', 1))), { tuning: { most: 2, waitSeconds: 90, emptyMinutes: null }, wrong: [] });
 });
 
 /** A Mac alone, and a job that only a rented computer can run. */

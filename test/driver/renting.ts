@@ -39,13 +39,15 @@ export async function desk({ limits = LIMITS, tuning = {}, bills_at = null, from
     if (typeof holding === 'string') throw new Error(holding);
     rent = holdRent({
       holding: breaks('holding', holding), clock: breaks('clock', clock), chance: breaks('chance', keys), renting: breaks('renting', { ...service.renting, spent: async () => tells ? tells() : await service.renting.spent() }), settings,
-      tuning: () => { if (throws === 'tuning') throw new Error(throws); return { ...TUNING, waitSeconds: 60, ...tuning }; },
+      tuning: () => { if (throws === 'tuning') throw new Error(throws); return { ...TUNING, waitSeconds: 60, ...tuning, ...own.tuned }; },
     });
     return { holding, rent };
   };
   let both = await opens();
   const run = (mark: string) => { const its = both.holding.state.jobs.find(({ asks }) => asks.mark === mark)?.run; if (!its) throw new Error(`${mark} has no place`); return its; };
   const own = {
+    /** What the tuning says from now on. */
+    tuned: {} as Partial<Tuning>,
     old: 0, bills_at, price: 1, service, fates, shelf, ended,
     get rent() { return both.rent; },
     get state() { return both.rent.state; },

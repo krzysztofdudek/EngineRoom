@@ -28,14 +28,14 @@ export const readState = shape<State>({
   grown: since(orNull(shape<NonNullable<State['grown']>>({ from: whole, spent: count })), null),
 });
 
-const BOUNDS: Readonly<Record<keyof Tuning, readonly [number, number]>> = { most: [0, WANTED_MOST], waitSeconds: [0, 86_400] };
+const BOUNDS: Readonly<Record<keyof Tuning, readonly [number, number]>> = { most: [0, WANTED_MOST], waitSeconds: [0, 86_400], emptyMinutes: [0, 43_200] };
 /** `holds`: what holds instead. `null`: the default. */
 export type Wrong = { readonly path: readonly Name[]; readonly why: 'unknown-field' | 'wrong-value'; readonly holds: number | null };
 /** Under this name it stands in the file. */
 export const PART = 'rent' as Name;
 /** Field by field. A value that is wrong keeps what held before. */
 export function readFields(some: Readonly<Record<keyof Tuning, unknown>>, before: Tuning): { readonly tuning: Tuning; readonly wrong: readonly Wrong[] } {
-  const tuning = { ...TUNING };
+  const tuning: { -readonly [field in keyof Tuning]: Tuning[field] } = { ...TUNING };
   const wrong: Wrong[] = [];
   for (const [called, value] of Object.entries(some)) {
     const path = isName(called) ? [PART, called] : [PART];
@@ -43,7 +43,7 @@ export function readFields(some: Readonly<Record<keyof Tuning, unknown>>, before
     if (!field) { wrong.push({ path, why: 'unknown-field', holds: null }); continue; }
     const [least, most] = BOUNDS[field];
     const its = count(value);
-    if (its === undefined || its < least || its > most) { wrong.push({ path, why: 'wrong-value', holds: before[field] === TUNING[field] ? null : before[field] }); tuning[field] = before[field]; } else tuning[field] = its;
+    if (its === undefined || its < least || its > most) { wrong.push({ path, why: 'wrong-value', holds: before[field] === TUNING[field] ? null : before[field] }); Object.assign(tuning, { [field]: before[field] }); } else tuning[field] = its;
   }
   return { tuning, wrong };
 }

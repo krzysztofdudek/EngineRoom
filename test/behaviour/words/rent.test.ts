@@ -208,3 +208,14 @@ Rented 6: goes
 Rented 7: runs: a job of another computer, and goes then`);
   assert.equal((await told({ ...QUIET, wanted: undefined, hours_month: undefined, each: undefined })), front, 'an older queue says none of this');
 });
+test('design: part 13, one that stays empty because of the tuning says since when, until when, and by which number', async () => {
+  const one = (nth: number, minutes: number, since: string, until: string | null = null) => ({ name: `Rented ${nth}`, state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until, minutes } });
+  const each = [one(1, 0, at('12:20')), one(2, 0, at('22:20', '2027-04-13')), one(3, 60, at('13:40'), at('14:40')), { ...one(4, 0, at('12:20')), leaves: true }];
+  const out = await told({ ...QUIET, wanted: 4, hours_month: 12.5, each, money_ends: at('14:58'), money_of: 'day' });
+  assert.equal(out, `${front} \u00b7 as it goes now renting ends for today at about 14:58
+up to 4 \u00b7 there: 4 \u00b7 12.5 hours of rented computers used this month
+Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
+Rented 2 (brook/tidebook): empty since 22:20 on 13 April, stays (emptyMinutes 0)
+Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
+Rented 4: goes`);
+});

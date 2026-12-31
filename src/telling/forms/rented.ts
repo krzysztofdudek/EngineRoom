@@ -1,12 +1,16 @@
 // What `lease rent` reads of the queue: how renting stands, and what keeps the next computer away.
 import type { Instant, Name } from '../../shared/domain/texts.ts';
 import type { MoneyOf } from '../domain/codes.ts';
-import type { Currency, RentedComputer } from '../domain/stands.ts';
+import type { Currency, Standing } from '../domain/stands.ts';
 import type { SeenStands } from '../domain/status.ts';
 import { instant, noMore, orNull, runs, type NoMore, type RunForm } from './status.ts';
 
 export const FORM = 1;
 
+type EachForm = Standing & {
+  /** Only of one that stays empty because of `rent.emptyMinutes`. Older queues do not say it. */
+  readonly empty?: { readonly project: Name; readonly since: Instant; readonly until: Instant | null; readonly minutes: number };
+};
 /** Money in whole units of the currency. */
 export type RentForm = {
   readonly form: number; readonly at: Instant;
@@ -23,7 +27,7 @@ export type RentForm = {
     readonly there: readonly Name[];
     readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number };
     /** The next three came later. Older queues do not say them. */
-    readonly wanted?: number; readonly hours_month?: number; readonly each?: readonly RentedComputer[];
+    readonly wanted?: number; readonly hours_month?: number; readonly each?: readonly EachForm[];
   }) | null;
 };
 export function rentForm({ at, rented }: SeenStands, fault_at: number | null = null): RentForm {
@@ -36,7 +40,7 @@ export function rentForm({ at, rented }: SeenStands, fault_at: number | null = n
       month_ends: instant(more.monthEnds), month_is_billed: more.isBilled, areas, money_ends: orNull(more.moneyEnds), money_of: more.moneyOf,
       ...noMore(more), computers: more.there.length, there: more.there,
       runs: runs(rented.runs), hidden: { jobs: hidden },
-      wanted: more.wanted, hours_month: more.hoursMonth, each: more.each,
+      wanted: more.wanted, hours_month: more.hoursMonth, each: more.each.map(({ empty, ...one }) => ({ ...one, ...empty && { empty: { ...empty, since: instant(empty.since), until: orNull(empty.until) } } })),
     },
   };
 }

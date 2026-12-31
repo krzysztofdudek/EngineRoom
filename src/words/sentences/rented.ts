@@ -67,8 +67,8 @@ export function rentedLine(rented: NonNullable<Status['rented']>, now: number): 
   const { no_more, computers = 0 } = rented;
   return [spentLine(rented), ...no_more && no_more.why_not !== 'stopped' ? why({ ...rented, ...no_more, computers }, now) : []].join(DOT);
 }
-const ends = ({ money_ends, money_of }: Rented, now: number): readonly string[] => money_ends === null ? []
-  : [`at the rate of the last hour renting ends for ${money_of === 'month' ? 'this month' : 'today'} at about ${clock(Date.parse(money_ends))}${dayAfter(money_ends, now)}`];
+const ends = ({ money_ends, money_of, each }: Rented, now: number): readonly string[] => money_ends === null ? []
+  : [`${each?.some(({ empty }) => empty) ? 'as it goes now' : 'at the rate of the last hour'} renting ends for ${money_of === 'month' ? 'this month' : 'today'} at about ${clock(Date.parse(money_ends))}${dayAfter(money_ends, now)}`];
 
 const hours = (some: number) => some > 0 && some < 0.1 ? 'under 0.1 hours' : `${Number(some.toFixed(1))} ${Number(some.toFixed(1)) === 1 ? 'hour' : 'hours'}`;
 /** The numbers, and each computer that runs no job that is shown. An older queue says none of this. */
@@ -76,10 +76,14 @@ function computerLines({ wanted, hours_month, each, runs }: Rented, now: number)
   if (wanted === undefined || hours_month === undefined || each === undefined) return runLines(runs, now);
   return [
     `up to ${wanted}${DOT}there: ${each.length}${DOT}${hours(hours_month)} of rented computers used this month`,
-    ...each.flatMap(({ name, state, leaves }) => {
+    ...each.flatMap(({ name, state, leaves, empty }) => {
       const after = leaves ? ', and goes then' : '';
       const shown = runLines(runs.filter(({ on }) => on === name), now);
       if (shown.length) return shown.map((line) => `${line}${after}`);
+      if (empty && !leaves) {
+        const [since, until] = [empty.since, empty.until].map((at) => at === null ? null : `${clock(Date.parse(at))}${dayAfter(at, now)}`);
+        return [`${name} (${empty.project}): empty since ${since}, stays${until === null ? '' : ` until ${until}`} (emptyMinutes ${empty.minutes})`];
+      }
       return [`${name}: ${state === 'runs' ? `runs: a job of another computer${after}` : leaves ? 'goes' : state === 'comes' ? 'is coming up' : 'free'}`];
     }),
   ];

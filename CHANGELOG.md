@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (2026-12-31)
+
+### Added
+
+- You can now say how long an empty rented computer stays, with `"rent": { "emptyMinutes": 0 }` in `~/.oma/engine-room/config/tuning.json`. The number is in minutes, and 0 means that it never goes for being empty. Without it an empty one goes after 15 minutes, or after 30 when few starts are left, as before. One that stays costs money each minute, within the limits of the day and the month. It still goes when another project needs its place or its money. `lease rent` says of each empty one since when it is empty and that it stays. The computer that keeps the queue needs 0.9.2 for this.
+
 ## 0.9.1 (2026-12-31)
 
 ### Added

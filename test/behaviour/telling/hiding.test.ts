@@ -4,6 +4,7 @@ import type { Name } from '../../../src/shared/domain/texts.ts';
 import type { Sees } from '../../../src/telling/domain/sees.ts';
 import type { Held, Job, Stands, Unusual } from '../../../src/telling/domain/stands.ts';
 import { statusFor } from '../../../src/telling/domain/status.ts';
+import { rentForm } from '../../../src/telling/forms/rented.ts';
 import { statusForm } from '../../../src/telling/forms/status.ts';
 import { alone, at, CLIENT, computer, DESK, GABLE, job, name, runs, STANDS, TILL, waits } from '../../driver/alice.ts';
 
@@ -24,6 +25,15 @@ test('whoever may steer reads the name of a group to take out, and still no job 
   const status = told(DESK);
   assert.deepEqual(status.groups.map((one) => one.name), ['Anvil', 'Heron', 'Gable', 'Skiff']);
   assert.doesNotMatch(JSON.stringify(status), /osprey|Booking|till\/|Figures/);
+});
+test('the project of a rented computer that stays empty is read by whoever may steer, and by nobody else', () => {
+  const { rented } = STANDS;
+  assert.ok(rented);
+  const empty = { project: name('osprey/till'), since: at('12:00:00'), until: null, minutes: 0 };
+  const stands: Stands = { ...STANDS, rented: { ...rented, more: { ...rented.more, each: [{ name: name('Rented 1'), state: 'free', leaves: false, empty }] } } };
+  const each = (sees: Sees) => JSON.parse(JSON.stringify(rentForm(statusFor(sees, stands)).rented?.each)) as unknown;
+  assert.deepEqual(each(DESK), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'osprey/till', since: new Date(empty.since).toISOString().replace('.000', ''), until: null, minutes: 0 } }]);
+  assert.deepEqual(each(LOOKS), [{ name: 'Rented 1', state: 'free', leaves: false }]);
 });
 test('a computer of the client reads its own jobs, no other computer and no money', () => {
   const status = told(GABLE);

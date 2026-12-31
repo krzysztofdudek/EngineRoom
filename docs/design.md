@@ -1277,7 +1277,17 @@ They then run there one after the other. Another computer comes for them only wh
 
 **An empty one stays for 15 minutes.** A minute of it costs little, but the renting service allows a number of starts within a minute, an hour and 24 hours, and no more. So a rented computer without a job waits for the next one of its project, and for 30 minutes when the service says that fewer than 50 starts of the last 24 hours are left. One whose job was withdrawn while it was coming up stays as well. What this costs is set aside and counted like every other minute, and when the money of the day or the month does not do for it, the computer goes when the time that is paid ends.
 
-It stands in nobody's way. It goes at once
+**You can say how long an empty one stays,** with `emptyMinutes` in `~/.oma/engine-room/config/tuning.json`: a whole number of minutes, up to 43200, in place of the 15 and the 30. With 0 an empty one never goes for being empty:
+
+```json
+{ "form": 1, "rent": { "emptyMinutes": 0 } }
+```
+
+It counts within moments, also for computers that are there already. It begins and ends nothing by itself: the computers that came for jobs stay, up to the number that may be there. When one has ended, because of a fault, the renting service or the money, the next one comes when a job waits for it.
+
+**One that stays costs money each minute,** and the limits hold for it. At most the next 31 minutes are set aside for it, and more only when half of that is over, so the rest of the money is there for jobs. When what is left of the day or the month does not do for the next 31 minutes, it goes at the end of the time that is paid. Jobs that still run there have their own money set aside, and none is cut off. An empty one keeps the picture that it began from. After you have made a new picture, `lease rent off` and then `lease rent on` let new ones come.
+
+It stands in nobody's way, however long it may stay. It goes at once
 
 - when all places are taken, or its money is what is missing, and a job waits that would get another computer or more time on one that is there. No more go than that job needs. When several stand empty beside a job of their own project and the money does for the job on only one of them, the others go;
 - after `lease rent off`, when `lease rent size` lets fewer be there, and at the hour of `--until`.
@@ -1308,6 +1318,15 @@ Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 ```
 
 The second line says how many there may be at most, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. A new one is coming up until its home lies on its own disk, because the renting service first shows a kept picture from afar and swaps the disk under what runs there; after five minutes without that it runs nothing, and is given back as one that never came. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
+
+With `emptyMinutes` in the tuning the line of an empty one says since when it is empty, that it stays, and by which number:
+
+```
+Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
+Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
+```
+
+The first line then says when the money ends with those that stay counted in, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 
@@ -1751,7 +1770,7 @@ What stays there
 
 - Code goes only where a card allows it (part 12). What is about to leave is searched for passwords, and the search can miss one.
 - On another computer a client's code goes as soon as the job is over, and what the job printed and brought soon after your computer has it (part 12).
-- A rented computer holds none of your keys. It works for one project. When no job of that project has come for 15 minutes, or 30 when few starts are left, it goes with its disk.
+- A rented computer holds none of your keys. It works for one project. When no job of that project has come for 15 minutes, or 30 when few starts are left, it goes with its disk. With `emptyMinutes` in the tuning it stays for longer, or until the money ends, and its disk with the code of that project stays as long.
 - When a job ends, what it started ends too (part 6). Your own programs and containers stay.
 - The exit code and the output come from the run, and not from the agent that wrote the code.
 

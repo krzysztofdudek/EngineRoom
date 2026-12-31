@@ -87,8 +87,10 @@ export type Tuning = {
   readonly most: number;
   /** So long a job waits that another computer would take later. */
   readonly waitSeconds: number;
+  /** So long an empty one stays. 0: it never goes for being empty. Nothing: as long as is worth its start. */
+  readonly emptyMinutes: number | null;
 };
-export const TUNING: Tuning = { most: 3, waitSeconds: 20 };
+export const TUNING: Tuning = { most: 3, waitSeconds: 20, emptyMinutes: null };
 export const WANTED_MOST = 100;
 
 /** What the line says at this moment. */

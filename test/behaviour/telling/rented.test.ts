@@ -50,3 +50,20 @@ test('that a job waits for a rented computer is known only of one that such a co
   const awaited = (...nots: readonly (string | null)[]) => moneyOf(queue.line, { now, areas: [], jobs: nots.map((not) => ({ not })) as unknown as Parameters<typeof notRentedOf>[0]['jobs'] })?.more.isAwaited;
   assert.deepEqual([awaited(), awaited('project-says-no', 'lacks-there'), awaited('project-says-no', null)], [false, false, true]);
 });
+
+test('one that stays empty by the tuning says so beside its name, also after a new start of the queue, and one with a job does not', async () => {
+  const queue = await desk({ tuning: { emptyMinutes: 0 } });
+  await queue.isFull();
+  await queue.hands('a');
+  await queue.lives(200);
+  await queue.starts('a');
+  const each = () => { const now = queue.rent.now(20); assert.ok(now); return moneyOf(queue.line, { now, jobs: [], areas: [] })?.more.each; };
+  assert.deepEqual(each(), [{ name: 'Rented 1', state: 'runs', leaves: false }]);
+  await queue.ends('a');
+  await queue.lives(3600);
+  await queue.restarts();
+  await queue.lives(300);
+  const since = queue.state.computers[0]?.idle_since;
+  assert.ok(since && queue.now() - since > 60 * MINUTE);
+  assert.deepEqual(each(), [{ name: 'Rented 1', state: 'free', leaves: false, empty: { project: 'brook/tidebook', since, until: null, minutes: 0 } }]);
+});

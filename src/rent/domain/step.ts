@@ -3,7 +3,7 @@ import { START, type AtRented, type Rentable, type Rents } from '../../line/offe
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { dayOf, monthOf } from './money.ts';
 import { asideFor, asOf, MINUTE_MS, noMoneyFor, paysFor, type NoMoney } from './bill.ts';
-import type { Around, Computer, Does, Happened, NoStarts, NotDone, Order, Sees, State, Step } from './state.ts';
+import type { Around, Computer, Does, Happened, NoStarts, NotDone, Order, Sees, State, Step, Tuning } from './state.ts';
 
 /** One that has not spoken after so long is given back. */
 const COMES_UP_MS = 10 * MINUTE_MS;
@@ -18,6 +18,8 @@ const IDLE_MS = 2 * MINUTE_MS;
  * fewer than `STARTS_FEW` of them are left it stays for the longer time.
  */
 const [STAYS_MS, STAYS_LONG_MS, STARTS_FEW] = [15 * MINUTE_MS, 30 * MINUTE_MS, 50];
+/** No more than so long ahead is an empty one paid for, however long it stays, so that the money is there for jobs. */
+const PAID_AHEAD_MS = STAYS_LONG_MS + MINUTE_MS;
 /** One that the service is told to end is mostly gone by then. After that it is there until its time is over. */
 const LEAVES_MS = MINUTE_MS;
 /** So long a job can take a little longer than its limit to end. */
@@ -113,7 +115,10 @@ const before = (at: number, until: number | null) => Math.min(at, until ?? Infin
 /** It has a place for jobs, or will have, and none is there for it. */
 const isEmpty = (one: Computer, { waits }: Sees) => isComing(one) ? !waits.some(isFor(one)) : one.phase === 'up' && one.idle_since !== null && one.passed_since === null;
 /** Until then an empty one stays when nobody else needs its place or its money. */
-const staysUntil = ({ starts_left }: State, since: number) => since + (starts_left !== null && starts_left < STARTS_FEW ? STAYS_LONG_MS : STAYS_MS);
+export function staysUntil({ starts_left }: State, { emptyMinutes }: Tuning, since: number): number {
+  if (emptyMinutes !== null) return emptyMinutes === 0 ? Infinity : since + emptyMinutes * MINUTE_MS;
+  return since + (starts_left !== null && starts_left < STARTS_FEW ? STAYS_LONG_MS : STAYS_MS);
+}
 
 /** What a computer lacks is true of each that begins from the same, until one of them has it. */
 function lackingNow({ lacks, computers }: State, { rented }: Sees, from: Name | null, now: number): State['lacks'] {
@@ -129,7 +134,7 @@ const withoutLacking = (sees: Sees, { lacks }: State): Sees => lacks.length === 
   : { ...sees, waits: sees.waits.map((job) => job.not === null && job.programs.some((name) => lacks.some(({ program }) => program === name)) ? { ...job, not: 'lacks-there' } : job) };
 
 /** Where one that is there or on its way stands now. */
-function aged(state: State, one: Computer, at: AtRented | undefined, sees: Sees, now: number): State {
+function aged(state: State, one: Computer, at: AtRented | undefined, sees: Sees, { now, tuning }: Around): State {
   const put = (its: Partial<Computer>) => only(state, one.called, (old) => ({ ...old, ...its }));
   const end = () => only(state, one.called, goes);
   // One that was good and had nothing to do has not failed, and of one that empties it is counted already.
@@ -155,7 +160,7 @@ function aged(state: State, one: Computer, at: AtRented | undefined, sees: Sees,
   if (isShort(state, one, at, sees, now) && !hasFailed) return inVain(put({ phase: 'empties' }), one, sees, now);
   if (mayTake || hasFailed || sees.waits.some(isFor(one))) return lost(inVain(put({ phase: 'empties' }), one, sees, now), one, at, now);
   const since = one.idle_since ?? now;
-  if (now >= staysUntil(state, since)) return put({ phase: 'empties' });
+  if (now >= staysUntil(state, tuning, since)) return put({ phase: 'empties' });
   return one.idle_since === null || one.passed_since !== null ? put({ idle_since: since, passed_since: null }) : state;
 }
 
@@ -181,9 +186,12 @@ function longer(state: State, one: Computer, at: AtRented | undefined, sees: See
   return to !== undefined && canStay(state, one, to, now) ? setsAside(state, one, to) : state;
 }
 /** The same for an empty one, when all that jobs need is set aside. */
-function stayed(state: State, one: Computer, sees: Sees, now: number): State {
+function stayed(state: State, one: Computer, sees: Sees, { now, tuning }: Around): State {
   if (!isEmpty(one, sees) || one.idle_since === null) return state;
-  const to = before(staysUntil(state, one.idle_since) + ENDS_MS, state.until);
+  const last = before(staysUntil(state, tuning, one.idle_since) + ENDS_MS, state.until);
+  const to = Math.min(last, now + PAID_AHEAD_MS);
+  // The service hears of more time only when half of it is over, and not with each look.
+  if (to < last && one.paid_until - now > PAID_AHEAD_MS / 2) return state;
   return to > one.paid_until && canStay(state, one, to, now) ? setsAside(state, one, to) : state;
 }
 
@@ -340,7 +348,7 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
   state = { ...state, lacks: lackingNow(state, seen, from, now) };
   const sees = withoutLacking(seen, state);
   if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true });
-  for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, now);
+  for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, around);
   if (state.wanted !== null && !sees.listens) state = shrunk(state, state.wanted, sees);
   if (!sees.listens) {
     const given = yields(state, sees, around);
@@ -358,7 +366,7 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
       state = { ...state, computers: [...state.computers, come] };
     }
   }
-  for (const one of state.computers) state = stayed(state, one, sees, now);
+  for (const one of state.computers) state = stayed(state, one, sees, around);
   const does: Does[] = [];
   for (const one of state.computers) {
     if (now < one.again_at) continue;

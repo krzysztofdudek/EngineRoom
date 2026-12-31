@@ -1631,7 +1631,7 @@ export const FAULTS = [
   { what: 'one after another is rented though none comes up', at: RENTS, swap: ['const isOver = count >= FAILED_MOST;', 'const isOver = false;'], tests: [RENTING] },
   { what: 'one that never spoke is kept', at: RENTS, swap: ['if (now - one.asked_at >= COMES_UP_MS) return failed(end(), now);', ''], tests: [RENTING] },
   { what: 'one that fell silent is kept until its time is over', at: RENTS, swap: ['if (!at?.speaks) return lost(end(), one, at, now);', 'if (!at?.speaks) return state;'], tests: [RENTING] },
-  { what: 'one that nobody needs any more stays', at: RENTS, swap: ["if (now >= staysUntil(state, since)) return put({ phase: 'empties' });", ''], tests: [RENTING, STAYS] },
+  { what: 'one that nobody needs any more stays', at: RENTS, swap: ["if (now >= staysUntil(state, tuning, since)) return put({ phase: 'empties' });", ''], tests: [RENTING, STAYS] },
   { what: 'one that stands empty beside a job that waits for it stays', at: RENTS, swap: ['if (mayTake && (one.passed_since === null || now - one.passed_since < IDLE_MS)) return', 'if (mayTake) return'], tests: [RENTING] },
   { what: 'a job is given to one that goes with the same look', at: RENTS, swap: ["return lost(inVain(put({ phase: 'empties' }), one, sees, now), one, at, now);", 'return end();'], tests: [RENTING] },
   { what: 'after a lost state renting goes on without knowing what is there', at: RENTS, swap: ["if (listed_at === null || billed === null) return 'unknown-money';", ''], tests: [RENTING] },
