@@ -53,6 +53,8 @@ export type Brings = {
   files(one: Waits, run: Mark, count: number): Promise<readonly Came[] | 'no room'>;
   /** Nobody here waits for this run any more. */
   lets(run: Mark): void;
+  /** Takes the files of a run away, and with `all` its output too. Whoever asks for it meanwhile waits until that is done. `false`: something of it is still on its way here. */
+  drops(run: Mark, all: boolean): Promise<boolean>;
 };
 export type AroundBrings = {
   readonly queue: ToQueue; readonly shelf: Shelf; readonly clock: Clock;
@@ -70,6 +72,7 @@ export function newBrings({ queue, shelf, clock, isFull, fills }: AroundBrings):
   let cleared: Promise<void> = Promise.resolve();
 
   async function fetches(run: Mark, wishes: Set<Wish>): Promise<void> {
+    await cleared;
     let calm: (() => void) | null = null;
     const isLate = (late: boolean) => { for (const { one, isStopped } of wishes) if (!isStopped && one.late !== late) { one.late = late; one.news.ring(); } };
     const leaves = (wish: Wish, ...how: Parameters<Wish['done']>) => { wishes.delete(wish); wish.done(...how); };
@@ -144,5 +147,10 @@ export function newBrings({ queue, shelf, clock, isFull, fills }: AroundBrings):
       return its;
     },
     lets(run) { if (files.delete(run)) cleared = cleared.then(() => shelf.drop(filesOf(run))); },
+    async drops(run, all) {
+      if (outputs.has(run) || files.has(run)) return false;
+      await (cleared = cleared.then(() => shelf.drop(all ? `runs/${run}` : filesOf(run))));
+      return true;
+    },
   };
 }

@@ -430,7 +430,7 @@ lease: job 421 took the result of job 412
 [0]
 ```
 
-This happens only with commands that `lease.json` names, for 24 hours, on the same tree. The result comes from the queue and not from the agent that wrote the code. It is only as honest as the job was: all jobs share your account, so a bad package in one project could report green for another.
+This happens only with commands that `lease.json` names, for 24 hours, on the same tree, or until its files had to go for room (part 17). The result comes from the queue and not from the agent that wrote the code. It is only as honest as the job was: all jobs share your account, so a bad package in one project could report green for another.
 
 A red result is never given again. The command runs, after this line:
 
@@ -1639,7 +1639,8 @@ What leaves this computer
   In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area allows it and the project names the command.
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
-  the output of a job, with the queue                               24 hours
+  the output of a job and the files it brought, with the queue      24 hours, files 3 GB together
+  the same where it ran, until the queue has it                     and then 10 minutes, output alone 24 hours
   files that came back, on your computer                            3 days, 3 GB together
   one line about each job: command, tree, exit code, when, where    90 days
   the copy with what was installed in it, where it ran              24 hours after its last job, or less
@@ -1774,6 +1775,7 @@ They end with 75, 75, 1 and 76. The third one is for an order, such as `lease ca
 
 - **A job asks for input:** there is none. It reads the end of the input at once.
 - **Two different jobs at once from one folder:** two copies, each prepared and kept by itself. With less than 30 GB free there is no second copy, and the jobs run one after the other.
+- **What a job printed and brought** goes from the computer where it ran 10 minutes after the queue has all of it. When it brought no files, the output stays for 24 hours. The queue keeps the files of all jobs up to 3 GB together, beside those that the computer where the job was typed does not have yet; above that the oldest go first, with their output. While less than 40 GB of a disk are free, all of it goes there as soon as nobody waits for it. `lease wait` goes on giving a result for 24 hours, because it reads what lies on your computer. When the queue has lost its state and a job is still open whose files are gone where it ran, the job runs again.
 - **Very much output:** it is passed on whole; from a rented computer 200 MB.
 - **Copies** go when a job ends, and every six hours without one. A copy goes 24 hours after its last job. While less than 40 GB of the disk are free, it goes 6 hours after its last job. All copies of an account together take at most 6 GB, and above that the one unused longest goes first. A copy that a job has never goes for that, nor the one used last, nor the one on which a job has just ended, even when they take more. What a copy takes is measured when a job there ends; ten copies that have no size yet are measured each time. It counts the room on the disk, a file with several names in one copy once, and a file that is also linked from outside the copy whole. What Docker keeps is not counted.
 - **The disk is almost full,** with less than 2 GB free: nothing new starts there, and a job that still prints is ended (part 5). A result that is there already waits for room.

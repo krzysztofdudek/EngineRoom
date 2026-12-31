@@ -86,6 +86,10 @@ export type TypedHere = {
   forgets(mark: Mark): void;
   /** Whether somebody can still ask for the output of this run. */
   needs(run: Mark): boolean;
+  /** Lets go of what lies here of a run that the queue has, but for output that somebody can still ask for. `false`: a job that was typed here has not all of it yet. */
+  lets(run: Mark): Promise<boolean>;
+  /** Whether a job that has no end yet gets the result of this run. */
+  awaits(run: Mark): boolean;
   /** The pictures of those that have no end yet. */
   pictures(): readonly Picture[];
 };
@@ -270,6 +274,9 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     await over(one, one.full && its.how === 'withdrawn' && typeof how === 'object' ? { ...how, how: 'full-disk' } : how, run);
   }
 
+  const needs = (run: Mark) => [...all.values()].some((one) => one.run === run || one.row.now.result === run);
+  const awaits = (run: Mark) => [...all.values()].some((one) => one.run === run && !isOver(one));
+
   function begin(one: Live): Live {
     all.set(one.mark, one);
     return one;
@@ -361,7 +368,8 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     answers,
     past: () => new Map([...all.values()].filter((one) => isOver(one) && isPast(one)).map(({ mark, row }) => [mark, leftFrom(row.now)])),
     forgets(mark) { all.delete(mark); },
-    needs: (run) => [...all.values()].some((one) => one.run === run || one.row.now.result === run),
+    needs, awaits,
+    lets: async (run) => !awaits(run) && await brings.drops(run, !needs(run)),
     pictures: () => [...all.values()].flatMap((one) => { const { picture } = one.row.now.job; return isOver(one) || !picture ? [] : [picture]; }),
     hears(tells) {
       for (const tell of tells) {

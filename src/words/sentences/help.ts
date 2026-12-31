@@ -83,10 +83,11 @@ What leaves this computer
   In a queue: the files of your project, uncommitted ones too, and the history of that commit. They go to the computer that keeps the queue and to the one that runs the job; to a rented one only when the card of the area allows it and the project names the command.
   Never: a repository that no card names, one that a card keeps at home, or a folder in no repository when nobody can tell whose it is. Of their jobs others get a number, cores and times.
 What stays there
-  the output of a job, with the queue                               24 hours
+  the output of a job and the files it brought, with the queue      24 hours, files 3 GB together
+  the same where it ran, until the queue has it                     and then 10 minutes, output alone 24 hours
   files that came back, on your computer                            3 days, 3 GB together
   one line about each job: command, tree, exit code, when, where    90 days
-  the copy with what was installed in it, where it ran              24 hours after its last job
+  the copy with what was installed in it, where it ran              24 hours after its last job, or less
   packages that came from your folder, where it ran                 a week at most
   the files of the project in the queue's store                     3 days after its last job
   images that a job has built, in the Docker where it ran           until somebody removes them

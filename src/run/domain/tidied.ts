@@ -1,4 +1,5 @@
 // How long a copy or a result stays, how much room all of them may take, and which of them goes for room.
+import { RESULTS_BYTES_MOST, TIGHT_ROOM } from '../../shared/domain/room.ts';
 import { isBeside } from './prepared.ts';
 
 const HOUR = 3_600_000;
@@ -7,7 +8,6 @@ const GB = 1024 ** 3;
 export const COPY_STAYS = 24 * HOUR;
 /** With less free on the disk than `TIGHT_ROOM` it goes this long after its last job. */
 export const COPY_STAYS_TIGHT = 6 * HOUR;
-export const TIGHT_ROOM = 40 * GB;
 /** With less free than this nobody begins a copy beside another one, and one that stands there goes as soon as nobody works on it. */
 export const SHORT_OF_ROOM = 30 * GB;
 /** All copies of an account together. Above it the one that was used longest ago goes first. */
@@ -17,8 +17,8 @@ export const MEASURED_MOST = 10;
 
 /** The files that a job brought home go this long after they came. */
 export const RESULT_STAYS = 3 * 24 * HOUR;
-/** All of them together. Above it the oldest goes first. */
-export const RESULTS_BYTES_MOST = 3 * GB;
+/** Where a job ran, its files go this long after the queue has them: a queue that loses its state is mostly back before that, and asks for them. */
+export const FILES_STAY = 10 * 60_000;
 /** So long after it came a result never goes for room. */
 export const RESULT_STAYS_AT_LEAST = HOUR;
 

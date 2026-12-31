@@ -23,13 +23,15 @@ export type Taken = {
   readonly over: { readonly end: RunEnd; readonly used: Used | null; readonly printed: number; readonly files: Files | null } | null;
   /** Whoever decides has its output and its files, and since when that one knows how it ended. */
   readonly up: boolean; readonly told_at: number | null;
+  /** Its output and its files have gone from here, because the queue had said that it has them. */
+  readonly let_go?: boolean;
 };
 export const newTaken = (start: Start): Taken => ({ start, work: null, ends: false, containers: [], files: [], over: null, up: false, told_at: null });
 
-export const readTaken = record<Taken & { readonly form: typeof FORM }>({
+export const readTaken = withLater(record<Omit<Taken, 'let_go'> & { readonly form: typeof FORM }>({
   form: (some) => some === FORM ? FORM : undefined, start: readStart, work: orNull(readWork), ends: yesOrNo, containers: listOf(text(isContainerNumber)),
   files: listOf(withLater(record<Omit<Brought, 'lies'>>({ name: text(isFileName), length: count, runs: yesOrNo }), { lies: record<Lies>({ first: count, all: count, at: count, size: count }) })),
   over: orNull(record<NonNullable<Taken['over']>>({ end: readRunEnd, used: orNull(readUsed), printed: count, files: orNull(readFiles) })),
   up: yesOrNo, told_at: orNull(amount),
-});
+}), { let_go: yesOrNo });
 export const writtenTaken = (taken: Taken): Taken & { readonly form: typeof FORM } => ({ form: FORM, ...taken });

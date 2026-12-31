@@ -32,6 +32,13 @@ test('what an earlier receiver kept of its jobs and runs is read, and written th
   assert.deepEqual([rowsOf('typed', '1.in a repository'), rowsOf('taken', 1), rowsOf('left', 1), rowsOf('ran', 1)], [TYPED.map((one) => JSON.stringify(writtenTyped(one)).replace(BEFORE, '')), TAKEN.map((one) => JSON.stringify(writtenTaken(one))), [JSON.stringify(writtenLeft(LEFT))], RAN.map((one) => JSON.stringify(writtenRan(one)))]);
 });
 
+test('a run of which nothing lies here any more says so, and one that says nothing of it has all', () => {
+  const [row = ''] = rowsOf('taken', '1.let go');
+  const { work, ...its } = TAKEN[1] ?? FRESH;
+  const let_go: TakenRun = { ...its, work: work && { ...work, leaves_nothing: false }, files: [], let_go: true };
+  assert.deepEqual([readTaken(JSON.parse(row)), readTaken({ ...JSON.parse(row), let_go: 'yes' })], [writtenTaken(let_go), undefined]);
+});
+
 test('the marks of what stays here are read, and whoever reads an answer finds the names, whatever stands in them', () => {
   const [first, other] = [name('unnamed-0123456789abcdefghij'), name('unnamed-k123456789abcdefghij')];
   const marks = new Map([[first, name('Osprey')], [other, name('/srv/tools/"tide"')]]);

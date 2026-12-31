@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { passes } from '../../../sim/things/passing.ts';
 import { ANVIL, commit, HANDED, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
 import { allOf, inPieces } from '../../../sim/things/talking.ts';
 import { CODE, desk, type Start } from '../../driver/desk.ts';
@@ -105,6 +106,45 @@ test('an ended job that could not be written down is written later, once, also b
   await queue.later(5_000);
   await queue.later(5_000);
   assert.deepEqual((await queue.report(HERON)).map((one) => one.job), [1, 2]);
+});
+
+test('files that whoever typed the job has take 3 GB at most, the oldest go first, and nothing of them stays while the disk has little room', async () => {
+  const GB = 1024 ** 3;
+  const queue = await desk();
+  const { shelf, state } = queue.place;
+  const get = shelf.get.bind(shelf);
+  shelf.get = async (at, part) => { const one = await get(at, part); return one === 'nothing' || !at.includes('/files/') ? one : { ...one, size: 1.4 * GB }; };
+  const runs: string[] = [];
+  const open: string[] = [];
+  const types = async (called: string) => {
+    open.push(called);
+    await queue.types(HERON, job(called, { same: mark(`s${called}`) }, { again: true }));
+    const run = await only(queue);
+    runs.push(run.run);
+    await queue.prints(ANVIL, run, 'one\n');
+    await queue.asks.fileUp(ANVIL, { mark: run.mark, run: run.run, nth: 0, name: name('report.txt') as never, length: 3, runs: false }, inPieces(text('all')));
+    assert.equal(await queue.ends(ANVIL, run, 4, { files: { count: 1 } }), 'kept');
+  };
+  const looks = async () => { for (let at = 0; at < 2; at += 1) await queue.says(HERON, { open: open.map(mark) }); await queue.tick(); };
+  const lie = () => runs.map((run) => shelf.names().filter((one) => one.includes(run)).length + [...state.rows.keys()].filter((one) => one.startsWith('beside ') && one.includes(run)).length);
+  for (const called of ['j1', 'j2', 'j3']) { await types(called); await passes(queue.clock, 1_000); }
+  await looks();
+  assert.deepEqual(lie(), [4, 4, 4], 'Heron has none of them yet');
+  open.shift();
+  await looks();
+  assert.deepEqual(lie(), [4, 4, 4], 'one alone fits');
+  open.splice(0);
+  await looks();
+  assert.deepEqual(lie(), [0, 4, 4]);
+  await queue.again();
+  await queue.later(5_000);
+  await types('j4');
+  shelf.leaves(39 * GB);
+  await looks();
+  assert.deepEqual(lie(), [0, 0, 0, 4], 'nobody but the queue has the last one');
+  open.splice(0);
+  await looks();
+  assert.deepEqual(lie(), [0, 0, 0, 0]);
 });
 
 test('with a full disk no move is heard of, what runs goes on, and with room again nobody was late', async () => {

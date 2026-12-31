@@ -401,7 +401,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | Place | What lies there | Who writes |
 |---|---|---|
 | `~/.oma/engine-room/data/line`, `line.lock` | this computer's line, the jobs typed here, those that run here; its lock | the receiver |
-| `~/.oma/engine-room/data/output/` | the output of jobs, 24 hours | the receiver |
+| `~/.oma/engine-room/data/output/` | the output of jobs, 24 hours; output and files of a run of another computer's job until 10 minutes after the queue has them (`FILES_STAY`), and output without files 24 hours; with less than 40 GB free, neither waits | the receiver |
 | `~/.oma/engine-room/data/here`, `here.json`, `doors/` | the door at which commands ask; who stands behind it; the doors of workers that are just starting, and of those that wait in the person's own folder | the receiver, a worker that waits |
 | `~/.oma/engine-room/data/record/` | one line for each job that ended in this computer's own line, and in `<day>.brake.ndjson` what the two brakes would have done, 90 days | the receiver |
 | `~/.oma/engine-room/data/receiver.log`, `queue.log` | what the two services say | the services |
@@ -425,6 +425,8 @@ Only the person's account can read these folders.
 
 The queue gives a result from memory only while it has the output, so for such a job it has none to give.
 
+**Of everybody else's work the files go early too,** because a day of them fills a disk. Where the job ran, the row of the run says `let_go` before anything is deleted, and from then on a job that was typed there gets this result from the queue like any other. A receiver lets go only after the queue has answered that it has all of the run, which every version of the queue does. When a queue with an older state asks for such a run once more, it hears that the run is lost, and the job runs again. With the queue, files go only when every computer that waits for them has said twice that the job is no longer open. Above 3 GB together the oldest go, with their output, and with less than 40 GB free all of them.
+
 **The state is one SQLite file for each line.** SQLite comes with Node. It is here for a write that happens whole or not at all. On a Mac it needs the setting `fullfsync`, or a kept move can be gone after a power cut. The rest of the program sees the port `keeper`: keep this move, or say why not; have nothing that has gone stay readable in the file; and give me a copy. When the file cannot be written anew for that, the queue tries it again each hour and at each start.
 
 | What goes wrong | What happens |
@@ -432,7 +434,7 @@ The queue gives a result from memory only while it has the output, so for such a
 | The disk is full. | The move is refused, so no new place is given. The result of a command that is over waits in the receiver. |
 | A disk is almost full, with less than 2 GB free: where the job runs, with the queue, or where it was typed. | No more output is taken. A command that still runs is ended, and its worker has 30 seconds to end what it started. What it still holds of the output is dropped, so that nothing of it needs room. |
 | The file is damaged. | It is set aside under another name and a new one begins, as below. If that fails too, the message about the broken line in part 17 of the design comes. |
-| An older copy was put back, or the file is gone. | The new holder listens for up to a minute and gives nothing out. The computers tell which jobs they have typed and which run there. One that has heard a newer state than the holder has is asked which runs ended there within a day. Such a run counts, and its job does not run again. Of a client's job nothing is left there, so that one does run again. Numbers go on above the highest that anybody has seen. |
+| An older copy was put back, or the file is gone. | The new holder listens for up to a minute and gives nothing out. The computers tell which jobs they have typed and which run there. One that has heard a newer state than the holder has is asked which runs ended there within a day. Such a run counts, and its job does not run again. Of a client's job, and of one whose files have gone from there, nothing is left, so that one does run again. Numbers go on above the highest that anybody has seen. |
 | The money is unknown after that. | Nothing is rented until the renting service has said what was spent this month and which computers exist. |
 
 This works because the computer where a job was typed has it whole until the result is there. Files that people write or read are written beside and renamed.

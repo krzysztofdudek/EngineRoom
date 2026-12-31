@@ -6,6 +6,7 @@ import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type 
 import { fault } from '../shared/domain/fault.ts';
 import { isMark, isName, isServiceKey, isWholePath, type Bytes, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../shared/domain/texts.ts';
 import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shared/domain/together.ts';
+import { RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
 import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong } from '../talk/offers.ts';
@@ -570,18 +571,45 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   const left = new Set<Mark>();
   /** Runs of clients that may have left something here. A job can leave the line before its output does. */
   const ofClients = new Set<Mark>();
+  /** Lets go of a result that everybody has, and says whether nothing of it is left. Before that nobody new may be given it, and somebody may have been just now. */
+  async function letsGo(run: Mark, inLine: boolean): Promise<boolean> {
+    if (!isRead(run) || (inLine && await move({ what: 'let-go', run })) || !isRead(run)) return false;
+    await inTurn(`run ${run}`, () => shelf.drop(`runs/${run}`));
+    const drops = [...holding.beside.keys()].filter((name) => name.split(' ')[1] === run);
+    return !drops.length || await holding.keep({ drops }) === 'kept';
+  }
+  /** What the files of each run take that everybody has. No more come then, so each is measured once. */
+  const weighed = new Map<Mark, number>();
+  async function takes(run: Mark): Promise<number> {
+    const known = weighed.get(run);
+    if (known !== undefined) return known;
+    const rows = [...holding.beside.keys()].flatMap((name) => name.startsWith(`file ${run} `) ? lies<FileKept>(name) ?? [] : []);
+    const sizes = await Promise.all([...new Set(rows.map((one) => one.lies ? shelved.file(run, one.lies.first, one.lies.all) : shelved.file(run, one.nth)))].map(async (name) => { const one = await shelf.get(name); return one === 'nothing' ? 0 : one.size; }));
+    const bytes = sizes.reduce((sum, one) => sum + one, 0);
+    weighed.set(run, bytes);
+    return bytes;
+  }
+  /** Files that everybody has stay only for whoever types the same once more, so they may take no more than this, and nothing while the disk has little room. */
+  async function fits(): Promise<void> {
+    const kept = new Set([...holding.beside.keys()].flatMap((name) => { const [what, run] = name.split(' '); return what === 'end' || what === 'file' ? [run] : []; }));
+    const over = holding.state.jobs.flatMap((job) => job.over && 'run' in job.over && job.over.of === null && kept.has(job.over.run) && isRead(job.over.run) ? [{ run: job.over.run, at: job.over_at ?? 0 }] : []);
+    for (const run of weighed.keys()) if (!kept.has(run)) weighed.delete(run);
+    if (!over.length) return;
+    const most = ((await shelf.free()) ?? Infinity) < TIGHT_ROOM ? 0 : RESULTS_BYTES_MOST;
+    let bytes = 0;
+    for (const { run } of over) bytes += await takes(run);
+    for (const { run } of over.toSorted((one, other) => one.at - other.at)) {
+      if (most > 0 && bytes <= most) return;
+      const its = await takes(run);
+      if ((its > 0 || most === 0) && await letsGo(run, true)) bytes -= its;
+    }
+  }
   /** Lets go of the code of a client whose jobs are over, and of a result that everybody has. */
   async function forgets(): Promise<void> {
     const clients = holding.state.jobs.filter(({ asks }) => asks.client);
     const inLine = new Set(clients.flatMap((job) => [...runsOf(job).map((one) => one.run), ...job.over && 'run' in job.over ? [job.over.run] : []]));
     for (const run of inLine) if (!left.has(run)) ofClients.add(run);
-    for (const run of ofClients) {
-      // Before it goes nobody new may be given this result, and somebody may have been just now.
-      if (!isRead(run) || (inLine.has(run) && await move({ what: 'let-go', run })) || !isRead(run)) continue;
-      await inTurn(`run ${run}`, () => shelf.drop(`runs/${run}`));
-      const drops = [...holding.beside.keys()].filter((name) => name.split(' ')[1] === run);
-      if (!drops.length || await holding.keep({ drops }) === 'kept') { left.add(run); ofClients.delete(run); }
-    }
+    for (const run of ofClients) if (await letsGo(run, inLine.has(run))) { left.add(run); ofClients.delete(run); }
     for (const job of clients) {
       const { mark } = job.asks;
       const its = job.over ? lies<Kept>(beside.work(mark)) : undefined;
@@ -629,7 +657,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       await movesKey();
       if (await renter.tick() === 'another-holder') isOver = true;
       await move({ what: 'time' }); await writeOwed();
-      await refuses(); await forgets();
+      await refuses(); await forgets(); await fits();
       await tidyNow();
       return isOver ? 'another-holder' : 'goes on';
     },

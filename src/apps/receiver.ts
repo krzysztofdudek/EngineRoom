@@ -4,9 +4,10 @@ import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code
 import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
-import { fitResults, handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
+import { FILES_STAY, fitResults, handsOn, isForRoom, isHanging, isIdle, missingIn, newRun, NOT_FOUND, readWatched, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
 import { newBell } from '../shared/domain/bell.ts';
 import { usedBetween, type Counted } from '../shared/domain/used.ts';
+import { TIGHT_ROOM } from '../shared/domain/room.ts';
 import { rowOf, type Row } from '../shared/domain/row.ts';
 import { inOne, roomTogether } from '../shared/domain/together.ts';
 import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
@@ -68,6 +69,7 @@ export type Stopped = 'held' | 'another-holder' | 'new-settings' | 'idle' | 'fol
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
 /** So much of an output is read for the name of a missing program. */
 const READS = 16_384;
 /** So long after a refusal that may pass the same is asked again. */
@@ -312,6 +314,8 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** Something that the queue should hear at once is new. */
   const news = newBell();
   const taken = new Map<Mark, Live>();
+  /** Runs of which this computer is just letting go, and those of which it has. What lay here of them comes from the queue. */
+  const [going, gone] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
     const one = { run, watched, worked: new Map(), held: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
@@ -397,7 +401,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
     drops: (picture) => code.drop(picture),
     frees() { void sweeps(); },
-    own: (run) => { const one = taken.get(run); return one && { over: one.over.promise }; },
+    own: (run) => { const one = taken.get(run); return one && !one.row.now.let_go && !going.has(run) ? { over: one.over.promise } : undefined; },
     stir: () => news.ring(),
   });
 
@@ -647,11 +651,29 @@ export async function receiver(around: Around): Promise<Stopped> {
     isClearing = false;
   }
   /** Of a client's code nothing stays here once the queue has the result, and neither does what it printed. */
-  async function letsGo({ run, row }: Live): Promise<void> {
-    const { over, up, told_at, work } = row.now;
-    if (!work?.leaves_nothing || !over || !up || told_at === null) return;
+  async function letsGo({ run, row }: Live, isTight = false): Promise<void> {
+    const { over, up, told_at, work, files, let_go } = row.now;
+    if (!work || !over || !up || told_at === null) return;
+    if (!work.leaves_nothing) {
+      // Output alone is small, and with it a queue that has lost its state need not have the job run again.
+      if (!queue || gone.has(run) || going.has(run) || typed.awaits(run)) return;
+      if (!let_go && !isTight && !(files.length && clock.now() - told_at >= FILES_STAY)) return;
+      going.add(run);
+      if ((let_go || await row.change({ let_go: true, files: [] })) && await typed.lets(run)) gone.add(run);
+      going.delete(run);
+      return;
+    }
     const isNoted = over.printed === 0 && over.files === null;
     if (isNoted || await row.change({ over: { ...over, printed: 0, files: null }, files: [] })) await shelf.drop(`runs/${run}`);
+  }
+  let emptied = -Infinity;
+  /** With little room on the disk nothing that nobody needs waits for its time. */
+  async function letsAllGo(): Promise<void> {
+    const isTight = ((await shelf.free()) ?? Infinity) < TIGHT_ROOM;
+    for (const one of [...taken.values()]) await letsGo(one, isTight);
+    if (!isTight || clock.awake() - emptied < MINUTE) return;
+    emptied = clock.awake();
+    await empties(HOUR);
   }
   /** Not even for a queue that has been silent for a day. A result without its output is none, and so the run counts as lost. */
   async function letsOldGo(): Promise<void> {
@@ -789,9 +811,9 @@ export async function receiver(around: Around): Promise<Stopped> {
       }),
     };
   }
-  /** Results that the queue has had, for one that has forgotten them. Of a client's job nothing is left to give, so it has to run again. */
-  const had = (): readonly Had[] => [...taken.values()].flatMap(({ run, row: { now: { start: { mark }, work, over, told_at } } }) =>
-    over && told_at !== null && !work?.leaves_nothing && RESULTS.some((how) => how === over.end.how) ? [{ mark, run }] : []);
+  /** Results that the queue has had, for one that has forgotten them. Where nothing is left to give, the job has to run again. */
+  const had = (): readonly Had[] => [...taken.values()].flatMap(({ run, row: { now: { start: { mark }, work, over, told_at, let_go } } }) =>
+    over && told_at !== null && !work?.leaves_nothing && !let_go && RESULTS.some((how) => how === over.end.how) ? [{ mark, run }] : []);
   type Beside = Pick<Facts, 'load_percent' | 'outside_cores' | 'outside_memory_mb' | 'inside_cores' | 'inside_memory_mb' | 'used_cores' | 'used_memory_mb'>;
   let load: { readonly counted: Counted; readonly beside: Beside } | undefined;
   const tenths = (cores: number | null) => cores === null ? null : Math.round(cores * 10) / 10;
@@ -934,10 +956,10 @@ export async function receiver(around: Around): Promise<Stopped> {
     for (const [run, its] of ends) ran.set(run, its);
   }
   /** Lets go of all output that nobody can ask for any more. */
-  async function empties(): Promise<void> {
+  async function empties(most = DAY - TIDY): Promise<void> {
     const at = clock.now();
     const isNeeded = (run: string) => isMark(run) && (taken.has(run) || typed.needs(run) || line.state.jobs.some(({ run: now, before, over }) => now?.run === run || before.some((one) => one.run === run) || (over !== null && 'run' in over && over.run === run)));
-    for (const { name: run, changed } of await shelf.list('runs')) if (!isNeeded(run) && at - changed > DAY - TIDY) await shelf.drop(`runs/${run}`);
+    for (const { name: run, changed } of await shelf.list('runs')) if (!isNeeded(run) && at - changed > most) await shelf.drop(`runs/${run}`);
   }
   /** What each result takes, and when it had come as it was measured. A result does not change, so it is measured once. */
   let weighed = new Map(Object.entries(JSON.parse(line.beside.get('weighed') ?? '{}') as { readonly [name: string]: readonly [number, number] }));
@@ -1024,6 +1046,7 @@ export async function receiver(around: Around): Promise<Stopped> {
       void looksForDocker();
       givesUp();
       await letsOldGo();
+      await letsAllGo();
       // A command may have started a worker for a job that was over by then.
       void sweeps();
       goes();
@@ -1060,7 +1083,11 @@ export async function receiver(around: Around): Promise<Stopped> {
       if (heard === 'news') { isTaken = false; continue; }
       if (heard !== 'no answer' && 'refused' in heard && heard.refused === 'not-there') {
         // The queue has lost some of a result that was up already.
-        for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ up: false })) void rest(LATER).then(() => goesUp(one)); }
+        const those = mine.ended.flatMap(({ run }) => taken.get(run) ?? []);
+        const have = those.filter(({ row: { now } }) => !now.let_go);
+        for (const one of have) if (await one.row.change({ up: false })) void rest(LATER).then(() => goesUp(one));
+        // It means one of them at least, so this is sure only once no other is left. Without its output a result is none, and the job runs again.
+        if (!have.length) for (const { row } of those) if (row.now.over) await row.change({ over: { ...row.now.over, end: { how: 'lost' }, printed: 0, files: null } });
       }
       if (heard === 'no answer' || 'refused' in heard) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
       for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ told_at: clock.now() })) void letsGo(one); }
