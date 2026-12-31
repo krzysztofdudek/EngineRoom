@@ -1313,7 +1313,7 @@ export const FAULTS = [
   { what: 'the lock stays when a program lets go', at: 'src/shared/adapters/keeper/sqlite.ts', swap: ['file.close(); its.free();', 'file.close();'], tests: [KEEPER] },
   { what: 'a damaged state is taken as it is', at: 'src/careful/kept.ts', swap: ["if (file.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok')", 'if (false)'], tests: [KEEPER] },
   { what: 'a file of the plugin is another under the same number', at: 'plugin/hooks/codex.json', swap: ['"timeout": 10\n          }\n        ]\n      }\n    ],', '"timeout": 9\n          }\n        ]\n      }\n    ],'], tests: ['test/whole/words/plugin-number.test.ts'] },
-  { what: 'the plugin has another number and the same files', at: 'plugin/.codex-plugin/plugin.json', swap: ['"version": "1.1.0"', '"version": "1.1.1"'], tests: ['test/whole/words/plugin-number.test.ts'] },
+  { what: 'the plugin has another number and the same files', at: 'plugin/.codex-plugin/plugin.json', swap: ['"version": "1.1.1"', '"version": "1.1.2"'], tests: ['test/whole/words/plugin-number.test.ts'] },
   { what: 'a job for the graphics card is asked for its system', at: 'src/words/acts/lease.ts', swap: ["resource === 'gpu' ? 'any' : undefined", 'undefined'], tests: ['test/behaviour/words/card.test.ts'] },
   { what: 'a job for the processor is not asked for its system', at: 'src/words/acts/lease.ts', swap: ["(resource === 'gpu' ? 'any' : undefined)", "'any'"], tests: ['test/behaviour/words/card.test.ts'] },
   { what: 'a session hears the long text', at: 'src/words/acts/lease.ts', swap: ["forAgents('session', parts)", "forAgents('agents', parts)"], tests: ['test/behaviour/words/help.test.ts'] },

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # engine-room.sh <claude|codex|copilot> <start|child|failed>
-# Hands the start of a session, or a command that failed, to the command lease, which has all the words, and lets go after two seconds.
+# Hands the start of a session, or a command that failed, to the command lease, and lets go after two seconds.
 # Bash 3.2 of macOS has to run it, and macOS has no `timeout`. That Bash also says on the error output that it has ended a program.
 exec 2>/dev/null
 host=$1 moment=$2
@@ -48,7 +48,15 @@ if [ -x "$program" ]; then
   kill "$number"
 fi
 
-# Whether the command was ended is not known, and a session has heard already that lease does not answer.
+# Whether the command was ended is not known, and saying so after every command that failed would help nobody.
 [ "$moment" != failed ] || exit 0
+if [ -n "${late-}" ] && [ -d "$HOME/.oma/engine-room" ]; then
+  # A busy computer needs seconds to start lease, and just then an agent has to hear of the queue. These are the words of lease
+  # itself, in src/words/sentences/help.ts, without what the queue would say. A test holds the two together.
+  system=''
+  case $(cat "$HOME/.oma/engine-room/config/computer.json") in *'"server"'*) system='--system any|linux|macos ' ;; esac
+  printf '%s%s%s\n' "$opens" "Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu $system-- <command>, or lease gpu -- <command>. Start it in the background and do not ask in between: it ends with the result. It runs on a copy of your files. One test file needs no lease, and a push or a release never goes through it. The rest: lease help agents" "$closes"
+  exit 0
+fi
 [ -e "$HOME/.oma/engine-room/config/computer.json" ] || exit 0
 printf '%s%s%s\n' "$opens" 'On this computer heavy commands take turns through the command lease, but it does not answer now: run a whole test suite, a build or a render one after the other, never two at once, and tell the person that lease does not answer.' "$closes"

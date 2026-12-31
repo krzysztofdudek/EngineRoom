@@ -27,6 +27,10 @@ The computer that keeps the queue needs 0.12.0 for all of this.
 - For a rented computer the queue reckons the memory of a command for the cores that it gets there. So a command that is large only on many cores can go to one now.
 - A command that ran out of memory on a rented computer may go there again as soon as a run of it on as many cores or fewer has come to its end on one, and not for lack of memory. Until now it always stayed away for 14 days.
 
+### Fixed
+
+- On a busy computer an agent now hears at the start of its session that heavy commands take turns. Until now it heard nothing when `lease` needed more than two seconds to start, or was told that `lease` does not answer. The plugin has the number 1.1.1 for this. In Codex type `codex plugin add engine-room@engine-room-marketplace`, and trust its hooks once more.
+
 ## 0.11.1 (2027-01-01)
 
 ### Before you upgrade

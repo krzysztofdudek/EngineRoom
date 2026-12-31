@@ -17,12 +17,13 @@ const SESSION = ['start', 'child'] as const;
 type Host = typeof HOSTS[number];
 const COMMAND = `exec '${process.execPath}' '${resolve('src/programs/command.ts')}' "$@"`;
 const WORDS = say({ say: 'session', lone: true, silent: false });
+const HANGS = 'exec tail -f /dev/null';
 
 /** What a program hands to the hook of a failed command. */
 const GIVEN = '{"session_id":"s1","tool_name":"Bash","error":"Exit code 143"}';
 
-/** A home with a program `lease` that is this text of a shell, or with none. */
-function computer(t: TestContext, { lease, joined = false }: { readonly lease?: string; readonly joined?: boolean }) {
+/** A home with a program `lease` that is this text of a shell, or with none. `asks`: its settings name a queue. */
+function computer(t: TestContext, { lease, joined = false, asks = false }: { readonly lease?: string; readonly joined?: boolean; readonly asks?: boolean }) {
   const home = mkdtempSync(join(tmpdir(), 'plugin-'));
   t.after(() => rmSync(home, { recursive: true }));
   if (lease !== undefined) {
@@ -31,7 +32,7 @@ function computer(t: TestContext, { lease, joined = false }: { readonly lease?: 
   }
   if (joined) {
     mkdirSync(join(home, '.oma/engine-room/config'), { recursive: true });
-    writeFileSync(join(home, '.oma/engine-room/config/computer.json'), '{}');
+    writeFileSync(join(home, '.oma/engine-room/config/computer.json'), asks ? '{\n  "server": { "address": "kettle.example.com:4600" }\n}\n' : '{}');
   }
   const before = readdirSync(home, { recursive: true }).sort();
   return async (host: Host = 'claude', moment: typeof MOMENTS[number] = 'start', exit = 0): Promise<string> => {
@@ -46,8 +47,18 @@ function computer(t: TestContext, { lease, joined = false }: { readonly lease?: 
 }
 
 test('real plugin: each program gets the words of the command in its own envelope', { skip: NOT_REAL }, async (t) => {
-  const says = computer(t, { lease: COMMAND });
+  const says = computer(t, { lease: COMMAND, joined: true });
   for (const host of HOSTS) for (const moment of SESSION) assert.equal(await says(host, moment), `${enveloped({ name: host, moment }, WORDS)}\n`);
+  const other = enveloped({ name: 'claude', moment: 'start' }, 'what a later lease says');
+  assert.equal(await computer(t, { lease: `echo '${other}'`, joined: true })(), `${other}\n`, 'what lease says in time comes first');
+});
+
+test('real plugin: a lease that is late, as on a busy computer, takes nothing from a session but what the queue would say', { skip: NOT_REAL }, async (t) => {
+  await Promise.all([false, true].flatMap((asks) => {
+    const says = computer(t, { lease: HANGS, joined: true, asks });
+    const words = say({ say: 'session', lone: !asks, silent: false });
+    return HOSTS.flatMap((host) => SESSION.map(async (moment) => assert.equal(await says(host, moment), `${enveloped({ name: host, moment }, words)}\n`, `${host} ${moment}`)));
+  }));
 });
 
 test('real plugin: a computer without Engine Room, and an answer that is none, say nothing', { skip: NOT_REAL }, async (t) => {
@@ -94,8 +105,7 @@ test('real plugin: a program that never ends what it hands over holds nobody up,
   for (const lease of ['cat >/dev/null; echo "{}"', 'echo "{}"', 'exec tail -f /dev/null']) assert.deepEqual((await runs(lease, much, true)).broken, [], lease);
 });
 
-test('real plugin: a command that is not there or hangs is told only where Engine Room was laid, and is ended', { skip: NOT_REAL }, async (t) => {
-  const hangs = 'exec tail -f /dev/null';
+test('real plugin: a command that is not there is told only where Engine Room was laid, and one that hangs is ended', { skip: NOT_REAL }, async (t) => {
   const says = computer(t, { joined: true });
   for (const host of HOSTS) {
     const line = await says(host, 'child');
@@ -104,8 +114,7 @@ test('real plugin: a command that is not there or hangs is told only where Engin
     assert.match(text, /one after the other.* lease does not answer\.$/);
     assert.equal(line, `${enveloped({ name: host, moment: 'child' }, text)}\n`);
   }
-  assert.equal(await computer(t, { lease: hangs, joined: true })(), await says());
-  assert.equal(await computer(t, { lease: hangs })(), '');
+  assert.equal(await computer(t, { lease: HANGS })(), '', 'a program of that name that is not of Engine Room');
 });
 
 test('real plugin: each program finds its hooks, and the plugin has one name and one version', { skip: NOT_REAL }, () => {

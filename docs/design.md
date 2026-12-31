@@ -248,7 +248,7 @@ An agent hears the short form of this without being asked, at the start of each 
 Heavy commands on this computer take turns through the command lease: a whole test suite, a build, a render, a local model. In the root of the repository type: lease cpu --system any|linux|macos -- <command>, or lease gpu -- <command>. Start it in the background and do not ask in between: it ends with the result. It runs on a copy of your files. One test file needs no lease, and a push or a release never goes through it. The rest: lease help agents
 ```
 
-With one computer only the first command is `lease cpu -- <command>`. The plugin also tells an agent why its command was ended (part 8). It lies on the computer with the program, and an update brings its newest files. Where no `lease` answers and there is no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.
+With one computer only the first command is `lease cpu -- <command>`. The plugin also tells an agent why its command was ended (part 8). It lies on the computer with the program, and an update brings its newest files. On a busy computer `lease` can take longer to start than a session should wait. After two seconds the agent hears the same text all the same, only without the sentence that the queue does not answer. Where there is no `lease` and no `~/.oma/engine-room/config/computer.json`, it says nothing. Codex asks a person once whether it may run what a plugin brings. Until somebody has said yes there, its agents hear nothing of this.
 
 ### Which code was it?
 
