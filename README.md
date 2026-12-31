@@ -135,6 +135,8 @@ $ lease go on
 
 **To give jobs more of a computer,** for example overnight, type `lease full "Anvil" --until 7:00` there. Jobs may then use all its cores but a small spare, whatever its `cores` say. The limits for memory and disk still hold. `lease full "Anvil" --end` ends that earlier.
 
+**To let the queue see for itself when a computer is free,** write `{ "form": 1, "room": "by-use" }` into `~/.oma/engine-room/config/tuning.json` on the computer that keeps the queue. Jobs then get the cores that nothing uses, and more of them while nobody is at the computer. `"room": { "value": "by-use", "on": ["Anvil"] }` does it for Anvil alone.
+
 ## What leaves a computer
 
 **With one computer Engine Room sends nothing.** It has no server of its own and tells nobody that you use it. The install line fetches the program from GitHub. A job has your network, and could send away whatever you can read.
