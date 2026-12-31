@@ -1,4 +1,4 @@
-// The brake for memory on trial: when it would hold a computer back, when it would let go, and that it changes nothing.
+// The brake for memory: when it holds a computer back, when it lets go, that it changes nothing on trial, and what it does where it acts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
@@ -27,7 +27,7 @@ function place(first: Its, settings?: Settings) {
     holds: () => queue.state.shortages.some(({ held }) => held),
   });
 }
-const anvil = (free: number | null, more: Partial<Facts> = {}): Its => ({ Anvil: { cores: 6, memory_mb: 32 * GB, memory_free_mb: free === null ? null : free * GB, ...more } });
+const anvil = (free: number | null, more: Partial<Facts> = {}): Its => ({ Anvil: { cores: 6, memory_mb: 64 * GB, memory_free_mb: free === null ? null : free * GB, ...more } });
 
 test('it would hold at one look below 5 GB, and not at 5', () => {
   const queue = place(anvil(12));
@@ -60,7 +60,7 @@ test('after 30 minutes it would let go whatever is free, and hold anew only when
 });
 test('in a group only the one that stands for it counts, and what is unknown or silent is not judged', () => {
   const desk = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
-  const both = (heron: number | null, mill: number): Its => ({ Heron: { system: 'macos', memory_free_mb: heron === null ? null : heron * GB, ...desk }, Mill: { memory_free_mb: mill * GB, ...desk } });
+  const both = (heron: number | null, mill: number): Its => ({ Heron: { system: 'macos', memory_mb: 64 * GB, memory_free_mb: heron === null ? null : heron * GB, ...desk }, Mill: { memory_free_mb: mill * GB, ...desk } });
   assert.deepEqual([place(both(12, 1)).does(600), place(both(null, 1)).does(600)], [[], []]);
   const queue = place(both(12, 12));
   assert.deepEqual(queue.goes(20, both(4, 12)).map(({ does, group }) => [does, group]), [['hold', 'Desk']]);
@@ -79,7 +79,7 @@ test('what is noted has the numbers of that moment, and no name but that of the 
   const mine = { typed_on: 'Anvil', may_go: ['Anvil'], measured: { cores: 2, memory_mb: 100, seconds: 600 } };
   queue.hands('a', mine); queue.starts('a');
   queue.hands('b', { ...mine, alone: true }); queue.hands('m', { ...mine, system: 'macos' }); queue.hands('far', { ...mine, typed_on: 'Heron', may_go: ['Heron'] });
-  assert.deepEqual(queue.goes(20, anvil(4)).map((one) => ({ ...one, at: 0 })), [{ does: 'hold', group: 'Anvil', at: 0, free_mb: 4 * GB, jobs_mb: 3 * GB, others_mb: 25 * GB, waiting: 1 }]);
+  assert.deepEqual(queue.goes(20, anvil(4)).map((one) => ({ ...one, at: 0 })), [{ does: 'hold', group: 'Anvil', at: 0, free_mb: 4 * GB, jobs_mb: 3 * GB, others_mb: 57 * GB, waiting: 1, acts: false }]);
 });
 test('the least of each hour is noted once, also when it holds nothing, and an hour without a word has none', () => {
   const HOUR = 3_600_000;
@@ -99,7 +99,7 @@ test('the least of each hour is noted once, also when it holds nothing, and an h
   assert.ok(queue.hours.length <= before + 1, 'silent hours have no note');
 });
 
-test('it is on trial: jobs start where, when and with as many cores as without it', () => {
+test('on trial jobs start where, when and with as many cores as without it', () => {
   const day = (everywhere: Partial<Settings['everywhere']>) => {
     const queue = place({ ...anvil(4), Heron: { cores: 4, memory_free_mb: 6 * GB } }, setting({}, everywhere));
     const seen: unknown[] = [];
@@ -116,4 +116,54 @@ test('it is on trial: jobs start where, when and with as many cores as without i
   const [[braked, held], [free, none]] = [day({}), day({ brakeMemoryOnceGb: 0, brakeMemoryGb: 0 })];
   assert.deepEqual([held, none], [true, false]);
   assert.deepEqual(braked, free);
+});
+
+const ACTS = setting({}, { memoryBrake: 'acts' });
+const mine = { typed_on: 'Anvil', may_go: ['Anvil'], measured: { cores: 1, memory_mb: 100, seconds: 600 } };
+test('where it acts no job starts while it holds, and each one starts once it lets go', () => {
+  const queue = place(anvil(20), ACTS);
+  queue.hands('runs', { ...mine, command: 'runs' }); queue.starts('runs');
+  queue.goes(20, anvil(4));
+  const all = { usual: { project: 'brook/harbour' }, here: { runs: 'asked', no_job: true }, small: { measured: { cores: 1, memory_mb: 1, seconds: 2 } }, landing: { landing: true } } as const;
+  for (const [mark, some] of Object.entries(all)) queue.hands(mark, { ...mine, command: mark, ...some });
+  queue.goes(1_200);
+  assert.deepEqual(Object.keys(all).filter((mark) => queue.on(mark) !== null), [], 'nobody goes before it');
+  const said = queue.stands('Anvil').find((tell) => tell.tell === 'waits' && tell.mark === 'usual');
+  const reasons = said?.tell === 'waits' ? said.reasons : [];
+  assert.deepEqual(reasons.map(({ on, why }) => [on, why]), [['Anvil', 'short-memory']]);
+  assert.ok(reasons[0]?.why === 'short-memory' && reasons[0].brake_since !== undefined && reasons[0].free_mb === 4 * GB);
+  assert.equal(queue.on('runs'), 'Anvil', 'what runs goes on');
+  queue.goes(80, anvil(12));
+  assert.deepEqual(Object.keys(all).filter((mark) => queue.on(mark) !== 'Anvil'), []);
+});
+test('one that waits for very long waits for it too, and it ends after 30 minutes with as little free', () => {
+  const queue = place(anvil(4), ACTS);
+  queue.hands('a', mine);
+  queue.goes(1_760);
+  assert.equal(queue.on('a'), null);
+  queue.goes(60);
+  assert.equal(queue.on('a'), 'Anvil');
+});
+test('--now says no and why', () => {
+  const queue = place(anvil(4), ACTS);
+  queue.hands('a', { ...mine, now: true });
+  const { over } = queue.job('a');
+  assert.ok(over?.how === 'not-now' && over.reasons?.[0]?.why === 'short-memory' && over.reasons[0].brake_since !== undefined, JSON.stringify(over));
+});
+test('it holds all computers of the group, and those of no other one', () => {
+  const desk = { group: { name: called('Desk'), cores: 8, alone: called('Heron') } };
+  const settings = setting({ some: new Map([[called('Heron'), { memoryBrake: 'acts' }]]) });
+  const queue = place({ Heron: { system: 'macos', memory_mb: 64 * GB, memory_free_mb: 4 * GB, ...desk }, Mill: { memory_mb: 16 * GB, memory_free_mb: 12 * GB, ...desk } }, settings);
+  queue.hands('a', { ...mine, may_go: ['Mill'], typed_on: 'Mill' });
+  assert.equal(queue.on('a'), null);
+  const both = place({ ...anvil(4), Gable: { cores: 4, memory_mb: 64 * GB, memory_free_mb: 20 * GB } }, ACTS);
+  both.hands('b', { ...mine, may_go: ['Anvil', 'Gable'] });
+  assert.equal(both.on('b'), 'Gable');
+});
+test('its lines are a share of the memory, and a number that is written counts as it stands', () => {
+  const small = (free: number) => anvil(free, { memory_mb: 8 * GB });
+  assert.deepEqual([place(small(3)).does(20, small(0.63)), place(small(3)).does(20, small(0.62))], [[], ['hold']]);
+  const back = place(small(0.5));
+  assert.deepEqual([back.does(600, small(1.24)), back.does(80, small(1.25))], [[], ['let-go']]);
+  assert.deepEqual(place(small(3), setting({}, { brakeMemoryOnceGb: 5 })).holds(), true);
 });

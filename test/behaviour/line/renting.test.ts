@@ -376,3 +376,16 @@ test('a job whose project does not name the command says so, although whoever ha
   rents({ pays: null });
   assert.deepEqual(says(), [null, null], 'and nothing while nothing is rented');
 });
+
+test('the brake for memory alone brings no rented computer, but a job goes to one that is there', () => {
+  const rented = called('Rented 1');
+  for (const isThere of [false, true]) {
+    const settings = setting({ rents: { ...RENTS, pays: PAYS, there: new Map(isThere ? [[rented, one({ goes_at: NOW + 36_000_000 })]] : []) } }, { memoryBrake: 'acts' });
+    const queue = hand(settings);
+    queue.begins();
+    queue.says('Anvil', { system: 'linux', memory_mb: 65_536, memory_free_mb: 4_096 });
+    if (isThere) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, outside_memory_mb: 300, outside_cores: 0 });
+    queue.hands('a', { typed_on: 'Anvil', may_go: ['Anvil'], command: 'a', measured: { cores: 1, memory_mb: 100, seconds: 600 } });
+    assert.deepEqual([queue.on('a'), toRent(queue.state, { now: NOW + queue.awake, awake: queue.awake, key: '' }, settings)], [isThere ? 'Rented 1' : null, []]);
+  }
+});

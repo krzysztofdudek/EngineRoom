@@ -52,7 +52,7 @@ test('what a brake would do says of which computer its numbers are: of the one t
     brakes: [{ group: name('Desk'), load: 41, processors: 12, high_from: 0, low_from: null, since, cores: null, stepped: 0 }],
     shortages: [{ group: name('Desk'), free_mb: 4_710, heard: 0, low_from: 0, calm_from: null, held: { from: 0, since, lowest_mb: 4_710 }, spent: false, hour: null }],
   })).groups;
-  assert.deepEqual([group?.brake, group?.memoryBrake], [{ of: 'Heron', since, load: 41, processors: 12, cores: null }, { of: 'Heron', since, freeMb: 4_710 }]);
+  assert.deepEqual([group?.brake, group?.memoryBrake], [{ of: 'Heron', since, load: 41, processors: 12, cores: null }, { of: 'Heron', since, freeMb: 4_710, acts: false }]);
 });
 test('a computer that two cards name belongs to no area', () => {
   assert.equal(stands(line([computer('Anvil', { areas: [name('Own work'), name('Osprey Ferries')] })])).groups[0]?.computers[0]?.area, null);

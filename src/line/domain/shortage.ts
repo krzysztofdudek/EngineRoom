@@ -1,15 +1,19 @@
-// The brake for memory: while the one that stands for a group has little of it free, no new job should start there. It is on trial like
-// the brake for the processor, so it is judged, told and shown, and nothing that gives places reads it.
+// The brake for memory: while the one that stands for a group has little of it free, no new job should start there. Whether it holds jobs
+// back is said by the tuning (`brakeHeld` in the view). Here it is only judged.
 import type { Name } from '../../shared/domain/texts.ts';
 import { nameOf, speaksFor, waitingFor } from './brake.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line, Moment } from './line.ts';
-import { on, type Settings } from './tuning.ts';
+import { isActing, on, type Settings } from './tuning.ts';
 import { isSilent, memoryTogether, togetherOn, viewOf, type View } from './view.ts';
 
 const HOUR_MS = 3_600_000;
 const MB = 1_024;
+/** The memory at which `USUAL` GB are the lines. With less or more memory they are the same share of it. */
+const USUAL_FOR_MB = 64 * MB;
+const USUAL = { once: 5, low: 8, ease: 10 };
+const lineAt = (written: number | null, usual: number, memory_mb: number | null) => written !== null ? written * MB : usual * MB * ((memory_mb ?? USUAL_FOR_MB) / USUAL_FOR_MB);
 
 /** One group whose free memory is known. Times are those of the line, but for `since` and those in `hour`. */
 export type Shortage = {
@@ -33,6 +37,8 @@ type Seen = {
   readonly jobs_mb: number | null; readonly others_mb: number | null;
   /** Jobs that wait and could run there. */
   readonly waiting: number;
+  /** No job starts there while it holds. */
+  readonly acts: boolean;
 };
 /** The moment in which it would have held or let go, and the least of each hour. It names no project, no program and no job. */
 export type Lacking =
@@ -48,14 +54,15 @@ function unknown(old: Shortage | undefined): Shortage | null {
   return old.low_from === null && old.calm_from === null && !old.held ? old : { ...old, low_from: null, calm_from: null, held: null };
 }
 function next(view: View, head: Computer, old: Shortage | undefined): Shortage | null {
-  const { heard, facts: { memory_free_mb: free_mb } } = head;
+  const { heard, facts: { memory_free_mb: free_mb, memory_mb } } = head;
   if (free_mb === null || heard === null || isSilent(view, head) || togetherOn(view, head).usual === 0) return unknown(old);
   // Only its own words move it on, so one low number that stands for long is not a shortage that lasts.
   if (old?.heard === heard) return old;
   const { brakeMemoryOnceGb, brakeMemoryGb, brakeMemoryMinutes, brakeMemoryMostMinutes, easeMemoryGb, easeMemorySeconds } = on(view.settings, head.name);
   const { now } = view.now;
-  const low_from = free_mb < brakeMemoryGb * MB ? old?.low_from ?? heard : null;
-  const calm_from = free_mb >= Math.max(easeMemoryGb, brakeMemoryGb, brakeMemoryOnceGb) * MB ? old?.calm_from ?? heard : null;
+  const [once, low, ease] = [lineAt(brakeMemoryOnceGb, USUAL.once, memory_mb), lineAt(brakeMemoryGb, USUAL.low, memory_mb), lineAt(easeMemoryGb, USUAL.ease, memory_mb)];
+  const low_from = free_mb < low ? old?.low_from ?? heard : null;
+  const calm_from = free_mb >= Math.max(ease, low, once) ? old?.calm_from ?? heard : null;
   const hour = old?.hour && old.hour.lowest_mb <= free_mb ? old.hour : { nth: hourOf(now), lowest_mb: free_mb, at: now };
   const so = { group: nameOf(head), free_mb, heard, low_from, calm_from, hour, spent: !!old?.spent && calm_from === null };
   const held = old?.held;
@@ -64,7 +71,7 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
     if (heard - held.from >= brakeMemoryMostMinutes * 60_000) return { ...so, held: null, spent: calm_from === null };
     return { ...so, held: { ...held, lowest_mb: Math.min(held.lowest_mb, free_mb) } };
   }
-  const isShort = free_mb < brakeMemoryOnceGb * MB || (low_from !== null && heard - low_from >= brakeMemoryMinutes * 60_000);
+  const isShort = free_mb < once || (low_from !== null && heard - low_from >= brakeMemoryMinutes * 60_000);
   return { ...so, held: isShort && !so.spent ? { from: heard, since: now, lowest_mb: free_mb } : null };
 }
 
@@ -87,7 +94,7 @@ export function shortened(line: Line, now: Moment, settings: Settings): { readon
     const isKnown = !isLed(line) && !isSilent(view, head);
     const free_mb = isKnown ? head.facts.memory_free_mb : null;
     const { jobs, others } = memoryTogether(view, head);
-    const seen: Seen = { group, at: now.now, free_mb, jobs_mb: jobs, others_mb: free_mb === null ? null : others, waiting: waitingFor(view, head) };
+    const seen: Seen = { group, at: now.now, free_mb, jobs_mb: jobs, others_mb: free_mb === null ? null : others, waiting: waitingFor(view, head), acts: isActing(settings, head.name) };
     changes.push(before ? { does: 'let-go', ...seen, lowest_mb: Math.min(before.lowest_mb, free_mb ?? Infinity), seconds: Math.round((now.awake - before.from) / 1000) } : { does: 'hold', ...seen });
   }
   const isSame = shortages.length === line.shortages.length && shortages.every((one, at) => one === line.shortages[at]);

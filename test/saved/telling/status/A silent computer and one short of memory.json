@@ -59,6 +59,7 @@
         "short-memory"
       ],
       "only_own_jobs": false,
+      "memory_brake": { "trial": true, "since": "2027-04-14T12:09:00Z", "free_mb": 310 },
       "computers": [
         {
           "name": "Heron",

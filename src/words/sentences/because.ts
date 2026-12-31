@@ -38,12 +38,13 @@ const free = (mb: number) => mb < GB ? 'less than 1' : String(Math.floor(mb / GB
 /** What a job for the graphics card has to find, and what is there. */
 const forCard = ({ needs_mb, free_mb, spare_mb, guess }: Card) =>
   `has ${free(free_mb)} GB of free memory, and this job for the graphics card needs ${Math.ceil(needs_mb / GB)}${guess ? ' (a guess, because nobody has measured it)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}`;
+const braked = (free_mb: number, since: number, now: number) => `has ${free(free_mb)} GB of free memory, and the brake for memory lets no new job start there${sinceTime(since, now)}`;
 /** The same behind the name of a job in the status. */
 export const waitsForCard = ({ needs_mb, free_mb, spare_mb, guess }: Card, on: string) =>
   `, waits for ${Math.ceil(needs_mb / GB)} GB of free memory on ${on}${guess ? ' (a guess)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}, and ${free(free_mb)} GB ${free_mb < 2 * GB ? 'is' : 'are'} free`;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number } };
 type Alone = { readonly on: string | null; readonly number: string | number | null; readonly project: string | null; readonly since: string | number | null };
 /** Which job wants nothing beside it, on this computer or on another one with the same processor. One that has not begun has the computer kept for it. */
 function quietFor({ on, number, project, since }: Alone, here: string | null, now: number): string {
@@ -63,7 +64,8 @@ function because(reason: Reason, now: number): string {
       return `has ${needs === 1 ? 'no free core' : `${free || 'none'} of the ${needs} free cores that this job needs`}, because work outside the queue uses ${uses} of its ${of}${more}`;
     }
     case 'short-memory': {
-      const { free_mb: some, needs_mb: needs, kept_mb: kept, card } = reason;
+      const { free_mb: some, needs_mb: needs, kept_mb: kept, card, brake_since } = reason;
+      if (brake_since !== undefined && some !== null) return braked(some, brake_since, now);
       const why = kept === null ? '' : `, because ${kept < GB ? 'some of it is' : gigabytes(kept)} ${FOR_PERSON}`;
       if (card && some !== null && needs !== null) return `${forCard({ needs_mb: needs, free_mb: some, ...card })}${why}`;
       return some === null || needs === null || some >= needs ? `${SHORT_MEMORY}${why}` : `has ${free(some)} GB of free memory and this job needs ${Math.ceil(needs / GB)}${why}`;
@@ -81,12 +83,12 @@ function because(reason: Reason, now: number): string {
   }
 }
 /** The same without the numbers. */
-export function barely({ on, why, program, tuned, kept_mb, alone, memory }: Bare & { readonly program: string | null }, now: number): string {
+export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake }: Bare & { readonly program: string | null }, now: number): string {
   if (alone) return quietFor(alone, on, now);
   switch (why) {
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
-    case 'short-memory': return memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
+    case 'short-memory': return brake ? braked(brake.free_mb, Date.parse(brake.since), now) : memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
     case 'system': return 'has another system';
     case 'out': return 'is out of the queue';
     case 'silent': return 'is silent';

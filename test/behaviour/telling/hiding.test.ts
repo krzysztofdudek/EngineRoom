@@ -108,7 +108,7 @@ test('of a group with a hidden computer the name is told, and that one is counte
 });
 test('whoever sees only the virtual machine of a group reads no number of the computer around it', () => {
   const [machine, around] = [computer('Kettle', OWN), computer('Gable', CLIENT.area)];
-  const brakes = (of: string) => ({ brake: { of: name(of), since: at('12:05:00'), load: 41, processors: 10, cores: null }, memoryBrake: { of: name(of), since: at('12:05:00'), freeMb: 4_710 } });
+  const brakes = (of: string) => ({ brake: { of: name(of), since: at('12:05:00'), load: 41, processors: 10, cores: null }, memoryBrake: { of: name(of), since: at('12:05:00'), freeMb: 4_710, acts: false } });
   const group = (of: string) => told(LOOKS, { groups: [{ ...alone(machine, 4), name: name('Desk'), computers: [machine, around], ...brakes(of) }], runs: [], waits: [] }).groups[0];
   assert.deepEqual([group('Gable')?.name, group('Gable')?.computers.map((one) => one.name)], ['Desk', ['Kettle']]);
   assert.deepEqual([group('Gable')?.brake, group('Gable')?.memory_brake], [undefined, undefined]);

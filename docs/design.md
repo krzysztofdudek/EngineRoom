@@ -1455,15 +1455,33 @@ The number is the load, which the system itself counts: programs that run or wan
 
 These numbers are `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds` in the tuning. Each time that the brake would hold or let go, one line is written down for whoever measures the queue (part 15).
 
-**When little memory is free,** a second brake would give the computer no new job, whatever that job needs. It is on trial like the first, changes nothing yet, and has a line of its own. When both would hold, both lines stand there:
+**When little memory is free,** a second brake gives the computer no new job. It is switched on for each computer in the tuning, with `"memoryBrake": "acts"`, for example for Anvil alone: `"computers": { "Anvil": { "memoryBrake": "acts" } }`. Without that it is on trial (`"notes"`): it only says what it would do, and has a line of its own. When both brakes would hold, both lines stand there:
 
 ```
 Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there
 ```
 
-It would hold as soon as less than 5 GB are free at one look, or less than 8 GB for five minutes without a break. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It would let go when at least 10 GB were free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it would let go in any case, and hold anew only when 10 GB were free once. Of computers that share a processor only the one named as `alone` counts here too. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
+Where it acts, the line says so:
 
-These numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `easeMemoryGb`, `easeMemorySeconds` and `brakeMemoryMostMinutes` in the tuning. With 0 for both `brakeMemoryOnceGb` and `brakeMemoryGb` it never holds.
+```
+Anvil: only 4 GB are free of its memory. The brake for memory lets no new job start there since 14:03
+```
+
+It holds as soon as less than 5 GB are free at one look, or less than 8 GB for five minutes without a break. These are the numbers of a computer with 64 GB. With less or more memory they are the same share of it, so with 8 GB they are 0.6 and 1 GB. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It lets go when at least 10 GB of 64 were free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it lets go in any case, and holds anew only when 10 GB of 64 were free once. Of computers that share a processor only the one named as `alone` counts here too, its `memoryBrake` holds for all of them, and none of them starts a job. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
+
+**What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free, and nobody waits for longer than those 30 minutes. A job that may run elsewhere goes there. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. The command that waits says why:
+
+```
+lease: job 620 waits: no computer can run it now. It needs macOS: Heron has 4 GB of free memory, and the brake for memory lets no new job start there since 14:03, and Anvil has Linux. That is over as soon as enough memory is free, and after a while in any case, and then the job starts by itself
+```
+
+`lease status` says behind that job `waits until the brake for memory lets jobs start on Heron again`. With `--now` nothing waits:
+
+```
+lease: no computer takes this job now, and --now does not wait: Heron has 4 GB of free memory, and the brake for memory lets no new job start there since 14:03. Job 621 is withdrawn
+```
+
+The numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `easeMemoryGb`, `easeMemorySeconds` and `brakeMemoryMostMinutes` in the tuning. One that is written there counts as it stands, however much memory the computer has. With 0 for both `brakeMemoryOnceGb` and `brakeMemoryGb` it never holds.
 
 How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
 
@@ -1527,7 +1545,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 
 **A group on which the brake would hold jobs back** (part 14) has the field `brake`, such as `{ "trial": true, "since": "2027-04-14T12:05:00Z", "load": 41, "processors": 10, "cores": null }`. `trial` says that it holds none back yet. `cores` is `null` while no new job would start, and then says how many cores all jobs there might have together, until that is the usual number. At any other time there is no `brake`. Nor is there one when this key may not see the computer whose numbers these are, the one that the group names as `alone`, and then `lease status` has no line about it either.
 
-**One on which the brake for memory would hold them back** has the field `memory_brake` beside it, such as `{ "trial": true, "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`, with what is free now. The same holds for when it is missing.
+**One on which the brake for memory holds** has the field `memory_brake` beside it. `trial` is `false` where it lets no new job start, and `true` where it only says that it would. An example is `{ "trial": true, "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`, with what is free now. A job that it holds back has `short-memory` among its `reasons`, with `brake` beside it, such as `{ "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`. The same holds for when it is missing.
 
 These are all codes of this form:
 
@@ -1632,7 +1650,7 @@ Each job has these fields too:
 { "form": 1, "what": "memory", "does": "lowest-of-hour", "group": "Desk", "at": "2027-04-14T12:11:40Z", "lowest_free_mb": 3120 }
 ```
 
-These are numbers of one moment and no averages, and `null` when nobody has said them. `lowest_free_mb` at a `let-go` is the least that was free while it held. A `let-go` with `null` as `memory_free_mb` came because nobody said it any more. `lowest-of-hour` comes once for each hour, whether the brake would hold or not, so that whoever looks more often can compare the dips. Its `at` is the moment of that look and not the end of the hour, so it can be earlier than that of the line before it. An hour in which the computer said nothing has no such line. When the queue begins anew, what it saw in that hour until then is lost.
+These are numbers of one moment and no averages, and `null` when nobody has said them. Where the brake acts, `hold` and `let-go` also have `"acts": true`. Without it the brake was on trial, and jobs still started. `lowest_free_mb` at a `let-go` is the least that was free while it held. A `let-go` with `null` as `memory_free_mb` came because nobody said it any more. `lowest-of-hour` comes once for each hour, whether the brake would hold or not, so that whoever looks more often can compare the dips. Its `at` is the moment of that look and not the end of the hour, so it can be earlier than that of the line before it. An hour in which the computer said nothing has no such line. When the queue begins anew, what it saw in that hour until then is lost.
 
 **A job that starts several processes** finds in `LEASE_CORES` how many. A test runner that asks the system instead hears all the cores of the computer, and its processes then wait for each other. Without a queue the variable is not there, and the system is asked.
 

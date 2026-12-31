@@ -2,6 +2,10 @@
 
 ## 0.9.0
 
+### Added
+
+- A computer can now take no new jobs while little of its memory is free. Switch it on with `"memoryBrake": "acts"` in `~/.oma/engine-room/config/tuning.json`, for all computers or under the name of one. What runs goes on, and after 30 minutes at most jobs start again. Without it `lease status` only says when it would hold, as before. The limits now follow the memory of the computer: 5, 8 and 10 GB are those for 64 GB, and one with 8 GB has an eighth of them. Limits that stand in your tuning count as they are. The computer that keeps the queue needs 0.9.0 for this. An older `lease status` still says that this brake is on trial.
+
 ### Changed
 
 - A job for the graphics card now starts only when the memory that its earlier runs held is free, and beside it 10 GB for everything else, or a sixth of the computer's memory where that is less. This also holds for `lease --here gpu`, and with `--now`, which gives up when there is too little. When nobody has measured the job, it counts with 24 GB, or with half of the computer's memory where that is less. The command that waits says how much it needs, how much is free and what you can do. Such jobs may wait longer than before. `guessCardMemoryGb` and `cardSpareGb` in `~/.oma/engine-room/config/tuning.json` change both numbers, and 0 switches each off. The computer that keeps the queue needs 0.9.0 for this. With an older version where you type the command, the line says only what is free and what is needed.

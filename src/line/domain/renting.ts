@@ -1,6 +1,6 @@
 // What whoever rents computers has to know of the line: the jobs that wait, and what the rented ones do.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
-import { closed, isBusy, programsOf, reasonsOf, waitsForGuess } from './bars.ts';
+import { closed, isBusy, programsOf, reasonsOf, waitsShortly } from './bars.ts';
 import type { Facts } from './computer.ts';
 import type { Job, Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
@@ -27,11 +27,11 @@ export type Rentable = {
 const isSpared = ({ ends, end }: Run) => ends !== null || end?.how === 'withdrawn' || end?.how === 'not-prepared';
 const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job) ?? (job.code_here ? null : 'code-on-its-way');
 
-/** All that wait for a place and for no other job, the next one first. One that only a guess holds back starts in a minute or two, so none is rented for it. */
+/** All that wait for a place and for no other job, the next one first. One that only a guess or the brake for memory holds back starts soon, so none is rented for it. */
 export function toRent(line: Line, now: Moment, settings: Settings): readonly Rentable[] {
   if (line.listens !== null) return [];
   const view = viewOf(line, now, settings);
-  return inOrder(view).filter((job) => !line.computers.some((one) => waitsForGuess(view, job, one))).map((job) => {
+  return inOrder(view).filter((job) => !line.computers.some((one) => waitsShortly(view, job, one))).map((job) => {
     return {
       mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size: sizeFor(settings, job.asks),
       waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, job.asks.typed_on),

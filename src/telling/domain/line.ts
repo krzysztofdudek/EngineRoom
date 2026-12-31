@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isActing, isRentedName, type Alone as OfLine, type Computer as Kept, type Facts, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -62,9 +62,9 @@ function brakeOf({ brakes }: Line, group: Name, of: Name | undefined): Group['br
   const its = brakes.find((one) => one.group === group);
   return of !== undefined && its && its.since !== null ? { of, since: its.since, load: its.load, processors: its.processors, cores: its.cores } : null;
 }
-function memoryBrakeOf({ shortages }: Line, group: Name, of: Name | undefined): Group['memoryBrake'] {
+function memoryBrakeOf({ shortages }: Line, settings: Settings, group: Name, of: Name | undefined): Group['memoryBrake'] {
   const its = shortages.find((one) => one.group === group);
-  return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb } : null;
+  return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb, acts: isActing(settings, of) } : null;
 }
 function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
   const own = line.computers.filter(({ name }) => !isRentedName(name));
@@ -85,7 +85,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const speak = there.length ? there : all;
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
-      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), computers,
+      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), computers,
     };
   });
 }
@@ -126,9 +126,10 @@ function aloneIn(line: Line, one: Reason): Alone | null {
 }
 const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-memory' && one.card && one.needs_mb !== null && one.free_mb !== null
   ? { memory: { needsMb: one.needs_mb, freeMb: one.free_mb, spareMb: one.card.spare_mb, guess: one.card.guess } } : {};
+const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake_since !== undefined && one.free_mb !== null ? { brake: { since: one.brake_since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
 };
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {

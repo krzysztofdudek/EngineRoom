@@ -60,14 +60,14 @@ test('a line about the brake is written as its first number wrote it', () => {
 test('a line about the brake for memory is written as its first number wrote it', () => {
   const group = name('Desk');
   assert.deepEqual([
-    memoryForm({ does: 'hold', group, at: at('12:10:00'), free_mb: 4_710.3, jobs_mb: 14_200, others_mb: 13_857.7, waiting: 4 }),
-    memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, lowest_mb: 3_120, seconds: 260 }),
+    memoryForm({ does: 'hold', group, at: at('12:10:00'), free_mb: 4_710.3, jobs_mb: 14_200, others_mb: 13_857.7, waiting: 4, acts: false }),
+    memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, acts: false, lowest_mb: 3_120, seconds: 260 }),
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
   ], lacks);
 });
 test('what the brake would do stands in the status of its group, for whoever may see the computer whose numbers they are', () => {
   const brake = { of: name('Anvil'), since: at('12:10:00'), load: 41, processors: 10, cores: null };
-  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake, memoryBrake: { of: name('Anvil'), since: at('12:11:00'), freeMb: 4_710 } })) };
+  const stands = { ...STANDS, groups: STANDS.groups.map((one) => ({ ...one, brake, memoryBrake: { of: name('Anvil'), since: at('12:11:00'), freeMb: 4_710, acts: false } })) };
   const { groups } = statusForm(statusFor(DESK, stands));
   assert.deepEqual(groups[0]?.brake, { trial: true, since: '2027-04-14T12:10:00Z', load: 41, processors: 10, cores: null });
   assert.deepEqual(groups[0]?.memory_brake, { trial: true, since: '2027-04-14T12:11:00Z', free_mb: 4_710 });

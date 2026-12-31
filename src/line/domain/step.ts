@@ -432,7 +432,7 @@ function lackingSaid(line: Line, now: Moment, settings: Settings): Line {
 }
 /** The end of a job that does not wait. Memory for the graphics card is the one reason that comes with it, because whoever typed it can change that. */
 function notNow({ view, kept }: Given, job: Job): Over {
-  const reasons = reasonsOf(view, job, kept).filter((one) => one.why === 'short-memory' && one.card);
+  const reasons = reasonsOf(view, job, kept).filter((one) => one.why === 'short-memory' && (one.card || one.brake_since !== undefined));
   return { how: 'not-now', ...reasons.length > 0 && { reasons } };
 }
 function waited(given: Given, now: Moment): Line {

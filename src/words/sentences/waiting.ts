@@ -66,6 +66,8 @@ function makesRoom(number: Name, all: readonly Reason[]): string {
   const has = listed(small.map(({ on, has_mb }) => `${name(on)} has only ${Math.round((has_mb ?? 0) / 1024)} GB in all`));
   return `. ${has}, so this job can never start there. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. This one is withdrawn with: lease cancel ${number}`;
 }
+const goesOn = (all: readonly Reason[]): string =>
+  all.some((one) => one.why === 'short-memory' && one.brake_since !== undefined) ? '. That is over as soon as enough memory is free, and after a while in any case, and then the job starts by itself' : '';
 export function waitsFor({ number, system, reasons: all, renting, never_rented, now }: Of<'waits-for'>): string {
   const never = neverRented(never_rented, all);
   const [taken, rents] = [all.filter(isCores), renting !== null ? RENTS[renting] : never === null ? '' : ` ${never.charAt(0).toUpperCase()}${never.slice(1)}.`];
@@ -79,11 +81,11 @@ export function waitsFor({ number, system, reasons: all, renting, never_rented, 
   const [last, others] = [all.filter(({ why }) => why === 'others-can'), beside(all).filter(({ why }) => why !== 'others-can')];
   // The last one could run it, so "no computer can" would not be true. Nor does it wait for a rented one while none is to come.
   if (last.length && others.length && renting !== 'soon' && renting !== 'comes') {
-    return `lease: job ${number} waits for another computer, because ${reasons(last, now)}${needs}: ${reasons(others, now)}${makesRoom(number, others)}${renting === null && !rents ? '' : `.${rents} ${ENDS}`}`;
+    return `lease: job ${number} waits for another computer, because ${reasons(last, now)}${needs}: ${reasons(others, now)}${makesRoom(number, others)}${goesOn(others)}${renting === null && !rents ? '' : `.${rents} ${ENDS}`}`;
   }
   // Only a rented one is left, and nobody should take the silence until it is there for a hang.
   if (renting !== null) return `lease: job ${number} waits for a rented computer.${rents}${all.length ? ` No other one can run it now: ${reasons(all, now)}.` : ''} ${ENDS}`;
-  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}${makesRoom(number, all)}${comesBack(number, all)}${rents && `.${rents} ${ENDS}`}`;
+  return `lease: job ${number} waits: no computer can run it now${needs}: ${reasons(all, now)}${makesRoom(number, all)}${goesOn(all)}${comesBack(number, all)}${rents && `.${rents} ${ENDS}`}`;
 }
 
 const ASKS = 'this command keeps asking';

@@ -4,7 +4,7 @@ import type { Computer } from './computer.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
-import { of, on } from './tuning.ts';
+import { isActing, of, on } from './tuning.ts';
 import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
@@ -187,9 +187,25 @@ function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | 
   const left = memoryLeft(view, computer, false, guesses);
   return needs === 0 || left === null || left >= needs ? null : { on: computer.name, why: 'short-memory', free_mb: Math.max(0, Math.round(left)), needs_mb: card?.takes_mb || known, kept_mb: null, ...onCard(card, computer) };
 }
+/**
+ * While the brake for memory holds and acts, no job starts on the group, whoever typed it and whatever it needs. An exception would fill
+ * the memory again that is about to come free, and the brake lets go by itself after `brakeMemoryMostMinutes`, so nobody waits for ever.
+ */
+function isBraked(view: View, { name, facts }: Computer): Reason | null {
+  const group = facts.group?.name ?? name;
+  const its = view.line.shortages.find((one) => one.group === group);
+  return its?.held && isActing(view.settings, facts.group?.alone ?? name) ? { on: name, why: 'short-memory', free_mb: its.free_mb, needs_mb: null, kept_mb: null, brake_since: its.held.since } : null;
+}
 /** Whether nothing but such a guess keeps it from starting there. It is asked last, so then nothing else stands in the way. */
 export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean =>
-  closed(view, job, computer) === null && busy(view, job, computer, kept)?.why === 'short-memory' && lacksMemory(view, job, computer) === null;
+  waitsForMemory(view, job, computer, kept) === 'guess';
+/** The same for a guess and for the brake. Both are over soon, so nobody rents a computer for that. */
+export const waitsShortly = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): boolean => waitsForMemory(view, job, computer, kept) !== null;
+function waitsForMemory(view: View, job: Job, computer: Computer, kept: readonly Kept[]): 'guess' | 'brake' | null {
+  const reason = closed(view, job, computer) === null ? busy(view, job, computer, kept) : null;
+  if (reason?.why !== 'short-memory' || lacksMemory(view, job, computer) !== null) return null;
+  return reason.brake_since === undefined ? 'guess' : 'brake';
+}
 /** Whether other jobs hold what it lacks. What anything else holds may not come free all day. */
 const jobsHoldMemory = (view: View, job: Job, computer: Computer) =>
   !isEmpty(view, computer) && (memoryLeft(view, computer, true) ?? Infinity) >= memoryAwaited(view, job, computer, true);
@@ -403,9 +419,9 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const up = asks.gpu && facts.cores !== null ? [] : heldUpBy(view, job, computer, kept, (one) => mayFill(view, job, computer, one));
   const first = up.find((one) => one.job.asks.alone);
   if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null };
-  // Last, so that nothing else stands in the way of a job that only waits for one of these.
+  // Last, so that nothing else stands in the way of a job that only waits for one of these three.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
-  return lacksBesideGuesses(view, job, computer);
+  return isBraked(view, computer) ?? lacksBesideGuesses(view, job, computer);
 }
 /** The computer of the last run that was measured under the same name. */
 export const pairOf = (line: Line, job: Job): Held | undefined => job.asks.pair === null ? undefined : line.jobs

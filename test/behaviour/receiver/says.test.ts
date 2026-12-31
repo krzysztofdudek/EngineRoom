@@ -248,7 +248,7 @@ test('a job that ended just before the queue was silent has its result, and is n
 });
 
 test('the free memory that a computer says at each look comes to the queue, and what the brake for memory would do into the record of whoever decides', async () => {
-  const machine = () => ({ memory: 32 * 1024 ** 3, memory_free: 4 * 1024 ** 3 });
+  const machine = () => ({ memory: 64 * 1024 ** 3, memory_free: 4 * 1024 ** 3 });
   const { clock, place, heron, anvil } = await two({ anvil: { machine } });
   await passes(clock, 60_000);
   const holds = ({ lacks }: typeof place.record) => lacks.flatMap((one) => one.does === 'hold' ? [[one.group, one.free_mb]] : []);

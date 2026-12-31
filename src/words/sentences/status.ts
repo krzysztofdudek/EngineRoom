@@ -40,6 +40,8 @@ function waitsFor(one: Waits): string {
   // It has a computer with that system already, and only memory is missing there.
   const card = why === 'no-free-memory' && on !== null ? one.reasons.find((its) => its.on === on && its.memory)?.memory : undefined;
   if (card && on !== null) return waitsForCard(card, on);
+  const brake = why === 'no-free-memory' && on !== null ? one.reasons.find((its) => its.on === on && its.brake)?.brake : undefined;
+  if (brake && on !== null) return `, waits until the brake for memory lets jobs start on ${on} again`;
   if (why === 'no-free-memory') return on !== null && one.reasons.some((its) => its.on === on && its.kept_mb) ? `, waits for memory on ${on}, which is kept for the person's own work there` : `, waits for free memory${on === null ? '' : ` on ${on}`}`;
   const cores = lacksCores(one);
   if (cores !== null) return cores;
@@ -56,7 +58,7 @@ function waitsFor(one: Waits): string {
 }
 /** Computer by computer, so that a person sees what they could do about it. */
 function inTheWay({ reasons, why, on }: Waits, now: number): string {
-  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && (one.kept_mb || one.memory)));
+  const all = beside(reasons).filter((one) => why !== 'no-free-memory' || one.why !== 'short-memory' || (on === null && (one.kept_mb || one.memory || one.brake)));
   return all.length ? ` (${joined(all.map((one) => `${one.on} ${barely(one, now)}`))})` : '';
 }
 function notRented({ never_rented, not_rented, reasons }: Waits): string {
@@ -75,9 +77,9 @@ function onlyOwn({ only_own_jobs, computers, hidden }: Group): readonly string[]
 /** With one of these it takes no job, so its card is not called free. */
 const CLOSED: readonly NonNullable<Group['limits']>[number][] = ['short-memory', 'short-disk', 'on-battery', 'hot'];
 /** Only while no new job would start. That the cores come back one by one changes nothing yet, so nobody has to read it. */
-const brakeLines = ({ name, brake, memory_brake: memory }: Group): readonly string[] => [
+const brakeLines = ({ name, brake, memory_brake: memory }: Group, now: number): readonly string[] => [
   ...!brake || brake.cores !== null ? [] : [`${name ?? 'a computer of another area'}: ${many(Math.round(brake.load), 'program')} want its ${many(brake.processors, 'processor')}. The brake is on trial, so jobs still start there`],
-  ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${gigabytes(memory.free_mb)} free of its memory. The brake for memory is on trial, so jobs still start there`],
+  ...!memory ? [] : [`${name ?? 'a computer of another area'}: ${memory.free_mb < 1024 ? '' : 'only '}${gigabytes(memory.free_mb)} free of its memory. ${memory.trial ? 'The brake for memory is on trial, so jobs still start there' : `The brake for memory lets no new job start there${sinceTime(Date.parse(memory.since), now)}`}`],
 ];
 /** The jobs on a graphics card, and the cards that are free. They stand beside those on the cores. */
 function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limits }: Group, own: OwnJobs, now: number): string[] {
@@ -109,7 +111,7 @@ function groupLines(group: Group, own: OwnJobs, now: number): string[] {
     ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
-  const cards = [...cardLines(group, own, now), ...brakeLines(group)];
+  const cards = [...cardLines(group, own, now), ...brakeLines(group, now)];
   if (!lines.length) return [`${name} cpu: ${notes.length ? listed(notes) : 'free'}`, ...cards];
   return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...cards];
 }
@@ -151,7 +153,7 @@ function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] 
     return [`job ${one.number}`, what.filter((its) => its !== null).join(' '), how] as const;
   });
   const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
-  return [...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap(brakeLines)];
+  return [...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap((one) => brakeLines(one, now))];
 }
 /** How the computers stand, as a person reads it. */
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {

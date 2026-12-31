@@ -46,6 +46,8 @@ test('design: part 14, a computer on which the brake would hold says so in one l
   const short = 'Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there\n';
   assert.equal(await both(4_710), `waiting: nothing\nAnvil cpu: free\n${short}`);
   assert.equal(await both(4_710, { brake }, { mine: LONE }), `${line}${short}`, 'both stand there');
+  const acting = { ...saved, waiting: [], waiting_hidden: 0, groups: [{ ...saved.groups[0], runs: [], memory_brake: { trial: false, since: new Date(onDay('14:03')).toISOString(), free_mb: 4_710 } }], rented: null, unusual: [] };
+  assert.equal((await types(['status'], { form: JSON.stringify(acting), time: '14:10' })).screen.out, 'waiting: nothing\nAnvil cpu: free\nAnvil: only 4 GB are free of its memory. The brake for memory lets no new job start there since 14:03\n');
   assert.equal(await both(900, {}, { mine: LONE }), 'Anvil: less than 1 GB is free of its memory. The brake for memory is on trial, so jobs still start there\n');
 });
 test('design: part 14, why no other rented computer comes is said once, in the words of lease rent, and no program hears of it', async () => {
@@ -98,6 +100,12 @@ test('design: part 3, a job for the graphics card that waits for memory', async 
   const shows = (on: string | null, ...those: object[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], gpu: true, not_rented: null, why: 'no-free-memory', on, reasons: those }] }), time: '14:10' }).then(({ screen }) => screen.out);
   assert.match(await shows('Heron', { ...row('Heron', 'short-memory'), memory }), /, waits for 24 GB of free memory on Heron \(a guess\) and 10 more that stay free, and 10 GB are free\n/);
   assert.match(await shows(null, { ...row('Heron', 'short-memory'), memory: { ...memory, guess: false } }, row('Anvil', 'short-memory')), /, waits for free memory \(Heron has 10 GB of free memory, and this job for the graphics card needs 24 and 10 more that stay free\)\n/);
+});
+test('design: part 14, a job that waits for the brake for memory', async () => {
+  const brake = { since: new Date(onDay('14:03')).toISOString(), free_mb: 4_710 };
+  const shows = (on: string | null, ...those: object[]) => types(['status'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, why: 'no-free-memory', on, reasons: those }] }), time: '14:10' }).then(({ screen }) => screen.out);
+  assert.match(await shows('Heron', { ...row('Heron', 'short-memory'), brake }), /, waits until the brake for memory lets jobs start on Heron again\n/);
+  assert.match(await shows(null, { ...row('Heron', 'short-memory'), brake }, row('Anvil', 'short-memory')), /, waits for free memory \(Heron has 4 GB of free memory, and the brake for memory lets no new job start there since 14:03\)\n/);
 });
 test('design: part 3, the words by which a program of the person is known stand behind its name', async () => {
   const { screen } = await types(['status'], { form: JSON.stringify({ ...saved, groups: [], waiting: [] }), keptFor: [{ program: nameOf('python3.12'), with: ['main.py', '3941', 'two words'].map(nameOf), memory_mb: 30_720 }] });

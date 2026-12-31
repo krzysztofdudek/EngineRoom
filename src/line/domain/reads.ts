@@ -45,12 +45,13 @@ const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), co
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
 const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'].includes(code)) as readonly Bar[];
-const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
+const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card' | 'brake_since'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
 const readCard = shape<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: flag });
-/** Only a job for the graphics card has more, and an older version never says it. */
+/** Only a job for the graphics card, and one that the brake holds back, have more, and an older version never says it. */
 const readShort: Read<Reason> = (some) => {
-  const [short, card] = [readShortest(some), readCard((some as { readonly card?: unknown } | null)?.card)];
-  return short && card ? { ...short, card } : short;
+  const { card: raw, brake_since: from } = (some ?? {}) as { readonly card?: unknown; readonly brake_since?: unknown };
+  const [short, card, brake_since] = [readShortest(some), readCard(raw), whole(from)];
+  return short && { ...short, ...card && { card }, ...brake_since !== undefined && { brake_since } };
 };
 export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'cores' }>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }),

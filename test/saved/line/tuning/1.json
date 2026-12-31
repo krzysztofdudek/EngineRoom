@@ -24,6 +24,7 @@
   "easeLoad": 1.2,
   "easeMinutes": 4,
   "easeCoreSeconds": 90,
+  "memoryBrake": { "value": "acts", "on": ["Anvil"] },
   "brakeMemoryOnceGb": 4,
   "brakeMemoryGb": 7,
   "brakeMemoryMinutes": 6,
