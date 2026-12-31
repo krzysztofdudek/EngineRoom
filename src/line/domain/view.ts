@@ -412,7 +412,7 @@ const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ na
 /** The same as this one can have seen it at its own last word. What a run in its group took after that is still in the number of what is free here. */
 function seenBy(view: View, { name, heard }: Computer, held: Held): number {
   const there = view.line.computers.find((one) => one.name === held.run.on);
-  return there && there.name !== name && (there.heard ?? 0) >= (heard ?? 0) ? there.held_before?.get(held.run.run) ?? 0 : usesMemory(view, held);
+  return there && there.name !== name && (there.heard ?? 0) >= (heard ?? 0) ? there.there_before?.find(({ run }) => run === held.run.run)?.memory_mb ?? 0 : usesMemory(view, held);
 }
 /** What the jobs of one computer hold, what was reckoned for them, and what some of them hold beyond that. */
 export function memoryReckoned(view: View, computer: Computer): { readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number } {

@@ -39,7 +39,11 @@ const headOf = ({ holder, of, count: highest, changes, awake, jobs, queue, pause
   ...pause && { pause }, ...modes.length > 0 && { modes }, ...pauses.length > 0 && { pauses }, ...lastingOf(shortages).length > 0 && { lacks_memory: lastingOf(shortages) },
 });
 /** The least that was free changes with many words, so it goes along only when something else does. */
-const brakesIn = ({ shortages }: Line) => JSON.stringify(lastingOf(shortages).map(({ group, held, spent }) => [group, held?.from, spent]));
+function isSameBrakes(before: Line, after: Line): boolean {
+  if (before.shortages === after.shortages) return true;
+  const [were, are] = [lastingOf(before.shortages), lastingOf(after.shortages)];
+  return were.length === are.length && were.every((one, at) => one.group === are[at]?.group && one.held?.from === are[at]?.held?.from && one.spent === are[at]?.spent);
+}
 const computerOf = ({ name, heard_at, facts, outs, ended }: Line['computers'][number]): OneComputer => ({ name, heard_at, facts: lasting(facts), outs, ended });
 
 /** 0.2.0 does not know these. It would lay the whole job aside for one of them, and a person can go back to it. */
@@ -77,7 +81,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   for (const one of before?.known ?? []) if (!after.known.some(({ project, command, arm }) => project === one.project && command === one.command && arm === one.arm)) drops.push({ kind: 'known', key: keyOf(one), holds: one });
   // Jobs that came, went or changed their order are among the rows above, or the lists differ.
   const isSame = before !== null && puts.length === 0 && drops.length === 0 && Math.floor(before.awake / STEP_MS) === Math.floor(after.awake / STEP_MS) && before.holder === after.holder && before.count === after.count && before.changes === after.changes && before.pause === after.pause && before.modes === after.modes
-    && (before.shortages === after.shortages || brakesIn(before) === brakesIn(after))
+    && isSameBrakes(before, after)
     && (before.jobs === after.jobs || before.jobs.every((job, at) => after.jobs[at] === job)) && (before.queue === after.queue || same(headOf(before).queue ?? {}, headOf(after).queue ?? {}));
   if (!isSame) puts.push({ kind: 'line', key: null, holds: headOf(after) });
   return { puts, drops };
