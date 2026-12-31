@@ -4,13 +4,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { ran } from '../../driver/ends-with-test.ts';
 import { onlyGood } from '../../driver/good.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 import { laysNode } from '../../driver/shipped.ts';
 import { clearsOnMac, commandIn, installedIn, keptBySystem, until } from '../../driver/starts.ts';
 import { endsWithMe, IS_MAC, NOT_ALONE, SHORT, TRIAL } from '../../driver/system.ts';
-
-const LIMIT = 10_000;
 
 /** `installed`: the programs lie where the installer lays them, and ask for a service with the name of this trial. */
 async function potter(t: TestContext, installed = false) {
@@ -30,7 +29,7 @@ async function potter(t: TestContext, installed = false) {
     /** Who says that it is the receiver now. */
     receiver: (): number | undefined => { try { return JSON.parse(readFileSync(state, 'utf8')).number; } catch { /* None has begun, or one is just writing it. */ return undefined; } },
     kept: (on = true) => keptBySystem(home, label, on),
-    lease: (...words: readonly string[]) => spawnSync(node, [PROGRAM, ...words], { cwd: folder, env, encoding: 'utf8', timeout: LIMIT }).stdout,
+    lease: async (...words: readonly string[]) => (await ran(t, node, [PROGRAM, ...words], { cwd: folder, env })).stdout,
     types(...words: readonly string[]) {
       const one = spawn(node, [PROGRAM, 'cpu', '--', ...words], { cwd: folder, env, stdio: ['ignore', 'pipe', 'pipe'] });
       let said = '';
@@ -46,12 +45,12 @@ test('real lease: a laptop without a card shows the job that runs and the one th
   await until(async () => /job 1 runs/.test(first.said()));
   const second = types('npm', 'run', 'firing');
   await until(async () => /job 2 is number 1 in the queue, after job 1/.test(second.said()));
-  assert.match(lease('status'), /^job 1 {2}npm test {8}runs for \d+ s\njob 2 {2}npm run firing {2}waits for \d+ s, until job 1 ends\n$/);
+  assert.match(await lease('status'), /^job 1 {2}npm test {8}runs for \d+ s\njob 2 {2}npm run firing {2}waits for \d+ s, until job 1 ends\n$/);
   goes();
   assert.deepEqual(await Promise.all([first.gone, second.gone]), [0, 0], `${first.said()}${second.said()}`);
   assert.match(first.said(), /\nlease: job 1 ran on this computer\n$/);
   assert.match(second.said(), /\n1240 degrees\nlease: job 2 ran on this computer\n$/);
-  assert.equal(lease('status'), 'nothing runs, and nothing waits\n');
+  assert.equal(await lease('status'), 'nothing runs, and nothing waits\n');
 });
 
 const LEFT_OUT = NOT_REAL || NOT_ALONE;
@@ -70,7 +69,7 @@ test('real lease: while the service begins anew a command that waits lets it, an
   assert.equal(await one.gone, 0, one.said());
   assert.match(one.said(), /\nlease: job 1 ran on this computer\n$/);
   assert.equal(readFileSync(join(home, 'began'), 'utf8'), 'began\n');
-  assert.equal(lease('status'), 'nothing runs, and nothing waits\n');
+  assert.equal(await lease('status'), 'nothing runs, and nothing waits\n');
   assert.equal(await service.begun(), 2);
 });
 
@@ -92,7 +91,7 @@ test('real lease: a receiver that a command has started makes way for the servic
 test('real lease: where a person has switched the service off a command goes on alone, and does not wait for it', { skip: LEFT_OUT || (IS_MAC && 'on a Mac that stays noted after the test'), timeout: 25_000 }, async (t) => {
   const { kept, lease, receiver } = await potter(t, true);
   const service = await kept(false);
-  assert.equal(lease('status'), 'nothing runs, and nothing waits\n');
+  assert.equal(await lease('status'), 'nothing runs, and nothing waits\n');
   assert.ok(receiver());
   assert.equal(await service.number(), undefined);
 });

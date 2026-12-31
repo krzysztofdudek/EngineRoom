@@ -6,12 +6,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { ran } from '../../driver/ends-with-test.ts';
 import { onlyGood } from '../../driver/good.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 import { clearsOnMac, commandIn, until } from '../../driver/starts.ts';
 import { endsWithMe, everybody, IS_MAC, NOT_ALONE, SHORT, TRIAL } from '../../driver/system.ts';
 
-const LIMIT = 20_000;
 /** Work in a container of the person can be no job elsewhere. This `docker` stands before the real one, says what it finds, and goes on when somebody writes into its file. */
 const DOCKER = `#!/bin/sh
 echo "$2 in $(pwd) with $(printf %s "$TOKEN" | sha256sum | cut -c1-12), $ODD" | tr '\\n' ' '
@@ -50,10 +50,7 @@ async function person(t: TestContext) {
       const kills = () => { if (IS_MAC) process.kill(-(typed.pid as number), 'SIGKILL'); else spawnSync('/usr/bin/systemctl', ['--user', 'kill', '--signal=SIGKILL', group]); };
       return { kills, said: () => said, gone: new Promise<number | null>((resolves) => { typed.once('close', resolves); }).then((exit) => { onlyGood(said); return exit; }) };
     },
-    lease(...words: readonly string[]) {
-      const { status, stdout, stderr } = spawnSync(process.execPath, [PROGRAM, ...words], { cwd: folder, env: variables, encoding: 'utf8', timeout: LIMIT });
-      return { status, stdout, stderr };
-    },
+    lease: (...words: readonly string[]) => ran(t, process.execPath, [PROGRAM, ...words], { cwd: folder, env: variables }),
     began: (name: string) => until(async () => existsSync(join(home, `${name}.began`))),
     goesOn: (name: string) => { writeFileSync(join(home, `${name}.go`), 'go\n'); },
   };
@@ -79,16 +76,16 @@ test('real lease: a job in the own folder has the variables of its own command, 
   const words = (await everybody()).map(({ command }) => command);
   const units = IS_MAC ? '' : spawnSync('/usr/bin/systemctl', ['--user', 'show', 'engineroom-*', '*.scope', '--all'], { encoding: 'utf8', maxBuffer: 100_000_000 }).stdout;
   if (!IS_MAC) assert.match(units, /engineroom-[0-9a-z]+-[0-9a-z]+\.scope/);
-  const status = lease('status', '--json');
+  const status = await lease('status', '--json');
   assert.equal(JSON.parse(status.stdout).own.length, 2);
   const seen = [...words, units, status.stdout, ...filesBelow(home).map((path) => { try { return readFileSync(path, 'utf8'); } catch { /* It lay there for a moment only, as what a new worker is started from does. */ return ''; } })];
   for (const token of [one, two]) assert.deepEqual(seen.filter((text) => text.includes(token)).map((text) => text.slice(0, 200)), [], 'a variable stands where others can read it');
 
   goesOn('first');
-  const over = lease('wait', '1');
+  const over = await lease('wait', '1');
   assert.deepEqual([over.status, over.stdout], [7, `first in ${folder} with ${sumOf(one)}, two lines \nfirst goes on\n`], over.stderr);
   await began('second');
   goesOn('second');
-  const next = lease('wait', '2');
+  const next = await lease('wait', '2');
   assert.deepEqual([next.status, next.stdout], [7, `second in ${folder} with ${sumOf(two)}, two lines \nsecond goes on\n`], next.stderr);
 });
