@@ -120,6 +120,8 @@ export type Computer = {
     readonly outside: number | null; readonly inside: number | null; readonly used: number | null;
     readonly runs: readonly { readonly run: Mark; readonly cores: number | null; readonly words: readonly { readonly at: number; readonly core_seconds: number }[] }[];
   };
+  /** Which T3 there answers late, by the names in `Facts`, and since when each of its words has said so, in the time of the line. */
+  readonly t3_late?: readonly { readonly on: Name | null; readonly since: number }[];
   /** Cores that each run on its graphics card uses, on the same average. Such a run is given none, and what it uses is not in `outside`. */
   readonly on_card: readonly { readonly run: Mark; readonly cores: number }[];
   /** Since when each of its words has said that its memory is short, in the time of the line. */

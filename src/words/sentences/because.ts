@@ -48,7 +48,7 @@ export const waitsForCard = ({ needs_mb, free_mb, spare_mb, guess }: Card, on: s
   `, waits for ${Math.ceil(needs_mb / GB)} GB of free memory on ${on}${guess ? ' (a guess)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}, and ${free(free_mb)} GB ${free_mb < 2 * GB ? 'is' : 'are'} free`;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly until?: string | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number } };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly until?: string | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number }; readonly late?: { readonly until: string } };
 type Alone = { readonly on: string | null; readonly number: string | number | null; readonly project: string | null; readonly since: string | number | null };
 /** Which job wants nothing beside it, on this computer or on another one with the same processor. One that has not begun has the computer kept for it. */
 function quietFor({ on, number, project, since }: Alone, here: string | null, now: number): string {
@@ -61,11 +61,16 @@ const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? []
 const noCores = (until: string | number | null | undefined, now: number) => `gives no cores to jobs${untilTime(until, now)}, by tuning.json`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Pick<Bare, 'why' | 'tuned'>): boolean => why === 'cores' && !tuned;
+const lateThere = (until: number, now: number) => `begins nothing new${untilTime(until, now)} at the latest, because T3 answers late there`;
+/** The one name that is said is that of the computer whose T3 it is. One that the reader may not see is only beside this one. */
+export const t3Late = ({ on }: Pick<Bare, 'on'>, late: { readonly on: string | null; readonly until: number }, now: number) =>
+  `T3 ${late.on === null ? `beside ${name(on)}` : `on ${late.on}`} answers late, so nothing new begins ${late.on === null || late.on === on ? 'there' : `on ${name(on)}`}${untilTime(late.until, now)} at the latest`;
 function because(reason: Exclude<Reason, { why: 'system' }>, now: number): string {
   switch (reason.why) {
     case 'cores': return reason.tuned ? heldTo(reason.tuned) : `has fewer than ${many(reason.needs, 'free core')}`;
     case 'busy-beside': {
       const { free, needs, uses, of, spare } = reason;
+      if (reason.late) return lateThere(reason.late.until, now);
       const more = spare === 0 ? '' : ` and ${spare === 1 ? 'one more stays' : `${spare} more stay`} free for it`;
       return `has ${needs === 1 ? 'no free core' : `${free || 'none'} of the ${needs} free cores that this job needs`}, because work outside the queue uses ${uses} of its ${of}${more}`;
     }
@@ -89,12 +94,12 @@ function because(reason: Exclude<Reason, { why: 'system' }>, now: number): strin
   }
 }
 /** The same without the numbers. */
-export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake, until }: Bare & { readonly program: string | null }, now: number): string {
+export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake, until, late }: Bare & { readonly program: string | null }, now: number): string {
   if (alone) return quietFor(alone, on, now);
   switch (why) {
     case 'no-jobs': return tuned ? noCores(until, now) : BARS['no-jobs'];
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
-    case 'busy-beside': return 'has too few free cores beside work outside the queue';
+    case 'busy-beside': return late ? lateThere(Date.parse(late.until), now) : 'has too few free cores beside work outside the queue';
     case 'short-memory': return brake ? braked(brake.free_mb, Date.parse(brake.since), now) : memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
     case 'system': return 'has another system than the job needs';
     case 'out': return 'is out of the queue';

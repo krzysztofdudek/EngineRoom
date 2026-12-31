@@ -138,6 +138,7 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   const heard: Computer = {
     name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, steady_since: isSteady ? old.steady_since : now.awake, inside_worked: works ? now.awake : old?.inside_worked ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
     free_before: isSteady ? old.facts.memory_free_mb : null, there_before: old?.there ?? [], outside: use('outside'), inside: use('inside'), used: use('used'), lately: (old?.lately ?? []).filter(({ at }) => now.awake - at < LATELY_MS), on_card: there.filter(({ gpu }) => gpu).map(onCard), minute: minuteAt(old, facts, there, now),
+    t3_late: (facts.t3 ?? []).flatMap(({ on, late }) => late ? [{ on, since: (wasAway ? undefined : old?.t3_late?.find((one) => one.on === on)?.since) ?? now.awake }] : []),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
     short_from, short_since: wasShort ? now.awake : old?.short_since ?? null, no_card_since: facts.gpu || facts.gpu_unsure ? null : wasAway ? now.awake : old?.no_card_since ?? now.awake, old_since: facts.understands ? null : old?.old_since ?? now.awake,
   };

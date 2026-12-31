@@ -22,7 +22,8 @@ const MORE: Readonly<Record<string, object>> = {
   'group-waits': { head: KETTLE }, 'with-its-pair': { pair: KETTLE }, 'only-own-jobs': { free_mb: 22_000 },
 };
 const TOO_BIG = { why: 'short-memory', free_mb: 7168, needs_mb: 40_960, kept_mb: null, card: { spare_mb: 8192, has_mb: 47_104, guess: false } };
-const ALL = [...COULD_NOT.map((why) => ({ why, ...MORE[why] })), TOO_BIG, { why: 'group-waits', head: null }];
+const LATE = [ANVIL, null].map((on) => ({ why: 'busy-beside', ...MORE['busy-beside'], free: 0, late: { on, until: onDay('10:40') } }));
+const ALL = [...COULD_NOT.map((why) => ({ why, ...MORE[why] })), TOO_BIG, ...LATE, { why: 'group-waits', head: null }];
 const on = (name: string, one: object) => ({ on: name, ...one }) as Reason;
 const RENTING = [null, 'soon', 'comes', 'money-set-aside', 'most-at-once', 'money-of-the-month', 'service-pauses'] as const;
 
@@ -84,6 +85,8 @@ function untrue({ uncut, state: { reasons, renting, left_out } }: Case, says: st
   if (left_out && /none is on|only \w+ can|no computer can|can never begin|Withdraw|tell the person/.test(says)) return 'it speaks for all';
   for (const { on: its } of uncut) if (its !== null && !reasons.some((one) => one.on === its || ('head' in one && one.head === its)) && says.includes(its)) return `it names ${its}`;
   // Of what it may not name it says nothing, so only the place of the job is left.
+  // Somebody whose T3 is slow has a right to be found by name, and nobody else.
+  for (const [, name] of says.matchAll(/T3 on (\w+) answers late/g)) if (!uncut.some((one) => one.why === 'busy-beside' && one.late?.on === name)) return `T3 on ${name} is not late`;
   if (reasons.length === 0 && left_out) return /^lease: job 418 waits for its turn, and it is next\. When/.test(says) ? null : 'more than its place';
   if (/none is on/.test(says) && !uncut.every(({ why }) => why === 'silent' || why === 'system')) return 'one is on';
   for (const [, name] of says.matchAll(/waits for (\w+), which (?:shares its processor with \w+ and )?is not on/g)) if (!uncut.some((one) => (one.on === name && one.why === 'silent') || (one.why === 'group-waits' && one.head === name))) return `${name} is on`;

@@ -2,7 +2,7 @@
 import { BARS } from './job.ts';
 
 /** A reason as the line has it, or as a command hears it. */
-type Some = { readonly on: string | null; readonly why: string; readonly tuned?: object | null; readonly ceiling?: object; readonly kept_mb?: number | null; readonly brake?: object; readonly card?: { readonly has_mb: number | null } };
+type Some = { readonly on: string | null; readonly why: string; readonly tuned?: object | null; readonly ceiling?: object; readonly late?: object; readonly kept_mb?: number | null; readonly brake?: object; readonly card?: { readonly has_mb: number | null } };
 
 /** It leaves the job to another computer, whose own reason says what the job waits for. */
 export const STEPS_BACK: readonly string[] = ['with-its-pair', 'others-can', 'only-landings', 'went-silent'];
@@ -10,7 +10,7 @@ export const STEPS_BACK: readonly string[] = ['with-its-pair', 'others-can', 'on
 export const UNHEARD: readonly string[] = ['looks-for-program', 'looks-for-card', 'not-heard-yet'];
 /** Somebody has to do something there first. */
 export const TO_MEND: readonly string[] = ['on-battery', 'hot', 'docker', 'no-tools', 'old-version', 'short-disk', 'only-own-jobs'];
-const isHeldBack = ({ why, tuned, ceiling, kept_mb, brake }: Some) => why === 'cores' ? Boolean(tuned ?? ceiling) : why === 'short-memory' && Boolean(kept_mb ?? brake);
+const isHeldBack = ({ why, tuned, ceiling, kept_mb, brake, late }: Some) => why === 'cores' ? Boolean(tuned ?? ceiling) : why === 'busy-beside' ? Boolean(late) : why === 'short-memory' && Boolean(kept_mb ?? brake);
 
 /** Only the tuning takes its cores away, so it would take the job as soon as that changes. */
 export const isTunedOut = ({ why, tuned }: Pick<Some, 'why' | 'tuned'>) => why === 'no-jobs' && Boolean(tuned);

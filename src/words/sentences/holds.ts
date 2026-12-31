@@ -3,7 +3,7 @@ import { isTooBig, rankOf } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
 import { isBehind, isForRented, isRentedOn, ofRented, type OfRented } from '../domain/holds.ts';
-import { name, NEVER_RENTED, reasons } from './because.ts';
+import { name, NEVER_RENTED, reasons, t3Late } from './because.ts';
 import { atTime, called, listed, many, sinceTime, untilTime } from './pieces.ts';
 
 type Waits = Extract<State, { what: 'waits' }>;
@@ -119,7 +119,7 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     case 'enough-of-others': return open(`waits: ${its} already runs as many jobs of other computers as it takes.${rented}`);
     case 'enough-copies': return open(`waits: ${its} already runs as many jobs of its project as one project may have there.${rented}`);
     case 'kept-for-another': return open(`waits: ${reason.alone ? `${its} is kept for ${aJob(reason.by ?? reason.alone.number)}, which may have nothing beside it` : `the next cores of ${its} are for ${aJob(reason.by)}, which is before it`}.${rented}`);
-    case 'busy-beside': return open(`waits: other programs use ${reason.uses} of the ${many(reason.of, 'core')} of ${its}.${rented}`);
+    case 'busy-beside': return reason.late ? open(`waits: ${t3Late(reason, reason.late, now)}.${rented}`) : open(`waits: other programs use ${reason.uses} of the ${many(reason.of, 'core')} of ${its}.${rented}`);
     case 'short-memory': if (!isTooBig(reason)) return open(forMemory(reason, state.number) + rented); break;
     case 'gpu-busy': return open(`waits for the graphics card of ${its}.${reason.by ? ` Job ${reason.by} has it.` : ' Another job has it.'}${rented}`);
     case 'copy-in-use': return open(`waits: the disk of ${its} has no room for a second copy of its folder, and another job has the first.${rented}`);

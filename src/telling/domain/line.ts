@@ -143,7 +143,7 @@ const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-mem
 const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake && one.free_mb !== null ? { brake: { since: one.brake.since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : isTunedOut(one) ? { jobs: null, cores: 0 } : null, ...one.why === 'no-jobs' && one.tuned && { until: one.tuned.until }, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : isTunedOut(one) ? { jobs: null, cores: 0 } : null, ...one.why === 'no-jobs' && one.tuned && { until: one.tuned.until }, ...one.why === 'busy-beside' && one.late && { t3Late: one.late }, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
 };
 /** Whether no own computer that is on, busy or not, says it. A rented one says nothing of what others can. */
 const cannotEver = (one: Reason): boolean => one.on !== null && (isRentedName(one.on) || rankOf(one) >= 7 || one.why === 'silent' || one.why === 'group-waits');
@@ -275,6 +275,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const reasonsFor = (reasons: readonly Reason[]) => reasons.filter(isHeard)
     .map((one) => one.why === 'cores' ? { ...one, holds: one.holds.map((job) => known(job.number) ? job : { ...job, number: null, project: null }) }
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
+      : one.why === 'busy-beside' && one.late?.on != null && !hasSeen(one.late.on) ? { ...one, late: { ...one.late, on: null } }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
     case 'ended': case 'brake': case 'memory': case 'last-resort': case 'said': return null;

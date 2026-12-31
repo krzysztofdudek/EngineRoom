@@ -228,6 +228,20 @@ function isBraked(view: View, { name, facts }: Computer): Reason | null {
   const its = view.line.shortages.find((one) => one.group === group);
   return its?.held ? { on: name, why: 'short-memory', free_mb: its.free_mb, needs_mb: null, kept_mb: null, brake: { since: its.held.since, minutes: HOLDS_MINUTES } } : null;
 }
+/** So long a T3 that answers late holds new jobs back at the most. */
+const T3_MS = 30 * 60_000;
+/**
+ * While T3 answers late on a processor nothing new begins there, whatever it needs: somebody waits for it, and more work makes it slower. It ends
+ * by itself, and a job that has waited for twice as long as others passes it over.
+ */
+function isT3Late(view: View, job: Job, computer: Computer): Reason | null {
+  if (!view.settings.rooms?.has(computer.name) || isAged(view, job, 2)) return null;
+  const { now: { now, awake } } = view;
+  const all = besides(view.line, computer);
+  const late = all.filter((one) => !isSilent(view, one)).flatMap((one) => (one.t3_late ?? []).map(({ on: where, since }) => ({ on: where === null ? one.name : all.find(({ name }) => name === where)?.name ?? null, left: since + T3_MS - awake }))).filter(({ left }) => left > 0);
+  const last = late.reduce<(typeof late)[number] | undefined>((so, one) => so && so.left >= one.left ? so : one, undefined);
+  return last ? { on: computer.name, why: 'busy-beside', free: 0, needs: coresFor(view, job, computer), ...usesOf(view, computer), late: { on: last.on, until: now + last.left } } : null;
+}
 /** Whether nothing but such a guess keeps it from starting there. It is asked last, so then nothing else stands in the way. */
 export const waitsForGuess = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = NOBODY): boolean =>
   waitsForMemory(view, job, computer, kept) === 'guess';
@@ -511,7 +525,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null, ...up[0] && { by: (first ?? up[0]).job.number } };
   // Last, so that nothing else stands in the way of a job that only waits for one of these three.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
-  return isBraked(view, computer) ?? lacksBesideGuesses(view, job, computer);
+  return isBraked(view, computer) ?? isT3Late(view, job, computer) ?? lacksBesideGuesses(view, job, computer);
 }
 /** The computer of the last run that was measured under the same name. */
 export const pairOf = (line: Line, job: Job): Held | undefined => job.asks.pair === null ? undefined : line.jobs

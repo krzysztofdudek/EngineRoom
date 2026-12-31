@@ -52,6 +52,7 @@ function groupOf(state: Waits, reason: Reason | null): string {
   if (reason === null) return state.renting === null ? 'turn' : 'rented';
   const { why, on } = reason;
   if (isForRented(reason)) return 'rented';
+  if (reason.why === 'busy-beside' && reason.late) return `t3 ${on}`;
   if (TURN.includes(why)) return 'turn';
   if (AWAY.includes(why)) return 'away';
   if (reason.why === 'no-jobs' && reason.tuned) return `no-cores ${on} ${reason.tuned.until}`;

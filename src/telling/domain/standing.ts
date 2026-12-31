@@ -56,7 +56,7 @@ function reasonOf(job: Waits, beside: Beside): Why {
   const needs = (single ?? cores[0])?.cores?.needs ?? null;
   const capped = cores.find(({ ceiling }) => ceiling);
   if (capped?.ceiling) return { why: 'ceiling', endsBy: 'by-itself', on: capped.on, needs: capped.cores?.needs ?? null, free: capped.ceiling.idle, most: capped.ceiling.most };
-  const why = best.why === 'cores' && cores.some((one) => isReserved(beside, one)) ? 'reserved' : best.why;
+  const why = best.t3Late ? 't3-late' : best.why === 'cores' && cores.some((one) => isReserved(beside, one)) ? 'reserved' : best.why;
   return { why, endsBy: endsBy(beside, best), on: single?.on ?? (why === 'no-jobs' ? best.on : null), needs, free: single?.cores?.free ?? null, most: null };
 }
 

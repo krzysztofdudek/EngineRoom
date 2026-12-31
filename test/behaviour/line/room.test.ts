@@ -154,3 +154,29 @@ test('a rented computer and one that says otherwise keep their limits', () => {
   assert.equal(room({}, { settings }).free(), 4);
   assert.equal(room({}, { settings: setting({ some: new Map([[called('Anvil'), { room: 'by-use' }]]) }) }).free(), 11);
 });
+
+test('while T3 answers late nothing new begins on that processor, for half an hour at the most', () => {
+  const late = (ms: number | null) => [{ on: null, ms, late: true }];
+  const day = room({ gpu: true, t3: late(null) });
+  assert.deepEqual([day.begins('a', 1), day.begins('card', 1, { gpu: true })], [null, null], 'the graphics card waits too');
+  const why = day.why('a');
+  assert.deepEqual(why?.why === 'busy-beside' && why.late, { on: 'Anvil', until: 1_000_000_000 + 30 * 60_000 });
+  assert.equal(day.pass(1790).queue.on('a'), null);
+  assert.equal(day.pass(10).queue.on('a'), 'Anvil', 'it never holds for longer');
+  assert.equal(day.begins('b', 1), 2, 'and not anew while the same slowness lasts');
+  const calm = room({ t3: late(2500) });
+  calm.begins('a', 1);
+  assert.equal(calm.is({ t3: [{ on: null, ms: 80, late: false }] }).pass(10).queue.on('a'), 'Anvil', 'the first good answer ends it');
+  assert.equal(room({ t3: late(null) }, { settings: DEFAULTS }).begins('a', 1), 2, 'by the limits of the settings it holds nothing');
+});
+test('T3 of a system inside another one is named only when that is a computer of the queue', () => {
+  const queue = hand(BY_USE);
+  queue.begins('Heron', 'Mill');
+  const says = (on: string) => { queue.says('Heron', { ...AWAY, system: 'macos', group: DESK, t3: [{ on: called(on), ms: null, late: true }] }); queue.says('Mill', { ...AWAY, untouched_minutes: 1440, group: DESK }); };
+  const lateOn = () => queue.stands('Mill').flatMap((one) => one.tell === 'waits' ? one.reasons.map((why) => why.why === 'busy-beside' && [why.on, why.late?.on]) : []);
+  says('Mill');
+  queue.hands('a', { typed_on: 'Mill', may_go: ['Heron', 'Mill'] });
+  assert.deepEqual(lateOn(), [['Heron', 'Mill'], ['Mill', 'Mill']]);
+  says('Granary');
+  assert.deepEqual(lateOn(), [['Heron', null], ['Mill', null]]);
+});

@@ -235,3 +235,9 @@ test('a command that comes back early says the same without what to do meanwhile
   const { screen } = await types(['wait', '418', '--max', '1m'], { says: [waits('418', { system: 'linux', reasons: [FULL, reasonOf('short-disk')] })] });
   assert.match(screen.shown, /^lease: job 418 waits for free cores: it needs 4, and Anvil has 1\. Wait on with: lease wait 418$/m);
 });
+test('a job that waits for T3 hears on which computer it is slow, and until when at the latest', async () => {
+  const late = (on: string | null, reason = 'Anvil') => say({ say: 'waits-for', state: waits('418', {}), now: onDay('16:50'), reason: { on: nameOf(reason), why: 'busy-beside', free: 0, needs: 2, uses: 3, of: 12, spare: 1, late: { on: on === null ? null : nameOf(on), until: onDay('17:20') } } });
+  assert.equal(late('Anvil'), `lease: job 418 waits: T3 on Anvil answers late, so nothing new begins there until 17:20 at the latest. ${END}`);
+  assert.equal(late('Mill'), `lease: job 418 waits: T3 on Mill answers late, so nothing new begins on Anvil until 17:20 at the latest. ${END}`);
+  assert.equal(late(null), `lease: job 418 waits: T3 beside Anvil answers late, so nothing new begins there until 17:20 at the latest. ${END}`);
+});

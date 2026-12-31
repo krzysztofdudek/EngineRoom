@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -63,7 +63,7 @@ const readShort: Read<Reason> = (some) => {
 type By = { readonly by: Name };
 export const readReason: Read<Reason> = either<Reason>(
   withLater<Omit<Extract<Reason, { why: 'cores' }>, 'ceiling'>, { readonly ceiling: Ceiling }>(shape<Omit<Extract<Reason, { why: 'cores' }>, 'ceiling'>>({ on: name, why: one('cores'), free: amount, needs: amount, holds: list(readHolds), tuned: readHeldTo }), 'ceiling', readCeiling),
-  shape<Extract<Reason, { why: 'busy-beside' }>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }),
+  withLater<Omit<Extract<Reason, { why: 'busy-beside' }>, 'late'>, { readonly late: Late }>(shape<Omit<Extract<Reason, { why: 'busy-beside' }>, 'late'>>({ on: name, why: one('busy-beside'), free: amount, needs: amount, uses: amount, of: amount, spare: amount }), 'late', shape<Late>({ on: orNull(name), until: whole })),
   readShort,
   shape<Extract<Reason, { why: 'only-own-jobs' }>>({ on: name, why: one('only-own-jobs'), free_mb: amount }),
   shape<Extract<Reason, { why: 'group-waits' }>>({ on: name, why: one('group-waits'), head: orUnsaid(name) }),
