@@ -26,7 +26,7 @@ function shares(view: View) {
 }
 
 /** All that wait, the next one first. */
-export function inOrder(view: View): readonly Job[] {
+export const inOrder = once((view, _: void): readonly Job[] => {
   const { line } = view;
   // Sorting keeps the order in which they came for those that are equal.
   const waiting = line.jobs.filter(isWaiting).sort((a, b) => a.since - b.since);
@@ -59,4 +59,4 @@ export function inOrder(view: View): readonly Job[] {
     share.take(job);
     order.push(job);
   }
-}
+});
