@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -325,6 +325,19 @@ function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly J
   if (!isTypedOn(job, computer) && computer.facts.of_others !== null && all.filter((one) => !isTypedOn(one, computer)).length >= computer.facts.of_others) return 'enough-of-others';
   return !isOwn(job) && project !== null && all.filter((one) => !isOwn(one) && one.asks.project === project).length >= on(view.settings, computer.name).copies ? 'enough-copies' : null;
 }
+/**
+ * Whether the limit for one project holds there now: while the disk has too little room for more copies, or while somebody else waits
+ * who could begin there once runs are over. One whose own project has as many jobs there does not count, or both would keep the rest
+ * empty for each other.
+ */
+function holdsCopies(view: View, { asks: { project } }: Job, computer: Computer): boolean {
+  if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb < on(view.settings, computer.name).guestDiskGb * 1024)) return true;
+  return view.line.jobs.some((one) => {
+    if (!isWaiting(one) || one.asks.alone || one.asks.project === project || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
+    const reason = onceEmpty(view, one, computer);
+    return !reason || reason.why === 'code-on-its-way';
+  });
+}
 /** Whether a job there would take the last place that a limit leaves for the one that waits. */
 const takesLast = (view: View, job: Job, there: Name, { job: first, computer }: Kept) =>
   there === computer.name && fullFor(view, first, computer) === null && fullFor(view, first, computer, job) !== null;
@@ -407,7 +420,7 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   const calm = its.calmMinutes > 0 && group.some((one) => one.short_since !== null && view.now.awake - one.short_since < its.calmMinutes * 60_000 && !isAway(view, one));
   if ((calm && !isAlone) || (count > 0 && !limitOf(view.settings, computer))) return bar(computer, 'one-at-a-time');
   const full = fullFor(view, job, computer);
-  if (full) return bar(computer, full);
+  if (full && (full !== 'enough-copies' || holdsCopies(view, job, computer))) return bar(computer, full);
   if (isCopyInUse(view, job, computer)) return bar(computer, 'copy-in-use');
   const needs = coresFor(view, job, computer);
   // So many jobs at once are all, whatever is free beside them.

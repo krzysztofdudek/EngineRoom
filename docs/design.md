@@ -334,6 +334,8 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 
 **Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. While cores come free for it, a job that is over before then may still start.
 
+**One project does not fill a computer that others wait for.** Three of its jobs may run there at once (`copies` in the tuning). More of them start while nobody else waits who could run there, so no core stands empty for a project that has nothing to do. When a job of another project comes, it gets the next cores that come free. Jobs that wait for quiet, for another system, or for memory that your own work holds do not count. With less than 30 GB of the disk free (`guestDiskGb`) the three always hold, because each job may have a copy of the code with its own packages.
+
 **Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on. When your work has used fewer cores for a whole minute, those are free for jobs at once, also after a computer was switched on and all its programs started. A pause of some seconds between two peaks frees none. A job on the graphics card waits for no cores, but those that it uses, on the same average, are not given to other jobs while it runs.
 
 **A job that runs steps back behind your programs,** on Linux and on a Mac, with all that it starts and also with `--here`: when both want the processor, yours get most of it. That does not reach into or out of a virtual machine, because the system outside does not see who is more important inside. On a Mac a virtual machine often runs in the same class as the jobs, so it shares the processor with them and does not go first. A long job on a Mac can take longer for stepping back, also when nothing else runs, on a Mac with 4 fast and 6 slow cores about a quarter longer with all cores and up to 60 % longer with one. So a command with `--alone` does not step back there, because it measures time. Its preparation does.
@@ -1676,7 +1678,7 @@ Until something else is over:
 - `looks-for-card`: it still looks whether it has a graphics card. A job for the card ends as impossible once no computer has said for three minutes that it has one
 - `short-memory`: less memory is free than this job needs
 - `enough-of-others`: as many jobs of other computers as it takes
-- `enough-copies`: as many jobs of this project as it takes
+- `enough-copies`: as many jobs of this project as it takes while another project waits, or while its disk has little room
 - `only-landings`: it takes only landings
 - `others-can`: it computes last, and another computer can take the job, now or once what keeps that one back has passed
 - `went-silent`: it went silent twice with this job, and another computer can take it

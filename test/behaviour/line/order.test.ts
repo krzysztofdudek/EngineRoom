@@ -241,7 +241,7 @@ test('while a limit is reached anyway, a short job of others still fills the cor
   for (const mark of ['a', 'b', 'c']) assert.equal(tide(mark, 36_000), 'Anvil');
   tide('quiet', 600, { alone: true });
   queue.waits(31);
-  assert.deepEqual([tide('own', 90), tide('other', 90, { project: 'brook/other' })], [null, 'Anvil']);
+  assert.deepEqual([tide('own', 90), tide('other', 90, { project: 'brook/other' })], ['Anvil', 'Anvil'], 'nobody else waits, so the limit of a project holds back none of its own either');
 });
 
 test('what waited for its turn in the own folder of a computer that runs no jobs has all of its cores', () => {

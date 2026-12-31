@@ -462,10 +462,10 @@ test('the numbers that hold a computer back hold', () => {
   const others = queueOf({ Anvil: { of_others: 1 }, Heron: { cores: 0 } });
   others.hands('a'); others.hands('b'); others.hands('c', { typed_on: 'Anvil' });
   assert.deepEqual([others.on('a'), whys(others, 'b'), others.on('c')], ['Anvil', { Anvil: 'enough-of-others', Heron: 'no-jobs' }, 'Anvil']);
-  const copies = queueOf({ Anvil: { cores: 20 } });
-  for (const mark of ['a', 'b', 'c', 'd']) copies.hands(mark, { command: mark });
-  copies.hands('e', { project: 'brook/harbour' });
-  assert.deepEqual([copies.on('c'), whys(copies, 'd'), copies.on('e')], ['Anvil', { Anvil: 'enough-copies' }, 'Anvil']);
+  const copies = queueOf({ Anvil: { cores: 20, disk_free_mb: 25_000 } });
+  for (const mark of ['a', 'b', 'c', 'd']) copies.hands(mark, { command: mark, typed_on: 'Anvil' });
+  copies.hands('e', { project: 'brook/harbour', typed_on: 'Anvil' });
+  assert.deepEqual([copies.on('c'), whys(copies, 'd'), copies.on('e')], ['Anvil', { Anvil: 'enough-copies' }, 'Anvil'], 'each copy takes room, and the disk has little');
   const jobs = queueOf({ Anvil: { cores: 20 } }, setting({ computers: new Map([[name('Anvil'), { jobs: 1 }]]) }));
   jobs.hands('a'); jobs.hands('b');
   assert.deepEqual(whys(jobs, 'b'), { Anvil: 'cores' });
@@ -475,6 +475,39 @@ test('the numbers that hold a computer back hold', () => {
   const bound = queueOf({ Anvil: {}, Gable: { cores: 2 } }, setting({ computers: new Map([[name('Anvil'), { takes: 'bound' }]]) }));
   bound.hands('a'); bound.hands('b'); bound.hands('c', { may_go: ['Anvil'] }); bound.hands('d', { landing: true });
   assert.deepEqual([bound.on('a'), bound.on('b'), bound.on('c'), bound.on('d')], ['Gable', null, 'Anvil', 'Anvil']);
+});
+
+test('one project may fill a computer that nobody else wants, and leaves the next free place to another one that comes', () => {
+  const queue = queueOf({ Anvil: { cores: 6 } });
+  const [ours, theirs] = [measured(1), { ...measured(1), project: 'brook/harbour' }];
+  for (let nth = 0; nth < 9; nth += 1) { queue.hands(`a${nth}`, { ...ours, command: `a${nth}` }); if (queue.on(`a${nth}`)) queue.starts(`a${nth}`); }
+  assert.deepEqual([queue.on('a5'), whys(queue, 'a6')], ['Anvil', { Anvil: 'cores' }]);
+  // They have waited for so long that they would go before a new one.
+  queue.pass(31 * 60); queue.says('Anvil', { cores: 6 }, queue.state.jobs.flatMap(({ asks, run }) => run ? [queue.there(asks.mark)] : []));
+  queue.hands('b', theirs);
+  assert.deepEqual([queue.on('b'), whys(queue, 'a6')], [null, { Anvil: 'enough-copies' }]);
+  queue.ends('a0');
+  assert.deepEqual([queue.on('b'), queue.on('a6')], ['Anvil', null], 'it waited for one run');
+  queue.ends('a1');
+  assert.equal(queue.on('a6'), 'Anvil', 'and then the place is free for everybody again');
+});
+test('a job of another project that could not start there anyway holds nobody back', () => {
+  const other = { project: 'brook/harbour', command: 'b' };
+  for (const [what, asks] of Object.entries({
+    'another system': { ...other, system: 'macos' }, 'another computer': { ...other, may_go: ['Heron'] }, 'more memory than your own work leaves': { ...other, measured: { cores: 1, memory_mb: 20_000, seconds: 60 } },
+    'quiet, for which it lets others go first': { ...other, alone: true },
+  } as const)) {
+    const queue = queueOf({ Anvil: { cores: 6, outside_memory_mb: 16_384 } });
+    queue.hands('a0', { ...measured(1), command: 'a0' });
+    queue.hands('b', asks);
+    for (let nth = 1; nth < 6; nth += 1) queue.hands(`a${nth}`, { ...measured(1), command: `a${nth}` });
+    assert.deepEqual([queue.on('b'), queue.on('a5')], [null, 'Anvil'], what);
+  }
+});
+test('two projects that both have many jobs on a computer do not keep its other cores empty for each other', () => {
+  const queue = queueOf({ Anvil: { cores: 8 } });
+  for (let nth = 0; nth < 5; nth += 1) for (const project of ['brook/tidebook', 'brook/harbour']) queue.hands(`${project} ${nth}`, { ...measured(1), project, command: `${nth}` });
+  assert.equal(queue.state.jobs.filter(({ run }) => run).length, 8);
 });
 
 test('members of a group share its cores, its battery, its memory and its disk', () => {
