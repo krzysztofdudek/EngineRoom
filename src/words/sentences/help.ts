@@ -93,6 +93,8 @@ What stays there
   packages that came from your folder, where it ran                 a week at most
   the files of the project in the queue's store                     3 days after its last job
   images that a job has built, in the Docker where it ran           until somebody removes them
-  what a client's job printed and brought, with the queue           2 minutes after your computer has all of it, 24 hours at most
+  what a client's job printed and brought, with the queue           24 hours after the last job that got it
+  the same, once your computer has fetched all of it,
+    or was heard again after it slept                               2 minutes
   of a client's code, on any other computer                         the line and the images
   on a rented computer                                              nothing; its disk is deleted when it goes`;

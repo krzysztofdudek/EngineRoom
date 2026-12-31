@@ -37,6 +37,14 @@ async function fetches(queue: Queue, of: Name, called: string, { run }: Start) {
   assert.ok('bytes' in said, JSON.stringify(said));
   for await (const _ of said.bytes.pieces());
 }
+/** Begins to fetch the file, and has not got its end. */
+async function begins(queue: Queue, of: Name, called: string, { run }: Start) {
+  const said = await queue.asks.fileDown(of, { mark: mark(called), run, nth: 0 });
+  assert.ok('bytes' in said, JSON.stringify(said));
+  const pieces = said.bytes.pieces()[Symbol.asyncIterator]();
+  await pieces.next();
+  return pieces;
+}
 /** All are heard every 20 seconds for so long. */
 async function heard(queue: Queue, ms: number) { for (let at = 0; at < ms; at += 20_000) await queue.later(20_000); }
 const outputOf = async (queue: Queue, of: Name, called: string, run: Mark) => { const said = await queue.asks.outputDown(of, { mark: mark(called), run, at: 0 }); return 'what' in said && said.what === 'printed' ? read(said.bytes) : said; };
@@ -52,8 +60,10 @@ test('the code goes with the end of the job, and the output two minutes after al
   assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
   assert.equal(await outputOf(queue, HERON, 'j1', run.run), 'one\n');
   await waitsFor(queue, HERON);
+  const going = await begins(queue, HERON, 'j1', run);
   await heard(queue, 10 * MINUTE);
   assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'its computer has heard the end, and is still fetching');
+  await going.return?.();
   await fetches(queue, HERON, 'j1', run);
   await heard(queue, 2 * MINUTE - 20_000);
   assert.deepEqual(lies(queue), ['end', 'file', 'runs']);
@@ -85,11 +95,52 @@ test('a result that two computers wait for stays until both have it', async () =
   assert.equal(await outputOf(queue, KETTLE, 'j2', run.run), 'one\n');
   await waitsFor(queue, KETTLE);
   await fetches(queue, HERON, 'j1', run);
+  const going = await begins(queue, KETTLE, 'j2', run);
   await heard(queue, 5 * MINUTE);
   assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'one of them has not fetched it');
+  await going.return?.();
   await fetches(queue, KETTLE, 'j2', run);
   await heard(queue, 2 * MINUTE);
   assert.deepEqual(lies(queue), []);
+});
+
+/** A job that is over on Heron, in a queue with so little room that it keeps nothing that is home, and the minutes until that is so. */
+async function overOn(of_client: boolean) {
+  const queue = await desk();
+  queue.place.shelf.leaves(39 * 1024 ** 3);
+  const called = (name: string) => its(name, { of_client, remember: true, same: mark('s1') });
+  await queue.types(HERON, called('j1'));
+  const run = await only(queue);
+  await ends(queue, run);
+  await waitsFor(queue, HERON);
+  return { queue, run, called, stays: (of_client ? 2 : 10) * MINUTE, isThere: () => lies(queue).includes('runs') };
+}
+test('a job that is given the result while its files are on their way to the same computer keeps it some minutes longer, and not for its day', async () => {
+  for (const of_client of [true, false]) {
+    const { queue, run, called, stays, isThere } = await overOn(of_client);
+    await fetches(queue, HERON, 'j1', run);
+    await queue.later(20_000);
+    await queue.types(HERON, called('j2'));
+    assert.deepEqual(await queue.begins(ANVIL), [], 'it is given from memory');
+    await queue.asks.outputDown(HERON, { mark: mark('j2'), run: run.run, at: 4 });
+    await waitsFor(queue, HERON);
+    await heard(queue, stays - 20_000);
+    assert.ok(isThere(), 'the second job may still ask for it');
+    await heard(queue, 40_000);
+    assert.equal(isThere(), false, `client: ${of_client}`);
+  }
+});
+
+test('a computer without room for a file breaks off and never asks again, and holds nothing back for a day', async () => {
+  for (const of_client of [true, false]) {
+    const { queue, run, stays, isThere } = await overOn(of_client);
+    await queue.asks.outputDown(HERON, { mark: mark('j1'), run: run.run, at: 4 });
+    await (await begins(queue, HERON, 'j1', run)).return?.();
+    await heard(queue, stays - 20_000);
+    assert.ok(isThere(), 'a connection that broke looks the same, and then it asks again');
+    await heard(queue, 40_000);
+    assert.equal(isThere(), false, `client: ${of_client}`);
+  }
 });
 
 test('the next job begins with nothing: it brings its code anew, and there is no result to remember', async () => {
@@ -175,7 +226,7 @@ test('a program that begins again does not know what was fetched, and lets go on
   await waitsFor(queue, HERON);
   await queue.later(1_000);
   await queue.again();
-  await queue.asks.fileDown(HERON, { mark: mark('j1'), run: run.run, nth: 0 });
+  await begins(queue, HERON, 'j1', run);
   await heard(queue, 10 * MINUTE);
   assert.deepEqual(lies(queue), ['end', 'file', 'runs'], 'the file is still on its way');
   await queue.again();

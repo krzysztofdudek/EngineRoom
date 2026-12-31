@@ -134,31 +134,35 @@ async function withFiles() {
   return {
     queue, types, output, file,
     async fetches(called: string, run?: string) { await output(called, run); const bytes = await file(called, run); assert.ok(typeof bytes === 'object'); for await (const _ of bytes.pieces()); },
-    async minutes(count: number) { for (let at = 0; at < count; at += 1) await queue.later(MINUTE); },
+    async begins(called: string) { const bytes = await file(called); assert.ok(typeof bytes === 'object'); const pieces = bytes.pieces()[Symbol.asyncIterator](); await pieces.next(); return pieces; },
+    /** For its computer all jobs are over but these. */
+    async minutes(count: number, ...open: readonly string[]) { for (let at = 0; at < 2; at += 1) await queue.says(HERON, { open: open.map(mark) }); for (let at = 0; at < count; at += 1) await queue.later(MINUTE); },
     lie: () => [...runs].filter(([, { run }]) => shelf.names().some((one) => one.includes(run)) && [...state.rows.keys()].some((one) => one.startsWith('beside end ') && one.includes(run))).map(([called]) => called),
   };
 }
 
-test('files go only some minutes after this queue has served all of them, whatever the other computer says of its jobs', async () => {
-  const { queue, types, output, file, fetches, minutes, lie } = await withFiles();
+test('files go only some minutes after their computer has asked for anything of them, and never while something is on its way there', async () => {
+  const { queue, types, fetches, begins, minutes, lie } = await withFiles();
   queue.place.shelf.leaves(39 * GB);
   for (const called of ['j1', 'j2', 'j3', 'j4']) await types(called);
   await fetches('j1');
-  await output('j2');
-  await file('j3');
-  await minutes(9);
+  const going = await begins('j2');
+  await minutes(9, 'j3', 'j4');
   assert.deepEqual(lie(), ['j1', 'j2', 'j3', 'j4']);
-  await minutes(2);
-  assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'of one only the output was fetched, of another the file was asked for and never read');
+  await minutes(2, 'j3', 'j4');
+  assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'one is on its way, and of two their computer has not heard the end');
   await fetches('j4');
+  await queue.says(HERON, { open: [mark('j3')] });
+  await queue.says(HERON, { open: [mark('j3')] });
   await passes(queue.clock, 30 * MINUTE);
   await queue.tick();
   assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'nobody has heard since then whether it arrived');
-  await fetches('j2');
+  await going.return?.();
   await queue.again();
-  await minutes(30);
+  await minutes(9, 'j3');
   assert.deepEqual(lie(), ['j2', 'j3', 'j4'], 'another program does not know what was served');
-  assert.ok(typeof await file('j3') === 'object');
+  await minutes(2, 'j3');
+  assert.deepEqual(lie(), ['j3']);
 });
 
 test('after a gap the minutes in which a computer has to be heard begin anew, also when the queue itself slept', async () => {
@@ -181,7 +185,7 @@ test('files that are home take 3 GB at most, and the oldest go first', async () 
   const { types, fetches, minutes, lie } = await withFiles();
   for (const called of ['j1', 'j2', 'j3']) await types(called);
   for (const called of ['j2', 'j3']) await fetches(called);
-  await minutes(12);
+  await minutes(12, 'j1');
   assert.deepEqual(lie(), ['j1', 'j2', 'j3'], 'two of them fit');
   await fetches('j1');
   await minutes(12);
@@ -200,7 +204,7 @@ test('with little room output alone stays and is given again, and files stay for
   for (const [called, of] of [['k1', 'j1'], ['k2', 'j2']] as const) await queue.types(HERON, same(called, of));
   assert.deepEqual([await overOf(queue, 'k1'), await overOf(queue, 'k2')], [['ran'], ['ran']]);
   await minutes(5);
-  assert.deepEqual(lie(), ['j1', 'j2'], 'nobody has fetched it for the second job');
+  assert.deepEqual(lie(), ['j1', 'j2'], 'the second job may still ask for it');
   await fetches('k2', 'j2');
   await output('k1', 'j1');
   await minutes(12);

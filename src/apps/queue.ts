@@ -76,7 +76,7 @@ const HOME_AFTER = 2;
 /** A computer looks every 20 seconds and gives a dead connection up after 30, so with a longer gap than this between two words it slept, or its network was away. */
 const GAP_MS = 60_000;
 /**
- * So long after its last byte went out the result of a client stays. A nap shorter than `GAP_MS` shows in no look, then the dead connection
+ * So long after its computer has last asked for any of it the result of a client stays. A nap shorter than `GAP_MS` shows in no look, then the dead connection
  * is given up after 30 seconds, and a second later the same is asked for again.
  */
 const CLIENTS_STAY_MS = 2 * MINUTE_MS;
@@ -260,41 +260,31 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   const isOld = ({ asks: { client }, over_at }: Job) => client && over_at !== null && clock.now() - over_at >= DAY_MS;
   /** Everybody who may read a run has heard the end of the job, so nothing more of it has to come here. */
   const isRead = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || (job.over !== null && (job.missed >= HOME_AFTER || isOld(job))));
-  /** What each computer has got of a run from here: when it was last told the end of the output, and when all of a file had gone to it, with `Infinity` for what it has asked for and not got. Nothing of it is written down, so of what came before this program nobody knows whether it is home. */
-  const served = new Map<Mark, Map<Name, { end: number | null; readonly files: Map<number, number> }>>();
-  function servedTo(from: Name, run: Mark) {
-    const all = served.get(run) ?? new Map<Name, { end: number | null; readonly files: Map<number, number> }>();
-    const its = all.get(from) ?? { end: null, files: new Map<number, number>() };
-    served.set(run, all.set(from, its));
+  /** When each computer last asked for something of a run or stopped being sent a file of it, and how many are on their way there now. Whether it all arrived nobody says, and nothing of this is written down. */
+  const asked = new Map<Mark, Map<Name, { at: number; going: number }>>();
+  function askedNow(from: Name, run: Mark) {
+    const all = asked.get(run) ?? new Map<Name, { at: number; going: number }>();
+    const its = all.get(from) ?? { at: 0, going: 0 };
+    its.at = clock.now();
+    asked.set(run, all.set(from, its));
     return its;
   }
   /** Since when each computer is heard without a gap, on the clock on the wall, so that a sleep of this computer is a gap too. */
   const heardSince = new Map<Name, number>();
   const heardAt = (from: Name) => holding.state.computers.find(({ name }) => name === from)?.heard_at ?? -Infinity;
-  /** This computer was heard for so long without a gap, and all of these moments lie as far back, so that it would have asked again for what had not arrived. */
-  const isSettled = (name: Name, all: readonly number[], ms: number) => [heardSince.get(name) ?? Infinity, ...all].every((at) => heardAt(name) - at >= ms);
-  /** Whoever typed this job has got all of the run since the job ended. */
-  function hasAll({ asks: { typed_on }, over_at }: Job, run: Mark, stays = FILES_STAY): boolean {
-    const [its, end] = [served.get(run)?.get(typed_on), lies<AllPrinted>(beside.end(run))];
-    if (!its || !end || over_at === null) return false;
-    const files = Array.from({ length: end.files && 'count' in end.files ? end.files.count : 0 }, (_, nth) => its.files.get(nth) ?? Infinity);
-    const all = [its.end ?? Infinity, ...files];
-    return all.every((at) => at >= over_at) && isSettled(typed_on, all, stays);
-  }
-  /** Whoever still wants something asks for it each second, so one that is heard and asks for nothing has it. */
-  function asksNoMore({ asks: { typed_on }, over_at }: Job, run: Mark): boolean {
-    const { end = null, files = new Map<number, number>() } = served.get(run)?.get(typed_on) ?? {};
-    return isSettled(typed_on, [over_at ?? Infinity, ...end === null ? [] : [end], ...files.values()], CLIENTS_STAY_MS);
-  }
-  /** Whether a client's job has all that it gets of a run. What was served before this program began nobody knows, and an earlier receiver never asks for a run of its own computer. */
-  function isWithClient(job: Job, run: Mark): boolean {
-    const { over, over_at, missed, asks: { typed_on } } = job;
+  /**
+   * Whether a job has all that it gets of a run. A receiver that lacks something asks again each second, or once it has given a dead connection up.
+   * So one that has heard the end, and was then heard for some minutes without a gap and wanted nothing, has it all, or has no room for it.
+   */
+  function isWith(job: Job, run: Mark): boolean {
+    const { over, over_at, missed, asks: { typed_on, client } } = job;
     if (!readBy(job, run) || isOld(job)) return true;
     if (!over || over_at === null || missed < HOME_AFTER) return false;
     if (!('run' in over) || over.run !== run || !holding.state.computers.some(({ name }) => name === typed_on)) return true;
-    return hasAll(job, run, CLIENTS_STAY_MS) || ((over_at < beganAt || over.on === typed_on) && asksNoMore(job, run));
+    const { at, going } = asked.get(run)?.get(typed_on) ?? { at: 0, going: 0 };
+    return going === 0 && heardAt(typed_on) - Math.max(over_at, at, heardSince.get(typed_on) ?? Infinity) >= (client ? CLIENTS_STAY_MS : FILES_STAY);
   }
-  const isHome = (run: Mark) => holding.state.jobs.every((job) => !readBy(job, run) || hasAll(job, run));
+  const isHome = (run: Mark) => holding.state.jobs.every((job) => isWith(job, run));
   const stirReaders = (run: Mark) => { for (const job of holding.state.jobs) if (readBy(job, run)) stir(job.asks.typed_on, 'output'); };
   function lies<T>(name: string): T | undefined { const text = holding.beside.get(name); return text === undefined ? undefined : JSON.parse(text) as T; }
   function workOf(mark: Mark): Lies | undefined {
@@ -311,7 +301,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     if (!isMark(place)) throw fault('a store is called by no mark');
     return place;
   }
-  const [began, beganAt] = [clock.awake(), clock.now()];
+  const began = clock.awake();
   const mayCome = () => clock.awake() - began < MAY_COME_MS;
   let isFull = false;
   const noRoom = () => { isFull = true; return no('no-room'); };
@@ -481,10 +471,9 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
       // Asked before the piece, so that what comes in between is not cut off.
       const end = lies<AllPrinted>(beside.end(run));
       const piece = await shelf.piece(shelved.output(run), at);
-      const to = servedTo(from, run);
-      to.end = Infinity;
+      askedNow(from, run);
       if (piece !== 'nothing') return { what: 'printed', run, ...piece };
-      if (end) { if (at === end.printed) to.end = clock.now(); return { what: 'end', ...end }; }
+      if (end) return { what: 'end', ...end };
       // It ended with all of its output here, so some of what lay here is lost.
       if (job.over && 'run' in job.over && job.over.run === run) return no('not-there');
       return its === 'is over' ? { what: 'end', printed: await shelf.length(shelved.output(run)), files: null } : { what: 'nothing yet' };
@@ -514,16 +503,15 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
         all.push({ name: file.name, length: file.length, runs: file.runs, bytes });
       } while (several);
       const [first, ...more] = all;
-      const { files } = servedTo(from, run);
-      for (let at = nth; at < nth + Math.max(1, all.length); at += 1) files.set(at, Infinity);
+      const its = askedNow(from, run);
       if (!first) return no('not-there');
       const also = more.map(({ bytes: { size }, ...its }) => ({ ...its, size }));
       const whole = inOne(all.map(({ bytes }) => bytes));
       const bytes: Bytes = {
         size: whole.size,
         async *pieces() {
-          for await (const piece of whole.pieces()) { yield piece; if (piece === 'gone') return; }
-          for (const at of all.keys()) files.set(nth + at, clock.now());
+          its.going += 1;
+          try { yield* whole.pieces(); } finally { its.going -= 1; its.at = clock.now(); }
         },
       };
       return { file: { mark, run, nth, name: first.name, length: first.length, runs: first.runs, ...also.length && { also } }, bytes };
@@ -648,14 +636,13 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
   }
   /** Files that are home stay only for whoever types the same once more, so they may take no more than this, and nothing while the disk has little room. Output alone is small, and stays its day. */
   async function fits(): Promise<void> {
-    if (!served.size) return;
     const kept = new Set([...holding.beside.keys()].flatMap((name) => { const [what, run] = name.split(' '); return what === 'file' ? [run] : []; }));
-    for (const all of [served, weighed]) for (const run of all.keys()) if (!kept.has(run) && !ofClients.has(run) && !holding.state.jobs.some((job) => readBy(job, run) === 'goes on')) all.delete(run);
+    for (const all of [asked, weighed]) for (const run of all.keys()) if (!kept.has(run) && !ofClients.has(run) && !holding.state.jobs.some((job) => readBy(job, run) === 'goes on')) all.delete(run);
     const home = new Map<Mark, number>(), waits = new Set<Mark>();
     for (const job of holding.state.jobs) {
       if (!job.over || !('run' in job.over) || !kept.has(job.over.run)) continue;
       const { over: { run }, over_at } = job;
-      if (hasAll(job, run)) home.set(run, Math.max(home.get(run) ?? 0, over_at ?? 0)); else waits.add(run);
+      if (isWith(job, run)) home.set(run, Math.max(home.get(run) ?? 0, over_at ?? 0)); else waits.add(run);
     }
     for (const run of waits) home.delete(run);
     if (!home.size) return;
@@ -673,7 +660,7 @@ export async function holdLine({ shelf, store, judge, record, self, keyed, renti
     const clients = holding.state.jobs.filter(({ asks }) => asks.client);
     const inLine = new Set(clients.flatMap((job) => [...runsOf(job).map((one) => one.run), ...job.over && 'run' in job.over ? [job.over.run] : []]));
     for (const run of inLine) if (!left.has(run)) ofClients.add(run);
-    for (const run of ofClients) if (await letsGo(run, inLine.has(run), (one) => holding.state.jobs.every((job) => isWithClient(job, one)))) { left.add(run); ofClients.delete(run); }
+    for (const run of ofClients) if (await letsGo(run, inLine.has(run), isHome)) { left.add(run); ofClients.delete(run); }
     for (const job of clients) {
       const { mark } = job.asks;
       const its = job.over ? lies<Kept>(beside.work(mark)) : undefined;

@@ -56,7 +56,9 @@ test('design: part 16, whoever shares the account of a job, and what stays of a 
   for (const line of [
     "  All jobs on a computer share that account. While a client's job runs, another job there could read its copy.",
     '  images that a job has built, in the Docker where it ran           until somebody removes them',
-    "  what a client's job printed and brought, with the queue           2 minutes after your computer has all of it, 24 hours at most",
+    "  what a client's job printed and brought, with the queue           24 hours after the last job that got it",
+    "  the same, once your computer has fetched all of it,",
+    "    or was heard again after it slept                               2 minutes",
     "  of a client's code, on any other computer                         the line and the images",
   ]) assert.ok(lines.includes(line), line);
 });
