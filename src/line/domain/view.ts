@@ -129,15 +129,17 @@ const heardOf = (view: View, all: readonly Computer[]) => all.filter((one) => !i
  * What nobody tells of stays: a system in no queue, or one that is silent. While the jobs of a silent one still hold their places, what
  * they used when it was last heard is no other work.
  */
-function besideOn(view: View, computer: Computer, what: keyof Use): number {
-  const [outside, inside] = [computer.outside[what] ?? 0, computer.inside[what] ?? 0];
+function besideOn(view: View, computer: Computer, use: (one: Computer, of: 'outside' | 'inside' | 'used') => number | null): number {
+  const [outside, inside] = [use(computer, 'outside') ?? 0, use(computer, 'inside') ?? 0];
   if (inside === 0) return outside;
-  const ofJobs = (one: Computer) => usedOn(view, one) > 0 ? Math.max(0, (one.used[what] ?? 0) - (one.outside[what] ?? 0)) : 0;
-  const told = besides(view.line, computer).reduce((so, one) => so + (one.name === computer.name ? 0 : isSilent(view, one) ? ofJobs(one) : one.used[what] ?? 0), 0);
+  const ofJobs = (one: Computer) => usedOn(view, one) > 0 ? Math.max(0, (use(one, 'used') ?? 0) - (use(one, 'outside') ?? 0)) : 0;
+  const told = besides(view.line, computer).reduce((so, one) => so + (one.name === computer.name ? 0 : isSilent(view, one) ? ofJobs(one) : use(one, 'used') ?? 0), 0);
   return Math.max(0, outside - Math.min(inside, told));
 }
+/** The cores of it on the average, and by the last word of each alone. */
+export const coresBeside = (view: View, computer: Computer) => ({ average: besideOn(view, computer, (one, of) => one[of].cores), last: besideOn(view, computer, ({ facts }, of) => facts[`${of}_cores`]) });
 /** The same on these together. */
-const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => heardOf(view, all).reduce((so, one) => so + besideOn(view, one, what), 0);
+const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => heardOf(view, all).reduce((so, one) => so + besideOn(view, one, (its, of) => its[of][what]), 0);
 /** The same, and what stays free beside it. */
 function taken(view: View, all: readonly Computer[], what: 'cores' | 'memory_mb', least: number, spare: (one: Computer) => number): number {
   const sum = usedBeside(view, all, what);

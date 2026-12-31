@@ -80,6 +80,65 @@ test('a short peak changes nothing, and work that goes on does', () => {
   assert.equal(queue.on('c'), 'Anvil', 'the room comes back by itself');
 });
 
+/** Anvil with 14 processors and what is used there, which it says every 20 seconds, as a receiver does. */
+function said(facts: (second: number) => Readonly<Record<string, Its>>, settings = setting({}, { leaveCores: 0 }), away = 0) {
+  const queue = hand(settings);
+  queue.begins(...Object.keys(facts(0)));
+  if (away > 0) { for (const name of Object.keys(facts(0))) queue.says(name, { cores: 14, processors: 14, outside_cores: 0 }); queue.pass(away); }
+  let second = 0;
+  const say = () => { for (const [name, one] of Object.entries(facts(second))) queue.says(name, { cores: 14, processors: 14, ...one }); };
+  say();
+  return Object.assign(queue, {
+    until(to: number) { while (second < to) { second += 20; queue.pass(20); say(); } },
+    /** The cores that the queue takes for used by work that is no job, on all with this processor. */
+    beside() {
+      const view = viewOf(queue.state, { now: 0, awake: queue.awake, key: '' as Fresh }, settings);
+      const [first] = view.line.computers;
+      assert.ok(first);
+      return usesOf(view, first).uses;
+    },
+  });
+}
+test('work beside the jobs that has ended gives its cores back after a minute, and a new peak counts slowly again', () => {
+  const queue = said((at) => ({ Anvil: { outside_cores: at <= 600 || (at > 900 && at <= 940) ? 11 : 3 } }));
+  queue.until(600);
+  assert.equal(queue.beside(), 11);
+  queue.until(640);
+  assert.ok(queue.beside() >= 9, 'after forty seconds it may still be a dip');
+  queue.until(680);
+  assert.equal(queue.beside(), 3);
+  queue.until(940);
+  assert.ok(queue.beside() <= 5, 'what was used before the pause does not come back with a short peak');
+});
+test('a dip between two peaks gives no cores', () => {
+  const queue = said((at) => ({ Anvil: { outside_cores: at % 80 === 40 ? 0 : 11 } }));
+  for (let at = 20; at < 1200; at += 20) { queue.until(at); assert.ok(queue.beside() >= 8, `${at}: ${queue.beside()}`); }
+});
+test('what a computer used while it was switched on counts for no longer than a minute after that', () => {
+  // It was away for ten hours, and starts for two minutes.
+  const queue = said((at) => ({ Anvil: { outside_cores: at < 120 ? 11 : 4 } }), setting({}, { leaveCores: 0 }), 36_000);
+  assert.equal(queue.beside(), 11, 'the first word after a long silence is all that anybody knows');
+  queue.until(100);
+  assert.equal(queue.beside(), 11);
+  queue.until(180);
+  assert.equal(queue.beside(), 4);
+});
+const [AROUND, INSIDE] = [{ system: 'macos' as const, memory_mb: 49_152 }, { memory_mb: 24_576 }];
+const TWO = { group: { name: called('Desk'), cores: 14, alone: called('Heron') } };
+test('what a virtual machine used before it was first heard does not stay with the computer around it', () => {
+  // Both start for 100 seconds. Skiff speaks when that is over.
+  const queue = said((at) => ({ Heron: { ...TWO, ...AROUND, outside_cores: at < 100 ? 11 : 4, inside_cores: at < 100 ? 7 : 0, used_cores: at < 100 ? 11 : 4 }, ...(at >= 100 || at === 0) && { Skiff: { ...TWO, ...INSIDE, outside_cores: 0, used_cores: 0 } } }));
+  queue.until(180);
+  assert.equal(queue.beside(), 4);
+});
+test('the jobs in a virtual machine are no work of the computer around it, also when the averages of the two are not equally long', () => {
+  const some = new Map([[called('Heron'), { outsideMinutes: 1 }]]);
+  const queue = said((at) => { const jobs = at > 300 ? 6 : 0; return { Heron: { ...TWO, ...AROUND, outside_cores: 3 + jobs, inside_cores: jobs, used_cores: 3 + jobs }, Skiff: { ...TWO, ...INSIDE, outside_cores: 0, used_cores: jobs } }; }, setting({ some }, { leaveCores: 0 }));
+  // One word of Heron can come before that of the machine.
+  queue.until(400);
+  for (let at = 420; at < 900; at += 20) { queue.until(at); assert.equal(queue.beside(), 3, `${at}`); }
+});
+
 test('a pause between two words counts for as long as it was', () => {
   const queue = place({ Anvil: { cores: 8, outside_cores: 0 } });
   queue.goes(1);

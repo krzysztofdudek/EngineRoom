@@ -102,6 +102,8 @@ export type Computer = {
   readonly there: readonly There[];
   /** As in `Facts`: what is no job, how much of that whole systems inside it are, and all together. */
   readonly outside: Use; readonly inside: Use; readonly used: Use;
+  /** Cores that something else than jobs used there, by each of its words of the last minute. */
+  readonly lately: readonly { readonly at: number; readonly cores: number }[];
   /** Cores that each run on its graphics card uses, on the same average. Such a run is given none, and what it uses is not in `outside`. */
   readonly on_card: readonly { readonly run: Mark; readonly cores: number }[];
   /** Since when each of its words has said that its memory is short, in the time of the line. */
