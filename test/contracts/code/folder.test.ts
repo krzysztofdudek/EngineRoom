@@ -507,15 +507,20 @@ real('a limit on Git holds also when a program that Git has started lives on', a
   const adapter = join(root, 'src/code/adapters/folder/git.ts');
   const text = await readFile(adapter, 'utf8');
   assert.ok(text.includes('const GIT_MOST = 10 * 60_000;'));
-  await writeFile(adapter, text.replace('const GIT_MOST = 10 * 60_000;', 'const GIT_MOST = 300;'));
+  await writeFile(adapter, text.replace('const GIT_MOST = 10 * 60_000;', "const GIT_MOST = Number(new URL(import.meta.url).searchParams.get('most'));"));
   await mkdir(join(root, 'hangs'));
   // It never ends, and what it has started holds its output open.
-  await writeFile(join(root, 'hangs/git'), `#!/bin/sh\ntail -f /dev/null &\necho $! >>'${root}/started'\nwait\n`, { mode: 0o755 });
-  const { foldersOf: hasty } = await import(pathToFileURL(adapter).href) as typeof import('../../../src/code/adapters/folder/git.ts');
-  assert.equal(await hasty(given(isWholePath, root), { PATH: `${root}/hangs:/usr/bin:/bin`, HOME: root }).where(given(isWholePath, root)), 'could not ask');
-  const left = (await readFile(join(root, 'started'), 'utf8')).split('\n').filter(Boolean).map(Number);
-  assert.ok(left.length > 0);
-  for (const one of left) assert.ok(process.kill(one, 'SIGKILL'), 'it still lives');
+  await writeFile(join(root, 'hangs/git'), `#!/bin/sh\ntail -f '${root}/hangs/git' &\nwait\n`, { mode: 0o755 });
+  const lives = () => execFileSync('ps', ['-A', '-ww', '-o', 'pid=,args=']).toString().split('\n').filter((line) => line.includes(`${root}/hangs/git`)).map((line) => Number.parseInt(line, 10));
+  // On a busy computer the limit can come before that Git has started anything, and then it has shown nothing. So the next one is longer.
+  for (let [most, left] = [300, 0]; left === 0; most *= 2) {
+    const { foldersOf: hasty } = await import(`${pathToFileURL(adapter)}?most=${most}`) as typeof import('../../../src/code/adapters/folder/git.ts');
+    const where = await hasty(given(isWholePath, root), { PATH: `${root}/hangs:/usr/bin:/bin`, HOME: root }).where(given(isWholePath, root));
+    const those = lives();
+    for (const one of those) process.kill(one, 'SIGKILL');
+    assert.equal(where, 'could not ask');
+    left = those.length;
+  }
 });
 real('a program that each question to Git leaves behind holds nobody up, and nothing of the answers is lost', async (computer) => {
   const { root, path } = computer;
@@ -583,7 +588,7 @@ real('many commands in one folder at once each get their picture, on a store and
       return got;
     }));
     assert.deepEqual(all.filter((got) => typeof got === 'string' || 'not' in got), [], what);
-    for (const [nth, mark] of marks.entries()) assert.deepEqual(await laid(computer, mark, all[nth] as Taken), { 'a.ts': 'a\n' }, what);
+    for (const lies of await Promise.all(marks.map((mark, nth) => laid(computer, mark, all[nth] as Taken)))) assert.deepEqual(lies, { 'a.ts': 'a\n' }, what);
     await Promise.all(marks.map((mark) => folder.drop(STORE, mark)));
   };
   await atOnce('none');

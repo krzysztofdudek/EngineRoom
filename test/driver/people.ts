@@ -86,6 +86,8 @@ export function invented(sideOf: typeof folderOn, cardsOf: typeof cardsIn): Comp
 }
 
 const WHO = { GIT_AUTHOR_NAME: 'Alice', GIT_AUTHOR_EMAIL: 'alice@example.com', GIT_COMMITTER_NAME: 'Alice', GIT_COMMITTER_EMAIL: 'alice@example.com', GIT_CONFIG_NOSYSTEM: '1' };
+/** Git has the disk take each pack for good before it goes on. No test cuts the power, and on a slow disk that is what they would wait for. */
+const HASTY = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fsync', GIT_CONFIG_VALUE_0: 'none' };
 export type RealComputer = Computer & { readonly root: string; git(name: string, args: readonly string[]): Promise<string>; /** What the person has set for all repositories. */ sets(text: string): Promise<void>; lies(path: string): Promise<Lies>; shutsCache(): Promise<void> };
 
 export async function onDisk(t: TestContext, sideOf: typeof foldersOf, cardsOf: typeof cardsOn): Promise<RealComputer> {
@@ -94,7 +96,7 @@ export async function onDisk(t: TestContext, sideOf: typeof foldersOf, cardsOf: 
   const place = (name: string) => join(root, name.startsWith('/') ? '' : 'home', name).replace(/\/$/, '');
   const path = (name: string) => given(isWholePath, place(name));
   const PATH = `${root}/bin:${process.env.PATH}`;
-  const env = { PATH, HOME: join(root, 'home'), ...WHO };
+  const env = { PATH, HOME: join(root, 'home'), ...WHO, ...HASTY };
   const run = (program: string, args: readonly string[]): Promise<string> => new Promise((resolve, reject) => {
     const child = spawn(program, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let [out, bad] = ['', ''];
@@ -125,7 +127,7 @@ export async function onDisk(t: TestContext, sideOf: typeof foldersOf, cardsOf: 
   const cache = given(isWholePath, join(root, 'cache'));
   const computer: RealComputer = {
     root, path, git, lies,
-    folder: sideOf(cache, { PATH, HOME: join(root, 'home') }),
+    folder: sideOf(cache, { PATH, HOME: join(root, 'home'), ...HASTY }),
     cards: cardsOf({ areas: [path('config/areas'), path('config/older')], projects: path('config/projects'), secrets: [path('config/secrets.env')] }),
     async puts(files) { for (const [name, text] of Object.entries(files)) { const at = place(name.replace(/\*$/, '')); await mkdir(dirname(at), { recursive: true }); await writeFile(at, text, { mode: name.endsWith('*') ? 0o755 : 0o644 }); } },
     async links(name, to) { await mkdir(dirname(path(name)), { recursive: true }); await symlink(to, path(name)); },
