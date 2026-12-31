@@ -89,6 +89,24 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
     }];
   }));
 }
-/** Commands that ran out of memory on a rented computer, as long as their jobs stand in the line. */
-export const tooLargeThere = (line: Line): readonly { readonly project: Name; readonly command: CommandWord }[] => line.jobs.flatMap(({ asks: { project, command }, before }) =>
-  project !== null && command !== null && before.some(({ on, end }) => end?.how === 'no-memory' && isRentedName(on)) ? [{ project, command }] : []);
+type Command = { readonly project: Name; readonly command: CommandWord };
+/**
+ * Commands that ran out of memory on a rented computer, as long as their jobs stand in the line, and those of which a run on no more
+ * cores has passed there since.
+ */
+export function tooLargeThere(line: Line): { readonly large: readonly Command[]; readonly passed: readonly Command[] } {
+  const all = new Map<string, Command & { short: Run | null; readonly ran: Run[] }>();
+  for (const { asks: { project, command }, before, run } of line.jobs) {
+    if (project === null || command === null) continue;
+    for (const one of run ? [...before, run] : before) {
+      if (!one.end || !isRentedName(one.on) || (one.end.how !== 'no-memory' && one.end.how !== 'ran')) continue;
+      const key = `${project}\n${command}`;
+      const its = all.get(key) ?? { project, command, short: null, ran: [] };
+      all.set(key, its);
+      if (one.end.how === 'ran') its.ran.push(one); else if ((one.ended ?? 0) >= (its.short?.ended ?? 0)) its.short = one;
+    }
+  }
+  const [large, passed]: [Command[], Command[]] = [[], []];
+  for (const { project, command, short, ran } of all.values()) if (short) (ran.some((one) => one.cores <= short.cores && (one.ended ?? 0) > (short.ended ?? 0)) ? passed : large).push({ project, command });
+  return { large, passed };
+}

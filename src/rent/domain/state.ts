@@ -102,6 +102,8 @@ export type Sees = {
   readonly waits: readonly Rentable[];
   readonly rented: ReadonlyMap<Name, AtRented>;
   readonly too_large: readonly { readonly project: Name; readonly command: CommandWord }[];
+  /** Those that have passed there since, on no more cores. */
+  readonly passed?: readonly { readonly project: Name; readonly command: CommandWord }[];
   /** A person has paused all work, so nothing new is rented, and an empty one goes unless `emptyMinutes` keeps it. */
   readonly paused?: boolean;
   /** Names that no new one can have. */

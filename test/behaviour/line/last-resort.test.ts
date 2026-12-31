@@ -63,14 +63,14 @@ test('what earlier runs of the same words held gives way to it, so the next one 
     queue.hands(mark, here);
     queue.starts(mark);
     queue.pass(60);
-    queue.ends(mark, { how: 'ran', exit: 0 }, { ...USED, memory_mb: 26_000 });
+    queue.ends(mark, { how: 'ran', exit: 0 }, { ...USED, memory_mb: 22_000 });
     queue.says('Anvil', FREE);
   }
   queue.hands('a', here);
   queue.starts('a');
   queue.pass(60);
   queue.ends('a', { ...END, last_resort: { ...ITS, held_mb: 48_000 } }, USED);
-  const smaller = { ...FREE, memory_free_mb: 20_000, outside_memory_mb: 29_152 };
+  const smaller = { ...FREE, memory_free_mb: 22_000, outside_memory_mb: 27_152 };
   queue.says('Anvil', smaller);
   queue.hands('b', here);
   queue.pass(300);

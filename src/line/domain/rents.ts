@@ -2,8 +2,8 @@
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Handed, Job, Reason, Run, Smaller, ToRented } from './job.ts';
 import type { Line } from './line.ts';
-import { on, type Settings } from './tuning.ts';
-import { expectedSeconds, isOwn, isWaiting, memoryFor, mostFor, minutesFor, type View } from './view.ts';
+import type { Settings } from './tuning.ts';
+import { expectedSeconds, isOwn, isWaiting, memoryFor, mostFor, minutesFor, spareOf, type View } from './view.ts';
 
 export type Size = 'default' | 'large';
 /** What a rented computer has, in the two sizes that a project may ask for. */
@@ -83,7 +83,7 @@ export const sizeFor = ({ rents }: Settings, asks: Handed): Size => wantsLarge(a
 export const isSmall = (view: View, asks: Handed): boolean => asks.short || expectedSeconds(view, asks) < SMALL_SECONDS;
 
 /** What a job can have there when nothing else runs. */
-const roomIn = (settings: Settings, { memory_mb }: Sizes[Size]) => memory_mb - on(settings, 'Rented 1' as Name).leaveMemoryGb * 1024 - SYSTEM_MB;
+const roomIn = ({ memory_mb }: Sizes[Size]) => memory_mb - spareOf(memory_mb) - SYSTEM_MB;
 /** Docker that does not work says something of the computer. When it did not on so many different ones, it is hardly chance. */
 const NO_DOCKER_MOST = 3;
 /** When the computer came that had this name at that moment. */
@@ -109,7 +109,7 @@ export function neverRented(view: View, job: Job): NeverRented | null {
   if (asks.alone || asks.pair !== null) return 'needs-quiet';
   const ends = before.flatMap(({ on, end }) => end && isRentedName(on) && !('behind' in end) ? [end.how] : []);
   if (ends.includes('no-memory') || rents?.too_large.some(({ project, command }) => project === asks.project && command === asks.command)) return 'too-large';
-  if (rents && (memoryFor(view, asks, true) ?? 0) > roomIn(settings, rents.sizes[sizeFor(settings, asks)])) return 'too-large';
+  if (rents && (memoryFor(view, asks, true, { cores: coresThere(view, asks) }) ?? 0) > roomIn(rents.sizes[sizeFor(settings, asks)])) return 'too-large';
   if (ends.includes('lacks')) return 'lacks-there';
   if (ends.includes('not-prepared')) return 'not-prepared-there';
   if (ends.filter((how) => how === 'lost' || how === 'silent' || how === 'no-room').length >= 2) return 'lost-there';

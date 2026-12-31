@@ -2,14 +2,15 @@
 import { isName, isWholePath, type WholePath } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { knownFrom, lacksAddress, type KeyFiles, type Peek, type SettingsFile, type ToOwnQueue } from '../../talk/offers.ts';
+import { goneIn, type Gone } from '../../line/offers.ts';
 import { judged, type ComputerKey, type Found, type Unusable } from '../domain/check.ts';
 import type { Check } from '../forms/check.ts';
 import type { Installed } from '../ports/installed.ts';
 import type { Fault } from '../../talk/offers.ts';
 
-export type ToCheck = { readonly home: WholePath; readonly memory: number; readonly installed: Installed; readonly settings: SettingsFile; readonly keys: KeyFiles; readonly receiver: Peek; readonly queue: ToOwnQueue };
-/** `faults`, `number`, that of the receiver's program, and `unaddressed`, see `lacksAddress`, are for the lines that a person reads. */
-export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean };
+export type ToCheck = { readonly home: WholePath; readonly memory: number; readonly installed: Installed; readonly settings: SettingsFile; /** `tuning.json` of the queue that is kept here. */ readonly tuning: SettingsFile; readonly keys: KeyFiles; readonly receiver: Peek; readonly queue: ToOwnQueue };
+/** `gone`: the fields of the tuning that have no meaning any more. `faults`, `number`, that of the receiver's program, and `unaddressed`, see `lacksAddress`, are for the lines that a person reads. */
+export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly gone: readonly Gone[] };
 
 const UNUSABLE = { 'open-to-others': 'open-to-others', 'no-key': 'not-32-bytes', 'not-its-own': 'same-as-another', 'could not ask': 'unread' } as const satisfies Record<string, Unusable>;
 
@@ -22,7 +23,14 @@ async function computers(keys: KeyFiles, folder: WholePath): Promise<NonNullable
   return all.toSorted((a, b) => a.name < b.name ? -1 : 1);
 }
 
-export async function checked({ home, memory, installed, settings, keys, receiver, queue }: ToCheck): Promise<Checked> {
+/** Whether the file is right is for the queue to say, in `lease status`. */
+async function goneFrom(tuning: SettingsFile): Promise<readonly Gone[]> {
+  const said = await tuning.read();
+  if (typeof said === 'string') return [];
+  try { return goneIn(JSON.parse(said.text)); } catch (error) { if (error instanceof SyntaxError) return []; throw error; }
+}
+
+export async function checked({ home, memory, installed, settings, tuning, keys, receiver, queue }: ToCheck): Promise<Checked> {
   const said = await settings.read();
   const { settings: its, faults } = knownFrom(said, home, memory);
   const unaddressed = typeof said === 'object' && lacksAddress(said.text);
@@ -45,5 +53,5 @@ export async function checked({ home, memory, installed, settings, keys, receive
     receiver: typeof peeked === 'object' ? { version: running, trouble: peeked.trouble, queue: peeked.queue } : peeked,
   });
   const all = kept === 'could not ask' && !wrong.some(({ code }) => code === 'could-not-ask') ? [...wrong, { code: 'could-not-ask' as const, of: null }] : wrong;
-  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed };
+  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed, gone: kept === true ? await goneFrom(tuning) : [] };
 }

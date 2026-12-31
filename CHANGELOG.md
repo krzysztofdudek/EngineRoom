@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.12.0
+
+The computer that keeps the queue needs 0.12.0 for all of this.
+
+### Before you upgrade
+
+- The brake for memory now acts on every computer. While little memory is free there, no new job starts, for 30 minutes at most. Until now it did so only where `tuning.json` said `"memoryBrake": "acts"`, and it can no longer be switched off.
+- These settings in `tuning.json` have no meaning any more: `leaveMemoryGb`, `cardSpareGb`, `guessMemoryGb`, `guessCardMemoryGb`, `calmMinutes`, `memoryBrake`, `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb` and `easeMemorySeconds`. They may stay in the file. `lease check` on the computer that keeps the queue names those that you can take out.
+
+### Added
+
+- The record has a line for each minute with the free memory of every computer, what its jobs hold and what the queue had reckoned for them. The lines lie in the files `<day>.brake.ndjson`, with `"does": "free"`.
+
+### Changed
+
+- A tenth of a computer's memory always stays free when a job starts. Until now it was 1 GB, whatever the size of the computer. A job may wait longer for memory than before.
+- A job needs as much free memory as the largest of the last ten runs of its command held. Until now only the last three counted.
+- A command that never ran waits until 2 GB are free, as long as other jobs run on that computer.
+- After half an hour of waiting a job may also begin by the rule of 0.11.0, with its last three runs and 1 GB to spare.
+- The brake for memory holds when less than a tenth of the memory is free, or less than a sixth for five minutes. It lets go when a fifth was free for a minute. Until now the lines were 5, 8 and 10 GB on a computer with 64 GB.
+- A job for the graphics card leaves a tenth of the memory free beside it. Until now it was 10 GB, or a sixth on a small computer.
+- After a shortage of memory, jobs start beside each other again at once. Until now they started one at a time for two minutes more.
+- For a rented computer the queue reckons the memory of a command for the cores that it gets there. So a command that is large only on many cores can go to one now.
+- A command that ran out of memory on a rented computer may go there again as soon as a run of it on as many cores or fewer has passed on one. Until now it always stayed away for 14 days.
+
 ## 0.11.1 (2027-01-01)
 
 ### Before you upgrade

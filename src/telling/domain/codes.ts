@@ -79,9 +79,9 @@ export const FAULT = ['computer', 'code'] as const;
 /** What the brake would do. Beside the record, in a file of its own. */
 export const BRAKE_DOES = ['brake', 'let-go'] as const satisfies readonly Braking['what'][];
 
-/** What the brake for memory would do, and the least of an hour, in the same file. */
+/** What the brake for memory does, the least of an hour and what is free each minute, in the same file. */
 export const OF_MEMORY = 'memory' as const;
-export const MEMORY_DOES = ['hold', 'let-go', 'lowest-of-hour'] as const satisfies readonly Lacking['does'][];
+export const MEMORY_DOES = ['hold', 'let-go', 'lowest-of-hour', 'free'] as const satisfies readonly Lacking['does'][];
 
 /** A job that was ended as a last resort, in that file too. */
 export const LAST_RESORT = 'last-resort' as const;

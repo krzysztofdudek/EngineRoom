@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
-import { DEFAULTS, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
-import { FIELDS } from '../../../src/line/domain/tuning.ts';
+import { DEFAULTS, goneIn, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
+import { FIELDS, GONE } from '../../../src/line/domain/tuning.ts';
 import { tuningOf } from '../../driver/saved.ts';
 
 const [ANVIL, GABLE] = [called('Anvil'), called('Gable')];
@@ -19,8 +19,8 @@ test('every field has a line in the example, and does what it says', () => {
   const settings = settingsAt(all, at);
   assert.deepEqual(settings, {
     agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
-    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, leaveMemoryGb: 4, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, guessMemoryGb: 4, guessCardMemoryGb: 32, cardSpareGb: 12, copies: 4, briefSeconds: 20, briefCores: 1, calmMinutes: 10, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, memoryBrake: 'notes', brakeMemoryOnceGb: 4, brakeMemoryGb: 7, brakeMemoryMinutes: 6, brakeMemoryMostMinutes: 20, easeMemoryGb: 12, easeMemorySeconds: 80, lastMemoryGb: 2, lastDiskGb: 25 },
-    some: new Map([[ANVIL, { quietMinutes: 9, memoryBrake: 'acts' }], [GABLE, { quietMinutes: 7 }]]),
+    everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, brakeLoad: 2.5, brakeSeconds: 40, easeLoad: 1.2, easeMinutes: 4, easeCoreSeconds: 90, lastMemoryGb: 2, lastDiskGb: 25 },
+    some: new Map([[ANVIL, { quietMinutes: 9 }], [GABLE, { quietMinutes: 7 }]]),
     computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound' }], [GABLE, { takes: 'own' }]]),
   });
   assert.equal(settingsAt(all, at + 15 * 60_000).computers.get(ANVIL)?.takes, 'all', 'from its moment on the value holds that was to stay');
@@ -79,8 +79,11 @@ test('a job that waits because of the tuning alone hears what its computer is he
   assert.equal(holds({ cores: 6 }, 4, 3), null, 'without the tuning it would have no room either');
   assert.equal(holds({ jobs: 2, cores: 6 }, 1), 'has a place');
 });
-test('the brake for memory takes only its two words, for all computers or for one', () => {
-  const [good, bad] = [tuned({ memoryBrake: 'acts' }), tuned({ memoryBrake: 'on', computers: { Gable: { memoryBrake: 'acts' } } })];
-  assert.deepEqual([good.wrong, settingsAt(good, at).everywhere.memoryBrake], [[], 'acts']);
-  assert.deepEqual([bad.wrong.map(({ path, why }) => [...path, why]), settingsAt(bad, at).everywhere.memoryBrake, settingsAt(bad, at).some.get(GABLE)], [[['memoryBrake', 'wrong-value']], 'notes', { memoryBrake: 'acts' }]);
+test('a field of an earlier version that has no meaning any more is no fault, changes nothing and is named, wherever it stands', () => {
+  assert.deepEqual(goneIn(tuningOf(1)), GONE, 'the example has all of them');
+  const file = { form: 1, agedMinutes: 20, calmMinutes: 'many', memoryBrake: { value: 'acts', on: ['Anvil'] }, computers: { Anvil: { cores: 4, leaveMemoryGb: 9, calmMinutes: 5 }, Gable: { leaveMemoryGb: 3 } } };
+  assert.deepEqual(goneIn(file), ['leaveMemoryGb', 'calmMinutes', 'memoryBrake'], 'each once');
+  const { form, ...all } = file;
+  assert.deepEqual([form, tuned(all)], [1, tuned({ agedMinutes: 20, computers: { Anvil: { cores: 4 } } })]);
+  for (const some of [undefined, 'text', [], { form: 1 }, { computers: ['calmMinutes'] }, { ahead: { calmMinutes: 1 } }]) assert.deepEqual(goneIn(some), [], JSON.stringify(some));
 });

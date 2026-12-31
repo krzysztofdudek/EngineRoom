@@ -169,7 +169,7 @@ for (const [where, its, system] of [
 function pair() {
   const queue = hand();
   const its = ['Anvil', 'Gable'].map((name) => ({ name, here: () => queue.state.jobs.filter(({ run }) => run?.on === name && !run.gone).map(({ asks }) => ({ mark: asks.mark, memory_mb: asks.measured?.memory_mb ?? 0 })) }));
-  const says = () => { for (const { name, here } of its) queue.says(name, { cores: 8, memory_mb: 32_768, memory_free_mb: 31_000 - here().reduce((sum, { memory_mb }) => sum + memory_mb, 0) }, here().map(({ mark, memory_mb }) => queue.there(mark, { memory_mb }))); };
+  const says = () => { for (const { name, here } of its) queue.says(name, { cores: 8, memory_mb: 36_000, memory_free_mb: 34_600 - here().reduce((sum, { memory_mb }) => sum + memory_mb, 0) }, here().map(({ mark, memory_mb }) => queue.there(mark, { memory_mb }))); };
   queue.begins('Anvil', 'Gable');
   says();
   return Object.assign(queue, {

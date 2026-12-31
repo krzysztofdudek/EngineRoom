@@ -100,6 +100,8 @@ export type Computer = {
   readonly inside_worked: number | null;
   /** What was there when it was last heard. */
   readonly there: readonly There[];
+  /** What it said to be free in the word before its last one. Nothing when it was silent between them. */
+  readonly free_before?: number | null;
   /** As in `Facts`: what is no job, how much of that whole systems inside it are, and all together. */
   readonly outside: Use; readonly inside: Use; readonly used: Use;
   /** Cores that something else than jobs used there, by each of its words of the last two minutes. */

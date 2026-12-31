@@ -25,8 +25,8 @@ export type Computer = {
 };
 /** What the brake would do there now. `of`: the computer whose numbers these are, for whoever may see it. `cores`: so many for all jobs, and `null` while no new one would start. */
 export type Braked = { readonly of: Name; readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
-/** What the brake for memory would do there: no new job would start. */
-export type MemoryBraked = { readonly of: Name; readonly since: number; readonly freeMb: number; /** It holds jobs back, and does not only say that it would. */ readonly acts: boolean };
+/** The brake for memory holds there: no new job starts. */
+export type MemoryBraked = { readonly of: Name; readonly since: number; readonly freeMb: number; /** `false` only from a queue before 0.12.0, where it could be on trial. */ readonly acts: boolean };
 /** A job was ended there as a last resort within a day. The last one. `of`: the computer whose numbers these are. */
 export type ResortedTo = { readonly of: Name; readonly at: number } & LastResort;
 /** One computer, or several that share a processor. `whole`: all of that processor, and `used` of it is for whoever may see the computer that measured it. */

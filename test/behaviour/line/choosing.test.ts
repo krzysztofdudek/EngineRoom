@@ -402,24 +402,24 @@ test('a command that uses up what it got gets more the next time, and what it do
   assert.deepEqual(runs(3, 14), [1, 1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 3, 3, 3], 'after ten runs it is tried again');
 });
 
-test('nothing starts without the memory that it needs, also where nothing runs, and then one after the other for a while', () => {
-  const queue = queueOf({ Anvil: { memory_free_mb: 1000 } });
+test('nothing starts without the memory that it needs, also where nothing runs, and at once when it is there again', () => {
+  // A tenth of its 32 GB stays free, so 1723 of these are left.
+  const queue = queueOf({ Anvil: { memory_free_mb: 5000 } });
   queue.hands('a', measured(1, 4000)); 
-  assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: 4000, kept_mb: null }]);
+  assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 1723, needs_mb: 4000, kept_mb: null }]);
   queue.hands('b', measured(1, 900));
   assert.equal(queue.on('b'), 'Anvil');
-  const guessed = queueOf({ Anvil: { memory_free_mb: 1000 } });
+  const guessed = queueOf({ Anvil: { memory_free_mb: 5000 } });
   guessed.hands('a', needs({ memory: true }));
-  assert.deepEqual(reasons(guessed), [{ on: 'Anvil', why: 'short-memory', free_mb: 1000, needs_mb: null, kept_mb: null }], 'nobody has measured it');
-  const spent = queueOf({ Anvil: { memory_short: true, memory_spent: true } }, setting({}, { calmMinutes: 10 }));
+  assert.deepEqual(reasons(guessed), [{ on: 'Anvil', why: 'short-memory', free_mb: 1723, needs_mb: null, kept_mb: null }], 'nobody has measured it');
+  const spent = queueOf({ Anvil: { memory_short: true, memory_spent: true } });
   spent.hands('a'); spent.hands('b');
-  assert.deepEqual([reasons(spent), whys(spent, 'b')], [[{ on: 'Anvil', why: 'short-memory', free_mb: 24_576, needs_mb: null, kept_mb: null }], { Anvil: 'short-memory' }], 'the computer itself says it, and not what the job needs');
-  spent.says('Anvil'); assert.deepEqual([spent.on('a'), whys(spent, 'b')], ['Anvil', { Anvil: 'one-at-a-time' }], 'it stays calm for a while');
-  spent.pass(601); spent.says('Anvil'); assert.equal(spent.on('b'), 'Anvil');
+  assert.deepEqual([reasons(spent), whys(spent, 'b')], [[{ on: 'Anvil', why: 'short-memory', free_mb: 21_299, needs_mb: null, kept_mb: null }], { Anvil: 'short-memory' }], 'the computer itself says it, and not what the job needs');
+  spent.says('Anvil'); assert.deepEqual([spent.on('a'), spent.on('b')], ['Anvil', 'Anvil']);
 });
 
 test('a job that says it needs much memory counts with 7 GB at least, whatever its runs held', () => {
-  const queue = queueOf({ Anvil: { memory_free_mb: 6000 }, Kettle: { memory_mb: 4096 } });
+  const queue = queueOf({ Anvil: { memory_free_mb: 9277 }, Kettle: { memory_mb: 4096 } });
   const much = (held: number) => ({ ...measured(1, held), ...needs({ memory: true }) });
   queue.hands('a', much(100));
   assert.deepEqual(reasons(queue), [{ on: 'Anvil', why: 'short-memory', free_mb: 6000, needs_mb: 7168, kept_mb: null }, { on: 'Kettle', why: 'memory' }]);
@@ -432,21 +432,21 @@ test('a job that says it needs much memory counts with 7 GB at least, whatever i
 /** Two jobs on a computer that says every ten seconds for these seconds whether its memory is short, from when the first one runs. */
 function shortAt(isShort: (second: number) => boolean, seconds: number) {
   const said: Record<string, Partial<Facts>> = { Anvil: { memory_short: isShort(0) } };
-  const queue = queueOf(said, setting({}, { calmMinutes: 10 }));
+  const queue = queueOf(said);
   queue.hands('a'); queue.starts('a'); queue.hands('b');
   const heard = [whys(queue, 'b').Anvil ?? 'begins'];
   for (let at = 10; at <= seconds && !queue.on('b'); at += 10) { queue.pass(10); said.Anvil = { memory_short: isShort(at) }; queue.all(); heard.push(whys(queue, 'b').Anvil ?? 'begins'); }
   return { first: queue.on('a'), heard };
 }
 
-test('while memory is short jobs begin one after the other, and at once again after a short while of it', () => {
+test('while memory is short jobs begin one after the other, and at once again when it is not, however long that lasted', () => {
   assert.deepEqual(shortAt((at) => at < 30, 60), { first: 'Anvil', heard: ['short-memory', 'short-memory', 'short-memory', 'begins'] }, 'the first one begins, because nothing runs there');
   const long = shortAt((at) => at <= 60, 700);
-  assert.deepEqual([long.heard.filter((why) => why === 'short-memory').length, long.heard.filter((why) => why === 'one-at-a-time').length, long.heard.at(-1)], [7, 59, 'begins'], 'after a minute of it the quiet lasts');
+  assert.deepEqual([long.first, long.heard], ['Anvil', [...Array.from({ length: 7 }, () => 'short-memory'), 'begins']]);
 });
 
 test('nobody knows how the memory was while a computer was silent', () => {
-  const queue = queueOf({ Anvil: { memory_short: true } }, setting({}, { calmMinutes: 10 }));
+  const queue = queueOf({ Anvil: { memory_short: true } });
   queue.pass(300); queue.move({ what: 'time' }); queue.says('Anvil', { memory_short: true });
   queue.pass(10); queue.says('Anvil');
   // One that is back after a silence takes work of others only a while later.
@@ -456,7 +456,7 @@ test('nobody knows how the memory was while a computer was silent', () => {
 
 test('a computer that is short of memory for a moment every minute still takes jobs beside others', () => {
   const said: Record<string, Partial<Facts>> = { Anvil: {} };
-  const queue = queueOf(said, setting({}, { calmMinutes: 10 }));
+  const queue = queueOf(said);
   const began: (number | null)[] = [null, null, null];
   for (let at = 0; at < 300; at += 10) {
     if (at % 60 === 10 && at < 180) queue.hands(`j${Math.floor(at / 60)}`);

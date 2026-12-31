@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isTunedOut, noCoresOn, processorOf, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isTunedOut, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -62,9 +62,9 @@ function brakeOf({ brakes }: Line, group: Name, of: Name | undefined): Group['br
   const its = brakes.find((one) => one.group === group);
   return of !== undefined && its && its.since !== null ? { of, since: its.since, load: its.load, processors: its.processors, cores: its.cores } : null;
 }
-function memoryBrakeOf({ shortages }: Line, settings: Settings, group: Name, of: Name | undefined): Group['memoryBrake'] {
+function memoryBrakeOf({ shortages }: Line, group: Name, of: Name | undefined): Group['memoryBrake'] {
   const its = shortages.find((one) => one.group === group);
-  return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb, acts: isActing(settings, of) } : null;
+  return of !== undefined && its?.held ? { of, since: its.held.since, freeMb: its.free_mb, acts: true } : null;
 }
 function lastResortOf({ jobs }: Line, all: readonly Kept[], now: Moment): Group['lastResort'] {
   const those = resortedIn(jobs).flatMap(({ run: { on, ended_at: at }, its }) => at !== null && now.now - at < DAY_MS && all.some(({ name }) => name === on) ? [{ of: on, at, ...its }] : []);
@@ -96,7 +96,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const speak = there.length ? there : all;
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
-      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers, mode: all[0] ? modeOf(line, now, settings, all[0]) : null,
+      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers, mode: all[0] ? modeOf(line, now, settings, all[0]) : null,
       whole: all[0] ? wholeOf(line, now, settings, all[0]) : { processors: 0, ceiling: 0, used: null },
     };
   });

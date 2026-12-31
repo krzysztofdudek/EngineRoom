@@ -82,7 +82,7 @@ test('a computer with room takes any job at once, however long it is', () => {
 
 test('a computer that falls silent is still short of memory for the others with its processor', () => {
   const desk = { group: { name: called('Desk'), cores: 8, alone: called('Skiff') } };
-  const queue = queueOf({ Heron: { system: 'macos', cores: 6, ...desk }, Anvil: { cores: 6, ...desk } }, setting({}, { calmMinutes: 60 }));
+  const queue = queueOf({ Heron: { system: 'macos', cores: 6, ...desk }, Anvil: { cores: 6, ...desk } });
   const one = { command: 'other', system: 'linux', measured: { cores: 1, memory_mb: null, seconds: null } } as const;
   queue.hands('a', one); queue.starts('a');
   queue.all.Heron = { system: 'macos', cores: 6, memory_short: true, ...desk };
@@ -91,13 +91,13 @@ test('a computer that falls silent is still short of memory for the others with 
   queue.passes(1, 'Heron');
   queue.hands('b', one);
   assert.deepEqual([queue.on('a'), whys(queue, 'b').Anvil], ['Anvil', 'short-memory']);
-  queue.passes(50, 'Heron');
+  queue.passes(0.5, 'Heron');
   assert.equal(queue.on('b'), null);
-  queue.passes(15, 'Heron');
+  queue.passes(1.5, 'Heron');
   assert.equal(queue.on('b'), 'Anvil');
 
   // Nor does it help to go round by the other one: both count together, whoever has them.
-  const both = queueOf({ Heron: { system: 'macos', gpu: true, cores: 6, memory_short: true, ...desk }, Anvil: { cores: 6, ...desk } }, setting({}, { calmMinutes: 60 }));
+  const both = queueOf({ Heron: { system: 'macos', gpu: true, cores: 6, memory_short: true, ...desk }, Anvil: { cores: 6, ...desk } });
   both.hands('first', one); both.starts('first');
   both.hands('a', { system: 'linux' }); both.hands('b', { system: 'macos' }); both.hands('c', { gpu: true });
   assert.deepEqual([both.on('a'), both.on('b'), whys(both, 'c')], [null, null, { Kettle: 'looks-for-card', Heron: 'short-memory', Anvil: 'looks-for-card' }]);

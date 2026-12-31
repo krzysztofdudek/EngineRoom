@@ -6,7 +6,7 @@ import type { Job, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
-import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
+import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, isWaiting, memoryAwaited, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 /** So long a job waits for its code to get to a better computer than the one where it was typed. */
 const CODE_MS = 30_000;
@@ -18,7 +18,7 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
   // The sooner a rented one is empty, the less it costs.
   const isRented = isRentedIn(view);
   // Only a guess lets it start where that much is not free. Then one where it is comes first.
-  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < (memoryFor(view, job.asks) ?? 0);
+  const isTight = (one: Computer) => (memoryLeft(view, one) ?? Infinity) < memoryAwaited(view, job, one, false);
   const [best] = [...free].sort((a, b) =>
     turnOf(view, job, a) - turnOf(view, job, b) || Number(isRented(a)) - Number(isRented(b)) || Number(isTight(a)) - Number(isTight(b)) || silentOn(job, a.name) - silentOn(job, b.name) || Number(isTypedOn(job, a)) - Number(isTypedOn(job, b)) || freeOn(view, b) - freeOn(view, a) || (a.name < b.name ? -1 : 1));
   if (!best || job.code_here || !isTypedOn(job, best) || view.now.awake - job.code_since >= CODE_MS) return best;

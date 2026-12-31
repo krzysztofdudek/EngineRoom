@@ -93,7 +93,7 @@ export async function twoHomes(t: TestContext, { files, heavyOn, kind = 'own', o
 
   await mkdir(`${root}/tmp`);
   // The computer under the tests is busy and its temporary disk small, and neither says anything about a kill.
-  await lies(`${root}/q/.oma/engine-room/config/tuning.json`, JSON.stringify({ form: 1, guestDiskGb: 0, outsideMinutes: 0, leaveCores: 0, leaveMemoryGb: 0 }));
+  await lies(`${root}/q/.oma/engine-room/config/tuning.json`, JSON.stringify({ form: 1, guestDiskGb: 0, outsideMinutes: 0, leaveCores: 0 }));
   const queue = async () => { const its = starts('queue', `${root}/q`, [codeOf('queue'), `${root}/q/.oma/engine-room/data/queue`, HOST, String(port)]); await its.says('"answers"'); return its; };
   return {
     root, queue,

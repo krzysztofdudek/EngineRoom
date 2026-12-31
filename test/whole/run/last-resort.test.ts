@@ -18,7 +18,7 @@ const LITTLE = 'MemTotal:         524288 kB\nMemFree:           20480 kB\nMemAva
 test('real way: a job that holds much is ended while hardly any memory and disk are left, and it says so', { skip: NOT_REAL || (IS_MAC && 'a Mac says its memory in another way') }, async (t) => {
   const homes = await twoHomes(t, { may: [/^the job was ended as a last resort, /], files, heavyOn: ['Heron', 'Anvil'], own: { NODE_OPTIONS: `--import=${fileURLToPath(new URL('../../driver/little-room.ts', import.meta.url))}` } });
   const at = `${homes.root}/q/.oma/engine-room`;
-  await writeFile(`${at}/config/tuning.json`, JSON.stringify({ form: 1, guestDiskGb: 0, outsideMinutes: 0, leaveCores: 0, leaveMemoryGb: 0, lastDiskGb: 10_000 }));
+  await writeFile(`${at}/config/tuning.json`, JSON.stringify({ form: 1, guestDiskGb: 0, outsideMinutes: 0, leaveCores: 0, lastDiskGb: 10_000 }));
   const [heron, anvil] = [await homes.computer('Heron', 0), await homes.computer('Anvil', cpus().length)];
   await homes.queue();
   await heron.receiver();

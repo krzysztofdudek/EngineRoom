@@ -105,7 +105,7 @@ The sum of what arrives is checked as always. The installer ends with 3 when it 
 
 ### Is it whole?
 
-`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not when it holds no field that nobody knows, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole. Such a `server` is said in one more line, `lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address`, which changes neither the exit code nor the form of `--json`.
+`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not when it holds no field that nobody knows, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole. Such a `server` is said in one more line, `lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address`, which changes neither the exit code nor the form of `--json`. The same goes for fields of `tuning.json` that have no meaning any more (part 14), on the computer that keeps the queue: `lease: tuning.json: "calmMinutes" and "memoryBrake" have no meaning any more. They can be taken out`.
 
 ```
 $ lease check
@@ -380,13 +380,17 @@ lease: job 614 runs on Heron on 1 of its 3 cores, because the others are in use
 
 When it begins so because it is over sooner that way, the line ends with `because it is over sooner so`. Its time limit grows with the cores that it lacks.
 
-**No job starts without enough free memory,** however long it waits. It needs what the last runs of its command needed, or, when these words never ran, what others under the same entry with `*` did (part 7). That second number is only a guess: it holds the job back while other jobs run there, but for half an hour at most (`agedMinutes`), and it rules out no computer, a rented one neither. With neither number, or after that time, it starts like any command that nobody knows. One that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
+**No job starts without enough free memory.** What counts is what the system calls free, the lower number of the last two looks, because one look can meet a pause. A tenth of the computer's memory always stays free, and so does what the runs there are still expected to take. A job in a virtual machine has to fit into the memory of that machine too, and into that of the computer around it. A computer that does not say what is free has all its memory less what everything outside the jobs uses on average.
+
+A job needs the most that the last ten runs of its command held, also those on fewer cores. A run that was cut off (withdrawn, or ended for its time or for lack of memory) counts only when it held more than all others. When these words never ran, the number is what others under the same entry with `*` needed (part 7), and with neither it is 2 GB. Those two are only guesses: they hold the job back while other jobs run there, but for half an hour at most (`agedMinutes`), and they rule out no computer, a rented one neither. A command that says `memory` (part 7) needs 7 GB at least, also when its runs held less. With less the whole computer would become slow, and your own work with it. When your own work holds that memory, other jobs that need less go first meanwhile, also after half an hour:
 
 ```
 lease: job 615 waits for memory: it needs 6 GB, and Heron has 3 to give. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
-**Several unknown commands do not start into the same free memory.** A run whose own words nobody has measured counts with what its entry suggests, or else with 2 GB (`guessMemoryGb` in the tuning, 0 for none), or with what it holds when that is more. That lasts until it was measured for about a minute. From then on it counts with what it holds. While such a run is there, or on a computer that shares its memory, another unknown job waits until 2 GB are free beside it, and a known one until its own number is. The line then says `Heron has too little to give`, and for an unknown job no number, because nobody knows what it needs. A known job waits for such guesses for about two minutes at most, also when new unknown ones go on coming. Several unknown ones that wait together start one after the other, about a minute apart, when there is no room for two. Nothing else follows from such a guess: `--now` starts all the same, no computer is rented for the job or preferred because it is rented, and none is kept for it, not even for a landing.
+**After half an hour a job may also begin by an easier rule.** Then only its last three runs count, and the last look at what is free, with 1 GB to spare beside the average of everything else. So one large run among ten keeps nobody waiting for ever, and a computer that is always rather full still takes jobs one after the other. Below that no job starts, however long it waits.
+
+**Several unknown commands do not start into the same free memory.** A run whose own words nobody has measured counts with what its entry suggests, or else with 2 GB, or with what it holds when that is more. That lasts until it was measured for about a minute. From then on it counts with what it holds. While such a run is there, or on a computer that shares its memory, another unknown job waits until 2 GB are free beside it, and a known one until its own number is. The line then says `Heron has too little to give`, and for an unknown job no number, because nobody knows what it needs. A known job waits for such guesses for about two minutes at most, also when new unknown ones go on coming. Several unknown ones that wait together start one after the other, about a minute apart, when there is no room for two. Nothing else follows from such a guess: `--now` starts all the same, no computer is rented for the job or preferred because it is rented, and none is kept for it, not even for a landing.
 
 The 3 GB are what is left for one more job. The jobs that run may still fill what they usually need, and 1 GB stays free beside your own work, so a monitor of the system can show more. `lease status --all` says since when the job waits, and for what:
 
@@ -394,19 +398,19 @@ The 3 GB are what is left for one more job. The jobs that run may still fill wha
   1. cpu: job 615 of Heron "Tides page" brook/tidebook since 14:20, waits for free memory on Heron
 ```
 
-**A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, or what the computer where it was typed has measured, also for a job with `--here`. When its own words have not run yet, that is a guess: the middle of what others under the same entry with `*` held (the lower one of two), else 24 GB (`guessCardMemoryGb` in the tuning, 0 for no guess). A guess is never more than a quarter of the computer's memory, so 12 GB on one with 48. So a new job can start where people work, and a small computer with a card still runs such jobs. Beside that 10 GB have to stay free for everything else (`cardSpareGb`), but never more than a sixth of the memory. This holds with `--now` too, on an empty computer, and however long the job waits:
+**A job for the graphics card waits for all the memory that it takes.** Such a job can fill a whole computer within minutes, and only one runs at a time, so here nothing starts on the hope that it will fit. What it needs is what its last runs held, or what the computer where it was typed has measured, also for a job with `--here`. When its own words have not run yet, that is a guess: the middle of what others under the same entry with `*` held (the lower one of two), else 24 GB. A guess is never more than a quarter of the computer's memory, so 12 GB on one with 48. So a new job can start where people work, and a small computer with a card still runs such jobs. Beside that a tenth of the memory has to stay free, as for every job. After half an hour it may also begin with 10 GB beside it, or a sixth of the memory where that is less, when its last three runs held less than the others. This holds with `--now` too, and on an empty computer:
 
 ```
-lease: job 617 waits for memory: it needs 12 GB and 8 more that stay free, and Heron has 10 to give. When it begins is not known. Go on with other work; this command ends with the result
+lease: job 617 waits for memory: it needs 12 GB and 5 more that stay free, and Heron has 10 to give. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
 When its runs held so much that it can never be free there, with the room beside it and what stays free beside your own work, waiting does not help, and the line says so:
 
 ```
-lease: job 618 can never begin on Heron: for the graphics card it needs 52 GB and 8 more that stay free, and Heron has 48 GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel 618
+lease: job 618 can never begin on Heron: for the graphics card it needs 52 GB and 5 more that stay free, and Heron has 48 GB in all. Take a smaller model, and change the words of the command with it, because the queue knows by them what a job needs. Withdraw this one: lease cancel 618
 ```
 
-It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. Its own number lasts as long as it runs, and a guess until the run was measured for five minutes. Nothing is rented for a job that waits only for such a guess, and no computer is kept for it. A run that was withdrawn, or ended for its time, teaches nothing about memory. After half an hour the computer is kept for a job for the graphics card, as for any other that waits for memory which jobs hold, and smaller ones wait there until it begins.
+It is not ended by itself, because only its number is known, and what was measured may have been an accident. While a job for the graphics card runs, the queue keeps for it what it is expected to take and does not hold yet. Its own number lasts as long as it runs, and a guess until the run was measured for five minutes. Nothing is rented for a job that waits only for such a guess, and no computer is kept for it. After half an hour the computer is kept for a job for the graphics card, as for any other that waits for memory which jobs hold, and smaller ones wait there until it begins.
 
 **A program of your own that takes much memory in a minute** can be named, with what it will take, in `~/.oma/engine-room/config/computer.json` of the computer on which you start it:
 
@@ -432,7 +436,7 @@ lease: job 616 waits for memory: it needs 6 GB, and Heron has 3 to give. Some is
 
 `lease status --all` says `waits for memory on Heron, which is kept for the person's own work there`. Which program it is stands only in the `lease status --all` of the computer where it runs, and nobody else is told: `kept for your own work: 27 GB for image-model`. Words from `with` stand behind it: `30 GB for python3.12 with main.py 3941`.
 
-A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. After a shortage of a minute or more they wait two minutes longer. A job on an empty computer begins all the same, unless the system has no memory left at all.
+A system can also say of itself that its memory is short. While it does, no job begins beside others there, and once it stops they go on at once. A job on an empty computer begins all the same, unless the system has no memory left at all.
 
 **Who cannot wait** types `--now`, as an agent of Alice's brother Till does. His work runs only on his own laptop, which is busy:
 
@@ -445,7 +449,7 @@ lease: no computer takes this job now, and --now does not wait: job 419 is withd
 For the graphics card it says what is missing, when that is memory:
 
 ```
-lease: no computer takes this job now, and --now does not wait: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 10 more that stay free. Job 619 is withdrawn
+lease: no computer takes this job now, and --now does not wait: Heron has 10 GB of free memory, and this job for the graphics card needs 52 and 6 more that stay free. Job 619 is withdrawn
 ```
 
 Before a job is handed in, this computer takes a copy of the files and looks through them (part 12). `--now` gives it five minutes for that:
@@ -773,7 +777,7 @@ lease: no settings were found for tidebook, because its origin is a folder and n
 
 `lease project try` says it too: `Project tidebook, without settings, because its origin is a folder and no address`.
 
-`lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures cores and memory in the last three runs of a command. An unknown one gets two cores and counts with 2 GB for its first minute, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
+`lease project format` prints this list, on one laptop without `system` and `rent`. There is no field for cores: `lease` measures the cores in the last three runs of a command and the memory in the last ten. An unknown one gets two cores and counts with 2 GB for its first minute, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
 
 **A command with other words each time,** such as `npm test src/tides.test.ts`, is not unknown when its entry ends with `*` and others have run under it. Until its own words have run, it counts with what the last ten runs under that entry show: as many cores and as much memory as eight of ten need, so that the largest one does not set the number for all and most still fit (of fewer than five runs, the most), and the middle of their times. A run that used up its cores counts there as if it had needed twice as many, until three of the ten had more than it. So a single greedy command does not raise the number for the others. All this is a guess about the new words. So the run is still weighed after a minute, and gets the cores that it really uses, as far as they are free. What was learned is forgotten 14 days after the last run, as with the words of a command.
 
@@ -1547,7 +1551,9 @@ lease: job 442 ran on Anvil
 [0]
 ```
 
-For 14 days that command goes to no rented computer.
+For 14 days that command goes to no rented computer, unless a run of it on as many cores or fewer passes on one before that.
+
+**What it will hold there** is reckoned from its last ten runs. Those on as many cores as it gets on the rented computer count as they are. When all of them had more, a share is taken: half of the memory for half of the cores, but never less than the least that any of these runs held. So a command that is large only on many cores gets one try on a rented computer.
 
 ## 14. How the computers stand
 
@@ -1672,21 +1678,15 @@ The number is the load, which the system itself counts: programs that run or wan
 
 These numbers are `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds` in the tuning. Each time that the brake would hold or let go, one line is written down for whoever measures the queue (part 15).
 
-**When little memory is free,** a second brake gives the computer no new job. It is switched on for each computer in the tuning, with `"memoryBrake": "acts"`, for example for Anvil alone: `"computers": { "Anvil": { "memoryBrake": "acts" } }`. Without that it is on trial (`"notes"`): it only says what it would do, and has a line of its own. When both brakes would hold, both lines stand there:
-
-```
-Anvil: only 4 GB are free of its memory. The brake for memory is on trial, so jobs still start there
-```
-
-Where it acts, the line says so:
+**When little memory is free,** a second brake gives the computer no new job. It acts on every computer, and has a line of its own:
 
 ```
 Anvil: only 4 GB of its memory are free. The brake for memory has let no new job start there since 14:03
 ```
 
-It holds as soon as less than 5 GB are free at one look, or less than 8 GB for five minutes without a break. These are the numbers of a computer with 64 GB. With less or more memory they are the same share of it, so with 8 GB they are 0.6 and 1 GB. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It lets go when at least 10 GB of 64 were free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it lets go in any case, and holds anew only when 10 GB of 64 were free for a minute without a gap (`easeMemorySeconds`). One look with so much is not enough. Of computers that share a processor only the one named as `alone` counts here too, its `memoryBrake` holds for all of them, and none of them starts a job. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
+It holds as soon as less than a tenth of the memory is free at one look, or less than a sixth for five minutes without a break. With 64 GB that is 6.4 and 10.7 GB. What counts is what the system calls free at that moment, not what is left after memory was set aside for jobs. It lets go when at least a fifth was free at two looks a minute or more apart, with none below that in between. All jobs may then start again at once, because memory comes back in one step when a program ends. After 30 minutes it lets go in any case, and holds anew only when a fifth was free for a minute without a gap. One look with so much is not enough. Of computers that share a processor only the one named as `alone` counts here too, and while it holds none of them starts a job. While that one is silent, or does not say what is free, nothing is held, and what lasted begins anew.
 
-**What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free. One such brake holds for 30 minutes at most. After that a job can still wait for something else, and the brake can hold again once enough was free. A job that may run elsewhere goes to another computer that has room, but not to one marked as `last`: that one leaves it to the others, as always. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. The command that waits says why:
+**What runs goes on.** Nothing is ended or held still, and no job goes before the brake: not one with `--here`, no landing, none that has waited for very long, and none that needs little. Each of them would take memory that is just about to come free. One such brake holds for 30 minutes at most. After that a job can still wait for something else, and the brake can hold again once enough was free. A job that may run elsewhere goes to another computer that has room, but not to one marked as `last`: that one leaves it to the others, as always. For this brake alone no computer is rented, because it is usually over before one could come, but a rented one that is there takes the job. One that also needs more than is left waits for memory like any other. The command that waits says why:
 
 ```
 lease: job 620 waits for memory: Heron has 4 GB left, and no new job begins there until more is free. When it begins is not known. Go on with other work; this command ends with the result
@@ -1698,8 +1698,6 @@ lease: job 620 waits for memory: Heron has 4 GB left, and no new job begins ther
 lease: no computer takes this job now, and --now does not wait: Heron has 4 GB of free memory, and the brake for memory has let no new job start there since 14:03. Job 621 is withdrawn
 ```
 
-The numbers are `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `easeMemoryGb`, `easeMemorySeconds` and `brakeMemoryMostMinutes` in the tuning. One that is written there counts as it stands, however much memory the computer has. With 0 for both `brakeMemoryOnceGb` and `brakeMemoryGb` it never holds.
-
 **When a job was ended as a last resort** (part 5), `lease status` says it for a day, on a laptop alone too, so that whoever looks after the computer sees it:
 
 ```
@@ -1708,7 +1706,7 @@ Anvil: a job was ended at 14:05 as a last resort, because only 2 GB of memory an
 
 This is no trial. Its numbers are `lastMemoryGb` (3) and `lastDiskGb` (15) in the tuning, for all computers or for one. The computer gets them with each job.
 
-How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
+How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. Some fields of earlier versions have no meaning any more: `leaveMemoryGb`, `cardSpareGb`, `guessMemoryGb`, `guessCardMemoryGb`, `calmMinutes`, `memoryBrake`, `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb` and `easeMemorySeconds`. They may stay in the file and change nothing, and `lease check` names those that it finds (part 1). A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
 
 ```
 lease: job 485 waits: Anvil may run no more than 1 job at once, and it does now. When it begins is not known. Go on with other work; this command ends with the result
@@ -1820,7 +1818,7 @@ During a pause each group also has an entry in `held`, with `null` as `why` for 
 
 **A group on which the brake would hold jobs back** (part 14) has the field `brake`, such as `{ "trial": true, "since": "2027-04-14T12:05:00Z", "load": 41, "processors": 10, "cores": null }`. `trial` says that it holds none back yet. `cores` is `null` while no new job would start, and then says how many cores all jobs there might have together, until that is the usual number. At any other time there is no `brake`. Nor is there one when this key may not see the computer whose numbers these are, the one that the group names as `alone`, and then `lease status` has no line about it either.
 
-**One on which the brake for memory holds** has the field `memory_brake` beside it. `trial` is `false` where it lets no new job start, and `true` where it only says that it would. An example is `{ "trial": true, "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`, with what is free now. A job that it holds back has `short-memory` among its `reasons`, with `brake` beside it, such as `{ "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`. The same holds for when it is missing.
+**One on which the brake for memory holds** has the field `memory_brake` beside it. `trial` is `false`, because it lets no new job start. A queue before 0.12.0 could say `true`: there it only said that it would hold. An example is `{ "trial": false, "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`, with what is free now. A job that it holds back has `short-memory` among its `reasons`, with `brake` beside it, such as `{ "since": "2027-04-14T12:10:00Z", "free_mb": 4710 }`. The same holds for when it is missing.
 
 **One on which a job was ended as a last resort** within a day has the field `last_resort`, such as `{ "at": "2027-04-14T12:05:00Z", "memory_free_mb": 2210, "disk_free_mb": 11400, "held_mb": 53700 }`: what was free, and what the job held. Of several it is the last one. It is missing for whoever may not see that computer.
 
@@ -1944,12 +1942,15 @@ Each entry is the reason of the computer whose reason ends first, as in part 3. 
 **The brake for memory** writes into the same files, with `memory` as `what`:
 
 ```json
-{ "form": 1, "what": "memory", "does": "hold", "group": "Desk", "at": "2027-04-14T12:10:00Z", "memory_free_mb": 4710, "memory_jobs_hold_mb": 14200, "memory_others_hold_mb": 13858, "jobs_waiting": 4 }
-{ "form": 1, "what": "memory", "does": "let-go", "group": "Desk", "at": "2027-04-14T12:14:20Z", "memory_free_mb": 12300, "memory_jobs_hold_mb": 6100, "memory_others_hold_mb": 14368, "jobs_waiting": 2, "lowest_free_mb": 3120, "held_seconds": 260 }
+{ "form": 1, "what": "memory", "does": "hold", "group": "Desk", "at": "2027-04-14T12:10:00Z", "memory_free_mb": 4710, "memory_jobs_hold_mb": 14200, "memory_others_hold_mb": 13858, "jobs_waiting": 4, "acts": true }
+{ "form": 1, "what": "memory", "does": "let-go", "group": "Desk", "at": "2027-04-14T12:14:20Z", "memory_free_mb": 12300, "memory_jobs_hold_mb": 6100, "memory_others_hold_mb": 14368, "jobs_waiting": 2, "acts": true, "lowest_free_mb": 3120, "held_seconds": 260 }
 { "form": 1, "what": "memory", "does": "lowest-of-hour", "group": "Desk", "at": "2027-04-14T12:11:40Z", "lowest_free_mb": 3120 }
+{ "form": 1, "what": "memory", "does": "free", "at": "2027-04-14T12:12:00Z", "computers": [{ "on": "Anvil", "memory_mb": 65536, "free_mb": 20480, "jobs_mb": 6100, "reckoned_mb": 7000, "over_mb": 0 }] }
 ```
 
-These are numbers of one moment and no averages, and `null` when nobody has said them. Where the brake acts, `hold` and `let-go` also have `"acts": true`. Without it the brake was on trial, and jobs still started. `lowest_free_mb` at a `let-go` is the least that was free while it held. A `let-go` with `null` as `memory_free_mb` came because nobody said it any more. `lowest-of-hour` comes once for each hour, whether the brake would hold or not, so that whoever looks more often can compare the dips. Its `at` is the moment of that look and not the end of the hour, so it can be earlier than that of the line before it. An hour in which the computer said nothing has no such line. When the queue begins anew, what it saw in that hour until then is lost.
+These are numbers of one moment and no averages, and `null` when nobody has said them. `hold` and `let-go` have `"acts": true`. In a line without it, from before 0.12.0, the brake was on trial, and jobs still started. `lowest_free_mb` at a `let-go` is the least that was free while it held. A `let-go` with `null` as `memory_free_mb` came because nobody said it any more. `lowest-of-hour` comes once for each hour, whether the brake would hold or not, so that whoever looks more often can compare the dips. Its `at` is the moment of that look and not the end of the hour, so it can be earlier than that of the line before it. An hour in which the computer said nothing has no such line. When the queue begins anew, what it saw in that hour until then is lost.
+
+`free` comes once a minute, with every computer that says what is free: how much memory it has, what is free, what its jobs hold (`jobs_mb`), what was reckoned for them (`reckoned_mb`), and what some of them hold beyond that (`over_mb`). It names each computer and not the group. By these lines somebody can judge later whether the rule for memory lets too much or too little start.
 
 **A job that was ended as a last resort** (part 5) leaves a line there too, and this one tells what was done and not what would have been:
 

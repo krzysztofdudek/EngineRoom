@@ -10,7 +10,7 @@ type Asks = NonNullable<Parameters<ReturnType<typeof hand>['hands']>[1]>;
 type Its = Partial<Facts>;
 const GB = 1024;
 const ALL = ['Heron', 'Skiff', 'Mill', 'Anvil'];
-const EXACT = setting({}, { leaveCores: 0, leaveMemoryGb: 0 });
+const EXACT = setting({}, { leaveCores: 0 });
 /** Heron sees whole systems inside itself. Skiff and Mill are such systems, and Anvil stands apart. */
 function desk({ alone = 'Heron', settings = EXACT, more = {} }: { readonly alone?: string; readonly settings?: typeof EXACT; readonly more?: Readonly<Record<string, Its>> } = {}) {
   const queue = hand(settings);
@@ -53,7 +53,7 @@ const MAC = ['Heron'];
 test('what a machine held is free for the computer around it once that one has seen nothing work inside for three minutes', () => {
   const queue = desk();
   assert.equal(queue.types('theirs', ['Skiff'], 6, { memory_mb: 12 * GB }), 'Skiff');
-  assert.equal(queue.types('wide', MAC, 6, { memory_mb: 36 * GB, system: 'macos' }), null);
+  assert.equal(queue.types('wide', MAC, 6, { memory_mb: 30 * GB, system: 'macos' }), null);
   queue.goes(160, MAC);
   assert.equal(queue.on('wide'), null, 'it may still come back with all that it ran');
   queue.goes(20);
@@ -108,7 +108,7 @@ test('what a machine used is soon no other work on the computer around it', () =
   queue.types('theirs', ['Skiff'], 5);
   queue.goes(1200);
   queue.goes(1200, MAC, {});
-  assert.deepEqual([usesOf(queue.view(), queue.its('Heron')).uses, memoryLeft(queue.view(), queue.its('Heron'), true)], [0, 40 * GB]);
+  assert.deepEqual([usesOf(queue.view(), queue.its('Heron')).uses, memoryLeft(queue.view(), queue.its('Heron'), 'now', true)], [0, (40 - 6.4) * GB], 'a tenth of its 64 GB stays free');
   // Somebody uses another machine there that is in no queue: that is work like any other.
   queue.goes(1200, MAC, { Heron: { outside_cores: 5, inside_cores: 5, used_cores: 5 } });
   assert.equal(usesOf(queue.view(), queue.its('Heron')).uses, 5);
@@ -192,7 +192,7 @@ test('what another machine there says that it uses is not taken for the work of 
 });
 
 test('how long a machine has to be quiet before it is away follows the one that its group names as alone', () => {
-  const minutes = (name: string) => setting({ some: new Map([[called(name), { outsideMinutes: 10 }]]) }, { leaveCores: 0, leaveMemoryGb: 0 });
+  const minutes = (name: string) => setting({ some: new Map([[called(name), { outsideMinutes: 10 }]]) }, { leaveCores: 0 });
   for (const [name, on] of [['Heron', 'Heron'], ['Mill', null]] as const) {
     const queue = desk({ alone: 'Mill', settings: minutes(name) });
     queue.types('theirs', ['Skiff'], 6);

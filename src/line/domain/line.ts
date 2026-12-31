@@ -30,6 +30,8 @@ export type Known = {
   readonly given: readonly number[]; readonly memory_mb: readonly number[];
   /** How long its last five green runs took. An older version does not keep them. */
   readonly lasted?: readonly number[];
+  /** What its last ten runs held on how many cores, those with fewer cores than they take too. One that was cut off is among them only when it held more than all others. An older version does not keep them. */
+  readonly by_cores?: readonly { readonly cores: number; readonly memory_mb: number; readonly on: Name }[];
 };
 
 export type AtQueue = {
@@ -91,6 +93,8 @@ export type Line = {
   readonly brakes: readonly Brake[];
   /** Groups whose free memory is known, for the brake for memory. Nothing after a restart either. */
   readonly shortages: readonly Shortage[];
+  /** The last minute of the wall clock of which it was noted what is free. */
+  readonly noted_minute?: number;
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
   readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[];

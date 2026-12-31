@@ -65,8 +65,8 @@ test('memory that only an entry suggests keeps no job from a rented computer, an
   }
 });
 
-test('memory that nobody knows keeps no job from a rented computer, however much the tuning guesses', () => {
-  const settings = setting({ rents: RENTS }, { guessMemoryGb: 24 });
+test('memory that nobody knows keeps no job from a rented computer', () => {
+  const settings = setting({ rents: RENTS });
   const queue = hand(settings);
   queue.begins();
   queue.says('Anvil', { system: 'linux' });
@@ -77,14 +77,14 @@ test('memory that nobody knows keeps no job from a rented computer, however much
 
 test('a guess about memory brings no rented computer, sends no job to one, and keeps none of them empty', () => {
   const rented = called('Rented 1');
-  const mac = { system: 'macos' as const, cores: 8, processors: 8, memory_mb: 16_384, outside_memory_mb: 13_312, outside_cores: 0 };
+  const mac = { system: 'macos' as const, cores: 8, processors: 8, memory_mb: 16_384, memory_free_mb: 3_687, outside_memory_mb: 12_697, outside_cores: 0 };
   const start = (there: Rents['there'], home: object = mac) => {
     const settings = setting({ rents: { ...RENTS, pays: PAYS, there } });
     const queue = hand(settings);
     const speak = () => {
       const on = (name: string) => queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard ? [queue.there(asks.mark, { memory_mb: 100, core_seconds: (queue.awake - (run.begun ?? 0)) / 1000 })] : []);
       queue.says('Anvil', home, on('Anvil'));
-      if (there.size) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, outside_memory_mb: 300, outside_cores: 0 }, on('Rented 1'));
+      if (there.size) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, memory_free_mb: 6_868, outside_memory_mb: 300, outside_cores: 0 }, on('Rented 1'));
     };
     queue.begins(); speak();
     const hands = (mark: string, more: object = {}) => { queue.hands(mark, { typed_on: 'Anvil', may_go: ['Anvil'], command: mark, ...more }); if (queue.on(mark)) queue.starts(mark); };
@@ -380,11 +380,12 @@ test('a job whose project does not name the command says so, although whoever ha
 test('the brake for memory alone brings no rented computer, but a job goes to one that is there', () => {
   const rented = called('Rented 1');
   for (const isThere of [false, true]) {
-    const settings = setting({ rents: { ...RENTS, pays: PAYS, there: new Map(isThere ? [[rented, one({ goes_at: NOW + 36_000_000 })]] : []) } }, { memoryBrake: 'acts' });
+    const settings = setting({ rents: { ...RENTS, pays: PAYS, there: new Map(isThere ? [[rented, one({ goes_at: NOW + 36_000_000 })]] : []) } });
     const queue = hand(settings);
     queue.begins();
-    queue.says('Anvil', { system: 'linux', memory_mb: 65_536, memory_free_mb: 4_096 });
-    if (isThere) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, outside_memory_mb: 300, outside_cores: 0 });
+    // It is below a sixth for five minutes, and more than a tenth, so the job would fit.
+    for (let at = 0; at <= 300; at += 20) { queue.pass(20); queue.says('Anvil', { system: 'linux', memory_mb: 65_536, memory_free_mb: 9_216 }); }
+    if (isThere) queue.says('Rented 1', { cores: 4, processors: 4, memory_mb: 7_168, memory_free_mb: 6_868, outside_memory_mb: 300, outside_cores: 0 });
     queue.hands('a', { typed_on: 'Anvil', may_go: ['Anvil'], command: 'a', measured: { cores: 1, memory_mb: 100, seconds: 600 } });
     assert.deepEqual([queue.on('a'), toRent(queue.state, { now: NOW + queue.awake, awake: queue.awake, key: '' }, settings)], [isThere ? 'Rented 1' : null, []]);
   }

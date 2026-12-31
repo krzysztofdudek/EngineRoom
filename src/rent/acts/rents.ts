@@ -1,5 +1,5 @@
 // Holds renting beside the line: each step is kept first, and only then the service hears of it.
-import { atRented, freeName, isRentedName, tooLargeThere, toRent, type Holding, type Moment, type Rents, type Settings } from '../../line/offers.ts';
+import { atRented, freeName, isRentedName, tooLargeThere, toRent, type Holding, type Line, type Moment, type Rents, type Settings } from '../../line/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { isMark, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
@@ -87,11 +87,12 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
   const around = (): Around => ({ now: clock.now(), offer: renting.offer, tuning: tuning() });
   const moment = (): Moment => ({ now: clock.now(), awake: holding.state.awake, key: '' });
   const rents = () => { const its = rentsFor(state, around()); return its && { ...its, lets: lets() }; };
+  const tooLarge = (line: Line) => { const { large, passed } = tooLargeThere(line); return { too_large: large, passed }; };
   const sees = (): Sees => {
     const line = holding.state;
     const its: Settings = { ...settings(), rents: rents() };
     return {
-      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), too_large: tooLargeThere(line), paused: line.pause !== null, taken: (names) => freeName(line, names),
+      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), ...tooLarge(line), paused: line.pause !== null, taken: (names) => freeName(line, names),
     };
   };
   const newMark = (): Mark => { const mark = chance.key().slice(0, 20); if (!isMark(mark)) throw fault('a new name is no mark'); return mark; };

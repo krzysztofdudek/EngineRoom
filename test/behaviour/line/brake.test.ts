@@ -37,7 +37,7 @@ test('a load just below the line, a short one and one that stands for long witho
   const queue = place(anvil(80));
   assert.deepEqual([queue.goes(20), queue.goes(10, anvil(19)), queue.goes(20, anvil(80)), queue.cores()], [[], [], [], ['not yet']]);
   const once = place(anvil(80));
-  for (let at = 0; at < 10; at += 1) { once.pass(5); assert.deepEqual(once.move({ what: 'time' }).tells, []); }
+  for (let at = 0; at < 10; at += 1) { once.pass(5); assert.deepEqual(once.move({ what: 'time' }).tells.filter(({ tell }) => tell !== 'memory'), []); }
   assert.deepEqual(once.cores(), ['not yet']);
 });
 test('it would let go after three calm minutes, then one core more comes back each minute, up to the usual number', () => {

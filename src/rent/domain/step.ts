@@ -358,7 +358,7 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
   const { now, offer } = around;
   let state: State = {
     ...before, went: before.went.filter(({ to }) => now - to < WENT_MS),
-    too_large: [...before.too_large.filter(({ at }) => now - at < TOO_LARGE_MS), ...seen.too_large.filter((one) => !before.too_large.some(({ project, command }) => project === one.project && command === one.command)).map((one) => ({ ...one, at: now }))],
+    too_large: [...before.too_large.filter(({ at, project, command }) => now - at < TOO_LARGE_MS && !seen.passed?.some((one) => one.project === project && one.command === command)), ...seen.too_large.filter((one) => !before.too_large.some(({ project, command }) => project === one.project && command === one.command)).map((one) => ({ ...one, at: now }))],
     in_vain: before.in_vain.filter(({ at }) => now - at < TOO_LARGE_MS),
   };
   state = { ...state, lacks: lackingNow(state, seen, from, now) };

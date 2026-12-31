@@ -1,7 +1,7 @@
 export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } from './acts/hold.ts';
 export { MODE_MS, MODES, processorOf, type Mode, type ModeOf, type Pause, type Said, type Span } from './domain/by-hand.ts';
 export type { Brake, Braking } from './domain/brake.ts';
-export type { Lacking, Shortage } from './domain/shortage.ts';
+export type { FreeOn, Lacking, Shortage } from './domain/shortage.ts';
 export { resortedIn, type Resorted } from './domain/last-resort.ts';
 export type { Computer, Facts, Group, Out, There } from './domain/computer.ts';
 export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';
@@ -15,6 +15,6 @@ export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, newLine,
 export { isForGood, isTooBig, isTunedOut, rankOf, soonest, STEPS_BACK, TO_MEND, UNHEARD } from './domain/soonest.ts';
 export { coresTogether, mayRunOn, noCoresOn } from './domain/view.ts';
 export { wholeOf, type InUse, type Whole } from './domain/whole.ts';
-export { DEFAULTS, isActing, isAlmostFull, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Entry, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
+export { DEFAULTS, isAlmostFull, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Entry, type Gone, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
 export { count, either, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
-export { read as readTuning } from './forms/tuning.ts';
+export { goneIn, read as readTuning } from './forms/tuning.ts';

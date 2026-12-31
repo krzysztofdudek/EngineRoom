@@ -17,14 +17,15 @@ const HOME = given(isWholePath, '/home/alice');
 const KEY = { bytes: () => new Uint8Array(32) };
 const ASKS = '{"server":{"address":"kettle.example.com:4600","key_file":"~/.oma/engine-room/config/key"}}';
 type There = {
-  readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly key?: 'right' | 'absent' | 'open-to-others';
+  readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly tuning?: string | 'absent' | 'could not ask'; readonly key?: 'right' | 'absent' | 'open-to-others';
   readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent'; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>;
 };
 const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
-function look({ laid = WHOLE, settings = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
+function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
   const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new Uint8Array() }, order: async () => 'nobody' };
   return checked({
     home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: { read: async () => settings === 'absent' ? settings : { text: settings }, write: async () => assert.fail('a check changes nothing') },
+    tuning: { read: async () => tuning === 'absent' || tuning === 'could not ask' ? tuning : { text: tuning }, write: async () => assert.fail('a check changes nothing') },
     keys: { one: async () => key === 'right' ? KEY : key, all: async () => keys, drop: async () => assert.fail('a check changes nothing') }, receiver: async () => peeked, queue: own,
   });
 }
@@ -47,6 +48,19 @@ test('a server without an address is said in one more line, and changes neither 
   const broken = await types(['check'], { checked: () => look({ settings: '{"server":{}}', peeked: 'silent' }) });
   assert.equal(broken.exit, 1);
   assert.ok(broken.screen.shown.endsWith(LINE) && broken.screen.shown.split('\n').length === 3, broken.screen.shown);
+});
+test('the computer that keeps the queue names the settings that have no meaning any more in one more line, and is whole all the same', async () => {
+  const keeps = { ...WHOLE, queue: 'runs', keeps: true } as const;
+  const lines = async (tuning: string, laid: Partial<Laid> = keeps) => {
+    const there = () => look({ laid, tuning, keys: { keys: new Map(), wrong: [] } });
+    const [read, asked] = [await types(['check'], { checked: there }), await types(['check', '--json'], { checked: there })];
+    assert.deepEqual([read.exit, asked.exit, JSON.parse(asked.screen.out)], [0, 0, { form: 1, ...(await there()).form }]);
+    return read.screen.shown.trimEnd().split('\n').slice(1);
+  };
+  assert.deepEqual(await lines('{"form":1,"calmMinutes":5}'), ['lease: tuning.json: "calmMinutes" has no meaning any more. It can be taken out']);
+  assert.deepEqual(await lines('{"form":1,"calmMinutes":5,"computers":{"Anvil":{"leaveMemoryGb":2}}}'), ['lease: tuning.json: "leaveMemoryGb" and "calmMinutes" have no meaning any more. They can be taken out']);
+  for (const tuning of ['{"form":1,"agedMinutes":20}', '{"form"', 'null', 'absent', 'could not ask']) assert.deepEqual(await lines(tuning), [], tuning);
+  assert.deepEqual(await lines('{"form":1,"calmMinutes":5}', WHOLE), [], 'elsewhere nobody reads that file');
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);
@@ -71,7 +85,7 @@ test('a check prints one line for each thing with what to do, or the form, and e
   assert.equal(not.exit, 1);
   assert.equal(not.screen.shown, 'lease: what is installed is not all there. Type the first command of the installation again, with --from an older release if the newest does not mend it\n'
     + 'lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does\n');
-  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false }) });
+  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false, gone: [] }) });
   const SAY = ['the program that runs the jobs here is of 0.9.0, and 1.0.0 is installed. Restart this computer', 'the queue cannot use the key file of Anvil: it is open to others, so close it with chmod 600'];
   assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, { ...saved, wrong: saved.wrong.map((one, at) => ({ ...one, say: SAY[at] })) }]);
   const there = () => look({ settings: '{"cores":"many","colour":"red"}', peeked: 'silent', laid: { laid: 'incomplete' } });

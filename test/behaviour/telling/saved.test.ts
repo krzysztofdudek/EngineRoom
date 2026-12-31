@@ -29,8 +29,10 @@ test('the status is written as its first number wrote it', () => {
   const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
+/** The brake for memory was on trial when the examples were written, and since 0.12.0 it is nowhere. */
+const since0_12_0 = (example: unknown) => JSON.parse(JSON.stringify(example), (field, its) => field === 'memory_brake' ? { ...its, trial: false } : its);
 for (const [example, stands, reader] of MINUTES) test(`the status is written as its example says: ${example}`, () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), statusOf(example));
+  assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), since0_12_0(statusOf(example)));
 });
 test('how renting stands is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(rentForm(statusFor(DESK, STANDS))));
@@ -73,10 +75,13 @@ test('a line about the brake is written as its first number wrote it', () => {
 test('a line about the brake for memory is written as its first number wrote it', () => {
   const group = name('Desk');
   assert.deepEqual([
-    memoryForm({ does: 'hold', group, at: at('12:10:00'), free_mb: 4_710.3, jobs_mb: 14_200, others_mb: 13_857.7, waiting: 4, acts: false }),
-    memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, acts: false, lowest_mb: 3_120, seconds: 260 }),
+    memoryForm({ does: 'hold', group, at: at('12:10:00'), free_mb: 4_710.3, jobs_mb: 14_200, others_mb: 13_857.7, waiting: 4 }),
+    memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, lowest_mb: 3_120, seconds: 260 }),
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
-  ], lacks);
+  ], lacks.map((one) => one.does === 'lowest-of-hour' ? one : { ...one, acts: true }), 'and with the word that no job starts there');
+  assert.deepEqual(memoryForm({ does: 'free', at: at('12:12:00'), computers: [{ name: group, memory_mb: 65_536, free_mb: 20_480.4, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 0.7 }] }), {
+    form: 1, what: 'memory', does: 'free', at: '2027-04-14T12:12:00Z', computers: [{ on: 'Desk', memory_mb: 65_536, free_mb: 20_480, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 1 }],
+  }, 'what is free on each computer, once a minute');
 });
 test('a line about a word by hand is written as its first number wrote it', () => {
   assert.deepEqual([

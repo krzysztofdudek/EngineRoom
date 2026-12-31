@@ -126,11 +126,11 @@ const ASKS: Record<string, Asks> = { plain: {}, Docker: { needs: { ...NEEDS, doc
 
 test('one that lacks the memory is no missing one, however long that lasts: the last one leaves it the job, and so do one for landings and the other half of a pair', () => {
   const big = { typed_on: 'Anvil', measured: { cores: 1, memory_mb: 8_000, seconds: 60 } };
-  const full = { memory_mb: 16_000, outside_memory_mb: 12_000 };
+  const full = { memory_mb: 16_000, memory_free_mb: 4_600 };
   for (const [its, settings, why] of [[{ last: true }, DEFAULTS, 'others-can'], [{}, setting({ computers: new Map([[called('Kettle'), { takes: 'bound' }]]) }), 'only-landings']] as const) {
     const queue = queueOf({ Kettle: its, Anvil: full }, settings);
     queue.hands('a', big); queue.passes(180);
-    assert.deepEqual(queue.reasons('a'), [{ on: 'Kettle', why }, { on: 'Anvil', why: 'short-memory', free_mb: 16_000 - 12_000 - 1024, needs_mb: 8_000, kept_mb: null }]);
+    assert.deepEqual(queue.reasons('a'), [{ on: 'Kettle', why }, { on: 'Anvil', why: 'short-memory', free_mb: 4_600, needs_mb: 8_000, kept_mb: null }]);
     assert.deepEqual(waitsFor(queue), { why: 'no-free-memory', on: 'Anvil' }, 'the one that steps back waits for that memory too');
     queue.said.Anvil = {};
     queue.passes(20);
@@ -148,7 +148,7 @@ test('one that lacks the memory is no missing one, however long that lasts: the 
 
 test('a job waits for memory when nothing else is missing, and for cores when one computer has only too few of them', () => {
   const big = { typed_on: 'Anvil', measured: { cores: 4, memory_mb: 8_000, seconds: 60 } };
-  const full = { memory_mb: 16_000, outside_memory_mb: 12_000 };
+  const full = { memory_mb: 16_000, memory_free_mb: 4_600 };
   const both = queueOf({ Anvil: full, Gable: full, Heron: { system: 'macos' } });
   both.hands('a', { ...big, system: 'linux' });
   assert.deepEqual(waitsFor(both), { why: 'no-free-memory', on: null }, 'what it can never run on does not count');

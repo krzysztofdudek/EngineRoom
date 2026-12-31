@@ -128,7 +128,8 @@ export const readFacts: Read<Facts> = (some) => typeof some === 'object' && some
 export const readThere = shape<There>({ run: mark, mark, begun: flag, cores: amount, alone: flag, gpu: flag, most_seconds: amount, core_seconds: orNull(amount), memory_mb: orNull(amount) });
 export const readOut = shape<Out>({ since: whole, until: orNull(whole), as: orNull(name), because: orNull(name), of_group: orUnsaid(flag), by: orUnsaid(name) });
 export const readEnded = shape<Ended>({ as: name, at: whole, of_group: orUnsaid(flag) });
-export const readKnown: Read<Known> = withLater<Omit<Known, 'lasted'>, { readonly lasted: readonly number[] }>(shape<Omit<Known, 'lasted'>>({ project: name, command, arm: flag, at: whole, seconds: list(amount), red_seconds: list(amount), cores: list(amount), given: list(amount), memory_mb: list(amount) }), 'lasted', list(amount));
+const readByCores: Read<NonNullable<Known['by_cores']>> = (some) => Array.isArray(some) ? sift(some, shape<NonNullable<Known['by_cores']>[number]>({ cores: amount, memory_mb: amount, on: name })).all : undefined;
+export const readKnown: Read<Known> = withLater<Omit<Known, 'by_cores'>, Required<Pick<Known, 'by_cores'>>>(withLater<Omit<Known, 'lasted' | 'by_cores'>, { readonly lasted: readonly number[] }>(shape<Omit<Known, 'lasted' | 'by_cores'>>({ project: name, command, arm: flag, at: whole, seconds: list(amount), red_seconds: list(amount), cores: list(amount), given: list(amount), memory_mb: list(amount) }), 'lasted', list(amount)), 'by_cores', readByCores);
 export const readMeanwhile = shape<Meanwhile>({ number: name, asks: readHanded, run: readRun });
 export const readAtQueue = shape<Omit<AtQueue, 'said'>>({ mark, kept: flag, on: orNull(name), agreed: flag });
 export const readBeside = shape<RunBeside>({ run: mark, cores: amount, gpu: orUnsaid(flag), alone: orUnsaid(flag), until: whole });

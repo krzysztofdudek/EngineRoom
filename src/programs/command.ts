@@ -45,7 +45,7 @@ const code = await command(process.argv.slice(2), {
   terminal: terminalOn({ out: process.stdout, err: process.stderr }, process, () => process.stdin), runs: runsInPlace, result: resultOnDisk, clock: clockThatRests(), chance: realChance,
   folder: foldersOf(`${home}/.oma/engine-room/cache` as WholePath, { PATH: own.PATH ?? '/usr/bin:/bin', HOME: home, ...own.XDG_CONFIG_HOME && { XDG_CONFIG_HOME: own.XDG_CONFIG_HOME } }),
   cards: (secrets) => cardsOn({ areas: [`${home}/.oma/areas`, `${home}/.config/areas`] as WholePath[], projects: `${lease}/projects` as WholePath, secrets }),
-  settings: settingsAt(`${lease}/computer.json`),
+  settings: settingsAt(`${lease}/computer.json`), tuning: settingsAt(`${lease}/tuning.json`),
   installed: onMac ? installedOnMac({ home, account }) : installedOnLinux({ home, account, units: `${own.XDG_CONFIG_HOME || `${home}/.config`}/systemd/user` }),
   keys: keyFiles,
   queue: hereIn({ folder: `${home}/.oma/engine-room/data/queue`, endOf, began: onMac ? beganOnMac : beganOnLinux, own: process.pid }),

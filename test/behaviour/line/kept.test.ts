@@ -138,7 +138,8 @@ const run = (line: Holding) => line.state.jobs[0]?.run;
 test('a move is on the disk before anybody hears of it, and the next holder goes on from there', async () => {
   const at = place();
   const line = await at.opens();
-  await line.move(says());
+  assert.deepEqual((await line.move(says())).tells.map(({ tell }) => tell), ['memory'], 'what is free, for the record');
+  at.heard.length = 0;
   const { tells } = await line.move(hands('a'), { puts: new Map([['passage a', 'far']]) });
   assert.deepEqual(tells.map(({ tell }) => tell), ['start', 'given']);
   assert.deepEqual(at.heard, tells);
@@ -157,6 +158,7 @@ test('on a full disk nothing happens, and later it does', async () => {
   const at = place();
   const line = await at.opens();
   await line.move(says());
+  at.heard.length = 0;
   at.shelf.isFull(true);
   assert.deepEqual(await line.move(hands('a')), { refused: 'no-room', tells: [] });
   assert.deepEqual([line.state.jobs.length, at.heard.length], [0, 0]);

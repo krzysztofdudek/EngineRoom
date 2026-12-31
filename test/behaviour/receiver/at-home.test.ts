@@ -85,7 +85,7 @@ test('after a run that held more memory than is ever free there the next one run
     await passes(clock, 30_000);
     assert.equal(next.states().at(-1), 'begun', `${later}`);
     await passing(clock, next.over);
-    assert.equal(its(place)[1]?.asks.measured.memory_mb, Math.floor((later - 5_000 - 1_024) / 256) * 256);
+    assert.equal(its(place)[1]?.asks.measured.memory_mb, Math.floor((later - 5_000 - later / 10) / 256) * 256);
   }
 });
 test('what a job beside it holds takes nothing from the memory that a command says it needs', async () => {

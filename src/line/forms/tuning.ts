@@ -1,7 +1,7 @@
 // The file by which the queue is tuned. It holds only what differs from the defaults, and each value is judged by itself.
 import { isCommandWord, isName, type Name } from '../../shared/domain/texts.ts';
 import { list, text } from '../domain/read.ts';
-import { FIELDS, type Entry, type Tuned, type Wrong } from '../domain/tuning.ts';
+import { FIELDS, GONE, type Entry, type Gone, type Tuned, type Wrong } from '../domain/tuning.ts';
 
 export const FORM = 1;
 const LONG = ['value', 'until', 'then', 'because', 'on'];
@@ -35,6 +35,7 @@ export function read(some: unknown, before: Tuned): Tuned | undefined {
     if (old) entries.push(old);
     wrong.push({ path, why, holds: old?.value ?? null });
   };
+  const isGone = (name: unknown) => (GONE as readonly unknown[]).includes(name);
   const take = (path: readonly unknown[], value: unknown, reads: ((one: unknown) => Entry['value'] | undefined) | undefined, mayName: boolean) => {
     if (!isPath(path)) return bad([first(path)], 'wrong-value');
     if (!reads) return bad(path, 'unknown-field');
@@ -48,13 +49,20 @@ export function read(some: unknown, before: Tuned): Tuned | undefined {
   };
   for (const [name, value] of fields) {
     // What is rented is judged by whoever rents.
-    if (name === 'form' || name === 'rent') continue;
-    if (name === 'computers') inside([name], value, (path, one) => inside(path, one, (deep, each) => take(deep, each, readerOf({ ...FIELDS.computer, ...FIELDS.only }, deep[2]), false)));
+    if (name === 'form' || name === 'rent' || isGone(name)) continue;
+    if (name === 'computers') inside([name], value, (path, one) => inside(path, one, (deep, each) => { if (!isGone(deep[2])) take(deep, each, readerOf({ ...FIELDS.computer, ...FIELDS.only }, deep[2]), false); }));
     else if (name === 'ahead') inside([name], value, (path, one) => take(path, one, FIELDS.ahead, false));
     else if (name === 'setAside') inside([name], value, (path, one) => inside(path, one, (deep, each) => take(deep, each, FIELDS.setAside, true)));
     else take([name], value, readerOf({ ...FIELDS.whole, ...FIELDS.computer }, name), name in FIELDS.computer);
   }
   return { entries, wrong };
+}
+/** The fields in it that have no meaning any more, each once. */
+export function goneIn(some: unknown): readonly Gone[] {
+  const all = fieldsOf(some) ?? [];
+  const computers = all.flatMap(([name, value]) => name === 'computers' ? fieldsOf(value) ?? [] : []);
+  const names = new Set([all, ...computers.map(([, its]) => fieldsOf(its) ?? [])].flat().map(([name]) => name));
+  return GONE.filter((name) => names.has(name));
 }
 const first = ([one]: readonly unknown[]): Name => one as Name;
 const readerOf = (all: Readonly<Record<string, (one: unknown) => Entry['value'] | undefined>>, name: unknown) => typeof name === 'string' && Object.hasOwn(all, name) ? all[name] : undefined;

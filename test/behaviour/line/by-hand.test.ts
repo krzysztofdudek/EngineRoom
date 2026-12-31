@@ -192,7 +192,7 @@ test('the brake for memory holds a full computer as any other, and lets go of it
     assert.deepEqual([queue.on('a'), whyNot(queue, 'a')], [null, ['short-memory']], how);
     for (let at = 0; at < 120; at += 20) { queue.pass(20); says({ memory_mb, memory_free_mb: 40 * GB }); }
     assert.equal(queue.on('a'), 'Anvil', how);
-  }, setting({}, { memoryBrake: 'acts' }));
+  });
 });
 test('a job waits for the memory that it needs on a full computer too, however many cores are free', () => {
   both((queue, says, how) => {
