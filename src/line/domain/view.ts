@@ -3,7 +3,7 @@ import { isMeant } from '../../shared/domain/named.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
-import type { Ceiling, Fewer, Handed, Job, Measured, Run } from './job.ts';
+import type { Ceiling, Fewer, Handed, Job, Measured, NoCores, Run } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
 import { of, on, type Settings } from './tuning.ts';
 
@@ -110,6 +110,11 @@ export const wantsQuietOn = (line: Line, asks: Handed, on: Name, computer: Compu
 /** The same of a run that nobody here knows. */
 export const strangerWantsQuietOn = (on: Computer, computer: Computer) => computer.name === on.name || !isApart(computer, areasOf(on));
 
+/** Only the tuning keeps its cores from jobs. One that gives none by itself is no matter of the tuning. */
+export function noCoresOn(settings: Settings, { name, facts }: Computer): NoCores | null {
+  const { cores, noCoresUntil = null } = of(settings, name);
+  return cores === 0 && facts.cores !== 0 ? { until: noCoresUntil } : null;
+}
 /** Cores for jobs there: what it says, or less when the tuning says so. `null`: one job at a time. */
 export const limitOf = (settings: Settings, computer: Computer): number | null =>
   computer.facts.cores === null ? null : settings.raised?.get(computer.name)?.own ?? Math.min(computer.facts.cores, of(settings, computer.name).cores ?? Infinity);

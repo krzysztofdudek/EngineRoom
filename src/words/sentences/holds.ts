@@ -3,9 +3,8 @@ import { isTooBig, rankOf } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
 import { isBehind, isForRented, isRentedOn, ofRented, type OfRented } from '../domain/holds.ts';
-import { untilTime } from './by-hand.ts';
 import { name, NEVER_RENTED, reasons } from './because.ts';
-import { atTime, called, listed, many, sinceTime } from './pieces.ts';
+import { atTime, called, listed, many, sinceTime, untilTime } from './pieces.ts';
 
 type Waits = Extract<State, { what: 'waits' }>;
 type Why<W extends Reason['why']> = Extract<Reason, { why: W }>;
@@ -129,6 +128,7 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     case 'code-on-its-way': return whole('waits until its code has reached the queue');
     case 'looks-for-program': case 'looks-for-card': case 'not-heard-yet': return whole(`waits until ${its} has said what it can run`);
     case 'out': case 'silent': case 'group-waits': case 'just-back': return whole(forOneThatIsAway(state, reason, now));
+    case 'no-jobs': if (reason.tuned) return open(`waits: ${reasons([reason], now)}.${rented}`); break;
     default: { const mends = toMend(state, reason); if (mends) return whole(mends); }
   }
   // To give it up is good advice only when nothing else can take it.

@@ -51,3 +51,9 @@ export function typedPath(path: string, home: string): string {
   return `${front}${quoted(rest)}`;
 }
 export const IN_FOLDER = 'it then runs in your folder';
+/** ` until 18:00`, or ` until 00:00 on 2 January`. */
+export function untilTime(until: string | number | null | undefined, now: number): string {
+  if (until === null || until === undefined) return '';
+  const at = new Date(until);
+  return ` until ${clock(at.getTime())}${dayAfter(at.toISOString(), now)}`;
+}

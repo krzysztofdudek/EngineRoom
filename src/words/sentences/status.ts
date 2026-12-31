@@ -4,7 +4,7 @@ import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
-import { heldAlone, isAllPaused, PAUSED, modeOf, pauseLine } from './by-hand.ts';
+import { heldAlone, isAllPaused, PAUSED, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
@@ -115,8 +115,9 @@ function groupLines(form: Status, group: Group, own: OwnJobs, now: number): stri
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
   const cards = [...cardLines(group, own, now), ...brakeLines(group, now)];
-  if (!lines.length) return [`${name} cpu: ${notes.length ? listed(notes) : 'free'}`, ...cards];
-  return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...cards];
+  const without = noCoresLines(group, now);
+  if (!lines.length) return [...notes.length || !without.length || cores > 0 ? [`${name} cpu: ${notes.length ? listed(notes) : cores > 0 ? 'free' : 'takes no processor jobs'}`] : [], ...without, ...cards];
+  return [...lines, ...notes.length ? [`${name} cpu: ${listed(notes)}`] : [], ...without, ...cards];
 }
 const rentedLines = ({ rented }: Status, now: number): readonly string[] => rented ? [rentedLine(rented, now), ...runLines(rented.runs, now)] : [];
 /** Whichever comes first is news, and the end of the month's money lasts longer. */

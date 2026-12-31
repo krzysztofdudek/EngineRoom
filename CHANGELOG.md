@@ -22,6 +22,11 @@ The computer that keeps the queue needs 0.11.0 for all of this.
 
 - `ends_at` under `rented` in `lease status --json` reckons only with the rented computers that are there now. It is `null` when there is none.
 
+### Fixed
+
+- A computer to which `tuning.json` gives 0 `cores` could vanish from `lease status`, with its graphics card, as if it had left the queue. Now it stays there, also in `--json`, and a line says `Anvil takes no processor jobs until 12:00, by tuning.json`.
+- A job that waits for such a computer now gives that as the reason, with the hour when the tuning names one.
+
 ## 0.10.0 (2026-12-31)
 
 ### Before you upgrade

@@ -6,7 +6,7 @@ import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, ceilingOf, coresFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -92,7 +92,10 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   if (own ? guest : !isRented && !mayRunOn(asks, name)) return bar(computer, 'may-not-go');
   if (!own) {
     // Without its tools it says no cores, and has them again once somebody has brought the tools.
-    if (limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) return bar(computer, 'no-jobs');
+    if (limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
+      const tuned = noCoresOn(view.settings, computer);
+      return { on: name, why: 'no-jobs', ...tuned && { tuned } };
+    }
     if (guest && (facts.of_others === 0 || of(view.settings, name).takes === 'own')) return bar(computer, 'takes-no-others');
   }
   if (asks.needs.arm && !facts.arm) return bar(computer, 'chip');

@@ -1,13 +1,13 @@
 // Why one computer does not take a job, in a few words behind its name.
-import type { Bar, NeverRented } from '../../line/offers.ts';
+import { isTunedOut, rankOf, type Bar, type NeverRented } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason } from '../../talk/offers.ts';
-import { begun, BEHIND_FOLDER, called, gigabytes, joined, listed, many, sinceTime } from './pieces.ts';
+import { begun, BEHIND_FOLDER, called, gigabytes, joined, listed, many, sinceTime, untilTime } from './pieces.ts';
 
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 const FOR_PERSON = "kept for the person's own work there";
 export const ONLY_OWN = 'takes only its own jobs';
-const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another', string>> = {
+const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another' | 'no-jobs', string>> = {
   chip: 'has another processor', memory: 'has too little memory', docker: 'has no Docker that works', gpu: 'has no graphics card for jobs',
   'may-not-go': 'may not get this code', 'no-jobs': 'runs no jobs', 'no-tools': NO_TOOLS,
   'lost-twice': 'has lost this job twice', 'not-prepared': 'could not prepare the copy', 'takes-no-others': 'runs only what was typed on it',
@@ -48,7 +48,7 @@ export const waitsForCard = ({ needs_mb, free_mb, spare_mb, guess }: Card, on: s
   `, waits for ${Math.ceil(needs_mb / GB)} GB of free memory on ${on}${guess ? ' (a guess)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}, and ${free(free_mb)} GB ${free_mb < 2 * GB ? 'is' : 'are'} free`;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number } };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly until?: string | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number } };
 type Alone = { readonly on: string | null; readonly number: string | number | null; readonly project: string | null; readonly since: string | number | null };
 /** Which job wants nothing beside it, on this computer or on another one with the same processor. One that has not begun has the computer kept for it. */
 function quietFor({ on, number, project, since }: Alone, here: string | null, now: number): string {
@@ -57,6 +57,8 @@ function quietFor({ on, number, project, since }: Alone, here: string | null, no
   return since === null ? `${there}is kept for ${which}, which wants nothing beside it` : `${there}runs ${which} alone${sinceTime(typeof since === 'string' ? Date.parse(since) : since, now)}`;
 }
 const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
+/** Beside a job, whether it needs the processor or the graphics card. */
+const noCores = (until: string | number | null | undefined, now: number) => `gives no cores to jobs${untilTime(until, now)}, by tuning.json`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Pick<Bare, 'why' | 'tuned'>): boolean => why === 'cores' && !tuned;
 function because(reason: Exclude<Reason, { why: 'system' }>, now: number): string {
@@ -75,6 +77,7 @@ function because(reason: Exclude<Reason, { why: 'system' }>, now: number): strin
       return some === null || needs === null || some >= needs ? `${SHORT_MEMORY}${why}` : `has ${free(some)} GB of free memory and this job needs ${Math.ceil(needs / GB)}${why}`;
     }
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
+    case 'no-jobs': return reason.tuned ? noCores(reason.tuned.until, now) : BARS['no-jobs'];
     case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
     case 'silent': return reason.since === null ? 'is silent' : `has been silent${sinceTime(reason.since, now)}`;
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
@@ -86,9 +89,10 @@ function because(reason: Exclude<Reason, { why: 'system' }>, now: number): strin
   }
 }
 /** The same without the numbers. */
-export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake }: Bare & { readonly program: string | null }, now: number): string {
+export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake, until }: Bare & { readonly program: string | null }, now: number): string {
   if (alone) return quietFor(alone, on, now);
   switch (why) {
+    case 'no-jobs': return tuned ? noCores(until, now) : BARS['no-jobs'];
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
     case 'short-memory': return brake ? braked(brake.free_mb, Date.parse(brake.since), now) : memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
@@ -118,6 +122,7 @@ export function reasons(all: readonly Reason[], now: number): string {
 const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs'];
 /** What stands in the way beside too few free cores, which has a sentence of its own. When nothing is left to wait for, all of it. */
 export function beside<T extends Omit<Bare, 'brake'>>(all: readonly T[]): readonly T[] {
-  const news = all.filter((one) => !isFull(one) && !NEVER_MEANT.includes(one.why));
+  const waitsForNone = all.every((one) => rankOf(one) > 3);
+  const news = all.filter((one) => !isFull(one) && !NEVER_MEANT.includes(one.why) || (waitsForNone && isTunedOut(one)));
   return news.length || all.some(isFull) ? news : all;
 }

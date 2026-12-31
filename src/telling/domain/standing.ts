@@ -20,7 +20,8 @@ const NOWHERE = { on: null, needs: null, free: null, most: null } as const;
 /** Then no rented computer comes before a person has done something. */
 const NONE_COMES: readonly (Money['more']['whyNot'])[] = ['stopped', 'over-the-limit', 'off', 'money-of-the-day', 'money-of-the-month'];
 const groupOf = ({ groups }: Beside, name: Name) => groups.find(({ computers }) => computers.some((one) => one.name === name));
-function endsBy(beside: Beside, { why, on }: NotThere): EndsBy {
+function endsBy(beside: Beside, { why, on, until: ends }: NotThere): EndsBy {
+  if (ends != null) return 'by-itself';
   if (why !== 'out') return BY_PERSON.includes(why) ? 'person' : 'by-itself';
   const held = groupOf(beside, on)?.held.filter((one) => one.on === null || one.on.includes(on)) ?? [];
   return held.some(({ by, until }) => by === 'person' && until === null) ? 'person' : 'by-itself';
@@ -56,7 +57,7 @@ function reasonOf(job: Waits, beside: Beside): Why {
   const capped = cores.find(({ ceiling }) => ceiling);
   if (capped?.ceiling) return { why: 'ceiling', endsBy: 'by-itself', on: capped.on, needs: capped.cores?.needs ?? null, free: capped.ceiling.idle, most: capped.ceiling.most };
   const why = best.why === 'cores' && cores.some((one) => isReserved(beside, one)) ? 'reserved' : best.why;
-  return { why, endsBy: endsBy(beside, best), on: single?.on ?? null, needs, free: single?.cores?.free ?? null, most: null };
+  return { why, endsBy: endsBy(beside, best), on: single?.on ?? (why === 'no-jobs' ? best.on : null), needs, free: single?.cores?.free ?? null, most: null };
 }
 
 /** Jobs of one project that stand still for the same reason at the same place, the largest group first. */

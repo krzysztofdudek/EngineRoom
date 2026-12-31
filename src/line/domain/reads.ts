@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -50,7 +50,7 @@ export const readCeiling = shape<Ceiling>({ idle: amount, most: amount, used: am
 const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: whole, usual_seconds: orNull(amount) });
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
-const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'].includes(code)) as readonly Bar[];
+const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'].includes(code)) as readonly Bar[];
 const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card' | 'brake'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
 const readCard = shape<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: flag });
 const readBrakes = shape<Brakes>({ since: whole, minutes: amount });
@@ -70,6 +70,7 @@ export const readReason: Read<Reason> = either<Reason>(
   shape<Extract<Reason, { why: 'with-its-pair' }>>({ on: name, why: one('with-its-pair'), pair: name }),
   withLater<Omit<Extract<Reason, { why: 'needs-quiet' | 'kept-for-another' }>, 'by'>, By>(shape<Omit<Extract<Reason, { why: 'needs-quiet' | 'kept-for-another' }>, 'by'>>({ on: name, why: one('needs-quiet', 'kept-for-another'), alone: orUnsaid(shape<Alone>({ on: orNull(name), number: orNull(name), project: orNull(name), since: orNull(whole) })) }), 'by', name),
   withLater<Omit<Extract<Reason, { why: 'gpu-busy' }>, 'by'>, By>(shape<Omit<Extract<Reason, { why: 'gpu-busy' }>, 'by'>>({ on: name, why: one('gpu-busy') }), 'by', name),
+  withLater<{ readonly on: Name; readonly why: 'no-jobs' }, { readonly tuned: NoCores }>(shape<{ readonly on: Name; readonly why: 'no-jobs' }>({ on: name, why: one('no-jobs') }), 'tuned', shape<NoCores>({ until: orNull(whole) })),
   shape<Extract<Reason, { why: 'system' }>>({ on: name, why: one('system'), has: one('linux', 'macos') }),
   shape<Extract<Reason, { why: 'out' | 'silent' }>>({ on: name, why: one('out', 'silent'), since: orNull(whole) }),
   shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),

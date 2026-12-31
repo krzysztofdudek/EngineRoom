@@ -1587,6 +1587,15 @@ unusual: the money for rented computers ends for today at about 14:58
 
 A job that was typed on this computer stands there with its title, its folder and its command, also when the queue hears only numbers of it (part 12). Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one and may be seen here: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
 
+**A computer never leaves the status because of the tuning.** With `cores` 0 there it keeps its place in the short text, with `--all` and in `--json`, also when it shares its processor and the others are away:
+
+```
+Anvil takes no processor jobs until 12:00, by tuning.json
+Anvil gpu: free
+```
+
+Without an end the line has no hour. The second line comes with `--all`, as always. A job that waits for this computer says so too: `waits: Anvil gives no cores to jobs until 12:00, by tuning.json.` It does not matter whether others that could run the job are off. A computer that gives no cores by its own settings, like Kettle, is still left out, unless it has a graphics card for jobs. Then `--all` says `Kettle cpu: takes no processor jobs`.
+
 While renting is on and a job waits that a rented computer would take, the line `rented` says why no other one comes and until when, in the words of `lease rent` (part 13): `rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00`. Here no job waits for one. When renting has stopped, a line with `unusual` says that.
 
 While all work is paused, both forms of `lease status` begin with that, and each job that waits says only `waits until work goes on`. The reason and the last sentence stand there only for whoever may end it:
@@ -1790,7 +1799,8 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `paused`, in `state` | while all work is paused, whatever `is` says: `{ "until": "2027-04-14T16:00:00Z" }`, or `null` as `until` when no end was said. Everybody gets it. At any other time it is not there |
 | `standing` | the jobs that wait, put together by project, reason and computer, the largest group first. `since` and the numbers of cores are those of the job that waits longest. `on` is `null` when it is no single computer, when the reader may not see it, and for a rented one. `standing_hidden` is the same number as `waiting_hidden` |
 | `today` | the jobs that were typed since midnight, by the clock of the computer that keeps the queue. `usual_by_now` is the middle of what the last seven days had by this hour, and `null` with fewer than four days that had jobs. `hidden` counts jobs without a name |
-| `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores and takes no jobs of others is not counted |
+| `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores by its own settings and has no graphics card for jobs is not counted |
+| `no_cores`, of a computer | only while the tuning gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
 | `price_hour`, in `rented` | what all rented computers that are there cost in an hour together, 0 without any |
@@ -1837,7 +1847,7 @@ For this job it stays so:
 - `memory`: too little memory, however little runs there
 - `gpu`: no graphics card for jobs
 - `may-not-go`: the card of this job's area does not name it, or this code may not leave
-- `no-jobs`: it gives no cores to jobs
+- `no-jobs`: it gives no cores to jobs. When only the tuning says so, `tuned` is `{ "jobs": null, "cores": 0 }` and `until` says when that ends, or `null`. In `standing` it ends `by-itself` when there is an hour, and by a `person` otherwise
 - `takes-no-others`: it runs only what was typed on it
 - `lost-twice`: it has lost this job twice, each time by a restart or a crash
 - `rented-in-vain`: it was the second rented computer that came for this job and could not run it

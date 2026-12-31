@@ -58,6 +58,8 @@ export type OnComputer = {
 /** What holds for one computer alone. Each of them only narrows what it says of itself. */
 export type OfComputer = {
   readonly cores?: number;
+  /** When the tuning itself ends its 0 there. It is no field of the file. */
+  readonly noCoresUntil?: number;
   /** How many processes a job is told to start there. Its cores, when nothing is said. */
   readonly told?: number;
   /** So many jobs at once, whatever their cores. */
@@ -118,7 +120,7 @@ export const FIELDS = {
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound') },
   ahead: share, setAside: within(1, 1024),
-} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in keyof OfComputer]-?: Read<NonNullable<OfComputer[K]>> }; readonly ahead: Read<number>; readonly setAside: Read<number> };
+} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly ahead: Read<number>; readonly setAside: Read<number> };
 
 /** One value of the file. `path` leads to it, such as `computers`, `Anvil`, `cores`. */
 export type Entry = {
@@ -144,6 +146,7 @@ export function settingsAt({ entries }: Tuned, now: number): Settings {
   for (const { path: [first = '', second = '', third = ''], value: its, until, then, on: those } of entries) {
     const value = until !== null && now >= until ? then : its;
     if (value === null) continue;
+    if (first === 'computers' && third === 'cores' && value === 0 && until !== null && now < until && then !== 0) put(computers, second as Name, 'noCoresUntil', until);
     if (first === 'computers') put<OnComputer | OfComputer>(third in FIELDS.only ? computers as Map<Name, OfComputer> : some as Map<Name, OnComputer>, second as Name, third, value);
     else if (first === 'ahead' || first === 'setAside' || first in FIELDS.whole) {
       if (typeof value !== 'number') continue;

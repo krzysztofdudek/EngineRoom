@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type NoCores, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -43,9 +43,11 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'needs-quiet' | 'kept-for-another'; readonly alone: Alone | null; /** The job that comes first there. */ readonly by?: Name }
   /** `by`: the job that has it. */
   | { readonly why: 'gpu-busy'; readonly by?: Name }
+  /** `tuned`: only the tuning of the queue takes its cores away, until then or until somebody changes it. */
+  | { readonly why: 'no-jobs'; readonly tuned?: NoCores }
   | { readonly why: Bar | 'other' }
 );
-const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'];
+const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'];
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type Paused = { readonly since: number; readonly until: number | null };
@@ -205,6 +207,7 @@ export const readReason: Read<Reason> = known<Reason>('why', {
   'with-its-pair': record<With<Reason, 'why', 'with-its-pair'>>({ on, why: oneOf('with-its-pair'), pair: name }),
   ...same(['needs-quiet', 'kept-for-another'], withLater(record<Omit<With<Reason, 'why', 'needs-quiet'>, 'by'>>({ on, why: oneOf('needs-quiet', 'kept-for-another'), alone: later(orNull(record<Alone>({ on, number: orNull(name), project: orNull(name), since: orNull(amount) })), null) }), { by: name })),
   'gpu-busy': withLater(record<Omit<With<Reason, 'why', 'gpu-busy'>, 'by'>>({ on, why: oneOf('gpu-busy') }), { by: name }),
+  'no-jobs': withLater(record<{ readonly on: Name | null; readonly why: 'no-jobs' }>({ on, why: oneOf('no-jobs') }), { tuned: record<NoCores>({ until: orNull(whole) }) }),
   system: record<With<Reason, 'why', 'system'>>({ on, why: oneOf('system'), has: oneOf('linux', 'macos') }),
   ...same(['out', 'silent'], since),
   lacks: record<With<Reason, 'why', 'lacks'>>({ on, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name) }),

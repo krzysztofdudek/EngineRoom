@@ -54,6 +54,7 @@ function groupOf(state: Waits, reason: Reason | null): string {
   if (isForRented(reason)) return 'rented';
   if (TURN.includes(why)) return 'turn';
   if (AWAY.includes(why)) return 'away';
+  if (reason.why === 'no-jobs' && reason.tuned) return `no-cores ${on} ${reason.tuned.until}`;
   if (FULL_DISK.includes(why)) return `disk ${on}`;
   const rank = rankOf(reason);
   return rank === 3 ? `unheard ${on}` : rank >= 5 ? `${why} ${on}` : why;

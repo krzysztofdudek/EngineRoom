@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, processorOf, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isTunedOut, noCoresOn, processorOf, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -88,6 +88,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
         name: one.name, areas: one.facts.areas ?? [], state, since: isThere ? null : one.heard_at,
         loadPercent: isThere ? one.facts.load_percent : null, diskFreeMb: one.facts.disk_free_mb, memoryFreeMb: isThere ? one.facts.memory_free_mb : null,
         gpu: !one.facts.gpu ? null : line.jobs.some((job) => job.asks.gpu && isHere(job) && all.some(({ name }) => name === job.run?.on)) ? 'works' : 'free',
+        noCores: noCoresOn(settings, one),
       };
     });
     // What one that is not there said last holds nobody back. When none is there, it is all that anybody knows.
@@ -141,7 +142,7 @@ const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-mem
 const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake && one.free_mb !== null ? { brake: { since: one.brake.since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : isTunedOut(one) ? { jobs: null, cores: 0 } : null, ...one.why === 'no-jobs' && one.tuned && { until: one.tuned.until }, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
 };
 /** Whether no own computer that is on, busy or not, says it. A rented one says nothing of what others can. */
 const cannotEver = (one: Reason): boolean => one.on !== null && (isRentedName(one.on) || rankOf(one) >= 7 || one.why === 'silent' || one.why === 'group-waits');
@@ -152,8 +153,11 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
   return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: one.starts?.at ?? null, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(job.asks.mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }] : [];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
+/** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
+export const takesPart = ({ cores, computers }: Pick<Group, 'cores' | 'computers'>): boolean => cores > 0 || computers.some(({ gpu, noCores }) => gpu !== null || noCores !== null);
+
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
-  const silent = groups.filter(({ cores }) => cores > 0).flatMap(({ computers }) => computers).filter(({ name, state }) => state === 'silent' && mustBeOn(line, name, now))
+  const silent = groups.filter(takesPart).flatMap(({ computers }) => computers).filter(({ name, state }) => state === 'silent' && mustBeOn(line, name, now))
     .map(({ name, since }): Unusual => ({ what: 'computer-silent', computer: name, since: since ?? now.now }));
   return [...silent, ...heldWithoutNeed(line, now)];
 }

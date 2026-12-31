@@ -1,10 +1,11 @@
 // The short `lease status`: what is yours, how much else there is, and what somebody has to look at.
-import { rankOf, soonest } from '../../line/offers.ts';
+import { isTunedOut, rankOf, soonest } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Status } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
-import { heldAlone, isAllPaused, PAUSED, modeOf, pauseLine } from './by-hand.ts';
+import { heldAlone, isAllPaused, PAUSED, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
+import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, listed, long } from './pieces.ts';
 import { money } from './rented.ts';
@@ -27,10 +28,11 @@ function runs({ number, on, state, began_at, usual_seconds: usual }: Runs, now: 
 const CORES: readonly string[] = ['cores', 'one-at-a-time', 'enough-of-others', 'enough-copies', 'kept-for-another', 'busy-beside'];
 const MENDS: Readonly<Record<string, string>> = { docker: 'Docker does not work there', 'on-battery': 'it runs on battery', hot: 'it is too hot', 'short-disk': 'its disk is nearly full', 'only-own-jobs': 'its disk is nearly full', 'no-tools': "Apple's command line tools are missing there", 'old-version': 'it has an older Engine Room' };
 const AWAY: Readonly<Record<string, string>> = { out: 'is out of the queue', silent: 'is not on', 'group-waits': 'shares its processor with one that is not on', 'just-back': 'has just come back' };
-function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenting: boolean): string {
+function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenting: boolean, now: number): string {
   const one = soonest(reasons);
   if (why === 'after-other-work' && (!one || (one.why !== 'kept-for-another' && rankOf(one) <= 3))) return 'waits for another job';
   if (!one || rankOf(one) >= 6) return why === 'nobody-takes-work' ? 'waits, and no computer can run it now' : isRenting && why !== null && not_rented === null && !never_rented ? 'waits for a rented computer' : 'waits for its turn';
+  if (isTunedOut(one)) return `waits: ${one.on} ${barely(one, now)}`;
   if (CORES.includes(one.why)) return `waits for free cores${system === 'any' ? '' : ` with ${called(system)}`}`;
   if (one.why === 'short-memory') return `waits for memory on ${one.on}`;
   if (one.why === 'copy-in-use') return `waits for room for its copy on the disk of ${one.on}`;
@@ -41,7 +43,7 @@ function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenti
   if (Object.hasOwn(MENDS, one.why)) return `waits for ${one.on}: ${MENDS[one.why]}`;
   return Object.hasOwn(AWAY, one.why) ? `waits for ${one.on}, which ${AWAY[one.why]}` : 'waits';
 }
-const waits = (one: Waits, form: Status): string => `${one.number} ${isAllPaused(form) ? PAUSED : what(one, hasRented(form.rented))}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
+const waits = (one: Waits, form: Status, now: number): string => `${one.number} ${isAllPaused(form) ? PAUSED : what(one, hasRented(form.rented), now)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
 
 function few(all: readonly string[], more: string): readonly string[] {
   return all.length <= MOST ? all : [...all.slice(0, MOST), `${all.length - MOST} more ${more}`];
@@ -73,10 +75,10 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
   const isMine = ({ number }: Runs | Waits) => mine.has(String(number));
   const [ran, stood] = [running.filter(isMine), form.waiting.filter(isMine)];
   const projects = [...new Set([...[...ran, ...stood].map((one) => one.project), project])].filter((one): one is Name => one !== null);
-  const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, form))];
+  const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, form, now))];
   const wrong = [...faults.map(faultIn), ...changes ? [WAITS_TO_CHANGE] : [], ...(form.wrong_tuning ?? []).map(tuning), ...form.unusual.filter(({ ends }) => ends === 'needs-a-person').map((one) => unusual(one, form.rented, now).replace(/^unusual: /, ''))];
   const modes = form.groups.flatMap((one) => modeOf(one, now).map((says) => `${one.name ?? 'a computer of another area'} is ${says}`));
-  const beside = [...kept(form, now), ...modes, ...rented(form)];
+  const beside = [...kept(form, now), ...form.groups.flatMap((one) => noCoresLines(one, now)), ...modes, ...rented(form)];
   return [
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...pauseLine(form, now),

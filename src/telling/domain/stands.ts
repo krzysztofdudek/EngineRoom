@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { Ceiling, HeldTo, LastResort, Mode, NeverRented, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
+import type { Ceiling, HeldTo, LastResort, Mode, NeverRented, NoCores, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
 import type { Lately, Typed } from './today.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
@@ -20,6 +20,8 @@ export type Computer = {
   readonly loadPercent: number | null; readonly diskFreeMb: number | null; readonly memoryFreeMb: number | null;
   /** Its graphics card, on which jobs run beside those on its cores. `null`: it has none for them. */
   readonly gpu: CardState | null;
+  /** Only the tuning keeps its cores from jobs. */
+  readonly noCores: NoCores | null;
 };
 /** What the brake would do there now. `of`: the computer whose numbers these are, for whoever may see it. `cores`: so many for all jobs, and `null` while no new one would start. */
 export type Braked = { readonly of: Name; readonly since: number; readonly load: number; readonly processors: number; readonly cores: number | null };
@@ -46,7 +48,7 @@ export type Job = Whose & {
 };
 export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; /** It has fewer cores than it usually takes, and `expectedSeconds` reckons with that. */ readonly fewerCores: boolean; readonly expectedSeconds: number | null; readonly state: JobState };
 /** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free, and `tuned` what the tuning holds that computer to, when only that is in the way. `keptMb`: so much memory is kept for the person's own work there, when only that is. `memory`: what a job for the graphics card has to find, in place of a bare lack. */
-export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; /** Cores are free there that jobs may not have. */ readonly ceiling?: Pick<Ceiling, 'idle' | 'most'>; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; /** When the tuning itself ends that. */ readonly until?: number | null; /** Cores are free there that jobs may not have. */ readonly ceiling?: Pick<Ceiling, 'idle' | 'most'>; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
 export type CardMemory = { readonly needsMb: number; readonly freeMb: number; /** So much stays free beside it. */ readonly spareMb: number; /** Nobody has measured what it needs. */ readonly guess: boolean };
 /** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
 export type Alone = Whose & { /** Where it runs, or what is kept for it. `null`: the reader may not see that computer. */ readonly on: Name | null; readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };

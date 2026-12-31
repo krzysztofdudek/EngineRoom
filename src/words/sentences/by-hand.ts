@@ -2,17 +2,11 @@
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Status } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
-import { clock, dayAfter, listed, many } from './pieces.ts';
+import { listed, many, untilTime } from './pieces.ts';
 import { are, there } from './typed.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 type Group = Status['groups'][number];
-/** ` until 18:00`, or ` until 00:00 on 2 January`. */
-export function untilTime(until: string | number | null | undefined, now: number): string {
-  if (until === null || until === undefined) return '';
-  const at = new Date(until);
-  return ` until ${clock(at.getTime())}${dayAfter(at.toISOString(), now)}`;
-}
 /** What a job waits for then, whatever each computer says. */
 export const PAUSED = 'waits until work goes on';
 export const isAllPaused = ({ state, pause }: Status): boolean => state?.paused !== undefined || pause?.on === true;
@@ -25,6 +19,10 @@ export function pauseLine(form: Status, now: number): readonly string[] {
   return [`paused: no new job begins on any computer${untilTime(form.state?.paused?.until, now)}${said?.why == null ? '' : ` ("${said.why}")`}${form.pause ? '. It ends with: lease go on' : ''}`];
 }
 export const modeOf = ({ mode }: Group, now: number): readonly string[] => mode && mode.by !== 'seen' ? [`${mode.is}${untilTime(mode.until, now)}`] : [];
+
+/** Its line stays though jobs get no cores there, or it would look as if it had left the queue. */
+export const noCoresLines = ({ computers }: Group, now: number): readonly string[] =>
+  computers.flatMap(({ name, no_cores: its }) => its ? [`${name} takes no processor jobs${untilTime(its.until, now)}, by tuning.json`] : []);
 
 export function isPaused({ until, because, form, now }: Of<'is-paused'>): string {
   const pause = form?.pause;

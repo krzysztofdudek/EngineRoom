@@ -28,7 +28,7 @@ type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; /** Why it goes to no rented computer when `not_rented` has no code for it. Older queues do not say it. */ readonly never_rented?: NeverRented; readonly starts_about: Instant | null;
   /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. `alone`: the job that wants nothing beside it, where one runs or the computer is kept for it. `memory`: what a job for the graphics card needs, what is free, and what stays free beside it; `guess` when nobody has measured it. Older queues do not say it. */
-  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null }; /** Since when the brake for memory holds all new jobs back there, and what is free. */ readonly brake?: { readonly since: Instant; readonly free_mb: number }; readonly memory?: { readonly needs_mb: number; readonly free_mb: number; readonly spare_mb: number; readonly guess: boolean } }[];
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; /** With `no-jobs`, when the tuning itself ends that. */ readonly until?: Instant | null; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null }; /** Since when the brake for memory holds all new jobs back there, and what is free. */ readonly brake?: { readonly since: Instant; readonly free_mb: number }; readonly memory?: { readonly needs_mb: number; readonly free_mb: number; readonly spare_mb: number; readonly guess: boolean } }[];
 };
 type GroupForm = {
   readonly name: Name | null; readonly cores: number; readonly given: number;
@@ -57,6 +57,8 @@ type GroupForm = {
     readonly disk_free_mb: number | null; readonly memory_free_mb: number | null;
     /** Its graphics card, and `null` when it has none for jobs. Older queues do not say it. */
     readonly gpu?: CardState | null;
+    /** Only while the tuning gives jobs no cores there. `until`: when it says so itself, and `null` when it has no end. Older queues do not say it. */
+    readonly no_cores?: { readonly until: Instant | null };
   }[];
   readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number; readonly cores: number; readonly computers: number; /** So many of `jobs` are on a graphics card. Older queues do not say it. */ readonly gpu_jobs?: number };
 };
@@ -121,12 +123,12 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       ...one.brake && { brake: { trial: true, since: instant(one.brake.since), load: one.brake.load, processors: one.brake.processors, cores: one.brake.cores } },
       ...one.memoryBrake && { memory_brake: { trial: !one.memoryBrake.acts, since: instant(one.memoryBrake.since), free_mb: one.memoryBrake.freeMb } },
       ...one.lastResort && { last_resort: { at: instant(one.lastResort.at), memory_free_mb: one.lastResort.memory_free_mb, disk_free_mb: one.lastResort.disk_free_mb, held_mb: one.lastResort.held_mb } },
-      computers: one.computers.map(({ name, state, since, loadPercent, diskFreeMb, memoryFreeMb, gpu }) => ({ name, state, since: orNull(since), load_percent: loadPercent, disk_free_mb: diskFreeMb, memory_free_mb: memoryFreeMb, gpu })),
+      computers: one.computers.map(({ name, state, since, loadPercent, diskFreeMb, memoryFreeMb, gpu, noCores }) => ({ name, state, since: orNull(since), load_percent: loadPercent, disk_free_mb: diskFreeMb, memory_free_mb: memoryFreeMb, gpu, ...noCores && { no_cores: { until: orNull(noCores.until) } } })),
       runs: runs(one.runs), hidden: { jobs: one.hidden.jobs, cores: one.hidden.cores, computers: one.hidden.computers, gpu_jobs: one.hidden.gpuJobs },
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, ...one.neverRented && { never_rented: one.neverRented }, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake, until }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...until !== undefined && { until: orNull(until) }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,

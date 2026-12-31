@@ -3,6 +3,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, type Sees } from './sees.ts';
 import type { Alone, Braked, Computer, Group, Held, MemoryBraked, Money, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
+import { takesPart } from './line.ts';
 import { standingOf, stateOf, whyOf, type Standing, type State } from './standing.ts';
 import { todayFor, type Today } from './today.ts';
 
@@ -52,8 +53,8 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const { at, groups, runs, waits, rented, unusual, wrongTuning, pause, pauses, typed, lately } = stands;
   const onRented = runs.filter(({ on }) => !groups.some(({ computers }) => computers.some(({ name }) => name === on)));
   const money = rented && seesMoney(sees, rented) ? rented : null;
-  const there = groups.filter(({ cores }) => cores > 0).flatMap(({ computers }) => computers);
-  const shown = groups.filter(({ cores }) => cores > 0).map((group) => groupSeen(sees, stands, group, runs));
+  const there = groups.filter(takesPart).flatMap(({ computers }) => computers);
+  const shown = groups.filter(takesPart).map((group) => groupSeen(sees, stands, group, runs));
   const waitsSeen = waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => ({ ...its, alone: its.alone && aloneSeen(sees, stands, its.alone) })) }));
   const unusualSeen = unusual.filter(({ what }) => money || (what !== 'money-ends' && what !== 'renting-stopped')).map((one) => one.computer === null || calls(sees, stands, one.computer) ? one : { ...one, computer: null });
   const beside = { pause, pauses, groups, rented: money };
