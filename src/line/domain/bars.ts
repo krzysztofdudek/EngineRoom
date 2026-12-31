@@ -5,7 +5,7 @@ import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type R
 import type { Line } from './line.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -248,11 +248,6 @@ export function leavesIt(view: View, job: Job, computer: Computer, kept: readonl
 /** The one of its group that goes on by itself while the queue is silent. */
 export const groupHead = (line: Line, computer: Computer) => line.computers.find(({ name }) => name === computer.facts.group?.alone);
 
-const remaining = (view: View, { job, run }: Held) => {
-  const usual = usualSeconds(view.line, job.asks);
-  const left = usual === null ? null : usual * slowed(run) - (view.now.awake - (run.begun ?? run.given)) / 1000;
-  return left === null || left <= 0 ? null : left;
-};
 /** Of the reasons that something else is over soon, those for which it is worth to keep a computer. */
 const KEEPS = ['cores', 'needs-quiet', 'one-at-a-time'];
 export function keeps(view: View, job: Job, computer: Computer, reason: Reason | null): boolean {
@@ -349,7 +344,7 @@ function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
   const { computer, within, job: { asks: { alone } } } = kept;
   const usual = usualSeconds(view.line, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
   // With fewer cores than it takes it runs longer. Reckoned without that, each one would put off the end and let the next one in.
-  const seconds = alone ? usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on)) : usual;
+  const seconds = usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on));
   return !takesLast(view, job, on.name, kept) && seconds <= within
     && ((alone && within > view.settings.fillSeconds) || besides(view.line, computer).some((one) => stillOn(view, one).some(({ run }) => !run.fills)));
 }

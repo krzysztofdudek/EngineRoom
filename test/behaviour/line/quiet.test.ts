@@ -138,7 +138,7 @@ test('others that get fewer cores than they use, and so take longer, do not put 
   queue.types('before', 'Gable', 5, 2_400);
   for (let nth = 0; nth < 45; nth += 1) queue.types(`w${nth}`, 'Gable', 10, 600);
   queue.waits(45, slows);
-  assert.equal(seen.size, 2, 'two run beside each other, each on half of its cores');
+  assert.equal(seen.size, 4, 'one after the other, each on half of its cores');
   queue.types('quiet', 'Gable', 4, 60, { alone: true, landing: true });
   let from = 0;
   queue.waits(90, (half) => { slows(); if (queue.on('quiet')) from ||= half / 2; });

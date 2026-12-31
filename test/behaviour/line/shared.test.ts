@@ -1,14 +1,14 @@
 // Computers that share one processor: what a place that is kept on one of them holds back on the others, and for whom a job wants quiet.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { called, hand } from '../../../sim/things/queued.ts';
-import type { Facts } from '../../../src/line/offers.ts';
+import { called, hand, setting } from '../../../sim/things/queued.ts';
+import { DEFAULTS, type Facts } from '../../../src/line/offers.ts';
 
 type Asks = NonNullable<Parameters<ReturnType<typeof hand>['hands']>[1]>;
 const DESK = { name: called('Desk'), cores: 10, alone: called('Heron') };
 /** Anvil has more work than cores. Heron and Skiff share its processor. */
-function desk(cores: number, more: Readonly<Record<string, Partial<Facts>>> = {}) {
-  const queue = hand();
+function desk(cores: number, more: Readonly<Record<string, Partial<Facts>>> = {}, settings = DEFAULTS) {
+  const queue = hand(settings);
   const its: Readonly<Record<string, Partial<Facts>>> = { Anvil: { cores }, Heron: { cores: 2, system: 'macos' }, Skiff: { cores: 4 } };
   const says = () => { for (const [name, one] of Object.entries(its)) queue.says(name, { group: DESK, ...one, ...more[name] }, queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && !run.gone ? [queue.there(asks.mark)] : [])); };
   queue.begins(...Object.keys(its));
@@ -25,6 +25,9 @@ function desk(cores: number, more: Readonly<Record<string, Partial<Facts>>> = {}
   });
 }
 
+/** A person has set the cores of both, so neither begins on fewer before its time. */
+const waitsForAll = (project: string, cores: number, theirs = 1) => setting({ setAside: [{ project: called(project), command: 'wide' as never, cores, on: null }, { project: called('brook/theirs'), command: 'theirs' as never, cores: theirs, on: null }] });
+
 test('a place that is kept on one computer of a group leaves the others what that one could never use', () => {
   const queue = desk(6);
   assert.deepEqual([queue.types('long', 'Anvil', 6, 36_000), queue.types('wide', 'Anvil', 3, 600)], ['Anvil', null]);
@@ -37,7 +40,7 @@ test('a place that is kept on one computer of a group leaves the others what tha
 
 test('a job on another computer of the group takes no core for which the kept one would wait longer', () => {
   for (const [given, needs, theirs, on] of [[[6], 4, 4, null], [[6], 4, 3, null], [[6], 4, 2, 'Skiff'], [[3, 3], 5, 2, 'Skiff'], [[3, 3], 5, 3, null], [[1, 5], 2, 4, null]] as const) {
-    const queue = desk(given.length === 2 && given[0] === 1 ? 7 : 8);
+    const queue = desk(given.length === 2 && given[0] === 1 ? 7 : 8, {}, waitsForAll('brook/wide', needs, theirs));
     for (const [nth, cores] of given.entries()) assert.equal(queue.types(`long ${nth}`, 'Anvil', cores, 30_000 + nth), 'Anvil');
     assert.equal(queue.types('wide', 'Anvil', needs, 600), null);
     queue.waits(31);
@@ -54,7 +57,7 @@ test('a job that wants quiet, a landing and a job that needs memory hold back on
     [{ memory_mb: 9_000 }, 4, 'Skiff', { Anvil: { ...memory, memory_mb: 10_000 }, Heron: memory, Skiff: memory }],
     [{ memory_mb: 14_000 }, 4, null, { Anvil: memory, Heron: memory, Skiff: memory }],
   ] as const) {
-    const queue = desk(6, more);
+    const queue = desk(6, more, waitsForAll('brook/landing', 3, theirs));
     queue.types('long', 'Anvil', 6, 36_000, { memory_mb: 6_000 });
     assert.equal(queue.types('wide', 'Anvil', 3, 600, wide), null);
     queue.waits('landing' in wide ? 1 : 31);

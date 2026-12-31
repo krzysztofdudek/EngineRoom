@@ -185,8 +185,8 @@ test('the one that its group names as alone goes on by itself without its networ
 
 test('what another machine there says that it uses is not taken for the work of the silent one', () => {
   const queue = desk({ more: { Heron: { outside_cores: 3, inside_cores: 3, used_cores: 3 }, Mill: { used_cores: 3 } } });
-  queue.types('theirs', ['Skiff'], 5);
-  assert.equal(queue.types('ours', MAC, 4, { system: 'macos' }), null);
+  queue.types('theirs', ['Skiff'], 6);
+  assert.equal(queue.types('ours', MAC, 6, { system: 'macos' }), null);
   queue.goes(200, ['Heron', 'Mill']);
   assert.equal(queue.on('ours'), 'Heron');
 });

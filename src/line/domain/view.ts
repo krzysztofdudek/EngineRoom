@@ -408,14 +408,48 @@ export function wantsFor(view: View, asks: Handed, computer: Computer): number {
   if (!shown?.grows || setFor(view, asks, computer.name) !== undefined) return most;
   return Math.min(most, Math.max(whole(shown.cores ?? 0), shown.grows.had, freeOn(view, computer)));
 }
+/** Seconds until a run is usually over, or nothing when nobody knows it or it is late. */
+export const remaining = (view: View, { job, run }: Held): number | null => {
+  const usual = usualSeconds(view.line, job.asks);
+  const left = usual === null ? null : usual * slowed(run) - (view.now.awake - (run.begun ?? run.given)) / 1000;
+  return left === null || left <= 0 ? null : left;
+};
+/** Seconds until runs have ended that hold so many cores there, or nothing when nobody knows the end of one that has to. */
+function freeWithin(view: View, computer: Computer, cores: number): number | null {
+  const { own, group } = roomOf(view, computer);
+  let [here, together] = [own - usedOn(view, computer), group - usedTogether(view, computer)];
+  const ends = besides(view.line, computer).flatMap((one) => stillOn(view, one).map((held) => ({ cores: takenBy(one, held), isHere: one === computer, seconds: remaining(view, held) ?? Infinity }))).sort((a, b) => a.seconds - b.seconds);
+  for (const one of ends) {
+    if (one.isHere) here += one.cores;
+    together += one.cores;
+    if (Math.min(here, together) >= cores) return one.seconds === Infinity ? null : one.seconds;
+  }
+  return null;
+}
+/** So long a job waits for all of its cores when nobody knows when they come free. */
+const FEWER_MS = 300_000;
 /**
- * Those that it gets. Where something else always runs a wide job would never fit, so it may start with half of what it takes. After a
- * long wait that holds beside other jobs too, and after twice as long it takes whatever is free.
+ * Whether it is over sooner on the cores that are free now than on all of those that it could wait for. One that wants quiet measures
+ * itself, for a number that a person has set nobody else decides, and of an unknown command nobody knows what half of it is.
+ */
+function isSoonerOn(view: View, job: Job, computer: Computer, room: number): boolean {
+  const { asks } = job;
+  const [wants, free] = [wantsFor(view, asks, computer), freeOn(view, computer)];
+  const half = Math.ceil(wants / 2);
+  const all = Math.min(wants, Math.max(half, room));
+  if (free < half || free >= all || asks.alone || asks.gpu || setFor(view, asks, computer.name) !== undefined || measuredFor(view, asks) === null) return false;
+  const [usual, within] = [usualSeconds(view.line, asks), freeWithin(view, computer, all)];
+  if (usual === null || within === null) return view.now.awake - job.since >= FEWER_MS;
+  return usual * wants / free < within + usual * wants / all;
+}
+/**
+ * Those that it gets. Where something else always runs a wide job would never fit, so it may start with half of what it takes. Beside
+ * other jobs that holds when it is over sooner so, and after a long wait in any case. After twice as long it takes whatever is free.
  */
 export function coresFor(view: View, job: Job, computer: Computer): number {
   const wants = wantsFor(view, job.asks, computer);
   const { own, group } = roomOf(view, computer);
-  const mayShare = isAged(view, job) && limitOf(view.settings, computer) !== 0;
+  const mayShare = (isAged(view, job) || isSoonerOn(view, job, computer, Math.min(own, group))) && limitOf(view.settings, computer) !== 0;
   return Math.min(wants, Math.max(isAged(view, job, 2) ? 1 : Math.ceil(wants / 2), mayShare ? freeOn(view, computer) : Math.min(own, group)));
 }
 /** A run with fewer cores than it takes needs so many times as long. */

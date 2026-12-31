@@ -349,7 +349,8 @@ lease: job 614 waits: no computer can run it now. It needs macOS: Heron has 1 of
 The job starts by itself when there is room. That may be on fewer cores than it usually uses:
 
 - **Half of them are enough,** when your own work leaves no more than that.
-- **After half an hour the job has the next turn** on that computer, and starts as soon as half of its cores are free. When your own work leaves less than half of them even without any other job there, the computer is not kept empty for it: the others go on until the hour is over. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
+- **Beside other jobs too, when it is over sooner so.** The queue knows how long the job and those that run there usually take. A job that takes 90 seconds on 5 cores takes 150 on 3. It begins on the 3 that are free unless the other two come free within a minute. When nobody knows one of these times, it begins so after five minutes. A job with `--alone`, one whose cores stand under `setAside` in the tuning, and a command that was never measured wait for all of theirs.
+- **After half an hour the job has the next turn** on that computer. The cores that come free are kept for it, and it starts as soon as half of its cores are free, also one with a number under `setAside`. When your own work leaves less than half of them even without any other job there, the computer is not kept empty for it: the others go on until the hour is over. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
 
 The command says so when the job begins:
 

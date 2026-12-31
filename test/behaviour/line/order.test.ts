@@ -104,7 +104,8 @@ for (const alone of [false, true]) test(`cores are gathered for a wide job that 
   const queue = full(DEFAULTS, 8);
   const cores = (count: number, seconds: number | null, more: Asks = {}): Asks => ({ command: `${count} ${seconds}`, measured: { cores: count, memory_mb: null, seconds }, ...more });
   queue.ends('now');
-  queue.hands('x', cores(4, 7200)); queue.starts('x');
+  // It leaves less than half of what the wide one takes, or that one would start on it.
+  queue.hands('x', cores(alone ? 4 : 5, 7200)); queue.starts('x');
   queue.hands('wide', cores(8, 60, { alone }));
   queue.waits(29);
   queue.hands('one', cores(1, 5000)); queue.starts('one');
@@ -158,7 +159,7 @@ for (const [where, its, system] of [
   ['on one computer', { Anvil: { cores: 10 } }, 'any'],
   ['in a group', { Anvil: { cores: 8, group: DESK }, Heron: { cores: 9, system: 'macos', group: DESK } }, 'macos'],
 ] as const) test(`a long job that is not in the way lets no short ones in for ever before a wide one that has waited, ${where}`, () => {
-  for (const soon of [[2_400, 2_400], [600, 3_600], [null, 3_600]] as const) for (const [short, cores] of [[[300, 300], [6, 2]], [[100, 250], [6, 2]], [[100, 250], [3, 3]]] as const) {
+  for (const soon of [[2_400, 2_400], [600, 3_600], [null, 3_600]] as const) for (const [short, cores] of [[[300, 300], [6, 2]], [[100, 250], [6, 2]], [[100, 250], [5, 3]]] as const) {
     const waited = gathers(its, system, soon, short, cores);
     assert.ok(waited <= soon[1] - 1_800 + short[1], `${soon.join(', really ')}, short ones ${short.join(', really ')}, with ${cores.join(' and ')} cores: ${waited} s`);
   }
@@ -220,9 +221,9 @@ test('short jobs fill the cores of a wide one that waits, but never the last pla
   }
 });
 
-test('whoever has waited for half an hour begins beside others on half of its cores, and after an hour on whatever is free', () => {
+test('whoever has waited for half an hour begins beside others on half of the cores that a person has set for it, and after an hour on whatever is free', () => {
   for (const [held, after, cores] of [[4, 30, 6], [5, 30, 5], [6, 30, null], [6, 60, 4], [9, 60, 1]] as const) {
-    const queue = full(DEFAULTS, 10);
+    const queue = full(setting({ setAside: [{ project: called('brook/tidebook'), command: 'wide' as never, cores: 10, on: null }] }), 10);
     queue.hands('long', takes(36_000, { command: 'long', measured: { cores: held, memory_mb: null, seconds: 36_000 } }));
     queue.ends('now'); queue.starts('long');
     queue.hands('wide', takes(600, { command: 'wide', measured: { cores: 10, memory_mb: null, seconds: 600 } }));
@@ -232,6 +233,44 @@ test('whoever has waited for half an hour begins beside others on half of its co
     const { run } = queue.job('wide');
     assert.deepEqual(run && [run.cores, run.wants], cores && [cores, 10], `${held} held, ${after} min`);
   }
+});
+
+/** Anvil has 6 cores, and jobs of 1 core hold 3 of them, each for so many seconds more, as far as anybody knows. */
+function beside(seconds: readonly (number | null)[], wide: Asks, settings = DEFAULTS) {
+  const queue = full(settings, 6);
+  queue.ends('now');
+  for (const [nth, one] of seconds.entries()) { queue.hands(`n${nth}`, { command: `n${nth}`, project: 'brook/other', measured: { cores: 1, memory_mb: null, seconds: one } }); queue.starts(`n${nth}`); }
+  queue.hands('wide', { command: 'wide', measured: { cores: 5, memory_mb: null, seconds: 90 }, ...wide });
+  return queue;
+}
+const given = (queue: ReturnType<typeof full>) => queue.on('wide') && queue.runOf('wide').cores;
+test('a job begins on the cores that are free, at least half of its own, when it is over sooner so than on all of them later', () => {
+  // On 3 cores it takes 150 seconds in place of 90.
+  assert.equal(given(beside([300, 300, 300], {})), 3);
+  assert.equal(given(beside([40, 40, 300], {})), null, 'it has its 5 cores in 40 seconds, and is over in 130');
+  assert.equal(given(beside([80, 80, 300], {})), 3);
+  assert.equal(given(beside([300, 300, 300, 300], {})), null, 'two are less than half');
+});
+test('when nobody knows how long it would wait or run it begins so after five minutes', () => {
+  for (const queue of [beside([null, null, null], {}), beside([400, 400, 400], { measured: { cores: 5, memory_mb: null, seconds: null } })]) {
+    queue.waits(4.5);
+    assert.equal(given(queue), null);
+    queue.waits(0.5);
+    assert.equal(given(queue), 3);
+  }
+});
+test('a job that wants quiet, one whose cores a person has set and one that nobody has measured wait for all of theirs', () => {
+  const setAside = [{ project: called('brook/tidebook'), command: 'wide' as never, cores: 5, on: null }];
+  for (const queue of [beside([900, 900, 900], { alone: true }), beside([900, 900, 900], {}, setting({ setAside })), beside([900, 900, 900], { measured: null }, setting({}, { guessCores: 5 }))]) {
+    queue.waits(10);
+    assert.equal(given(queue), null);
+  }
+});
+test('nobody learns the cores of a command from a run that had fewer', () => {
+  const queue = beside([300, 300, 300], {});
+  queue.starts('wide'); queue.pass(150); queue.said();
+  queue.ends('wide', undefined, { core_seconds: 450, memory_mb: 500 });
+  assert.equal(queue.state.known.some(({ command }) => command === 'wide'), false);
 });
 
 test('while a limit is reached anyway, a short job of others still fills the cores of the one that waits', () => {
