@@ -172,9 +172,10 @@ const kept = ({ state }: Run) => state === null ? null : JSON.parse(state) as Ke
 
 /** What must be true whenever something was kept. */
 function held(run: Run, did: (run: string) => Lived['really'], torn: boolean, seen: typeof flat): string | undefined {
-  const [size, counted] = [flat(run.output).bytes.length, kept(run)?.at ?? 0];
+  const all = flat(run.output);
+  const [size, counted] = [all.bytes.length, kept(run)?.at ?? 0];
   if (size !== counted && !(torn && size < counted)) return `${size} bytes of output are kept, and ${counted} are counted`;
-  const [there, truth] = [seen(run.output), seen(did(run.name).printed)];
+  const [there, truth] = [seen === flat ? all : seen(run.output), seen(did(run.name).printed)];
   // Asked after every write, and nearly always the two are the same.
   if (Buffer.compare(there.bytes, truth.bytes.subarray(0, there.bytes.length)) === 0 && Buffer.compare(there.from, truth.from.subarray(0, there.from.length)) === 0) return undefined;
   const at = there.bytes.findIndex((byte, index) => byte !== truth.bytes[index] || there.from[index] !== truth.from[index]);

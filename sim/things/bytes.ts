@@ -4,13 +4,21 @@ import type { Bytes } from '../../src/shared/domain/texts.ts';
 export const byteAt = (key: number, at: number) => (key * 31 + at * 7 + (at >> 8)) & 0xff;
 
 const PIECE = 60_000;
+/** `byteAt` comes round after so many places. */
+const ROUND = 65_536;
+const rounds = new Map<number, Uint8Array>();
+/** The bytes of a key from `at` on, out of one row that is made once: a world writes and reads the same ones again and again. */
+function standing(key: number, at: number, length: number): Uint8Array {
+  let row = rounds.get(key);
+  if (!row) rounds.set(key, row = Uint8Array.from({ length: ROUND + PIECE }, (_, one) => byteAt(key, one)));
+  return row.subarray(at % ROUND, at % ROUND + length);
+}
 export const inventedBytes = (key: number, size: number): Bytes => ({
   size,
   async *pieces() {
     for (let at = 0; at < size; at += PIECE) {
-      const piece = new Uint8Array(Math.min(PIECE, size - at));
-      for (let one = 0; one < piece.length; one += 1) piece[one] = byteAt(key, at + one);
-      yield piece;
+      // A copy, because whoever gets it may write into it.
+      yield new Uint8Array(standing(key, at, Math.min(PIECE, size - at)));
     }
   },
 });
@@ -27,7 +35,10 @@ export async function lookedAt(key: number, bytes: Bytes): Promise<'right' | 'ot
   let right = true;
   for await (const piece of bytes.pieces()) {
     if (piece === 'gone') return 'gone';
-    for (let one = 0; one < piece.length; one += 1) if (piece[one] !== byteAt(key, at + one)) right = false;
+    for (let from = 0; from < piece.length; from += PIECE) {
+      const part = piece.subarray(from, from + PIECE);
+      if (Buffer.compare(part, standing(key, at + from, part.length)) !== 0) right = false;
+    }
     at += piece.length;
   }
   return at !== bytes.size ? 'gone' : right ? 'right' : 'other bytes';
