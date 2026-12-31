@@ -32,7 +32,7 @@ export type Stays =
   | { readonly why: 'taken-along-stays'; readonly path: WholePath };
 /**
  * What speaks against rented computers beside the card. `no`: the project says that this command cannot work there. `unknown`: nobody can tell which settings are its own.
- * `packages`: it takes the packages of its folder along, and nobody can say whose those are. `client-file`: a repository of a client has a file of it.
+ * `packages`: packages that stand in no commit go along, and nobody can say whose those are. `client-file`: a repository of a client has a file of it.
  * `not-compared`: nobody could look for one. Whether the code may go there says `may_go` alone.
  */
 export type ToRented = 'no' | 'unknown' | 'packages' | 'client-file' | 'not-compared' | 'default' | 'large';
@@ -67,6 +67,8 @@ export type Found = {
   readonly in_repository: boolean;
   /** The card whose work it is. Nothing when none or more than one claims it. */
   readonly area: Name | null;
+  /** The areas of the repositories from which the command takes something along, when it is another one. */
+  readonly also?: readonly Name[];
   /** Whether any of it is a client's, also of what the command takes along. Such code is deleted on every other computer right after the job. Code of which nobody says whose it is counts as one. */
   readonly of_client: boolean;
   /** Counts only until there is a picture. That one has a `may_go` of its own, which can be `home` because of a password. */
@@ -108,8 +110,10 @@ export type Note =
   | { readonly what: 'no-history' }
   /** This file of the work, or of its history, is also in a repository of a client, so none of it goes to a rented computer. Without a name it is a commit. */
   | { readonly what: 'client-file'; readonly name: string | null }
-  /** The repositories of clients could not be read, so nobody knows. */
-  | { readonly what: 'not-compared' }
+  /** A folder of packages that stands in no commit goes along, and nobody can say whose those are. */
+  | { readonly what: 'packages'; readonly folder: string }
+  /** Nobody knows whether a client has it, because of what lies at this path: it cannot be read, there are too many folders below it, or its Git counts in another way. */
+  | { readonly what: 'not-compared'; readonly why: 'cannot-read' | 'too-many' | 'counts-otherwise'; readonly path: WholePath | null }
   /** Folders that Git ignores, as the command names them. Without a `/` nobody can tell them from a plain word, so they did not come along. */
   | { readonly what: 'ignored-folder'; readonly names: readonly FileName[] }
   | { readonly what: 'no-such-branch'; readonly names: readonly FolderName[] };
@@ -128,7 +132,7 @@ export type Picture = {
   /** The one that counts. Whoever sends code to another computer asks this and nothing else. */
   readonly may_go: MayGo; readonly stays: Stays | null;
   /** Counts before that of `Found`. */
-  readonly to_rented?: 'client-file' | 'not-compared';
+  readonly to_rented?: 'packages' | 'client-file' | 'not-compared';
   /** The same command on exactly the same code has the same one. */
   readonly exactly: Mark;
   readonly notes: readonly Note[];

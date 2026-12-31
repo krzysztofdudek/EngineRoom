@@ -61,6 +61,9 @@ test('the computer that keeps the queue lets a job go to a rented one only when 
     ['another card that could claim it', [free, { ...CLIENT, recognise: { repositories: ['example.net/brook/*'] } }], {}, false],
     ['a card of that area that does not name the project', [free], { project: given(isName, 'osprey/booking') }, false],
     ['a card that keeps it', [{ ...free, stays: ['example.com/brook/tidebook'] }], {}, false], ['a card that keeps something nobody can read', [{ ...free, stays: ['x'] }], {}, false],
+    ['a second area that may go too', [free, { ...free, name: 'Films', recognise: { repositories: ['example.com/films/*'] } }], { also: [given(isName, 'Films')] }, true], ['a second area without a card', [free], { also: [given(isName, 'Films')] }, false],
+    ['a second area that may not', [free, { ...free, name: 'Films', rented: false, recognise: { repositories: ['example.com/films/*'] } }], { also: [given(isName, 'Films')] }, false],
+    ['a second area of a client', [free, { ...free, name: 'Films', kind: 'client', recognise: { repositories: ['example.com/films/*'] } }], { also: [given(isName, 'Films')] }, false],
     ['no name of a project', [free], { project: null }, false], ['no area', [free], { area: null }, false],
   ];
   for (const [what, cards, job, lets] of table) assert.equal(letsRent(cards === 'could not ask' ? cards : laid(...cards), { ...its, ...job }), lets, what);
@@ -133,7 +136,7 @@ test('what a script from a temporary folder may do: what the work may do for whi
 });
 
 test('which repositories a card keeps, and whether all of them lie here', () => {
-  const lying = (name: string, ...remotes: readonly string[]): Lying => ({ main: given(isWholePath, `/home/alice/${name}`), folders: [], remotes });
+  const lying = (name: string, ...remotes: readonly string[]): Lying => ({ main: given(isWholePath, `/home/alice/${name}`), folders: [], called: [], remotes });
   const [letters, tides, booking, nameless] = [lying('post', 'git@example.com:brook/letters.git'), lying('tides', 'https://example.com/brook/tides'), lying('booking', 'https://example.com/osprey/booking'), lying('old/Letters')];
   const kept = (stays: unknown, all: readonly Lying[], more: object = OWN) => { const got = keptOf(laid({ ...more, stays }), all); return [got.kept.map(({ main }) => main.slice('/home/alice/'.length)), got.isWhole, ...got.missing]; };
   for (const [stays, all, expected] of [

@@ -1,7 +1,7 @@
 import type { Name, WholePath } from '../../shared/domain/texts.ts';
-import { clientsOf, keptNames, keptOf, rootsOf, wordsOfOthers, type Laid } from '../domain/whose.ts';
+import { clientsOf, keptNames, keptOf, placesOfClients, rootsOf, wordsOfOthers, type Laid } from '../domain/whose.ts';
 import type { Numbers } from '../domain/strangers.ts';
-import type { Folder } from '../ports/folder.ts';
+import type { Folder, Missed } from '../ports/folder.ts';
 import type { Forbidden } from '../domain/looked.ts';
 
 const NONE: Numbers = { files: new Set(), commits: new Set() };
@@ -9,16 +9,25 @@ const NONE: Numbers = { files: new Set(), commits: new Set() };
 export type Kept = { readonly numbers: Numbers; readonly isWhole: boolean; readonly missing: readonly Name[] };
 export async function keptHere(folder: Folder, cards: readonly Laid[], home: WholePath): Promise<Kept | 'could not ask'> {
   if (!cards.some(({ card }) => !('broken' in card) && card.stays.length)) return { numbers: NONE, isWhole: true, missing: [] };
-  const { kept, ...rest } = keptOf(cards, await folder.repositories(rootsOf(cards, home)));
+  const { kept, ...rest } = keptOf(cards, (await folder.repositories(rootsOf(cards, home))).lying);
   const numbers = kept.length ? await folder.numbers(kept) : NONE;
   return numbers === 'could not ask' ? numbers : { numbers, ...rest };
 }
 
-/** The same for all that is a client's here, whether its card keeps it or not. */
-export async function clientsHere(folder: Folder, cards: readonly Laid[], home: WholePath): Promise<Numbers | 'could not ask'> {
-  if (!cards.some(({ card }) => !('broken' in card) && card.kind !== 'own')) return NONE;
-  const clients = clientsOf(cards, await folder.repositories(rootsOf(cards, home)));
-  return clients.length ? folder.numbers(clients) : NONE;
+/** All that is a client's here, one after the other, whether its card keeps it or not, and last what nobody could look at. */
+export async function* clientsHere(folder: Folder, cards: readonly Laid[], home: WholePath): AsyncGenerator<{ readonly numbers: Numbers; readonly path: WholePath } | Missed> {
+  if (!cards.some(({ card }) => !('broken' in card) && card.kind !== 'own')) return;
+  const { lying, missed } = await folder.repositories(rootsOf(cards, home));
+  for (const one of clientsOf(cards, lying)) {
+    const [path, numbers] = [one.folders[0] ?? one.main, await folder.numbers([one])];
+    yield numbers === 'could not ask' ? { why: 'cannot-read', path } : { numbers, path };
+  }
+  const known = lying.flatMap(({ main, folders }) => [main, ...folders]);
+  for (const { root, lies } of placesOfClients(cards)) {
+    const numbers = await folder.loose(root, lies, known);
+    yield numbers === 'could not ask' ? { why: 'cannot-read', path: root } : 'missed' in numbers ? { why: 'cannot-read', path: numbers.missed } : { numbers, path: root };
+  }
+  if (missed) yield missed;
 }
 
 /** What nothing may say that lies in no repository. Nothing when nobody can tell: a card has no words for its area. */

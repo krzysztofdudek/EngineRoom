@@ -309,7 +309,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.repository('films/port/lib/tides');
     await computer.puts({ 'films/port/lib/tides/t.ts': 't' });
     assert.deepEqual(await whose('films/port/lib/tides'), [path('films/port/lib/tides'), path('films/port/lib/tides'), [], ['https://example.com/osprey/ferries'], [path('ferries'), path('films/port')]]);
-    const lying = await computer.folder.repositories([path('')]);
+    const { lying } = await computer.folder.repositories([path('')]);
     assert.deepEqual(lying.find(({ main }) => main === path('ferries'))?.folders.toSorted(), [path('ferries'), path('films/port')]);
   });
   about('finds the repositories that lie here, and knows a copy of a file of theirs', async (computer) => {
@@ -321,7 +321,8 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.puts({ 'work/brook/letters/.gitignore': 'out\n', 'work/brook/letters/a.ts': long('first'), 'work/brook/letters/short.ts': 'short', '.hidden/tides/a.ts': 'a' });
     const letters = await computer.commits('work/brook/letters');
     await computer.puts({ 'work/brook/letters/a.ts': long('second'), 'work/brook/letters/new.ts': long('new'), 'work/brook/letters/out/made.js': long('made') });
-    const lying = await folder.repositories([path(''), path('/srv'), path('nowhere')]);
+    const { lying, missed } = await folder.repositories([path(''), path('/srv'), path('nowhere')]);
+    assert.equal(missed, null);
     assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, folders, remotes]).toSorted(), [
       [path('/srv/post'), [path('/srv/post')], []], [path('work/brook/letters'), [path('work/brook/letters')], ['git@example.com:brook/letters.git']],
     ].toSorted());
@@ -345,6 +346,32 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     assert.equal(await folder.held(STORE, TWO, 'work'), 'could not ask');
     const parts = async (part: 'work' | 'brought') => { const names = new Set<string>(); for await (const one of leavingIn(folder.leaving(STORE, ONE, RULES, part))) if (typeof one !== 'string' && 'lies' in one && one.lies !== '') names.add(one.lies); return [...names].toSorted(); };
     assert.deepEqual([await parts('work'), await parts('brought')], [['a.ts', 'b.ts', 'new.ts'], ['0/deep/two.ts', '0/made.js', '0/one.ts', '0/short.ts']]);
+  });
+  about('counts what lies in no repository, what a repository ever held at one place, and says what a file of a picture says', async (computer) => {
+    const { folder, path } = computer;
+    const long = (text: string) => `${text}\n`.repeat(60);
+    await computer.repository('work');
+    await computer.puts({ 'work/harbour/a.ts': long('first'), 'work/own.ts': long('own') });
+    await computer.commits('work');
+    await computer.puts({ 'work/harbour/a.ts': long('second') });
+    const { lying } = await folder.repositories([path('')]);
+    const only = await folder.numbers(lying.map((one) => ({ ...one, only: ['harb*'] })));
+    await computer.puts({ 'notes/deep/b.ts': long('second'), 'notes/short.ts': 'short', 'notes/node_modules/x.js': long('x'), 'other/c.ts': long('own') });
+    const loose = await folder.loose(path(''), (at) => at === path('notes') || at.startsWith(path('notes/')) ? 'in' : at === path('') ? 'above' : 'beside', [path('work')]);
+    assert.ok(only !== 'could not ask' && loose !== 'could not ask' && !('missed' in loose));
+    assert.deepEqual([loose.files.size, loose.commits.size, only.commits.size], [1, 0, 0]);
+
+    await computer.repository('tidebook');
+    await computer.puts({ 'tidebook/a/tsconfig.json': long('first'), 'tidebook/b.ts': long('second'), 'tidebook/c.ts': long('own') });
+    await computer.commits('tidebook');
+    await taken(computer, 'tidebook');
+    const ever = async (but?: readonly string[]) => { const got = await folder.ever(STORE, ONE, 'work', but); assert.ok(got !== 'could not ask'); return got.files; };
+    const all = await ever();
+    const [first, second, own] = ['a/tsconfig.json', 'b.ts', 'c.ts'].map((name) => all.find((one) => one.name === name)?.number as string) as [string, string, string];
+    assert.deepEqual([only.files.has(first), only.files.has(second), only.files.has(own), loose.files.has(second)], [true, false, false, true]);
+    assert.deepEqual([(await ever(['tsconfig.json'])).some(({ number }) => number === first), (await ever(['tsconfig.json'])).some(({ number }) => number === second)], [false, true]);
+    assert.deepEqual([await folder.written(STORE, first, 1_000), await folder.written(STORE, first, 10)], [{ bytes: 360, text: long('first') }, { bytes: 360, text: null }]);
+    assert.equal(await folder.written(STORE, 'ab'.repeat(20), 10), 'could not ask');
   });
   about('forgets a picture', async (computer) => {
     await computer.repository('tidebook');
@@ -796,7 +823,8 @@ real('working copies, a bare repository, and one that Git cannot read', async (c
   await computer.git('tidebook', ['worktree', 'add', '-q', computer.path(SIDE)]);
   await computer.puts({ [`${SIDE}/new.ts`]: long('new'), 'broken/.git/x': '', 'node_modules/x/.git/x': '', 'Library/x/.git/x': '', 'OrbStack/skiff/x/.git/x': '' });
   await computer.git('', ['clone', '-q', '--bare', computer.path('tidebook'), computer.path('bare.git')]);
-  const lying = await computer.folder.repositories([computer.path('')]);
+  const { lying, missed } = await computer.folder.repositories([computer.path('')]);
+  assert.deepEqual(missed, { why: 'cannot-read', path: computer.path('broken') });
   assert.deepEqual(lying.map(({ main, folders, remotes }) => [main, [...folders].toSorted(), remotes]).toSorted(), [
     [computer.path('bare.git'), [], [computer.path('tidebook')]], [computer.path('broken'), [computer.path('broken')], []], [computer.path('tidebook'), [computer.path(SIDE), computer.path('tidebook')].toSorted(), [URL]],
   ].toSorted());

@@ -1,7 +1,7 @@
 import { isMark, type CommitNumber, type FileName, type Mark, type Sum, type WholePath } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import type { Found, Note, Picture, Refused, Stays, Step } from '../domain/found.ts';
-import { isCopy, metIn, sharedWith } from '../domain/strangers.ts';
+import { isCopy, LICENCE_MOST, metIn, sharedWith } from '../domain/strangers.ts';
 import { unrented } from '../domain/whose.ts';
 import { isFileName } from '../../shared/domain/texts.ts';
 import type { Part, Repository, Taken } from '../ports/folder.ts';
@@ -42,7 +42,7 @@ export async function take(around: Around, found: Found, what: Takes, tells: Tel
   }
 
   let stays = found.stays ?? await isOfOthers(around, mark, what, taken.commit, tells) ?? await looksLikeSecret(around, store, mark, settings.not_secret, tells);
-  const met = !stays && found.may_go !== 'home' && found.may_go.rented ? await ofClients(around, mark, what, taken.commit, tells) : null;
+  const met = !stays && found.may_go !== 'home' && found.may_go.rented ? taken.packages !== null ? { what: 'packages', folder: taken.packages } as const : await ofClients(around, mark, what, taken.commit, tells) : null;
   const less = met ? unrented({ may_go: found.may_go, stays }, here.name) : { may_go: found.may_go, stays };
   stays = less.stays;
   let packages: Sum | null = null;
@@ -60,21 +60,30 @@ export async function take(around: Around, found: Found, what: Takes, tells: Tel
   };
 }
 
+type AgainstRented = Extract<Note, { readonly what: 'client-file' | 'not-compared' | 'packages' }>;
 /**
- * What keeps the picture from rented computers beside the cards: something in it, or in the history that goes along, that a client's repository here has too.
+ * What keeps the picture from rented computers beside the cards: something in it, or in the history that goes along, that a client has here too.
  * Whatever does not go there is not asked.
  */
-async function ofClients({ folder, here }: Around, mark: Mark, { store, along, cards }: Takes, commit: CommitNumber | null, tells: Tells): Promise<Extract<Note, { readonly what: 'client-file' | 'not-compared' }> | null> {
+async function ofClients({ folder, here }: Around, mark: Mark, { store, along, cards }: Takes, commit: CommitNumber | null, tells: Tells): Promise<AgainstRented | null> {
   tells.at('compares');
-  const numbers = cards === 'could not ask' ? cards : await clientsHere(folder, cards, here.home);
-  if (numbers === 'could not ask') return { what: 'not-compared' };
-  if (!numbers.files.size && !numbers.commits.size) return null;
-  for (const part of ['work', ...along.length ? ['brought'] as const : []] as const) {
-    const ever = await folder.ever(store, mark, part);
-    const met = ever === 'could not ask' ? null : metIn(numbers, commit && part === 'work' ? { ...ever, commits: [...ever.commits, commit] } : ever);
-    if (!met) return { what: 'not-compared' };
-    // What was taken along lies below the number of its place there.
-    if (met !== 'nothing') return { what: 'client-file', name: part === 'brought' && met.name !== null ? met.name.replace(/^\d+\//, '') : met.name };
+  if (cards === 'could not ask') return { what: 'not-compared', why: 'cannot-read', path: null };
+  const parts = ['work', ...along.length ? ['brought'] as const : []] as const;
+  const all = new Map<Part, Awaited<ReturnType<typeof folder.ever>>>();
+  const written = (number: string) => folder.written(store, number, LICENCE_MOST);
+  for await (const their of clientsHere(folder, cards, here.home)) {
+    if ('why' in their) return { what: 'not-compared', ...their };
+    if (!their.numbers.files.size && !their.numbers.commits.size) continue;
+    for (const part of parts) {
+      const got = all.get(part) ?? await folder.ever(store, mark, part);
+      all.set(part, got);
+      const ever = got === 'could not ask' || !commit || part !== 'work' ? got : { ...got, commits: [...got.commits, commit] };
+      const met = ever === 'could not ask' ? ever : await metIn(their.numbers, ever, { but: (names) => folder.ever(store, mark, part, names), written });
+      if (met === 'could not ask') return { what: 'not-compared', why: 'cannot-read', path: null };
+      if (met === 'counts otherwise') return { what: 'not-compared', why: 'counts-otherwise', path: their.path };
+      // What was taken along lies below the number of its place there.
+      if (met !== 'nothing') return { what: 'client-file', name: part === 'brought' && met.name !== null ? met.name.replace(/^\d+\//, '') : met.name };
+    }
   }
   return null;
 }

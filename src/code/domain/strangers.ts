@@ -1,6 +1,8 @@
 // What is about to leave and may be of somebody else: it says a word of theirs, nobody can look into it, or they have the same files.
 import type { Held } from '../../shared/domain/held.ts';
 import { joinedBytes } from './exported.ts';
+import { lettersOf } from './licences.ts';
+import { isStarter, LICENCES } from './starters.ts';
 
 /** Letters of any size, and an accent as one sign or as two. */
 const plain = (text: string) => text.normalize('NFC').toLowerCase();
@@ -37,7 +39,8 @@ export type Ever = { readonly files: readonly { readonly name: string; readonly 
 /** The files that both have, out of how many that can be compared. */
 export type Shared = { readonly files: readonly string[]; readonly of: number; readonly hasCommit: boolean };
 function areAlike({ files, commits }: Numbers, its: Ever): boolean {
-  const lengths = new Set([...files, ...commits].map(({ length }) => length));
+  const lengths = new Set<number>();
+  for (const all of [files, commits]) for (const { length } of all) lengths.add(length);
   const mine = its.files[0]?.number ?? its.commits[0];
   return mine === undefined || !lengths.size || (lengths.size === 1 && lengths.has(mine.length));
 }
@@ -47,19 +50,33 @@ export function sharedWith({ files, commits }: Numbers, held: Held): Shared | nu
   const all = held.files.filter(({ name, bytes }) => bytes > ALIKE_FROM && !isEverywhere(name));
   return { files: all.filter(({ number }) => files.has(number)).map(({ name }) => name), of: all.length, hasCommit: commits.size > 0 && held.commits.some((one) => commits.has(one)) };
 }
+/** What nearly everybody has in the same words. The name alone excuses these, and nothing else. */
+const EVERYBODYS = ['.gitignore', '.editorconfig', 'tsconfig.json'] as const;
+/** In front of a licence stand its title and the name of whoever gives it. */
+const TITLE_MOST = 400;
+const isLicence = (text: string): boolean => { const letters = lettersOf(text).replace(/(?<=neitherthenameof).{1,80}?(?=northenames)/, 'thecopyrightholder'); return LICENCES.some((one) => letters.endsWith(one) && letters.length - one.length <= TITLE_MOST); };
+/** No licence that is known by its letters is longer. */
+export const LICENCE_MOST = 20_000;
+/** What `metIn` asks of the picture: which files stand elsewhere than under these names, and what one of them says. */
+export type Asks = { readonly but: (names: readonly string[]) => Promise<Ever | 'could not ask'>; readonly written: (number: string) => Promise<{ readonly bytes: number; readonly text: string | null } | 'could not ask'> };
 /**
- * What a program writes in the same words into every project of its kind: a licence, the settings that it begins with, its own starter, and pictures of a template.
- * Two people who never met have these alike, so they say nothing about whose the rest is.
+ * One thing that these have in common with a repository of a client: the name of a file, or a commit. One is enough, because nobody here can tell a page that
+ * was copied from the work of somebody else. What a program writes into every project that it begins, and a licence, say nothing, and are known by what stands in them.
  */
-const WRITTEN = /(^|\/)(licen[cs]e of [^/]*|(un)?licen[cs]e(-(mit|apache|[al]?gpl|bsd|mpl)[\w.-]*)?(\.(md|txt|rst))?|copying(\.\w+)?|code_of_conduct\.md|\.(gitignore|gitattributes|editorconfig|dockerignore)|(tsconfig|jsconfig)[^/]*\.json|(eslint|tailwind|svelte|playwright)\.config\.[cm]?[jt]s|(gradlew|mvnw)(\.(bat|cmd))?|(gradle|maven)-wrapper\.(jar|properties)|(vite|react|next|vercel)\.svg|(vite|next)-env\.d\.ts)$/i;
-/**
- * The first thing that these have in common with a repository of a client: the name of a file, or a commit. One is enough, because nobody here can tell a
- * page that was copied from the work of somebody else. Nothing when the two cannot be compared.
- */
-export function metIn({ files, commits }: Numbers, ever: Ever): { readonly name: string | null } | 'nothing' | null {
-  if (!areAlike({ files, commits }, ever)) return null;
-  const one = ever.files.find(({ name, number }) => files.has(number) && !isEverywhere(name) && !WRITTEN.test(name));
-  return one ? { name: one.name.replace(/\p{Cc}/gu, '?') } : ever.commits.some((commit) => commits.has(commit)) ? { name: null } : 'nothing';
+export async function metIn({ files, commits }: Numbers, ever: Ever, { but, written }: Asks): Promise<{ readonly name: string | null } | 'nothing' | 'counts otherwise' | 'could not ask'> {
+  if (!areAlike({ files, commits }, ever)) return 'counts otherwise';
+  const met = ever.files.filter(({ number }) => files.has(number) && !isStarter(number));
+  const isEverybodys = (name: string) => EVERYBODYS.some((one) => name === one || name.endsWith(`/${one}`));
+  // Git names one path for each content, and the same content can lie under another one too.
+  const hidden = new Set(met.filter(({ name }) => isEverybodys(name)).map(({ number }) => number));
+  const elsewhere = hidden.size ? await but(EVERYBODYS) : { files: [] };
+  if (elsewhere === 'could not ask') return elsewhere;
+  for (const { name, number } of [...met.filter((one) => !hidden.has(one.number)), ...elsewhere.files.filter((one) => hidden.has(one.number) && !isEverybodys(one.name))]) {
+    const it = await written(number);
+    if (it === 'could not ask') return it;
+    if (it.bytes > ALIKE_FROM && (it.text === null || !isLicence(it.text))) return { name: name.replace(/\p{Cc}/gu, '?') };
+  }
+  return ever.commits.some((commit) => commits.has(commit)) ? { name: null } : 'nothing';
 }
 /** A repository under another name shares most of its files with the first one, or its history. A page or two that were written elsewhere are no copy. */
 export const isCopy = ({ files, of, hasCommit }: Shared): boolean => hasCommit || (files.length > 0 && files.length * COPIES_FROM >= of);

@@ -16,6 +16,8 @@ export function holds(folder: WholePath, pattern: WholePath): boolean {
   const patterns = partsOf(pattern);
   return partsOf(folder).every((name, at) => { const one = patterns[at]; return one !== undefined && nameFits(one, name); });
 }
+/** The way from a folder to what a card names below it, as Git takes one with stars. */
+export const below = (folder: WholePath, pattern: WholePath): string => partsOf(pattern.replace(/(\/\*\*?)?\/*$/, '')).slice(partsOf(folder).length).map((name) => name.replace(/[?[\]\\]/g, '\\$&').replace(/\*+/g, '*')).join('/') || '**';
 /** The same for a file of the repository and what its settings say. `**` stands for any folders, none included, and a folder means all in it. */
 export function isNamed(patterns: readonly string[], file: string): boolean {
   const fits = (wanted: readonly string[], parts: readonly string[]): boolean => {

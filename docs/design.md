@@ -1267,15 +1267,31 @@ Without the file it is the public release again. A file that cannot be read, or 
 
 **What may go there** is said by the card of the area alone, with `"rented": true` (part 12). Then the commands of its projects may go, also those that no `lease.json` names. No project can allow it or forbid it. Two things still keep a job away, a file of a client and packages that nobody can make there.
 
-**A client's code never goes there, and every doubt keeps code at home:** the card is missing, cannot be read, is that of a client or says no `kind`, has anything but `true` under `rented`, two cards could claim the code, or nobody can tell whose a folder is. What a card allows is compared once more before it goes: with every repository on this computer that the card of a client claims, whether that card keeps it or not. One file in common is enough, or one commit, also when it stands only in the history that goes along or in what the command takes along. Then the command names the file, and the job runs on your own computers:
+**A client's code never goes there, and every doubt keeps code at home:** the card is missing, cannot be read, is that of a client or says no `kind`, has anything but `true` under `rented`, two cards could claim the code, or nobody can tell whose a folder is. What a card allows is compared once more before it goes: with every repository on this computer that the card of a client claims, whether that card keeps it or not. One file in common is enough, or one commit, also when it stands only in the history that goes along or in what the command takes along. A repository inside the folder of a client's one is a client's too, whatever its address says. Files that no repository holds count when they lie in a folder that such a card names. When that folder lies in a repository of your own, only what it holds, and ever held, is the client's. Then the command names the file, and the job runs on your own computers:
 
 ```
 lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer
 ```
 
-What a program writes into every project says nothing and does not count: a file of 200 bytes or less, fonts, licences, `tsconfig.json`, `.gitignore` and `.editorconfig`, the first settings of ESLint, Tailwind, Svelte and Playwright, the starters of Gradle and Maven, and the pictures of a template. A file that was changed after it was copied is not found, and neither is one from a repository that does not lie on this computer, lies in a hidden folder or lies more than six folders deep.
+A look that did not see everything is a doubt, and it keeps the code away as well. The command names the place only to whoever typed it:
 
-**Packages out of your folder never go there,** because nobody can say whose they are. A command that `lease.json` does not name takes them along to your own computers. On a rented one they are made from the lock file in the root, and the first line says so:
+```
+lease: /home/alice/harbour cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer
+```
+
+The same holds when there are more than 30,000 folders to look through, or more than 100,000 files in a folder that a client's card names. Git counts files in two ways, SHA-1 and SHA-256, and a repository of a client with the other way cannot be compared at all.
+
+What stands in many projects says nothing and does not count. By its name that is only `.gitignore`, `.editorconfig` and `tsconfig.json`, and a file of 200 bytes or less. By what stands in it, it is the text of a common licence, and what a starter lays into each new project: those of Next.js, Vite, ESLint, Tailwind, Svelte, Playwright, Gradle and Maven, in the table `src/code/domain/starters.ts`, which `test/starters.mjs` writes. A version that is newer than the table can keep a project of your own at home until the table is made anew.
+
+Not found are:
+
+- a file that was changed after it was copied, be it only in its line ends
+- a file that the client's repository ignores
+- one from a repository that does not lie on this computer, lies in a hidden folder and is no working copy of one that was found, or lies more than six folders deep. A link to a folder is followed.
+
+**Packages that stand in no commit do not go there,** because nobody can say whose they are: `node_modules`, `.venv` and `.yarn/cache`, whether Git ignores them or not, also in a folder without a repository and when the command names a file in them. Then the whole job stays on your own computers, and the command names the folder. What you have committed is code like any other and goes.
+
+A command that `lease.json` does not name takes them along to your own computers. On a rented one they are made from the lock file in the root, and the first line says so:
 
 ```
 lease: brook/tidebook has no settings, so it runs on a copy of your code, with the packages from your folder (a rented computer makes its own with "npm ci"); only its output comes back, not the files it makes
@@ -1283,7 +1299,7 @@ lease: brook/tidebook has no settings, so it runs on a copy of your code, with t
 
 Without such a lock file, or when a folder below has packages and a lock file of its own, the line says `with the packages from your folder, which go to no rented computer`. An entry with `prepare` in `lease.json` changes that. When the preparation fails there, the job goes back into the queue.
 
-The card has to lie on the computer that keeps the queue too, and that computer asks its own cards before one is rented, before a job gets its place there, and again before the job or its code goes down. For the last two it reads the cards at that moment, so a card that you have just changed holds at once. Its answer there is no also for a project that another card on it could claim. A job that takes over the run of another one is asked about like any other.
+The card has to lie on the computer that keeps the queue too, and that computer asks its own cards before one is rented, before a job gets its place there, and again before the job or its code goes down. When a command takes along code of a second area, the card of that one has to allow it there too. For the last two it reads the cards at that moment, so a card that you have just changed holds for all that has not left yet. A job that already runs is not stopped, and the code that it has stays there until it ends. Its answer there is no also for a project that another card on it could claim. A job that takes over the run of another one is asked about like any other.
 
 **A command that cannot work there** says so in `lease.json`. This one needs a printer in the house:
 
@@ -1291,7 +1307,7 @@ The card has to lie on the computer that keeps the queue too, and that computer 
 { "command": "npm run labels", "system": "linux", "rent": false }
 ```
 
-It holds in every folder of the project, with more words between its own, and behind a shell, such as `sh -c "cd web && npm run labels"`. Only an entry that names the whole command and has a `rent` of its own goes before it. `lease project try` then says `cannot work on a rented computer, as its "rent": false says`. The settings of a clone whose `origin` is a folder may be unknown (part 7), and then its commands stay away from rented computers.
+It holds for the commands that its entry names, as for everything else in that entry (part 7). `lease project try` then says `cannot work on a rented computer, as its "rent": false says`. The settings of a clone whose `origin` is a folder may be unknown (part 7), and then its commands stay away from rented computers.
 
 **What fails there and not at home.** When the command ends with 127, by which a shell says that a program is missing, when the copy cannot be prepared, when Docker does not work or when the memory is too small, the job goes back into the queue and does not count as red. So the first run of a command whose missing program no `lease.json` names costs one trip. When something in between ends with another code, the job counts as red: `make` ends with 2 when a program in it is missing. A service in your own network, a file in your home that only the command itself knows of, or a sign-in there cannot be seen from outside: the command runs and ends red. No red result is given again from memory, and the end says where it ran:
 
@@ -1671,7 +1687,7 @@ These are all codes of this form:
 | `limits` | `short-memory`, `short-disk`, `on-battery`, `hot`, `only-landings`, `one-at-a-time` |
 | `why` of a job that waits | `no-free-cores`, `no-free-memory` (`on` names the computer when it is only one), `no-free-mac`, `one-computer-only` (`on` names it), `after-other-work`, `needs-quiet`, `starts-now`, `nobody-takes-work` |
 | `not_rented` | `needs-a-mac`, `project-says-no` (its settings say `"rent": false`: it cannot work there; from a queue before 0.9.5: they do not name it), `too-large` |
-| `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it), `queue-card-says-no` (no card on the queue's computer allows it), `older-version` (from before 0.9.5, where it was typed), `settings-unknown` (its `origin` is a folder), `brings-packages` (those of its folder), `client-file` (a repository of a client has a file or a commit of it), `not-compared` (nobody could look for one) |
+| `never_rented`, only when `not_rented` has no code for the reason; a new one may come | `card-says-no`, `own-folder`, `gpu`, `needs-quiet` (typed with `--alone` or `--pair`), `lacks-there` (a program), `not-prepared-there`, `lost-there` (two runs without a result), `no-docker-there` (on three computers), `came-in-vain` (two that could not run it), `queue-card-says-no` (no card on the queue's computer allows it), `older-version` (from before 0.9.5, where it was typed), `settings-unknown` (its `origin` is a folder), `brings-packages` (some that stand in no commit), `client-file` (a client has a file or a commit of it), `not-compared` (nobody could look for one) |
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
 | `what`, in `unusual` (part 14) | `computer-silent` (only one that has to be on, part 14; that any other is away says its `state`), `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |

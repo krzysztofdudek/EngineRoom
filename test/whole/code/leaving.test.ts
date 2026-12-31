@@ -83,17 +83,16 @@ function suite(side: string, open: (t: TestContext) => Promise<Computer>, skip: 
   });
   const RENTS = { own: { ...OWN, rented: true }, client: CLIENT };
   const rented = ({ picture }: Awaited<ReturnType<typeof pictures>>) => picture.may_go !== 'home' && picture.may_go.rented;
-  about('a command that cannot work on a rented computer is known in every folder and behind a shell', async (computer) => {
-    await tidebook(computer, { 'tools/labels.mjs': '1', 'web/a.ts': 'a' }, RENTS);
-    const jobs = [{ command: 'npm run labels *', system: 'linux', rent: false }, { command: './tools/labels.mjs', system: 'linux', rent: false }, { command: 'npm run all *', system: 'linux', rent: true }, { command: '*', system: 'linux', rent: false }];
+  about('"rent": false holds for the commands that its entry names, as for everything else that the entry says', async (computer) => {
+    await tidebook(computer, { 'web/a.ts': 'a' }, RENTS);
+    const jobs = [{ command: 'npm run labels *', system: 'linux', rent: false }, { command: 'make', system: 'linux', rent: false }, { command: '*', system: 'linux', rent: false }];
     await computer.puts({ 'tidebook/lease.json': JSON.stringify({ form: 1, jobs }) });
     for (const [words, at, says] of [
-      [['npm', 'run', 'labels'], '', 'no'], [['npm', 'run', 'labels', '--', 'x'], 'web', 'no'], [['npm', '--silent', 'run', 'labels'], '', 'no'], [['sh', '-c', 'cd web && npm run labels'], '', 'no'], [['bash', '-lc', 'A=1 npm  run "labels"; true'], 'web', 'no'],
-      [['sh', '-c', "sh -c 'npm run labels'"], '', 'no'], [['./labels.mjs'], 'tools', 'no'], [['../tools/labels.mjs'], 'web', 'no'], [['sh', '-c', 'cd tools; ./labels.mjs'], '', 'no'],
-      [['npm', 'run', 'all', 'labels'], '', 'default'], [['npm', 'run', 'label'], '', 'default'], [['sh', '-c', 'npm run build; echo labels'], '', 'default'], [['./labels.mjs'], 'web', 'default'], [['make'], 'web', 'default'],
+      [['npm', 'run', 'labels'], '', 'no'], [['npm', 'run', 'labels', '--', 'x'], '', 'no'], [['make'], '', 'no'], [['make', 'check'], '', 'default'], [['npm', 'run', 'lint', 'labels'], '', 'default'],
+      [['npm', 'run', 'labels'], 'web', 'default'], [['sh', '-c', 'npm run labels'], '', 'default'],
     ] as const) {
-      const { to_rented, may_go } = await finds(typing(computer), computer, words, at === '' ? 'tidebook' : `tidebook/${at}`);
-      assert.deepEqual([to_rented, may_go !== 'home' && may_go.rented], [says, says !== 'no'], `${words.join(' ')} in ${at}`);
+      const { to_rented, may_go, kind } = await finds(typing(computer), computer, words, at === '' ? 'tidebook' : `tidebook/${at}`);
+      assert.deepEqual([to_rented, may_go !== 'home' && may_go.rented, kind.command !== null && kind.command !== '*'], [says, says !== 'no', says === 'no'], `${words.join(' ')} in ${at}`);
     }
   });
   about('packages of the folder go to no rented computer, which makes its own where a lock file says how', async (computer) => {
@@ -116,13 +115,13 @@ function suite(side: string, open: (t: TestContext) => Promise<Computer>, skip: 
     const long = (text: string) => `${text}\n`.repeat(60);
     await tidebook(computer, {}, { own: { ...RENTS.own, recognise: { ...OWN.recognise, folders: [computer.path('/tmp/x')] } }, client: { ...CLIENT, recognise: { ...CLIENT.recognise, words: ['Osprey'] } } });
     await computer.repository('booking', { origin: 'https://example.com/osprey/booking' });
-    await computer.puts({ 'booking/fares.ts': long('fares'), 'booking/old.ts': long('old'), 'booking/tsconfig.json': long('{}'), 'booking/LICENSE.md': long('MIT'), 'booking/short.ts': 'short' });
+    await computer.puts({ 'booking/fares.ts': long('fares'), 'booking/old.ts': long('old'), 'booking/tsconfig.json': long('{}'), 'booking/short.ts': 'short' });
     await computer.commits('booking');
     await computer.deletes('booking/old.ts');
     await computer.puts({ 'booking/new.ts': long('new') });
     const goes = async (words = ['make']) => { const got = await pictures(typing(computer), computer, words); return [rented(got), got.picture.to_rented, ...got.picture.notes]; };
     for (let at = 0; at < 20; at += 1) await computer.puts({ [`tidebook/own/${at}.ts`]: long(`own ${at}`) });
-    await computer.puts({ 'tidebook/web/tsconfig.json': long('{}'), 'tidebook/LICENSE': long('MIT'), 'tidebook/short.ts': 'short' });
+    await computer.puts({ 'tidebook/web/tsconfig.json': long('{}'), 'tidebook/short.ts': 'short' });
     assert.deepEqual(await goes(), [true, undefined]);
     const met = (name: string) => [false, 'client-file', { what: 'client-file', name }];
     for (const [name, text] of [['fares.ts', 'fares'], ['deep/x.ts', 'old'], ['y.ts', 'new']] as const) {

@@ -1,7 +1,7 @@
 import type { Address, Name, WholePath } from '../../shared/domain/texts.ts';
 import { addressOf, canMean, means, namesIn } from './address.ts';
 import type { Broken, Card } from './cards.ts';
-import { holds, names } from './folders.ts';
+import { below, holds, isIn, names } from './folders.ts';
 import type { MayGo, Stays } from './found.ts';
 
 /**
@@ -83,11 +83,35 @@ export function wordsOfOthers(cards: readonly Laid[], area: Name | null): readon
   return words.includes(null) ? null : words as readonly Name[];
 }
 
-/** A repository on this computer, with every folder in which its files lie. */
-export type Lying = { readonly main: WholePath; readonly folders: readonly WholePath[]; readonly remotes: readonly string[] };
-const placeOf = ({ main, folders, remotes }: Lying): Place => ({ top: main, repository: { remotes, around: [], main, outside: folders } });
-/** Those that the card of a client claims, by an address or by any folder in which their files lie. */
-export const clientsOf = (cards: readonly Laid[], lying: readonly Lying[]): readonly Lying[] => lying.filter((one) => cards.some(({ card }) => !isBroken(card) && card.kind !== 'own' && claims(card, placeOf(one))));
+/** A repository on this computer, with every folder in which its files lie. `called` are the same folders as a link leads to them. */
+export type Lying = { readonly main: WholePath; readonly folders: readonly WholePath[]; readonly called: readonly WholePath[]; readonly remotes: readonly string[] };
+const placeOf = ({ main, folders, called, remotes }: Lying): Place => ({ top: main, repository: { remotes, around: [], main, outside: [...folders, ...called] } });
+/** Of a repository around the folder of a client only what lies in that folder is the client's: `only`, as Git takes a path with stars. */
+export type Client = Lying & { readonly only?: readonly string[] };
+const clientCards = (cards: readonly Laid[]) => cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card) && card.kind !== 'own');
+/** Those that the card of a client claims, by an address or by any folder in which their files lie, and whatever lies in the folder of one of these. */
+export function clientsOf(cards: readonly Laid[], lying: readonly Lying[]): readonly Client[] {
+  const clients = clientCards(cards);
+  const patterns = clients.flatMap(({ folders }) => folders);
+  const placesOf = ({ main, folders, called }: Lying) => [main, ...folders, ...called];
+  const mine = new Set(lying.filter((one) => addressesOf(one.remotes).some((address) => clients.some(({ repositories }) => repositories.some((pattern) => canMean(pattern, address))))
+    || placesOf(one).some((place) => patterns.some((pattern) => names(pattern, place)))));
+  for (let before = -1; before < mine.size;) {
+    before = mine.size;
+    const theirs = [...mine].flatMap(({ folders }) => folders);
+    for (const one of lying) if (one.folders.some((folder) => theirs.some((their) => isIn(folder, their)))) mine.add(one);
+  }
+  return lying.flatMap((one): readonly Client[] => {
+    if (mine.has(one)) return [one];
+    const only = [...new Set([...one.folders, ...one.called].flatMap((folder) => patterns.filter((pattern) => holds(folder, pattern)).map((pattern) => below(folder, pattern))))];
+    return only.length ? [{ ...one, only }] : [];
+  });
+}
+/** Where the files of clients can lie in no repository: from which folder on somebody has to look, and which of those below it are meant. */
+export function placesOfClients(cards: readonly Laid[]): readonly { readonly root: WholePath; lies(folder: WholePath): 'in' | 'above' | 'beside' }[] {
+  return [...new Set(clientCards(cards).flatMap(({ folders }) => folders))].map((pattern) => ({ root: beforeStar(pattern), lies: (folder) => names(pattern, folder) ? 'in' : holds(folder, pattern) ? 'above' : 'beside' }));
+}
+const beforeStar = (pattern: WholePath) => (pattern.replace(/\/[^/]*\*.*$/, '') || '/') as WholePath;
 /**
  * The repositories on this computer that a card keeps. `isWhole` is false when some are `missing`, because a card names them and they do
  * not lie here, or when nobody can read which ones it keeps: then a copy cannot be known by its files. A star at the end names no single one.
@@ -104,7 +128,7 @@ export function keptOf(cards: readonly Laid[], lying: readonly Lying[]): { reado
   };
 }
 /** Where repositories may lie: below the home of the person, and in the folders that a card names. */
-export const rootsOf = (cards: readonly Laid[], home: WholePath): readonly WholePath[] => [...new Set([home, ...cards.flatMap(({ card }) => isBroken(card) ? [] : card.folders.map((one) => (one.replace(/\/[^/]*\*.*$/, '') || home) as WholePath))])];
+export const rootsOf = (cards: readonly Laid[], home: WholePath): readonly WholePath[] => [...new Set([home, ...cards.flatMap(({ card }) => isBroken(card) ? [] : card.folders.map((one) => { const root = beforeStar(one); return root === '/' ? home : root; }))])];
 
 /** What two pieces of code in one job may do together: only what both cards allow. */
 export function both(one: MayGo, other: MayGo, here: Name): MayGo {
@@ -121,13 +145,14 @@ export const unrented = <T extends Pick<Whose, 'may_go' | 'stays'>>(whose: T, he
 };
 /**
  * Whether the cards of this computer let a job of others go to a rented one, for the computer that keeps the queue. It knows a project only as
- * `brook/tidebook`, so any other card that can mean that name shuts it out, and so does a card that cannot be read.
+ * `brook/tidebook`, so any other card that can mean that name shuts it out, and so does a card that cannot be read. `also` are the areas of what its command takes along.
  */
-export function letsRent(cards: readonly Laid[] | 'could not ask', { project, area, client }: { readonly project: Name | null; readonly area: Name | null; readonly client: boolean }): boolean {
+export function letsRent(cards: readonly Laid[] | 'could not ask', { project, area, client, also = [] }: { readonly project: Name | null; readonly area: Name | null; readonly client: boolean; readonly also?: readonly Name[] }): boolean {
   if (cards === 'could not ask' || client || project === null || area === null) return false;
   const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
   const [owner, ...more] = good.filter(({ name }) => name === area);
-  if (good.length !== cards.length || !owner?.rented || more.length || owner.wrong.some(({ field }) => field === 'stays') || keepsProject(cards, project)) return false;
+  const lets = also.every((one) => { const all = good.filter(({ name }) => name === one); return all.length === 1 && all[0]?.rented && all[0].kind === 'own'; });
+  if (good.length !== cards.length || !lets || !owner?.rented || more.length || owner.wrong.some(({ field }) => field === 'stays') || keepsProject(cards, project)) return false;
   const claiming = good.filter(({ repositories }) => repositories.some((pattern) => canMean(pattern, project)));
   // One without an address is known by its folder, and only the computer where it was typed can look at that.
   return claiming.every((card) => card === owner) && (claiming.length > 0 || !project.includes('/'));

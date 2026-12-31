@@ -26,6 +26,8 @@ export type Handed = {
   readonly title: Name | null; readonly what: Name | null;
   readonly folder: WholePath | null; readonly tree: CommitNumber | null;
   readonly area: Name | null;
+  /** The other areas whose code its command takes along. Not there when there are none, and in an older version. */
+  readonly also?: readonly Name[];
   /** Its card says that the code is a client's, so nothing of the job stays where it need not. */
   readonly client: boolean;
   /**

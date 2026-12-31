@@ -1,7 +1,7 @@
 import { isFileName, isName, isWholePath, type FileName, type FolderName, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
 import { canBeBehind, settingsAddress } from '../domain/address.ts';
-import { actsOutside, areTooLong, isForRest, isInContainer, isShutOut, LOCKS, namedBy, systemOf } from '../domain/command.ts';
+import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
 import type { Asked, Found, MadeThere, Prepare, Refused, Stays, System, ToRented } from '../domain/found.ts';
 import { isIn } from '../domain/folders.ts';
 import { folderOf, isOfMany, nameOf, relative } from '../domain/paths.ts';
@@ -53,9 +53,8 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const [typedAt, area] = [isWholePath(`${from.top}/${inside}`.replace(/\/$/, '')) ? `${from.top}/${inside}`.replace(/\/$/, '') as WholePath : from.top, theirs.area];
   // The settings name a command as it is typed in the root.
   const named = inside === '' ? namedBy(settings.jobs, words.map((word) => word.startsWith(`${from.top}/`) ? relative(from.top, word) : word)) : undefined;
-  const rents = named && !isForRest(named) ? named.rent : null;
-  // To say that a command cannot work there, its words are enough. The entry that names exactly this one knows better.
-  const says: ToRented = settings_at === null ? 'unknown' : rents ?? (isShutOut(settings.jobs, words, from.top, typedAt) ? 'no' : named?.rent === 'large' ? 'large' : 'default');
+  // An entry for all the rest names no command, so it does not say of one that it cannot work there.
+  const says: ToRented = settings_at === null ? 'unknown' : named?.rent === 'large' || (named?.rent === 'no' && !isForRest(named)) ? named.rent : 'default';
   const rent = named?.rent ?? 'no';
   const runs = theirs.asYou ? 'card' : asked.here ? 'asked' : 'copy';
   const system = systemOf(asked.system, named?.system, here.several && runs === 'copy');
@@ -99,9 +98,10 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const refused = nowhere(here, { project: what.project, system, stays: went.stays });
   if (refused) return refused;
 
+  const also = [...new Set(went.areas.flatMap((one) => one && one.name !== area?.name ? [one.name] : []))];
   const job = { prepare: prepared.prepare, keep: prepared.keep, command: went.words, folder: inside, variables, docker: what.needs.docker, bring: named?.bring ?? [] };
   return {
-    found: { ...what, to_rented, ...prepared.made_there && { made_there: prepared.made_there }, ...together([area, ...went.areas]), runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
+    found: { ...what, to_rented, ...prepared.made_there && { made_there: prepared.made_there }, ...together([area, ...went.areas]), ...also.length && { also }, runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
     takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, cards, area: area?.name ?? null, settings, written },
   };
 }

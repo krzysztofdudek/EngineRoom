@@ -147,13 +147,21 @@ test('a word is found in letters of any size, across two pieces, and in two byte
   assert.deepEqual(['LICENSE', 'x/OFL.txt', 'a.woff2', 'x/licenses.ts', 'LICENSE/a.ts'].map(isEverywhere), [true, true, true, false, false]);
 });
 
-test('one file in common with a client is enough, but for what a program writes into every project', () => {
+const MIT = 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.';
+test('one file in common with a client is enough, but for what everybody has, what a starter writes and a licence', async () => {
+  const STARTER = '004145cddf3f9db91b57b9cb596683c8eb420862';
   const theirs = { files: new Set(['a1', 'a2']), commits: new Set(['c1']) };
-  const met = (name: string, number = 'a1', commit = 'c2') => metIn(theirs, { files: [{ name: 'own.ts', number: 'b1' }, { name, number }], commits: [commit] });
-  for (const name of ['src/fares.ts', 'tsconfig.ts', 'license-server.ts', 'a/licences.ts', 'x.gitignore.ts', 'package-lock.json', 'vendor/tsconfig.json/x.ts']) assert.deepEqual(met(name), { name }, name);
-  for (const name of ['tsconfig.json', 'web/tsconfig.app.json', '.gitignore', 'LICENSE', 'license-mit.txt', 'fonts/Licence of Inter.txt', 'fonts/a.woff2', 'gradlew', 'android/gradle/wrapper/gradle-wrapper.jar', 'eslint.config.js']) assert.equal(met(name), 'nothing', name);
-  assert.deepEqual([met('x.ts', 'b2'), met('x.ts', 'b2', 'c1'), met('LICENSE', 'a1', 'c1'), met('one\ntwo.ts')], ['nothing', { name: null }, { name: null }, { name: 'one?two.ts' }]);
-  assert.equal(metIn(theirs, { files: [{ name: 'a.ts', number: 'abcd' }], commits: ['abce'] }), null, 'another way to count');
+  const met = (name: string, { number = 'a1', commit = 'c2', text = 'x'.repeat(300) as string | null, bytes = text?.length ?? 30_000, also = [] as readonly string[] }: { number?: string; commit?: string; text?: string | null; bytes?: number; also?: readonly string[] } = {}) =>
+    metIn(theirs, { files: [{ name: 'own.ts', number: 'b1' }, { name, number }], commits: [commit] }, { but: async () => ({ files: also.map((one) => ({ name: one, number })), commits: [] }), written: async () => ({ bytes, text }) });
+  for (const name of ['src/fares.ts', 'tsconfig.ts', 'package-lock.json', 'vendor/tsconfig.json/x.ts', 'web/tsconfig.app.json', 'LICENSE', 'license-mit.txt', 'fonts/a.woff2', 'gradlew', 'eslint.config.js']) assert.deepEqual(await met(name), { name }, name);
+  for (const name of ['tsconfig.json', 'web/tsconfig.json', '.gitignore', 'a/.editorconfig']) assert.equal(await met(name), 'nothing', name);
+  assert.deepEqual(await met('a/tsconfig.json', { also: ['c/tsconfig.json', 'b/fares.ts'] }), { name: 'b/fares.ts' });
+  for (const text of [MIT, `MIT License\n\nCopyright (c) 2024 Osprey\n\n${MIT.replaceAll(' ', '\n')}`]) assert.equal(await met('of-osprey.txt', { text }), 'nothing');
+  assert.deepEqual([await met('x', { text: `${MIT} And the fares.` }), await met('x', { text: `${'fares '.repeat(100)}${MIT}` }), await met('x', { text: null })], [{ name: 'x' }, { name: 'x' }, { name: 'x' }], 'a licence with more in it');
+  assert.equal(await met('x.ts', { bytes: 200 }), 'nothing');
+  assert.equal(await metIn({ files: new Set([STARTER]), commits: new Set() }, { files: [{ name: 'file.svg', number: STARTER }], commits: [] }, { but: async () => 'could not ask', written: async () => 'could not ask' }), 'nothing');
+  assert.deepEqual([await met('x.ts', { number: 'b2' }), await met('x.ts', { number: 'b2', commit: 'c1' }), await met('one\ntwo.ts')], ['nothing', { name: null }, { name: 'one?two.ts' }]);
+  assert.equal(await metIn({ files: new Set(['a1']), commits: new Set() }, { files: [{ name: 'a.ts', number: 'abcd' }], commits: ['abce'] }, { but: async () => 'could not ask', written: async () => 'could not ask' }), 'counts otherwise');
 });
 
 test('a copy shares a quarter of the files that can be compared, or a commit, and nobody compares two ways to count', () => {

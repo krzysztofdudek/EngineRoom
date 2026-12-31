@@ -11,13 +11,14 @@ import { filesIn } from '../../../shared/domain/held.ts';
 import { isCommitNumber, isFileName, isFolderName, isMark, isWholePath, type CommitNumber, type FileName, type FolderName, type Mark, type WholePath } from '../../../shared/domain/texts.ts';
 import { hostOf, withHost } from '../../domain/address.ts';
 import type { Note } from '../../domain/found.ts';
+import { packagesOf } from '../../domain/packages.ts';
 import { ALIKE_FROM } from '../../domain/strangers.ts';
 import { isIn } from '../../domain/folders.ts';
 import { folderOf, nameOf } from '../../domain/paths.ts';
 import type { Lying } from '../../domain/whose.ts';
 import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Where } from '../../ports/folder.ts';
 import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
-import { repositoriesBelow } from './lying.ts';
+import { filesBelow, repositoriesBelow, type Loose } from './lying.ts';
 import { halfOf, known, moves, packed } from './packages.ts';
 
 const NOTHING = { around: [], outside: [] } as const;
@@ -30,8 +31,10 @@ const STORES_STAY = 7 * 24 * 3_600_000;
 const NAMES_AT_ONCE = 500;
 /** So many repositories are asked at once. */
 const ASKED_AT_ONCE = 16;
-/** What is larger and in no commit yet is a recording or a build. */
-const ALIKE_TO = 100_000_000;
+/** What is larger leaves this computer in no picture. */
+const ALIKE_TO = 2_000_000_000;
+/** What was counted so long ago is counted anew. */
+const COUNTED_STAYS = 7 * 24 * 3_600_000;
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
@@ -353,7 +356,9 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     }
     // The store has only what goes into a commit, and the files without the ignored ones are in none.
     const files = namesOf(await git(['-C', own, ...commit ? ['diff-tree', '-r', '-z', '--name-only', `${head}^{tree}`, tree] : ['ls-tree', '-r', '-z', '--name-only', tree]]));
-    return { work, head: head ?? work, brought: brought ?? null, branches, tree, commit, branch, changed: from.kind === 'repository' ? files.length : 0, numbers, notes };
+    const added = namesOf(await git(['-C', own, ...commit ? ['diff-tree', '-r', '-z', '--name-only', '--diff-filter=A', `${head}^{tree}`, full] : ['ls-tree', '-r', '-z', '--name-only', full]]));
+    const packages = [...added, ...along.map(({ path }) => path), ...along_ ? namesOf(await git(['-C', own, 'ls-tree', '-r', '-z', '--name-only', along_])).map((name) => name.replace(/^\d+\//, '')) : []].map(packagesOf).find((one) => one !== null);
+    return { work, head: head ?? work, brought: brought ?? null, branches, tree, commit, branch, changed: from.kind === 'repository' ? files.length : 0, numbers, notes, packages: packages ?? null };
   }
 
   const refsOf = async (store: Mark, below: string) => linesOf(await git(['-C', storeOf(store), 'for-each-ref', '--format=%(refname) %(objectname)', below])).map((line) => line.split(' ')) as [string, string][];
@@ -363,6 +368,55 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     if (await there(lstat(storeOf(store))) === 'not there') return;
     for (const [ref] of await refsOf(store, `refs/pictures/${picture}/`)) await git(['-C', storeOf(store), 'update-ref', '-d', ref]);
     for (const one of [`${at(store)}/${picture}.bundle`, takenAt(store, picture)]) await remove(one);
+  }
+
+  /** What is much work to count, as it was counted before while `said` was the same. Without room for it, it is counted each time. */
+  async function counted(of: string, said: string, counts: () => Promise<readonly string[]>): Promise<readonly string[]> {
+    const file = `${cache}/counted/${createHash('sha256').update(of).digest('hex')}`;
+    const [mark, before] = [createHash('sha256').update(said).digest('hex'), await there(readFile(file, 'utf8'))];
+    if (before.startsWith(`${mark}\n`) && before.endsWith('\n')) return linesOf(before).slice(1);
+    const all = await counts();
+    await orNot((async () => { await makes(`${cache}/counted`, 0o700); const half = `${file}.${process.pid}`; await write(half, `${[mark, ...all].join('\n')}\n`, 0o600); await move(half, file); })());
+    return all;
+  }
+  /** The numbers of all files that a repository ever held, and those of its commits behind a `+`. Git writes a new file or takes one away for each change there. */
+  async function everIn(about: string): Promise<readonly string[]> {
+    const counts = async () => linesOf(await git(['--git-dir', about, 'cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objecttype) %(objectname) %(objectsize)'])).flatMap((line) => {
+      const [kind, number = '', size] = line.split(' ');
+      return kind === 'commit' ? [`+${number}`] : kind === 'blob' && Number(size) > ALIKE_FROM ? [number] : [];
+    });
+    const objects = `${about}/objects`;
+    const names = await there(readdir(objects));
+    // What it borrows from another one can change there.
+    if (typeof names === 'string' || typeof await there(lstat(`${objects}/info/alternates`)) !== 'string') return counts();
+    const said = await Promise.all(names.toSorted().map(async (name) => { const it = await there(stat(`${objects}/${name}`, { bigint: true })); return typeof it === 'string' ? name : `${name} ${it.mtimeNs} ${it.ctimeNs}`; }));
+    return counted(objects, said.join('\n'), counts);
+  }
+  /** The files of a folder that are in no commit as they lie there. Where Git knows no files, as beside a repository without any or in a copy of which it has forgotten, all count. */
+  async function changedIn(about: string, folder: string, places: ReadonlySet<string>): Promise<readonly string[]> {
+    if (await there(lstat(folder)) === 'not there') return [];
+    const how = await asks(['-C', folder, 'ls-files', '-m', '-o', '--exclude-standard', '-z']);
+    if (how.code === 0) {
+      const files: Loose[] = [];
+      for (const name of new Set(namesOf(how.out))) {
+        const it = await there(lstat(`${folder}/${name}`));
+        if (typeof it !== 'string' && it.isFile()) files.push({ path: `${folder}/${name}`, bytes: it.size, said: `${it.size} ${it.mtimeMs} ${it.ctimeMs} ${it.ino}` });
+      }
+      return numbersOf(files, { GIT_DIR: about });
+    }
+    if (!/must be run in a work tree|not a git repository/.test(how.bad)) throw new No(how);
+    const { files, missed } = await filesBelow(folder, () => 'in', new Set([...places].filter((one) => one !== folder)));
+    if (missed !== null) throw new No(how);
+    return numbersOf(files, { GIT_DIR: about });
+  }
+  async function numbersOf(all: readonly Loose[], variables: Readonly<Record<string, string>>): Promise<readonly string[]> {
+    const files = all.filter(({ bytes }) => bytes > ALIKE_FROM && bytes < ALIKE_TO);
+    if (!files.length) return [];
+    return counted(JSON.stringify([variables, files.map(({ path }) => path)]), JSON.stringify(files.map(({ said }) => said)), async () => {
+      const out: string[] = [];
+      for (let one = 0; one < files.length; one += NAMES_AT_ONCE) out.push(...linesOf(await git(['-C', '/', 'hash-object', '--no-filters', '--', ...files.slice(one, one + NAMES_AT_ONCE).map(({ path }) => path)], variables)));
+      return out;
+    });
   }
 
   /** Without the note it is looked through once more, so nobody has to hear that there was no room for it. */
@@ -422,36 +476,46 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       try { return await unlessAsked(async () => (await (await opens(looks)).look()).tree); } catch (error) { if (error instanceof Stop) return 'could not ask'; throw error; } finally { await remove(`${at(what.store)}/${what.mark}`); }
     }),
     async repositories(below) {
-      const found = Map.groupBy(await repositoriesBelow(below), ({ about }) => about);
+      const { found, missed: unseen } = await repositoriesBelow(below);
       const out: Lying[] = [];
-      const all = [...found];
+      let missed = unseen && isWholePath(unseen.path) ? { why: unseen.why, path: unseen.path } : null;
+      const all = [...Map.groupBy(found, ({ about }) => about)];
       for (let at_ = 0; at_ < all.length; at_ += ASKED_AT_ONCE) out.push(...(await Promise.all(all.slice(at_, at_ + ASKED_AT_ONCE).map(async ([about, places]) => {
         const { code, out: text } = await asks(['--git-dir', about, 'remote', '-v']);
-        const remotes = code === 0 ? await addresses(text) : [];
+        const remotes = code === 0 ? await addresses(text) : 'could not ask';
         const main = about.replace(/\/\.git$/, '');
-        return isWholePath(main) ? [{ main, folders: places.map(({ folder }) => folder).filter((one) => one !== null).filter(isWholePath), remotes: remotes === 'could not ask' ? [] : remotes }] : [];
+        if (!isWholePath(main)) return [];
+        const folders = places.map(({ folder }) => folder).filter((one) => one !== null).filter(isWholePath);
+        if (remotes === 'could not ask') missed ??= { why: 'cannot-read', path: folders[0] ?? main };
+        return [{ main, folders, called: places.flatMap(({ called }) => called).filter(isWholePath), remotes: remotes === 'could not ask' ? [] : remotes }];
       }))).flat());
-      return out;
+      return { lying: out, missed };
     },
     numbers: (of) => unlessAsked(async () => {
       const [out, commits] = [new Set<string>(), new Set<string>()];
-      for (const { main, folders } of of) {
+      for (const { main, folders, only } of of) {
         const about = typeof await there(lstat(`${main}/.git`)) === 'string' ? main : `${main}/.git`;
-        for (const line of linesOf(await git(['--git-dir', about, 'cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objecttype) %(objectname) %(objectsize)']))) {
-          const [kind, number = '', size] = line.split(' ');
-          if (kind === 'blob' && Number(size) > ALIKE_FROM) out.add(number);
-          if (kind === 'commit') commits.add(number);
+        if (only) {
+          const { out: refs } = await asks(['--git-dir', about, 'show-ref', '--head']);
+          const counts = async () => linesOf(await git(['--git-dir', about, 'rev-list', '--objects', '--all', '--full-history', '--', ...only.flatMap((one) => [`:(top,glob)${one}`, `:(top,glob)${one}/**`])])).flatMap((line) => line.includes(' ') ? [line.slice(0, line.indexOf(' '))] : []);
+          for (const one of await counted(JSON.stringify([about, only]), refs, counts)) out.add(one);
+          continue;
         }
-        for (const folder of folders) {
-          const names: string[] = [];
-          for (const name of new Set(namesOf(await git(['-C', folder, 'ls-files', '-m', '-o', '--exclude-standard', '-z'])))) {
-            const it = await there(lstat(`${folder}/${name}`));
-            if (typeof it !== 'string' && it.isFile() && it.size > ALIKE_FROM && it.size < ALIKE_TO) names.push(name);
-          }
-          for (let one = 0; one < names.length; one += NAMES_AT_ONCE) for (const number of linesOf(await git(['-C', folder, 'hash-object', '--no-filters', '--', ...names.slice(one, one + NAMES_AT_ONCE)]))) out.add(number);
-        }
+        for (const one of await everIn(about)) if (one.startsWith('+')) commits.add(one.slice(1)); else out.add(one);
+        const places = new Set(linesOf(await git(['--git-dir', about, 'worktree', 'list', '--porcelain'])).flatMap((line) => line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []));
+        const all = new Set([...folders, ...places].filter((one) => one !== about));
+        for (const folder of all) for (const number of await changedIn(about, folder, all)) out.add(number);
       }
       return { files: out, commits };
+    }),
+    loose: (root, lies, but) => unlessAsked(async () => {
+      const { files, missed } = await filesBelow(await realpath(root).catch((error) => { if (isMissing(error)) return root; throw error; }), lies as (folder: string) => ReturnType<typeof lies>, new Set(but));
+      if (missed !== null) return { missed: isWholePath(missed) ? missed : root };
+      return { files: new Set(await numbersOf(files, RAW)), commits: new Set<string>() };
+    }),
+    written: (store, number, most) => unlessAsked(async () => {
+      const bytes = Number(await git(['-C', storeOf(store), 'cat-file', '-s', number]));
+      return { bytes, text: bytes > most ? null : await git(['-C', storeOf(store), 'cat-file', 'blob', number]) };
     }),
     held: (store, picture, part) => unlessAsked(async () => {
       const mine = await partOf(store, picture, part);
@@ -459,12 +523,12 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       const [files, commits] = await Promise.all([['ls-tree', '-r', '-l', '-z', `refs/pictures/${picture}/${part}`], ['rev-list', ...mine]].map((args) => git(['-C', storeOf(store), ...args]))) as [string, string];
       return { files: filesIn(files), commits: linesOf(commits) };
     }),
-    ever: (store, picture, part) => unlessAsked(async () => {
+    ever: (store, picture, part, but = []) => unlessAsked(async () => {
       const mine = await partOf(store, picture, part);
       if (!mine.length) return 'could not ask';
       const [files, commits]: [{ name: string; number: string }[], string[]] = [[], []];
       // A commit stands alone, and a file or a folder before its path. The number of a folder is that of no file.
-      for (const line of linesOf(await git(['-C', storeOf(store), 'rev-list', '--objects', ...mine]))) { const at_ = line.indexOf(' '); if (at_ < 0) commits.push(line); else files.push({ number: line.slice(0, at_), name: line.slice(at_ + 1) }); }
+      for (const line of linesOf(await git(['-C', storeOf(store), 'rev-list', '--objects', ...but.length ? ['--full-history'] : [], ...mine, ...but.length ? ['--', '.', ...but.map((name) => `:(exclude,glob)**/${name}`)] : []]))) { const at_ = line.indexOf(' '); if (at_ < 0) commits.push(line); else files.push({ number: line.slice(0, at_), name: line.slice(at_ + 1) }); }
       return { files, commits };
     }),
     async *leaving(store, picture, rules, part) {
@@ -521,6 +585,8 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       for (const one of noted) await remove(one);
     },
     async tidy(before, stay) {
+      const all = await there(readdir(`${cache}/counted`));
+      for (const name of typeof all === 'string' ? [] : all) { const it = await there(stat(`${cache}/counted/${name}`)); if (typeof it !== 'string' && it.mtimeMs < before - COUNTED_STAYS) await remove(`${cache}/counted/${name}`); }
       const stores = await there(readdir(`${cache}/code`));
       for (const store of typeof stores === 'string' ? [] : stores.filter(isMark)) await orNot((async () => {
         const stays = stay.filter((one) => one.store === store);

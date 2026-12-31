@@ -90,7 +90,11 @@ test('packages of the folder say what a rented computer does instead, and a file
   const noted = async (note: (typeof PICTURE)['notes'][number]) => (await first({}, false, { notes: [note] }))[1];
   assert.equal(await noted({ what: 'client-file', name: 'src/fares.ts' }), 'lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer');
   assert.equal(await noted({ what: 'client-file', name: null }), 'lease: a commit of this project is also in a repository of a client, so this code goes to no rented computer');
-  assert.equal(await noted({ what: 'not-compared' }), 'lease: the repositories of clients here could not be read, so nobody could compare this code with them, and it goes to no rented computer');
+  assert.equal(await noted({ what: 'packages', folder: 'web/node_modules' }), 'lease: web/node_modules goes along and stands in no commit, so this code goes to no rented computer');
+  assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: PROBE }), `lease: ${PROBE} cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
+  assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: null }), 'lease: Git or a card on this computer cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer');
+  assert.equal(await noted({ what: 'not-compared', why: 'too-many', path: PROBE }), `lease: ${PROBE} has too many folders to look through, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
+  assert.equal(await noted({ what: 'not-compared', why: 'counts-otherwise', path: PROBE }), `lease: this code cannot be compared with the repository of a client in ${PROBE}, because Git counts in another way there (SHA-256 or SHA-1), so it goes to no rented computer`);
 });
 test('a script of the person says what it checks, or nothing runs', async () => {
   const found = { ...FOUND, kind: { command: null, name: null }, job: { ...FOUND.job, command: [{ brought: given(isFileName, '0/probe.sh') }] } };

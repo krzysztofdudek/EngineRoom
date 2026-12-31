@@ -19,12 +19,12 @@ const may = { may_go: { computers: [ANVIL], rented: true }, rent: 'no', to_rente
 type Queue = Awaited<ReturnType<typeof desk>>;
 
 /** Anvil is out, so only a rented computer is left. `says.lets` is what the cards where the queue is kept say, and nothing when nobody can read them. */
-async function full(lets: ((project: Name | null) => boolean) | null = () => true) {
+async function full(lets: ((project: Name | null, also?: readonly Name[]) => boolean) | null = () => true) {
   const says = { lets };
   const queue = await desk({ self: KETTLE, computers: [[HERON, LAPTOP], [KETTLE, LAPTOP], [ANVIL, FACTS]] });
   const cards = (): void => {
     const { lets: now } = says;
-    const judge: Judge | 'could not ask' = now === null ? 'could not ask' : { rented: [], rules: mark('rules'), looks: async () => 'may leave', letsRent: ({ project }) => now(project), letsRentNow: async ({ project }) => now(project) };
+    const judge: Judge | 'could not ask' = now === null ? 'could not ask' : { rented: [], rules: mark('rules'), looks: async () => 'may leave', letsRent: ({ project, also }) => now(project, also), letsRentNow: async ({ project, also }) => now(project, also) };
     queue.place.judges(judge);
   };
   const say = (next: typeof lets) => { says.lets = next; cards(); };
@@ -82,6 +82,18 @@ for (const [what, lets, some, why] of [
   await queue.types(HERON, job('j1', { ...may, ...some }));
   await queue.later(60_000); await queue.later(60_000);
   assert.deepEqual([boxes(), await never(queue)], [0, [why]]);
+});
+
+test('the queue asks its cards about each area whose code a job takes along', async () => {
+  const [two, lets] = [{ ...may, also: [name('Films')] }, (_: Name | null, also: readonly Name[] = []) => !also.includes(name('Films'))];
+  const { queue, boxes } = await full(lets);
+  await queue.types(HERON, job('j1', two));
+  await queue.later(60_000); await queue.later(60_000);
+  assert.deepEqual([boxes(), await never(queue)], [0, ['queue-card-says-no']]);
+  const other = await full();
+  await given(other.queue, job('j1', two));
+  other.say(lets);
+  assert.deepEqual(await gets(other.queue, 'j1'), ['not-there', 'not-there', 'not-there'], 'and once more before anything leaves');
 });
 
 test('a job from a computer with an older version goes only by the rule of that version', async () => {

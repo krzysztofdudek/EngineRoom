@@ -4,7 +4,7 @@ import type { Printed } from '../domain/exported.ts';
 import type { Note } from '../domain/found.ts';
 import type { Forbidden, Seen } from '../domain/looked.ts';
 import type { Ever, Numbers } from '../domain/strangers.ts';
-import type { Lying } from '../domain/whose.ts';
+import type { Client, Lying } from '../domain/whose.ts';
 
 /** `main` is the folder of the repository itself, the same for each of its working copies. `remotes` are addresses as Git would use them, `origin` first. `around` are those of the repositories in whose folders either of the two lies, and `outside` the folders of these. */
 export type Repository = { readonly kind: 'repository'; readonly top: WholePath; readonly main: WholePath; readonly inside: FolderName; readonly remotes: readonly string[]; readonly around: readonly string[]; readonly outside: readonly WholePath[] };
@@ -28,7 +28,11 @@ export type Taken = {
   readonly branches: readonly { readonly name: FolderName; readonly commit: CommitNumber }[];
   readonly tree: CommitNumber; readonly commit: CommitNumber | null; readonly branch: FolderName | null; readonly changed: number;
   readonly numbers: readonly { readonly name: FileName; readonly number: CommitNumber }[]; readonly notes: readonly Note[];
+  /** The first folder of packages in it that stands in no commit. */
+  readonly packages: string | null;
 };
+/** What a look at this computer did not see. */
+export type Missed = { readonly why: 'too-many' | 'cannot-read'; readonly path: WholePath };
 export type NotTaken = { readonly not: 'still-changes' | 'changed-inside'; readonly names: readonly FileName[] } | { readonly not: 'cannot-read'; readonly path: WholePath };
 
 /** What the command took along lies beside the work in a picture, and is of no repository of the job. */
@@ -71,14 +75,21 @@ export type Folder = {
    * now and then up to which commits all was looked through and nothing was found.
    */
   look(printed: Printed, forbidden: Forbidden, passed?: (through: readonly CommitNumber[]) => Promise<void>): Promise<Seen | null>;
-  /** The repositories below these folders, but not those that lie deep down, in a hidden folder or in another repository. One that Git cannot read has no address. */
-  repositories(below: readonly WholePath[]): Promise<readonly Lying[]>;
-  /** Git's numbers of all files that these ever held, with those that are in no commit yet, and of their commits. Files of a few words are left out: many projects have the same. */
-  numbers(of: readonly Lying[]): Promise<Numbers | 'could not ask'>;
+  /**
+   * The repositories below these folders, but not those that lie deep down or in a hidden folder. A link to a folder is followed once. One that Git cannot read
+   * has no address. `missed` is the first thing that nobody could look at: a folder that does not open, such a repository, or all that is left of too many folders.
+   */
+  repositories(below: readonly WholePath[]): Promise<{ readonly lying: readonly Lying[]; readonly missed: Missed | null }>;
+  /** Git's numbers of all files that these ever held, with those that are in no commit yet, in each of their working copies, and of their commits. Files of a few words are left out: many projects have the same. */
+  numbers(of: readonly Client[]): Promise<Numbers | 'could not ask'>;
+  /** The same of the files that lie from `root` on in the folders for which `lies` says `in`, but in none of the folders `but`. `missed` is a folder that could not be read, or one with too many files. */
+  loose(root: WholePath, lies: (folder: WholePath) => 'in' | 'above' | 'beside', but: readonly WholePath[]): Promise<Numbers | { readonly missed: WholePath } | 'could not ask'>;
   /** The files of a picture, and never those that only its history has. */
   held(store: Mark, picture: Mark, part: Part): Promise<Held | 'could not ask'>;
-  /** The same with all that its history has. */
-  ever(store: Mark, picture: Mark, part: Part): Promise<Ever | 'could not ask'>;
+  /** The same with all that its history has. Each content has one of its names, and never one that ends with a name of `but`. */
+  ever(store: Mark, picture: Mark, part: Part, but?: readonly string[]): Promise<Ever | 'could not ask'>;
+  /** What a file of a picture says, by its number, unless it is longer than `most`. */
+  written(store: Mark, number: string, most: number): Promise<{ readonly bytes: number; readonly text: string | null } | 'could not ask'>;
   /** Notes that all of it was looked through under these rules. */
   clean(store: Mark, picture: Mark, rules: Mark): Promise<void>;
   /** Notes that these commits and all before them were looked through under these rules, so that a look which is cut goes on from there. */
