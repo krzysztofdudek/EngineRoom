@@ -78,6 +78,7 @@ test('what may be a copy of a kept repository names it, whether the job runs her
   for (const [stays, said] of lines) {
     assert.equal(say({ say: 'stays', stays, project: FOUND.project, repository: null, mine: SEVERAL }), `lease: ${said}. So this code does not leave Heron. The job runs here on Heron, on a copy beside`);
     assert.equal(say({ say: 'refused', why: { refused: 'runs-nowhere', project: FOUND.project, stays, here: 'runs-none' }, mine: SEVERAL, project: null }).split(', and Heron runs no jobs. ')[0], `lease: ${said}`);
+    assert.match(say({ say: 'refused', why: { refused: 'runs-nowhere', project: FOUND.project, stays, here: 'another-system' }, mine: { ...SEVERAL, system: 'linux' }, project: null }), /, and Heron runs Linux, and the command needs macOS\. Type the command/);
   }
 });
 test('packages of the folder say what a rented computer does instead, and a file of a client is named', async () => {

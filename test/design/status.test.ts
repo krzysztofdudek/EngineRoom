@@ -85,7 +85,7 @@ test('design: part 1, a laptop alone', async () => {
 test('a status names the reason that has no code in the first number of its form, and passes over one that nobody knows', async () => {
   const says = async (never_rented: string) => (await types(['status', '--all'], { form: JSON.stringify({ ...saved, waiting: [{ ...saved.waiting[0], not_rented: null, never_rented }] }), time: '14:10' })).screen.out;
   assert.match(await says('card-says-no'), /; no rented computer takes it, because the card of its area does not allow it\n/);
-  for (const [code, why] of [['brings-packages', 'it runs with the packages from its folder, and those go to no rented computer'], ['client-file', 'something in it is also in a repository of a client'], ['not-compared', 'it could not be compared with the repositories of clients']] as const)
+  for (const [code, why] of [['brings-packages', 'it runs with the packages from its folder, and those go to no rented computer'], ['client-file', 'a client has a file of it too'], ['not-compared', 'nobody could look whether a client has files of it']] as const)
     assert.ok((await says(code)).includes(`; no rented computer takes it, because ${why}\n`), code);
   assert.doesNotMatch(await says('full-moon'), /no rented computer|full-moon/);
 });
@@ -135,7 +135,7 @@ test('the status says it for each job that waits', async () => {
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'short-disk'), row('Kettle', 'no-jobs')), ' (Heron has too little free disk)');
   assert.equal(await waitsIn(row('Anvil', 'busy-beside'), row('Heron', 'lacks', 'pandoc')), ' (Anvil has too few free cores beside work outside the queue, and Heron lacks pandoc)');
   assert.equal(await waitsIn(row('Heron', 'cores'), row('Anvil', 'no-tools')), ' (Anvil lacks Apple\'s command line tools)', 'and the command says what brings them');
-  assert.equal(await waitsIn(row('Heron', 'system')), ' (Heron has another system)', 'when nothing else is there, all of it');
+  assert.equal(await waitsIn(row('Heron', 'system')), ' (Heron has another system than the job needs)', 'when nothing else is there, all of it');
   for (const why of COULD_NOT) assert.doesNotMatch(await waitsIn(row('Heron', why)) ?? 'nothing', /undefined|nothing/, why);
 });
 test('the status says how many cores a job needs and how many are free, of the computer where the fewest are missing', async () => {

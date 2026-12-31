@@ -45,7 +45,7 @@ export function silentOf(tell: Standing, here: Name, { runs_on, trouble }: Quiet
   const said = { what: 'queue', number: tell.number, answers: false, system: null, runs_on: null, trouble } as const;
   const bar = tell.tell === 'waits' ? tell.reasons.find(({ on }) => on === here)?.why : undefined;
   if (bar === 'group-waits') return { ...said, why: 'group', runs_on };
-  return tell.tell === 'waits' && bar && (BARS.never as readonly string[]).includes(bar) ? { ...said, why: 'cannot-here', system: tell.system } : { ...said, why: 'here' };
+  return tell.tell === 'waits' && bar && (BARS.never as readonly string[]).includes(bar) ? { ...said, why: 'cannot-here', system: bar === 'system' ? tell.system : null } : { ...said, why: 'here' };
 }
 
 function backOf({ end: { how, ...end }, there_is }: Extract<Note, { note: 'back' }>): Back {

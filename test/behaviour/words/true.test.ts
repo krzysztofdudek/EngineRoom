@@ -5,6 +5,7 @@ import { nameOf, onDay } from '../../../sim/things/typing.ts';
 import { rankOf, soonest } from '../../../src/line/offers.ts';
 import type { Reason } from '../../../src/talk/offers.ts';
 import { COULD_NOT } from '../../../src/telling/domain/codes.ts';
+import { silentOf, type Standing } from '../../../src/talk/domain/becomes.ts';
 import { waitsOn } from '../../../src/words/domain/holds.ts';
 import { say } from '../../../src/words/offers.ts';
 import { waits } from '../../driver/evening.ts';
@@ -44,6 +45,7 @@ function untrue(state: Waits, says: string): string | null {
   if (/only \w+ can run it/.test(says) && (renting !== null || reasons.some((one) => one !== best && rankOf(one) < 7))) return 'another one can run it too';
   if (/can never begin|Withdraw/.test(says) && (renting !== null || !reasons.some(isTooBig) || reasons.some((one) => rankOf(one) < 7))) return 'it can begin elsewhere';
   if (/no computer can run it now/.test(says) && (isToCome || rank < 6)) return 'one can run it';
+  if (/runs? macOS/.test(says) !== /and the job needs Linux/.test(says)) return 'why the system matters';
   if (/waits for a rented computer/.test(says)) return 'its own computer is left out';
   if (/rented computer (?:is on its way|comes) for it/i.test(says) !== (isToCome && rank > 3)) return 'whether a rented one is to come';
   if (/Rented computers are off/.test(says) !== (renting === 'money-of-the-month' && rank !== 0 && rank !== 3)) return 'whether the money is used up';
@@ -75,4 +77,13 @@ test('a job always hears a cause: what comes first, or else its place', () => {
   assert.equal(says({ comes_first: { what: 'queue', number: null } }), 'waits for the queue, which has given it to a computer and does not answer now.');
   assert.match(says({ reasons: [on(HERON, { why: 'docker' })], comes_first: { what: 'landing', number: nameOf('412') } }), /Docker does not work there/, 'what somebody has to mend is said all the same');
   assert.equal(waitsOn(waits('418', { comes_first: { what: 'same', number: nameOf('412') } }), null, NOW), null, 'a line of its own has told of it');
+});
+test('while the queue is silent, the system is named only where that is what this computer lacks', () => {
+  const says = (reason: Reason) => say({ say: 'queue-silent', here: HERON, ...silentOf({ tell: 'waits', number: nameOf('418'), system: 'linux', reasons: [reason] } as unknown as Standing, HERON, { runs_on: null, trouble: null }) });
+  assert.match(says(on(HERON, { why: 'system', has: 'macos' })), /\. Heron runs macOS, and the job needs Linux\. Job 418 keeps its place/);
+  assert.match(says(on(HERON, { why: 'lacks', ...MORE.lacks })), /, and this job cannot run on Heron\. Job 418 keeps its place/);
+});
+test('two computers with the other system stand together, behind the rest', () => {
+  const state = waits('418', { system: 'linux', reasons: [on(HERON, { why: 'system', has: 'macos' }), on(ANVIL, { why: 'lacks', ...MORE.lacks }), on(KETTLE, { why: 'system', has: 'macos' })] });
+  assert.match(sentence(state), /can run it now: Anvil lacks pandoc\. Heron and Kettle run macOS, and the job needs Linux\. When/);
 });

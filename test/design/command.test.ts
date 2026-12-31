@@ -153,7 +153,7 @@ lease: job 412 ran on Anvil
 `, 0);
 
 const QUEUE = { what: 'queue', number: nameOf('462'), answers: false, why: 'cannot-here', system: 'linux', runs_on: null, trouble: null } as const;
-const [KEEPS, AGAIN] = ['lease: the queue does not answer (no answer), and Heron has no Linux. Job 462 keeps its place, and this command keeps asking\n', 'lease: the queue answers again\n'];
+const [KEEPS, AGAIN] = ['lease: the queue does not answer (no answer). Heron runs macOS, and the job needs Linux. Job 462 keeps its place, and this command keeps asking\n', 'lease: the queue answers again\n'];
 example('part 11, a job that waits while the queue is silent', ['wait', '462'], { says: [QUEUE, { rest: 1_000_000 }, { ...QUEUE, answers: true, why: null }, { rest: 3_000_000 }, { prints: '24 passed (5m 50s)\n' }, over('462')] },
   `${KEEPS}${AGAIN}24 passed (5m 50s)\nlease: job 462 ran on Anvil\n`, 0);
 example('part 11, an hour of silence', ['wait', '462'], { says: [QUEUE, { rest: 3_599_999 }, QUEUE] }, `${KEEPS}lease: the queue has not answered for an hour. Job 462 keeps its place. Go on with: lease wait 462\n`, 75);
@@ -176,7 +176,7 @@ for (const [stays, says] of [
   ['nobody-can-judge', `, because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are`],
   ['stays-home', ''], [null, ''],
 ] as const) example(`part 12, the queue refuses the code, ${stays}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'stays-home', stays, reasons: [{ on: HERON, why: 'system', has: 'macos' }] })] },
-  `lease: the queue gives the code of job 451 to no other computer${says}. So only the computer where it was typed may run it, and Heron has macOS. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>\n`, 76);
+  `lease: the queue gives the code of job 451 to no other computer${says}. So only the computer where it was typed may run it, and Heron runs macOS, and the job needs Linux. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>\n`, 76);
 const REFUSED_451 = `${handedIn('451')}lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and the job waits for that one
 `;
 example('part 12, a job whose code was refused says so while it waits, and once', WORDS, {

@@ -1,6 +1,6 @@
 import { reasonOf } from '../domain/holds.ts';
-import { called, many } from './pieces.ts';
-import { name } from './because.ts';
+import { begun, many } from './pieces.ts';
+import { name, otherSystem } from './because.ts';
 import { waitsForOne, whatItWaitsFor } from './holds.ts';
 import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
@@ -37,8 +37,8 @@ const ASKS = 'this command keeps asking';
 export const ownLine = ({ number }: Of<'own-line'>): string => `${NO_ANSWER}: job ${number} waits here, in this computer's own line`;
 export function queueSilent({ number, system, runs_on, here }: Of<'queue-silent'>): string {
   if (runs_on !== null) return `${NO_ANSWER}, and ${runs_on} runs the jobs of this processor meanwhile. This command keeps asking`;
-  const why = system === null || system === 'any' ? `this job cannot run on ${name(here)}` : `${name(here)} has no ${called(system)}`;
-  return `lease: the queue does not answer (no answer), and ${why}. ${number === null ? 'The job' : `Job ${number}`} keeps its place, and ${ASKS}`;
+  const why = system === null || system === 'any' ? `, and this job cannot run on ${name(here)}` : `. ${begun(otherSystem([here], system === 'linux' ? 'macos' : 'linux'))}`;
+  return `lease: the queue does not answer (no answer)${why}. ${number === null ? 'The job' : `Job ${number}`} keeps its place, and ${ASKS}`;
 }
 const ITS_FILE = `the file that "key_file" names in ${SETTINGS}`;
 const SAME_KEY = 'The same key has to lie here and on the computer that keeps the queue';

@@ -11,6 +11,8 @@ export const listed = (all: readonly string[], last = 'and'): string =>
   all.length < 3 ? all.join(` ${last} `) : `${all.slice(0, -1).join(', ')}, ${last} ${all.at(-1)}`;
 /** The same for whole clauses. */
 export const joined = (all: readonly string[]): string => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')}, and ${all.at(-1)}`;
+/** At the beginning of a sentence: `This computer`. */
+export const begun = (says: string): string => says.slice(0, 1).toUpperCase() + says.slice(1);
 /** `50 s`, `6 min`, `2 h 5 min`. */
 export function long(seconds: number): string {
   if (seconds < 90) return `${Math.round(seconds)} s`;

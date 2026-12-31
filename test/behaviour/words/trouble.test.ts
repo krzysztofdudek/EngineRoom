@@ -21,7 +21,7 @@ const LINES: Readonly<Record<Trouble, string>> = {
 const lineOf = (trouble: Trouble) => `the queue does not let Heron in${LINES[trouble].startsWith('because') ? ', ' : ': '}${LINES[trouble]}`;
 const silent = (trouble: Trouble | null, why: 'here' | 'cannot-here' = 'cannot-here') => ({ what: 'queue', number: nameOf('462'), answers: false, why, system: 'linux', runs_on: null, trouble }) as const;
 const answers = { ...silent(null), answers: true, why: null } as const;
-const NO_LINUX = 'lease: the queue does not answer (no answer), and Heron has no Linux. Job 462 keeps its place, and this command keeps asking';
+const NO_LINUX = 'lease: the queue does not answer (no answer). Heron runs macOS, and the job needs Linux. Job 462 keeps its place, and this command keeps asking';
 const waiting = async (...says: readonly (ReturnType<typeof silent> | typeof answers)[]) => {
   const { screen } = await types(['wait', '462'], { says: [...says, over('462')] });
   return screen.shown.split('\n').slice(0, -2);

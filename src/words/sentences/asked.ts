@@ -99,7 +99,7 @@ export function refused({ why, mine }: Of<'refused'>): string {
     case 'long-words': return 'lease: this command is too long: one word of it may have 120 KB, and all of them together 900 KB. Put what is long into a file that the command reads. Nothing ran';
     case 'runs-nowhere': {
       const whose = kept(why.stays, computer(mine)) ?? (why.stays.why === 'stays' ? `this code belongs to ${why.project}, whose files never leave their computer` : `this code of ${why.project} may not leave ${computer(mine)}`);
-      const runs = why.here === 'runs-none' ? 'runs no jobs' : 'has another system than the command needs';
+      const runs = why.here === 'runs-none' ? 'runs no jobs' : `runs ${called(mine.system)}, and the command needs ${called(mine.system === 'linux' ? 'macos' : 'linux')}`;
       return `lease: ${whose}, and ${computer(mine)} ${runs}. Type the command on another computer that has this code, or here with --here: ${IN_FOLDER}. Nothing ran`;
     }
     case 'names-a-place': return `lease: this command cannot be a job: its script names ${why.path}, and a job works on a copy elsewhere. ${notHere}`;

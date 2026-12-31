@@ -2,7 +2,7 @@
 import type { Bar, NeverRented } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason } from '../../talk/offers.ts';
-import { BEHIND_FOLDER, called, gigabytes, joined, many, sinceTime } from './pieces.ts';
+import { begun, BEHIND_FOLDER, called, gigabytes, joined, listed, many, sinceTime } from './pieces.ts';
 
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 const FOR_PERSON = "kept for the person's own work there";
@@ -28,8 +28,8 @@ export const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {
   'no-docker-there': 'Docker did not work on three of them', 'came-in-vain': 'two came for it and could not run it',
   'queue-card-says-no': 'no card on the computer that keeps the queue allows it', 'older-version': 'the computer where it was typed, or the one that keeps the queue, has an Engine Room older than 0.9.5',
   'settings-unknown': `${BEHIND_FOLDER}, so nobody can tell which settings are its own`,
-  'brings-packages': 'it runs with the packages from its folder, and those go to no rented computer', 'client-file': 'something in it is also in a repository of a client',
-  'not-compared': 'it could not be compared with the repositories of clients',
+  'brings-packages': 'it runs with the packages from its folder, and those go to no rented computer', 'client-file': 'a client has a file of it too',
+  'not-compared': 'nobody could look whether a client has files of it',
 };
 /** Why a job goes to no rented computer. A queue that is newer may say what this version does not know. */
 export function neverRented(code: string | null | undefined, all: readonly { readonly why: string }[]): string | null {
@@ -59,7 +59,7 @@ function quietFor({ on, number, project, since }: Alone, here: string | null, no
 const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Pick<Bare, 'why' | 'tuned'>): boolean => why === 'cores' && !tuned;
-function because(reason: Reason, now: number, runs: boolean): string {
+function because(reason: Exclude<Reason, { why: 'system' }>, now: number): string {
   switch (reason.why) {
     case 'cores': return reason.tuned ? heldTo(reason.tuned) : `has fewer than ${many(reason.needs, 'free core')}`;
     case 'busy-beside': {
@@ -75,7 +75,6 @@ function because(reason: Reason, now: number, runs: boolean): string {
       return some === null || needs === null || some >= needs ? `${SHORT_MEMORY}${why}` : `has ${free(some)} GB of free memory and this job needs ${Math.ceil(needs / GB)}${why}`;
     }
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
-    case 'system': return `${runs ? 'runs' : 'has'} ${called(reason.has)}`;
     case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
     case 'silent': return reason.since === null ? 'is silent' : `has been silent${sinceTime(reason.since, now)}`;
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
@@ -93,7 +92,7 @@ export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake 
     case 'cores': return tuned ? heldTo(tuned) : 'has too few free cores';
     case 'busy-beside': return 'has too few free cores beside work outside the queue';
     case 'short-memory': return brake ? braked(brake.free_mb, Date.parse(brake.since), now) : memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
-    case 'system': return 'has another system';
+    case 'system': return 'has another system than the job needs';
     case 'out': return 'is out of the queue';
     case 'silent': return 'is silent';
     case 'lacks': return program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${program ?? 'a program'}`;
@@ -106,7 +105,14 @@ export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake 
 export const name = (on: string | null): string => on ?? 'this computer';
 /** The brakes for memory that hold a job back. */
 export const brakesOf = (all: readonly Reason[]) => all.flatMap((one) => one.why === 'short-memory' && one.brake ? [one.brake] : []);
-export const reasons = (all: readonly Reason[], now: number): string => joined(all.map((one) => `${name(one.on)} ${because(one, now, brakesOf(all).length > 0)}`));
+/** A system alone says nothing to whoever does not know what the job needs. Those with the other one stand together, behind the rest. */
+export const otherSystem = (on: readonly (string | null)[], has: 'linux' | 'macos'): string =>
+  `${listed(on.map(name))} ${on.length === 1 ? 'runs' : 'run'} ${called(has)}, and the job needs ${called(has === 'linux' ? 'macos' : 'linux')}`;
+export function reasons(all: readonly Reason[], now: number): string {
+  const rest = joined(all.flatMap((one) => one.why === 'system' ? [] : [`${name(one.on)} ${because(one, now)}`]));
+  const systems = (['linux', 'macos'] as const).flatMap((has) => { const on = all.flatMap((one) => one.why === 'system' && one.has === has ? [one.on] : []); return on.length ? [otherSystem(on, has)] : []; });
+  return [...rest ? [rest] : [], ...systems].map((one, at) => at ? begun(one) : one).join('. ');
+}
 
 /** A computer that this job was never meant for is no news beside one that will take it. */
 const NEVER_MEANT: readonly Reason['why'][] = ['system', 'may-not-go', 'no-jobs'];

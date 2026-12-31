@@ -50,7 +50,7 @@ const SAID: Readonly<Record<CouldNot, string>> = {
   docker: `waits: only Heron can run it, and Docker does not work there. ${MENDS}`, 'no-tools': `waits: only Heron can run it, and Apple's command line tools are missing there. ${MENDS}`, 'old-version': `waits: only Heron can run it, and it has an older Engine Room. ${MENDS}`,
   'on-battery': 'waits: Heron runs on battery. It begins when Heron is plugged in', hot: 'waits: Heron is too hot. It begins when Heron has cooled down',
   'code-on-its-way': 'waits until its code has reached the queue', 'looks-for-program': 'waits until Heron has said what it can run', 'looks-for-card': 'waits until Heron has said what it can run', 'not-heard-yet': 'waits until Heron has said what it can run',
-  system: nobody('has macOS'), lacks: nobody('lacks pandoc 3.1 or newer (it has 2.9)'), chip: nobody('has another processor'), memory: nobody('has too little memory'), gpu: nobody('has no graphics card for jobs'),
+  system: nobody('runs macOS, and the job needs Linux'), lacks: nobody('lacks pandoc 3.1 or newer (it has 2.9)'), chip: nobody('has another processor'), memory: nobody('has too little memory'), gpu: nobody('has no graphics card for jobs'),
   'may-not-go': nobody('may not get this code'), 'no-jobs': nobody('runs no jobs'), 'lost-twice': nobody('has lost this job twice'), 'not-prepared': nobody('could not prepare the copy'), 'takes-no-others': nobody('runs only what was typed on it'),
   'rented-in-vain': nobody('was the second rented computer that came for this job and could not run it'), 'over-the-limit': nobody('would cost more for this job than the limit for rented computers allows'),
   'only-landings': nobody('takes only landings now'), 'others-can': nobody('takes a job only when no other computer can'), 'went-silent': nobody('went silent twice with this job, so another computer is first'), 'with-its-pair': nobody('did not run the other half of the pair'),
@@ -153,7 +153,7 @@ test('of rented computers it says only what somebody could change', async () => 
   assert.equal(await says({ renting: 'money-of-the-month' }), `${front} Rented computers are off: the money of this month is used up. ${END}`);
   assert.equal(await says({ never_rented: 'project-says-no' }), `${front} ${END}`);
   assert.equal(await says({ never_rented: 'card-says-no' }), `${front} No rented computer may take it, because the card of its area does not allow it. ${END}`);
-  assert.equal(await says({ renting: 'comes', reasons: [reasonOf('system')] }), `waits: Heron has macOS. A rented computer is on its way for it. ${END}`);
+  assert.equal(await says({ renting: 'comes', reasons: [reasonOf('system')] }), `waits: Heron runs macOS, and the job needs Linux. A rented computer is on its way for it. ${END}`);
   assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('docker')] }), `waits for Heron, and Docker does not work there. ${MENDS} Rented computers are off: the money of this month is used up.`);
   assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('on-battery')] }), 'waits: Heron runs on battery. It begins when Heron is plugged in. Rented computers are off: the money of this month is used up.');
   assert.equal(await says({ renting: 'soon', reasons: [reasonOf('out')] }), 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. Otherwise a rented computer comes for it. No longer needed: lease cancel 418');
@@ -185,7 +185,7 @@ test('a job that nobody can ever run says what it needs', async () => {
   const says = async (...reasons: Reason[]) => (await types(WORDS, { says: [over('418', { how: 'did-not-run', why: 'nowhere', on: null, exit: null, reasons })] })).screen.shown.trimEnd().split('\n').at(-1);
   assert.equal(await says({ on: ANVIL, why: 'system', has: 'linux' }, { on: KETTLE, why: 'system', has: 'linux' }), 'lease: job 418 can never run: it needs macOS, and no computer has it. Withdrawn');
   assert.equal(await says(reasonOf('lacks'), reasonOf('may-not-go', KETTLE)), 'lease: job 418 can never run: it needs pandoc 3.1 or newer, and no computer has it. Withdrawn');
-  assert.equal(await says(reasonOf('lacks'), { on: ANVIL, why: 'system', has: 'linux' }), 'lease: job 418 can never run: Heron lacks pandoc 3.1 or newer (it has 2.9), and Anvil has Linux. Withdrawn');
+  assert.equal(await says(reasonOf('lacks'), { on: ANVIL, why: 'system', has: 'linux' }), 'lease: job 418 can never run: Heron lacks pandoc 3.1 or newer (it has 2.9). Anvil runs Linux, and the job needs macOS. Withdrawn');
 });
 test('the queue of two computers says how many cores there are and how many the job needs', async () => {
   const { clock, heron } = await two({ script: { ...SCRIPT, steps: [{ rest: 90_000 }] }, anvil: { facts: { ...COMPUTES, cores: 3 } } });

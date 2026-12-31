@@ -298,6 +298,7 @@ lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins
 - **One reason is said,** also when each computer has its own: that of the computer whose reason ends first. A computer with another system, or one that may not have the code, is never said to be off: `none is on` stands there only when every computer with that system is silent. A computer that is merely busy comes before one that is held back, that before one that is away, and that before one that can never run the job. A second computer is named only when it lacks the same: `it needs 2, and Anvil and Heron have none. 3 jobs are before it.`
 - **Its own computers come first, then the rented ones.** When Anvil has no Docker and the money is used up, the sentence says both. When a rented one can still come, it says that too: `Otherwise a rented computer comes for it.`
 - **A landing behind another one of its project waits for that one:** `waits for job 412, the landing of its project that is before it.` It has no hour.
+- **Another system is said with the one that the job needs:** `Heron runs macOS, and the job needs Linux.` It stands behind the other reasons.
 - **There is always a cause.** When none is known, the sentence says the place: `waits for its turn: 3 jobs are before it.`
 - **An hour is said only when the queue can foresee it.** The end of each job that has the cores, and of none other, has to decide the start, and each of their commands has five measured green runs, of which the longest took at most twice as long as the shortest. Then the sentence says `Likely to begin at about 16:55, after jobs 409 and 412`. It is said again when it has moved by more than ten minutes, or when it has passed. A computer that decides alone takes a passed hour back too.
 - **What passes by itself is said after a minute,** and another cause of that kind once it has held for a minute, because cores and memory often lack in turn. What somebody has to mend, that a computer is away, and that no computer can run the job, is said at once.
@@ -1046,7 +1047,7 @@ lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs o
 
 ```
 lease: job 462 waits for free cores: it needs 4, and Anvil has 2. When it begins is not known. Go on with other work; this command ends with the result
-lease: the queue does not answer (no answer), and Heron has no Linux. Job 462 keeps its place, and this command keeps asking
+lease: the queue does not answer (no answer). Heron runs macOS, and the job needs Linux. Job 462 keeps its place, and this command keeps asking
 lease: the queue answers again
 24 passed (5m 50s)
 lease: job 462 ran on Anvil
@@ -1168,7 +1169,7 @@ Its output, command, project and title stay on Gable too: `lease wait` reads the
 
 ```
 $ lease cpu --system macos -- npm run check:mac
-lease: this code belongs to osprey/booking, whose files never leave their computer, and Gable has no macOS. Nothing ran
+lease: this code belongs to osprey/booking, whose files never leave their computer, and Gable runs Linux, and the command needs macOS. Type the command on another computer that has this code, or here with --here: it then runs in your folder. Nothing ran
 [2]
 ```
 
@@ -1227,7 +1228,7 @@ lease: the queue gives the code of job 451 to no other computer, because a card 
 It ends without a run only when that computer can never run it, such as a job for Linux that was typed on a Mac:
 
 ```
-lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and Heron has macOS. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>
+lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and Heron runs macOS, and the job needs Linux. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>
 ```
 
 The other reasons are "because a card on the queue's computer keeps a repository that does not lie there, so nobody can compare the two", "because what a card on the queue's computer has under "stays" cannot be read, so nobody can tell whether it keeps this code", "because it holds files from no repository, and a card on the queue's computer has no "words" by which to tell whose they are", and "because a file in it looks like a password". After the last one the line ends with the advice about `notSecret` above. A queue from before 0.6.1 does not say which reason it was, and then the line names none. One from before 0.7.0 says nothing of it while the job waits, and then the command does not either.
