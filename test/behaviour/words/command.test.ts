@@ -101,6 +101,14 @@ test('why a job waits is said after a minute, and again only when that changes',
   const begins = await types(WORDS, { says: [full(4, 60), { rest: 59_999 }, begun('418'), { rest: 90_000 }, over('418')] });
   assert.doesNotMatch(begins.screen.shown, /waits for/);
 });
+test('that a project has enough jobs there and that too few cores are free is the same news', async () => {
+  const full = (needs: number) => waits('418', { reasons: [{ on: ANVIL, why: 'cores', free: 1, needs, holds: [], tuned: null }] });
+  const copies = waits('418', { reasons: [{ on: ANVIL, why: 'enough-copies' }] });
+  const { screen } = await types(WORDS, { says: [full(4), { rest: 61_000 }, copies, { rest: 1_000 }, full(4), { rest: 1_000 }, copies, { rest: 1_000 }, full(2), { rest: 1_000 }, over('418')] });
+  assert.deepEqual(linesOf(screen.shown).filter((one) => one.includes('waits')).map((one) => /for \d free cores?|enough jobs/.exec(one)?.[0] ?? null).filter(Boolean), ['for 4 free cores', 'for 2 free cores'], screen.shown);
+  const other = await types(WORDS, { says: [copies, { rest: 61_000 }, full(4), { rest: 1_000 }, copies, { rest: 1_000 }, over('418')] });
+  assert.equal(linesOf(other.screen.shown).filter((one) => /free cores|enough jobs/.test(one)).length, 1, other.screen.shown);
+});
 test('a job that comes back waits anew before it says why', async () => {
   const reasons = [{ on: ANVIL, why: 'busy-beside', free: 1, needs: 3, uses: 8, of: 10, spare: 1 }] as const;
   const { screen } = await types(WORDS, { says: [waits('412', { reasons }), { rest: 30_000 }, begun('412'), { what: 'back', number: nameOf('412'), on: ANVIL, why: 'not-taken' }, waits('412', { reasons }), { rest: 59_000 }, begun('412', { run: SECOND, again: true }), over('412')] });

@@ -23,13 +23,15 @@ export type Asker = {
 export type Shows = Says | { readonly held: Held } | { /** Is said when the worker had something to tell before the command, which in the folder of the person is only this. */ readonly ifHeld: 'no-door' };
 
 export type Stand = Exclude<State, { readonly what: 'same' | 'older-runs' | 'without-its-pair' | 'queue' | 'output' }>;
+/** The reasons that were said. `loosely`: as if a computer with enough jobs of a project had too few free cores, because which of the two holds a job back changes with each job that ends. */
+type Why = { readonly exactly: string; readonly loosely: string };
 export type Told = {
   readonly number: Name | null; /** Where it stands, so far as that was said. */
   readonly last: Stand | null;
   /** The run whose output stands above. */
   readonly run: Mark | null;
   /** Since when it waits, by the clock that never goes back, and the reasons that were said. */
-  readonly since: number | null; readonly why: string | null; readonly placed: boolean;
+  readonly since: number | null; readonly why: Why | null; readonly placed: boolean;
   /** Since when the queue is silent while this job can only wait for it. */
   readonly silent: number | null;
   /** The job goes into the line of this computer, and that was not said yet. */
@@ -51,17 +53,20 @@ const SAID: readonly Reason['why'][] = ['one-at-a-time', 'cores'];
 type Renting = Extract<State, { what: 'waits' }>['renting'];
 const GOES_WELL: readonly Renting[] = [null, 'soon', 'comes'];
 /** The same reasons with other numbers are no news, and neither is a rented computer that comes as it should, or a laptop that wakes for a moment all night. */
-const keyOf = (reasons: readonly Reason[], renting: Renting) => JSON.stringify([...reasons.map((one) => [one.on, one.why === 'just-back' ? 'silent' : one.why, one.why === 'cores' ? one.needs : one.why === 'needs-quiet' || one.why === 'kept-for-another' ? one.alone?.number ?? 0 : 0, one.why === 'cores' ? one.tuned : one.why === 'short-memory' && one.kept_mb !== null]), GOES_WELL.includes(renting) ? '' : renting]);
+const exactly = (reasons: readonly Reason[], renting: Renting) => JSON.stringify([...reasons.map((one) => [one.on, one.why === 'just-back' ? 'silent' : one.why, one.why === 'cores' ? one.needs : one.why === 'needs-quiet' || one.why === 'kept-for-another' ? one.alone?.number ?? 0 : 0, one.why === 'cores' ? one.tuned : one.why === 'short-memory' && one.kept_mb !== null]), GOES_WELL.includes(renting) ? '' : renting]);
 
+const isFull = ({ why }: Reason) => why === 'cores' || why === 'enough-copies';
+const loosely = (reasons: readonly Reason[], renting: Renting) => exactly(reasons.map((one) => isFull(one) ? { on: one.on, why: 'enough-copies' } : one), renting);
 /** Says why a job waits, when it is time for it. Asked with each news and once when the minute is over. */
 export function whyItWaits(told: Told, awake: number, now: number): Next {
   const { last, since, why } = told;
   if (last?.what !== 'waits' || since === null || (!last.reasons.length && last.renting === null)) return { told, shows: [] };
   const { reasons, lone, number, system, renting, never_rented } = last;
   if (lone && reasons.every((one) => SAID.includes(one.why))) return { told, shows: [] };
-  const key = `${keyOf(reasons, renting)}${never_rented ?? ''}`;
+  const key: Why = { exactly: `${exactly(reasons, renting)}${never_rented ?? ''}`, loosely: `${loosely(reasons, renting)}${never_rented ?? ''}` };
+  const isSame = key.exactly === why?.exactly || (key.loosely === why?.loosely && [key, why].some((one) => one.exactly.includes('"enough-copies"')));
   const nobody = reasons.every((one) => FIRM.includes(one.why));
-  if (key === why || (!nobody && awake - since < SAYS_WHY_AFTER)) return { told, shows: [] };
+  if (isSame || (!nobody && awake - since < SAYS_WHY_AFTER)) return { told, shows: [] };
   return { told: { ...told, why: key }, shows: [{ say: 'waits-for', number, system, reasons, renting, never_rented, now }] };
 }
 

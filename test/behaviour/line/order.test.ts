@@ -273,7 +273,9 @@ test('a run that is late counts as over soon, and only one that was never measur
   assert.equal(given(queue), null, 'both that are late are taken to end within two minutes');
   const short = beside([40, 40, 900], {});
   short.waits(1);
-  assert.equal(given(short), 3, 'it is over in 150 seconds so, and in 210 otherwise');
+  assert.equal(given(short), null, 'they are 20 seconds late: in 20 more it has all 5, and is over in 110 and not in 150');
+  short.waits(1);
+  assert.equal(given(short), 3, 'nobody waits for ever for one that is late');
 });
 test('what only its entry says of a command is no reason to begin it on fewer cores', () => {
   const queue = beside([900, 900, 900], { measured: { cores: 5, memory_mb: null, seconds: 90, guess: true } });

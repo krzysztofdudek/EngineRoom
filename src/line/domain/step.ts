@@ -89,6 +89,11 @@ function averaged(old: number | null, measured: number | null, passed_ms: number
 }
 /** The last words of a computer that say how much work beside the jobs there is at most. */
 const LATELY_MS = 120_000;
+/** A job that has just begun in a machine is seen from around it some seconds before the machine tells of it. So the last word of each other one in the group is judged once more by what this one says now. */
+const settled = (line: Line, by: Computer, view: View): Line => ({ ...line, computers: line.computers.map((one) => {
+  const last = one.lately.at(-1);
+  return one === by || !last || one.facts.group?.name !== by.facts.group?.name ? one : { ...one, lately: one.lately.with(-1, { ...last, cores: Math.min(last.cores, besideNow(view, one)) }) };
+}) });
 function said(line: Line, { computer: name, facts, there, open, highest, knows, changes, had }: Extract<Happened, { what: 'said' }>, now: Moment, settings: Settings): Line {
   const old = line.computers.find((one) => one.name === name);
   // As the line saw it when it last moved. While nobody moved it, nobody was missed.
@@ -121,6 +126,7 @@ function said(line: Line, { computer: name, facts, there, open, highest, knows, 
   };
   const computer = { ...heard, lately: [...heard.lately, { at: now.awake, cores: besideNow(view, heard) }] };
   let next: Line = { ...line, count: Math.max(line.count, highest), had: had ? [...line.had.filter(({ on }) => on !== name), ...had.map((one) => ({ ...one, on: name, at: now.now }))] : line.had, expects: line.expects.filter((one) => one !== name), computers: old ? withComputer(line, computer).computers : [...line.computers, computer] };
+  if (facts.group) next = settled(next, computer, viewOf(next, now, settings));
   for (const { run, begun } of there) next = isThere(next, name, run, begun, now);
   // Its first word to a new holder is newer than all that lay on the disk, so what it does not name there is over or never came.
   const isFirst = old !== undefined && old.heard === null;

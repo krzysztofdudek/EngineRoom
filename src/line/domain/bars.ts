@@ -6,7 +6,7 @@ import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, coresFor, coresSpared, freeOn, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, coresFor, coresSpared, freeOn, freeThroughout, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -331,14 +331,16 @@ const BEYOND_SECONDS = 600;
 /** So much room a copy takes with its packages, and so long it may still grow after its run has begun. */
 const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
 /**
- * Whether the limit for one project holds there now: for a job that is not known to be over soon, while the disk has too little room for
- * more copies, or while somebody else waits who could begin there once runs are over. One whose own project has as many jobs there does
+ * Whether the limit for one project holds there now: for a job that is not known to be over soon, while its cores are free only in a pause
+ * of other work, while the disk has too little room for more copies, or while somebody else waits who could begin there once runs are over. One whose own project has as many jobs there does
  * not count, or both would keep the rest empty for each other.
  */
 function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   const { line, now, settings } = view;
   const seconds = secondsKnown(line, job.asks, true);
-  if (seconds === null || seconds * wantsFor(view, job.asks, computer) / coresFor(view, job, computer) > BEYOND_SECONDS) return true;
+  const needs = coresFor(view, job, computer);
+  if (seconds === null || seconds * wantsFor(view, job.asks, computer) / needs > BEYOND_SECONDS) return true;
+  if (needs <= freeOn(view, computer) && needs > freeThroughout(view, computer)) return true;
   const growing = besides(line, computer).reduce((sum, one) => sum + strangersOn(view, one).length
     + heldOn(view, one.name).filter((held) => !isOwn(held.job) && (held.run.begun === null || now.awake - held.run.begun < GROWS_MS)).length, 1);
   if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb - growing * COPY_MB < on(settings, computer.name).guestDiskGb * 1024)) return true;

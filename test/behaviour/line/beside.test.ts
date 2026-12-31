@@ -135,6 +135,56 @@ test('what a computer used while it was switched on counts for no longer than tw
   queue.until(240);
   assert.equal(queue.beside(), 4);
 });
+const lasts = (cores: number, seconds: number) => ({ typed_on: 'Anvil', may_go: ['Anvil'], measured: { cores, memory_mb: null, seconds } });
+/** Anvil with 14 cores, and three jobs of one project that go on. */
+function threeOn(outside: number, cores: number) {
+  const queue = place({ Anvil: { cores: 14, outside_cores: outside } });
+  for (const mark of ['a', 'b', 'c']) { queue.hands(mark, { ...lasts(cores, 36_000), command: mark }); queue.starts(mark); }
+  return queue;
+}
+test('while somebody works on and off, no job begins on fewer cores and none beyond the limit of its project in a pause', () => {
+  const [works, rests] = [{ Anvil: { cores: 14, outside_cores: 11 } }, { Anvil: { cores: 14, outside_cores: 0 } }];
+  for (const [what, asks] of [['one more of the project', lasts(1, 60)], ['one that begins on fewer', { ...lasts(10, 600), project: 'brook/harbour' }]] as const) {
+    const queue = threeOn(11, 1);
+    queue.hands('d', { ...asks, command: 'd' });
+    for (let round = 0; round < 8; round += 1) for (const its of [rests, works]) { queue.goes(4 / 3, its); assert.equal(queue.on('d'), null, `${what}, round ${round}`); }
+    queue.goes(13 / 6, rests);
+    assert.equal(queue.on('d'), 'Anvil', `${what}: the work is over`);
+  }
+});
+test('beside work that goes on steadily one project still fills a computer, and a wide job still begins on fewer cores', () => {
+  const queue = threeOn(5, 1);
+  queue.goes(10);
+  for (const mark of ['d', 'e', 'f', 'g', 'h', 'i', 'j']) { queue.hands(mark, { ...lasts(1, 60), command: mark }); if (queue.on(mark)) queue.starts(mark); }
+  assert.deepEqual([queue.on('i'), queue.on('j')], ['Anvil', null], '14 cores less 5 are 9 jobs');
+  const wide = threeOn(5, 1);
+  wide.goes(10);
+  wide.hands('wide', { ...lasts(8, 600), command: 'wide', project: 'brook/harbour' });
+  assert.equal(wide.runOf('wide').cores, 6);
+});
+test('that jobs in a virtual machine have just begun is no work of the computer around it, for these two rules either', () => {
+  const desk = { group: { name: called('Desk'), cores: 14, alone: called('Heron') } };
+  const queue = hand(setting({}, { leaveCores: 0, leaveMemoryGb: 0 }));
+  queue.begins('Heron', 'Anvil');
+  const used = { Heron: 0, Anvil: 0 };
+  // The two speak in turn, each every 20 seconds, and say the mean since their last word. Somebody works with 2 cores.
+  let second = 0;
+  const goes = (seconds: number) => {
+    for (const to = second + seconds; second < to;) {
+      second += 10; queue.pass(10);
+      const jobs = queue.state.jobs.reduce((sum, { run }) => sum + (run?.begun != null ? run.cores : 0), 0);
+      used.Heron += jobs * 10; used.Anvil += jobs * 10;
+      const who = second % 20 === 0 ? 'Heron' : 'Anvil';
+      const mean = used[who] / 20; used[who] = 0;
+      const there = queue.state.jobs.flatMap(({ asks, run }) => run?.begun != null && who === 'Anvil' ? [queue.there(asks.mark)] : []);
+      queue.says(who, who === 'Heron' ? { ...desk, system: 'macos', cores: 14, processors: 14, memory_mb: 49_152, outside_cores: 2 + mean, inside_cores: mean, used_cores: 2 + mean } : { ...desk, cores: 14, processors: 14, memory_mb: 24_576, outside_cores: 0, used_cores: mean }, there);
+    }
+  };
+  goes(200);
+  for (const mark of ['a', 'b', 'c']) { queue.hands(mark, { ...lasts(3, 36_000), command: mark }); queue.starts(mark); goes(50); }
+  queue.hands('d', { ...lasts(3, 60), command: 'd' });
+  assert.equal(queue.on('d'), 'Anvil', '14 cores less 2 and 9 leave 3');
+});
 const [AROUND, INSIDE] = [{ system: 'macos' as const, memory_mb: 49_152 }, { memory_mb: 24_576 }];
 const TWO = { group: { name: called('Desk'), cores: 14, alone: called('Heron') } };
 test('what a virtual machine used before it was first heard does not stay with the computer around it', () => {
