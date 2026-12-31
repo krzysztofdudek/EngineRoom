@@ -266,7 +266,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
   about('packs the packages once, and gives the same sum for the same files', async (computer) => {
     for (const name of ['tidebook', 'beside']) {
       await computer.repository(name);
-      await computer.puts({ [`${name}/.gitignore`]: 'node_modules\nout\n', [`${name}/a.ts`]: 'a', [`${name}/node_modules/x/run.js*`]: '#!/usr/bin/env node', [`${name}/web/node_modules/y/y.js`]: 'y', [`${name}/out/node_modules-old/z.js`]: 'z' });
+      await computer.puts({ [`${name}/.gitignore`]: 'node_modules\nout\n', [`${name}/a.ts`]: 'a', [`${name}/node_modules/x/run.js*`]: '#!/usr/bin/env node', [`${name}/web/node_modules/y/y.js`]: 'y', [`${name}/hidden/node_modules/.cache/made.json`]: '{}', [`${name}/out/node_modules-old/z.js`]: 'z' });
       await computer.links(`${name}/node_modules/.bin/x`, '../x/run.js');
     }
     const of = async (name: string) => { const where = await from(computer.folder, computer, name); assert.ok(where.kind === 'repository'); return where; };

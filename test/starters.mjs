@@ -4,12 +4,13 @@
 // What does not come from npm is looked for only where it is said, and else its lines stay as they are:
 //   gradle=<where Gradle has `versions/all` and `distributions`>, gradle-files=<the raw files of its repository, before the tag>
 //   maven=<the folder `org/apache/maven/wrapper` of a Maven repository>
+//   only=<one of the functions below, such as `yggdrasil`>: the lines of all others stay as they are
 //   licences=<GitHub's list of licences, before the key>, licence-texts=<the folder `text` of SPDX's list>
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { lettersOf } from '../src/code/domain/licences.ts';
@@ -46,11 +47,11 @@ async function got(address, again = 3) {
   if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
   return Buffer.from(await answer.arrayBuffer());
 }
+async function all(name) { return JSON.parse((await runs('npm', ['view', name, 'versions', '--json'], { env: real, cwd: home, maxBuffer: 1e8 })).stdout); }
 /** The last patch of each version from this one on. */
 async function versions(name, from) {
-  const { stdout } = await runs('npm', ['view', name, 'versions', '--json'], { env: real, cwd: home, maxBuffer: 1e8 });
   const last = new Map();
-  for (const one of JSON.parse(stdout)) { const [major, minor, patch] = one.split('.'); if (/^\d+$/.test(patch ?? '') && Number(major) >= from) last.set(`${major}.${minor}`, one); }
+  for (const one of await all(name)) { const [major, minor, patch] = one.split('.'); if (/^\d+$/.test(patch ?? '') && Number(major) >= from) last.set(`${major}.${minor}`, one); }
   return [...last.values()];
 }
 async function installed(name, version) {
@@ -63,7 +64,7 @@ const binOf = async (at, name) => { const { bin } = JSON.parse(await readFile(jo
 /** Runs it in a new folder, and keeps what it wrote there. */
 async function begun(who, program, args, before = {}) {
   const at = await folder(who);
-  for (const [name, text] of Object.entries(before)) await writeFile(join(at, name), text);
+  for (const [name, text] of Object.entries(before)) { await mkdir(dirname(join(at, name)), { recursive: true }); await writeFile(join(at, name), text); }
   await runs(process.execPath, [program, ...args], { env: begins, cwd: at, timeout: 120_000, maxBuffer: 1e8 });
   const all = (await readdir(at)).filter((name) => !(name in before));
   if (!all.length) throw new Error(`${who} wrote nothing with ${args.join(' ')}`);
@@ -115,12 +116,25 @@ async function tailwind() {
   });
 }
 async function playwright() {
-  const { stdout } = await runs('npm', ['view', 'create-playwright', 'versions', '--json'], { env: real, cwd: home, maxBuffer: 1e8 });
-  const all = JSON.parse(stdout).filter((one) => /^1\.17\.\d+$/.test(one)).reverse().filter((_, at) => at % 6 === 0);
-  for (const version of all) {
+  const some = (await all('create-playwright')).filter((one) => /^1\.17\.\d+$/.test(one)).reverse().filter((_, at) => at % 6 === 0);
+  for (const version of some) {
     const program = await binOf(await installed('create-playwright', version), 'create-playwright');
     await together(ways([['--lang=ts'], ['--lang=js']], [['--gha'], []]), (args) => begun('create-playwright', program, ['--quiet', '--no-browsers', ...args], { 'package.json': '{"name":"app"}' }));
   }
+}
+/** Every version writes something else, so the last patch is not enough. The older ones write for one agent at a time, and those that ask questions first do not when they bring a project up to date. */
+async function yggdrasil() {
+  const AGENTS = ['cursor', 'claude-code', 'copilot', 'cline', 'roocode', 'codex', 'windsurf', 'aider', 'gemini', 'amp', 'opencode', 'codebuddy', 'generic'];
+  await together(await all('@chrisdudek/yg'), async (version) => {
+    const program = await binOf(await installed('@chrisdudek/yg', version), 'yg');
+    const { stdout: help } = await runs(process.execPath, [program, 'init', '--help'], { env: begins, cwd: home });
+    if (help.includes('--no-reviewer')) return begun('yggdrasil', program, ['init', '--no-reviewer']);
+    if (!help.includes('--platform')) return begun('yggdrasil', program, ['init']);
+    for (const agent of AGENTS.filter((one) => help.includes(one))) {
+      const its = ['--platform', agent];
+      await begun('yggdrasil', program, ['init', ...its]).catch(() => begun('yggdrasil', program, ['init', '--upgrade', ...its], { '.yggdrasil/yg-config.yaml': 'version: "4.0.0"\n' }));
+    }
+  });
 }
 /** The wrapper that Gradle has in its own repository is written by a version of that time. Only the version in the address is another one there. */
 async function gradle() {
@@ -169,7 +183,7 @@ try {
   const before = await readFile(TABLE, 'utf8').catch(() => '');
   const old = new Map([...before.matchAll(/^  \/\/ (.+)\n((?:  '[\d ]+',\n)+)/gm)].map(([, who, all]) => [who, all.match(/\d+/g).map((one) => BigInt(one).toString(16).padStart(DIGITS, '0'))]));
   const texts = await licences() ?? [...before.matchAll(/^  '([a-z]{200,})',$/gm)].map(([, one]) => one);
-  await together([next, vite, svelte, eslint, tailwind, playwright, gradle, maven], (one) => one());
+  await together([next, vite, svelte, eslint, tailwind, playwright, yggdrasil, gradle, maven].filter(({ name }) => !places.only || name === places.only), (one) => one());
   for (const [who, all] of old) if (!numbers.has(who)) numbers.set(who, new Set(all));
   const inLines = (all) => Array.from({ length: Math.ceil(all.length / IN_LINE) }, (_, at) => `  '${all.slice(at * IN_LINE, (at + 1) * IN_LINE).map((one) => BigInt(`0x${one}`)).join(' ')}',`).join('\n');
   const lines = [...numbers].toSorted(([a], [b]) => a < b ? -1 : 1).map(([who, all]) => `  // ${who}\n${inLines([...all].map((one) => one.slice(0, DIGITS)).toSorted())}`);

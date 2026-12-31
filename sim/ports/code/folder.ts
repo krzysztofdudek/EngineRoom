@@ -1,6 +1,6 @@
 import { hostOf, withHost } from '../../../src/code/domain/address.ts';
-import { isNamed } from '../../../src/code/domain/folders.ts';
-import { packagesOf } from '../../../src/code/domain/packages.ts';
+import { isCalled, isNamed } from '../../../src/code/domain/folders.ts';
+import { hasPackages, packagesOf } from '../../../src/code/domain/packages.ts';
 import { ALIKE_FROM } from '../../../src/code/domain/strangers.ts';
 import { look, lookForValues } from '../../../src/code/offers.ts';
 import type { Folder, Part, Repository, ToTake, Where } from '../../../src/code/ports/folder.ts';
@@ -147,7 +147,7 @@ export function folderOn(person: Person): Folder {
     },
     async ever(store, picture, part, but = []) {
       const commits = [...linesBack(person, partOf(store, picture, part))];
-      return commits.length ? { files: commits.flatMap((one) => [...person.commits.get(one)?.files ?? []].map(([name, thing]) => ({ name, number: blobOf(thing) }))).filter(({ name }) => !but.some((one) => name === one || name.endsWith(`/${one}`))), commits } : 'could not ask';
+      return commits.length ? { files: commits.flatMap((one) => [...person.commits.get(one)?.files ?? []].map(([name, thing]) => ({ name, number: blobOf(thing) }))).filter(({ name }) => !isCalled(but, name)), commits } : 'could not ask';
     },
     async *leaving(store, picture, rules, part) {
       const mine = partOf(store, picture, part);
@@ -177,7 +177,7 @@ export function folderOn(person: Person): Folder {
       return { file, bytes: sent.length * 100 };
     },
     async packages({ top }) {
-      const folders = [...new Set([...person.files.keys()].filter((file) => file.startsWith(`${top}/`)).map((file) => /^((?:[^/]+\/)*?node_modules)\//.exec(file.slice(top.length + 1))?.[1]).filter((name) => name !== undefined))].filter((name) => isIgnored(person, top, name)).filter(isFileName);
+      const folders = [...new Set([...person.files.keys()].filter((file) => file.startsWith(`${top}/`)).map((file) => /^((?:[^/]+\/)*?node_modules)\//.exec(file.slice(top.length + 1))?.[1]).filter((name) => name !== undefined))].filter((name) => isIgnored(person, top, name) && hasPackages([...filesBelow(person, `${top}/${name}`).keys()])).filter(isFileName);
       const all = folders.flatMap((name) => [...filesBelow(person, `${top}/${name}`)]);
       return { folders, moves: !all.some(([name, { leads, text, runs }]) => name.endsWith('.node') || leads?.startsWith('/') || (runs && text.startsWith('\x7fELF'))) };
     },

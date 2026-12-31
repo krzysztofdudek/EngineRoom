@@ -1,6 +1,7 @@
 // What is about to leave and may be of somebody else: it says a word of theirs, nobody can look into it, or they have the same files.
 import type { Held } from '../../shared/domain/held.ts';
 import { joinedBytes } from './exported.ts';
+import { isCalled } from './folders.ts';
 import { lettersOf } from './licences.ts';
 import { isStarter, LICENCES } from './starters.ts';
 
@@ -50,8 +51,8 @@ export function sharedWith({ files, commits }: Numbers, held: Held): Shared | nu
   const all = held.files.filter(({ name, bytes }) => bytes > ALIKE_FROM && !isEverywhere(name));
   return { files: all.filter(({ number }) => files.has(number)).map(({ name }) => name), of: all.length, hasCommit: commits.size > 0 && held.commits.some((one) => commits.has(one)) };
 }
-/** What nearly everybody has in the same words. The name alone excuses these, and nothing else. */
-const EVERYBODYS = ['.gitignore', '.editorconfig', 'tsconfig.json'] as const;
+/** What nearly everybody has in the same words, and libraries as they are handed out. The name alone excuses these, and nothing else. */
+const EVERYBODYS = ['.gitignore', '.gitattributes', '.editorconfig', 'tsconfig.json', '*.min.js', '*.min.css'] as const;
 /** In front of a licence stand its title and the name of whoever gives it. */
 const TITLE_MOST = 400;
 const isLicence = (text: string): boolean => { const letters = lettersOf(text).replace(/(?<=neitherthenameof).{1,80}?(?=northenames)/, 'thecopyrightholder'); return LICENCES.some((one) => letters.endsWith(one) && letters.length - one.length <= TITLE_MOST); };
@@ -66,7 +67,7 @@ export type Asks = { readonly but: (names: readonly string[]) => Promise<Ever | 
 export async function metIn({ files, commits }: Numbers, ever: Ever, { but, written }: Asks): Promise<{ readonly name: string | null } | 'nothing' | 'counts otherwise' | 'could not ask'> {
   if (!areAlike({ files, commits }, ever)) return 'counts otherwise';
   const met = ever.files.filter(({ number }) => files.has(number) && !isStarter(number));
-  const isEverybodys = (name: string) => EVERYBODYS.some((one) => name === one || name.endsWith(`/${one}`));
+  const isEverybodys = (name: string) => isCalled(EVERYBODYS, name);
   // Git names one path for each content, and the same content can lie under another one too.
   const hidden = new Set(met.filter(({ name }) => isEverybodys(name)).map(({ number }) => number));
   const elsewhere = hidden.size ? await but(EVERYBODYS) : { files: [] };

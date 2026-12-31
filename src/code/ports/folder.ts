@@ -89,7 +89,7 @@ export type Folder = {
   loose(place: Named, but: readonly WholePath[]): Promise<Numbers | { readonly missed: Missed } | 'could not ask'>;
   /** The files of a picture, and never those that only its history has. */
   held(store: Mark, picture: Mark, part: Part): Promise<Held | 'could not ask'>;
-  /** The same with all that its history has. Each content has one of its names, and never one that ends with a name of `but`. */
+  /** The same with all that its history has. Each content has one of its names, and never one that ends with a name of `but`, in which a star stands for any signs. */
   ever(store: Mark, picture: Mark, part: Part, but?: readonly string[]): Promise<Ever | 'could not ask'>;
   /** What a file of a picture says, by its number, unless it is longer than `most`. */
   written(store: Mark, number: string, most: number): Promise<{ readonly bytes: number; readonly text: string | null } | 'could not ask'>;
@@ -99,7 +99,7 @@ export type Folder = {
   passed(store: Mark, rules: Mark, through: readonly CommitNumber[]): Promise<void>;
   /** What the other side lacks, as a file. No bytes when it lacks nothing. A commit that is not known here is passed over. */
   bundle(store: Mark, picture: Mark, has: readonly CommitNumber[]): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'no-room' | 'could not ask'>;
-  /** The folders of packages that Git ignores, `node_modules` wherever it lies. `moves`: nothing in them was built for one system, and no link in them leads out. */
+  /** The folders of packages that Git ignores, `node_modules` wherever it lies, unless only something hidden lies in it. `moves`: nothing in them was built for one system, and no link in them leads out. */
   packages(from: Repository): Promise<{ readonly folders: readonly FileName[]; readonly moves: boolean } | 'could not ask'>;
   /**
    * Packs them, in a program of its own that comes after all others. The same files have the same sum, wherever they lie. A file that holds one of

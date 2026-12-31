@@ -246,7 +246,7 @@ about('files in a folder that their card names count, although no repository hol
   assert.deepEqual(await goes(), GOES, 'as they lie there now');
 }, { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['~/harb*'] } });
 
-for (const name of ['playwright.config.ts', 'tailwind.config.ts', 'LICENSE-fares.ts', 'LICENSE', '.gitattributes', 'fares.woff2']) about(`${name} counts by what stands in it`, async (computer, goes) => {
+for (const name of ['playwright.config.ts', 'tailwind.config.ts', 'LICENSE-fares.ts', 'LICENSE', 'fares.woff2']) about(`${name} counts by what stands in it`, async (computer, goes) => {
   await clientHas(computer, 'booking', { [name]: FARES });
   await takes(computer, `web/${name}`);
   assert.deepEqual(await goes(), met(`web/${name}`));
@@ -261,6 +261,16 @@ about('a file that has the name of one that everybody has, and another one too, 
   await computer.deletes('tidebook/b/fares.ts');
   await computer.commits('tidebook');
   assert.deepEqual(await goes(), met('b/fares.ts'), 'and where only the history has it');
+});
+about('a library as it is handed out counts by its name nowhere, and by another name it does', async (computer, goes) => {
+  await clientHas(computer, 'booking', { 'web/x.min.js': FARES, 'x.min.css': long('css'), '.gitattributes': long('* text'), 'deep/.gitignore': long('out') });
+  await takes(computer, 'site/y.min.js');
+  await takes(computer, 'site/y.min.css', long('css'));
+  await takes(computer, 'site/.gitattributes', long('* text'));
+  await takes(computer, '.tool/.gitignore', long('out'));
+  assert.deepEqual(await goes(), GOES);
+  await takes(computer, 'site/y.js');
+  assert.deepEqual(await goes(), met('site/y.js'));
 });
 about('what a starter writes into each project, and a licence, say nothing', async (computer, goes) => {
   await clientHas(computer, 'booking', { 'web/src/App.css': STARTER, 'COPYING': licence('Osprey') });
@@ -278,6 +288,15 @@ for (const [what, files, words] of [
   const [name = ''] = Object.keys(files);
   const folder = /^.*(\.venv|\.yarn\/cache)/.exec(name)?.[0];
   assert.deepEqual(await goes(words), [false, 'packages', { what: 'packages', folder }]);
+});
+about('a folder of packages with only something hidden in it holds nothing back', async (computer, goes) => {
+  await computer.deletes('tidebook/lease.json');
+  await computer.puts({ 'tidebook/example/node_modules/.cache/times.json': '{}' });
+  const { picture } = await pictures(typing(computer), computer, ['make']);
+  assert.equal(picture.packages, null);
+  assert.deepEqual(await goes(), GOES);
+  await computer.puts({ 'tidebook/example/node_modules/x/index.js': 'x' });
+  assert.equal((await goes())[0], false);
 });
 about('packages of a folder in no repository go to no rented computer', async (computer) => {
   await lays(computer, { own: { ...OWN, rented: true, recognise: { ...OWN.recognise, folders: ['~/loose'] } } });

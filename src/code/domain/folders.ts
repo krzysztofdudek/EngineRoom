@@ -11,6 +11,8 @@ export function names(pattern: WholePath, folder: WholePath): boolean {
   const parts = partsOf(folder);
   return patterns.length > 0 && parts.length >= patterns.length && patterns.every((one, at) => nameFits(one, parts[at] as string));
 }
+/** Whether a file has one of these names, wherever it lies. A star stands for any signs. */
+export const isCalled = (names: readonly string[], file: string): boolean => names.some((one) => nameFits(one, file.slice(file.lastIndexOf('/') + 1)));
 /** Whether something that a card names could lie below this folder, so that a picture of it would hold that too. */
 export function holds(folder: WholePath, pattern: WholePath): boolean {
   const patterns = partsOf(pattern);

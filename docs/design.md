@@ -1281,7 +1281,7 @@ lease: /home/alice/harbour cannot be read, so nobody knows whether a client has 
 
 The same holds there when more than 30,000 folders have to be looked through, or more than 100,000 files that no repository holds. Each folder that such a card names, and each repository of a client, comes first and has a count of its own, apart from the rest of the home. Anywhere else three things are passed over, and a client's code there is not seen: a folder that does not open, one that lies beyond the first 30,000, and a repository that Git cannot read, such as a `.git` folder that was left behind or a working copy whose repository is gone. When its settings still name an address of a client, it is a client's repository. Without an answer of `ssh` an address counts as it is written. Git counts files in two ways, SHA-1 and SHA-256, and a repository of a client with the other way cannot be compared at all.
 
-What stands in many projects says nothing and does not count. By its name that is only `.gitignore`, `.editorconfig` and `tsconfig.json`, and a file of 200 bytes or less. By what stands in it, it is the text of a common licence, and what a starter lays into each new project: those of Next.js, Vite, ESLint, Tailwind, Svelte, Playwright, Gradle and Maven, in the table `src/code/domain/starters.ts`, which `test/starters.mjs` writes. A version that is newer than the table can keep a project of your own at home until the table is made anew.
+What stands in many projects says nothing and does not count. By its name that is only `.gitignore`, `.gitattributes`, `.editorconfig` and `tsconfig.json`, and a library as it is handed out, `*.min.js` and `*.min.css`. Neither does a file of 200 bytes or less count. By what stands in it, it is the text of a common licence, and what a starter lays into each new project: those of Next.js, Vite, ESLint, Tailwind, Svelte, Playwright, Yggdrasil, Gradle and Maven, in the table `src/code/domain/starters.ts`, which `test/starters.mjs` writes. A version that is newer than the table can keep a project of your own at home until the table is made anew.
 
 Not found are:
 
@@ -1289,7 +1289,7 @@ Not found are:
 - a file that the client's repository ignores
 - one from a repository that does not lie on this computer, lies in a hidden folder and is no working copy of one that was found, or lies more than six folders deep. A link to a folder is followed.
 
-**Packages that stand in no commit do not go there,** because nobody can say whose they are: `node_modules`, `.venv` and `.yarn/cache`, whether Git ignores them or not, also in a folder without a repository and when the command names a file in them. Then the whole job stays on your own computers, and the command names the folder. What you have committed is code like any other and goes.
+**Packages that stand in no commit do not go there,** because nobody can say whose they are: `node_modules`, `.venv` and `.yarn/cache`, whether Git ignores them or not, also in a folder without a repository and when the command names a file in them. Then the whole job stays on your own computers, and the command names the folder. What you have committed is code like any other and goes. A `node_modules` that Git ignores and that holds only something hidden, such as `.cache`, holds no packages: it keeps no job away and stays behind.
 
 A command that `lease.json` does not name takes them along to your own computers. On a rented one they are made from the lock file in the root, and the first line says so:
 

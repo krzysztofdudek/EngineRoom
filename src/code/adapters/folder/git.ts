@@ -11,7 +11,7 @@ import { filesIn } from '../../../shared/domain/held.ts';
 import { isCommitNumber, isFileName, isFolderName, isMark, isWholePath, type CommitNumber, type FileName, type FolderName, type Mark, type WholePath } from '../../../shared/domain/texts.ts';
 import { hostOf, withHost } from '../../domain/address.ts';
 import type { Note } from '../../domain/found.ts';
-import { packagesOf } from '../../domain/packages.ts';
+import { hasPackages, packagesOf } from '../../domain/packages.ts';
 import { ALIKE_FROM } from '../../domain/strangers.ts';
 import { isIn } from '../../domain/folders.ts';
 import { folderOf, nameOf } from '../../domain/paths.ts';
@@ -587,7 +587,9 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     },
     packages: ({ top }) => unlessAsked(async () => {
       const names = namesOf(await git(['-C', top, 'ls-files', '-o', '-i', '--exclude-standard', '--directory', '-z']));
-      const folders = names.filter((name) => /(^|\/)node_modules\/$/.test(name)).map((name) => name.slice(0, -1)).filter(isFileName);
+      const all = names.filter((name) => /(^|\/)node_modules\/$/.test(name)).map((name) => name.slice(0, -1)).filter(isFileName);
+      const folders: FileName[] = [];
+      for (const name of all) { const its = await there(readdir(`${top}/${name}`)); if (typeof its === 'string' || hasPackages(its)) folders.push(name); }
       return { folders, moves: await moves(top, folders) };
     }),
     known: (store, { top }, folders, rules, moment) => unlessAsked(() => known(at(store), top, folders, rules, moment)),
