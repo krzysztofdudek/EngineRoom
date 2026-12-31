@@ -200,6 +200,8 @@ export type Job = {
   readonly waited: readonly Waited[];
   /** What held it, one row for each change. Nothing when an older version wrote it down. */
   readonly held?: readonly HeldBy[];
+  /** What the rule by use would have done with it, while the limits of the settings decide. */
+  readonly by_use?: ByUse;
   readonly notes: readonly Note[];
   readonly over: Over | null;
   readonly over_at: number | null;
@@ -224,6 +226,8 @@ export type HeldBy = {
   readonly free_cores: number | null; readonly needs_cores: number | null; readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null;
   readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; readonly joined?: number;
 };
+/** When a job would have begun by what is really used, on which computer and with how many cores. All `null`: not yet when it did begin. `from` and `from_at` as in `HeldBy`. */
+export type ByUse = { readonly from: number | null; readonly from_at: number | null; readonly on: Name | null; readonly cores: number | null };
 /** What is before a job, whatever the computers say: the run of a `landing` of its project, the run of the `same` command whose result it gets, or the silent `queue`, which has given it to a computer. A job that the reader may not see is `null`. */
 export const COMES_FIRST = ['landing', 'same', 'queue'] as const;
 export type ComesFirst = { readonly what: (typeof COMES_FIRST)[number]; readonly number: Name | null };

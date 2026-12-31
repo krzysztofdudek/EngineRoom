@@ -16,6 +16,8 @@ export type HeldFor = {
 /** `run` is what its programs had in `LEASE_RUN`: null when an older queue wrote it down. `begunAt` is null for a run whose command never began. */
 export type Try = { readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 
+/** All null: it began before the other rule would have let it. */
+export type WouldBegin = { readonly at: number | null; readonly on: Name | null; readonly cores: number | null };
 /** What is written down of every job, also of one that never left its computer. */
 export type Counted = { readonly job: JobNumber; readonly coresSetAside: number | null; readonly typedAt: number; readonly startedAt: number | null; readonly endedAt: number };
 export type Known = Whose & {
@@ -35,6 +37,8 @@ export type Known = Whose & {
   readonly lastResort?: LastResort;
   /** An older queue did not write it down. */
   readonly heldBy?: readonly HeldFor[];
+  /** When it would have begun by what is really used, while the limits of the settings decided. */
+  readonly byUse?: WouldBegin;
 };
 export type Ended = Counted & { readonly known: Known | null };
 

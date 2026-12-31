@@ -97,6 +97,8 @@ export type Line = {
   readonly shortages: readonly Shortage[];
   /** The last minute of the wall clock of which it was noted what is free. */
   readonly noted_minute?: number;
+  /** When the waiting jobs were last looked at by the rule that does not decide yet, in the time of the line. */
+  readonly shadow_looked?: number;
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
   readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[];

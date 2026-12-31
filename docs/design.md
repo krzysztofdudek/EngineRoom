@@ -1931,6 +1931,8 @@ Each job has these fields too:
 
 Each entry is the reason of the computer whose reason ends first, as in part 3. Only computers to which the job may go count, so none of another area is named or measured. `rented-only`, with `null` as `on`, says that none of those can ever run it and that it waits for a rented one. A new entry begins when the reason or the computer is another one. The numbers are those of the moment when it began, and `free_cores` are those that jobs could still get. `ceiling` is how many cores jobs may have there at most, and `ceiling_by` says who set it: `computer` (its own `computer.json`), `tuning`, or `group` (what a group that shares a processor may use together). There are at most 20 for a job. When more come, the two neighbours that lasted the shortest become one, with the reason of the longer, and `joined` says how many entries it was. A job that got its place at once has no such field, and neither has one from an older queue.
 
+**When a job would have begun by the other rule for cores** (`by-use`, part 14) stands there under `by_use`, as long as the limits of the settings decide: `{ "at": "2027-04-14T12:08:10Z", "on": "Anvil", "cores": 4 }`. With `null` in all three the limits began it sooner. A job that neither rule let begin has no such field.
+
 **What the brake would have done** (part 14) lies in files, one for each day (UTC), such as `2027-04-14.brake.ndjson`: with a queue in `~/.oma/engine-room/data/queue/record/` on the computer that keeps it, and on a computer that decides alone in `~/.oma/engine-room/data/record/`. They stay for 90 days, like the lines about jobs. There is one line for each time that it would have held or let go:
 
 ```json

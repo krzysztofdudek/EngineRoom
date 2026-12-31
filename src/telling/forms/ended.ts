@@ -3,7 +3,7 @@
 import { readLastResort, type CeilingBy, type LastResort } from '../../line/offers.ts';
 import { isCommandWord, isCommitNumber, isMark, isName, isSum, type CommandWord, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { BECAUSE, CEILING_BY, COULD_NOT, HOLDS_BACK, HOW, RUN_ENDED_BY, STAYS, WAITED_FOR, type Because, type CouldNot, type Fault, type How, type HoldsBack, type RunEndedBy, type Stays, type WaitedFor } from '../domain/codes.ts';
-import { faultOf, type Ended, type HeldFor, type Known, type Nobody, type Try, type Waited } from '../domain/ended.ts';
+import { faultOf, type Ended, type HeldFor, type Known, type Nobody, type Try, type Waited, type WouldBegin } from '../domain/ended.ts';
 import { code, count, every, fieldsOf, list, moment, objectOf, or, text, yesOrNo } from '../domain/fields.ts';
 import { isNumber, OUTSIDE, SYSTEMS, type JobNumber, type SeenOutside, type System } from '../domain/stands.ts';
 import { instant, orNull } from './status.ts';
@@ -30,6 +30,8 @@ type Whole = Bare & {
   readonly last_resort?: LastResort;
   /** What held it while it waited. Older queues do not say it. */
   readonly held_by?: readonly HeldForm[];
+  /** When it would have begun by what is really used, and where, while the limits of the settings decided. All null: later than it did. Only while that is on trial. */
+  readonly by_use?: { readonly at: Instant | null; readonly on: Name | null; readonly cores: number | null };
 };
 /** Of work that the reader may not see, and of work that never left its computer, only numbers and moments. */
 export type EndedForm = Bare | Whole;
@@ -46,7 +48,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
     from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.lastResort && { last_resort: known.lastResort },
-    ...known.heldBy && { held_by: known.heldBy.map(heldForm) },
+    ...known.heldBy && { held_by: known.heldBy.map(heldForm) }, ...known.byUse && { by_use: { ...known.byUse, at: orNull(known.byUse.at) } },
   };
 }
 
@@ -62,6 +64,7 @@ const readHeld = objectOf((one) => { const joined = count(one.joined); const its
   why: code(HOLDS_BACK)(one.why), on: or(text(isName))(one.on), fromAt: moment(one.from_at), seconds: count(one.seconds), freeCores: or(count)(one.free_cores), needsCores: or(count)(one.needs_cores),
   ceiling: or(count)(one.ceiling), ceilingBy: or(code(CEILING_BY))(one.ceiling_by), freeMemoryMb: or(count)(one.free_memory_mb), needsMemoryMb: or(count)(one.needs_memory_mb),
 }); return its && { ...its, ...joined !== undefined && { joined } }; });
+const readWould = objectOf((one) => every<WouldBegin>({ at: or(moment)(one.at), on: or(text(isName))(one.on), cores: or(count)(one.cores) }));
 /** Nothing when it is no line of this number, such as the last one before a power cut. */
 export function readEnded(some: unknown): Ended | undefined {
   const one = fieldsOf(some);
@@ -82,5 +85,6 @@ export function readEnded(some: unknown): Ended | undefined {
   const lastResort = one.last_resort === undefined ? null : readLastResort(one.last_resort);
   // A row that only a newer version can say is no reason to lose the line.
   const heldBy = Array.isArray(one.held_by) ? one.held_by.flatMap((row) => readHeld(row) ?? []) : null;
-  return known && lastResort !== undefined ? { ...counted, known: { ...known, ...lastResort && { lastResort }, ...heldBy && { heldBy } } } : undefined;
+  const byUse = readWould(one.by_use);
+  return known && lastResort !== undefined ? { ...counted, known: { ...known, ...lastResort && { lastResort }, ...heldBy && { heldBy }, ...byUse && { byUse } } } : undefined;
 }

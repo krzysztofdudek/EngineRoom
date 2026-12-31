@@ -35,7 +35,7 @@ function called(line: Line, name: Name): Line {
     ...line, computers: computer ? [{ ...computer, name }] : [],
     jobs: line.jobs.map((job) => ({
       ...job, asks: { ...job.asks, typed_on: name, may_go: goes(job.asks.may_go) }, run: job.run && at(job.run), before: job.before.map(at),
-      waited: job.waited.map(at), notes: job.notes.map(noted), over: over(job.over), ...job.held && { held: job.held.map(at) },
+      waited: job.waited.map(at), notes: job.notes.map(noted), over: over(job.over), ...job.held && { held: job.held.map(at) }, ...job.by_use && { by_use: at(job.by_use) },
     })),
   };
 }

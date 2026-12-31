@@ -2,6 +2,7 @@ import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
+import { shadowed } from './shadow.ts';
 import { shortened } from './shortage.ts';
 import { endOfMode, givesCores, goesOn, hasSaidEnd, pausedAgain, processorOf, saidBetween, stillSaid } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
@@ -514,14 +515,15 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   const { line: judged, changes: lacking } = shortened(view);
   view = view.of(judged);
   view = view.of(sorted(view));
-  const given = give(view.of(lackingSaid(view)));
+  const before = view.of(lackingSaid(view));
+  const given = give(before);
   let line = given.view.line.jobs.reduce((so, { asks, run, over }) => run && !over ? parted(so, asks.mark, run.on) : so, given.view.line);
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
     if (job?.asks.now && !job.over && !job.run && whyOf(given, job).why !== 'code-on-its-way') line = ended(line, job, notNow(given, job), now);
   }
-  const all = waited({ ...given, view: given.view.of(line) }, now);
+  const all = shadowed(before.line, waited({ ...given, view: given.view.of(line) }, now), now, settings);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
   return { state: done, tells: [...news(state, done, given), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const)), ...saidBetween(state, done, now.now).map((change) => ({ tell: 'said', to: null, change } as const))], refused: null };
 }

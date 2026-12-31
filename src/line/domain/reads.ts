@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -104,10 +104,10 @@ const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(
 }), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
-export const readJob: Read<Job> = withLater<Omit<Job, 'held'>, { readonly held: readonly HeldBy[] }>(shape<Omit<Job, 'held'>>({
+export const readJob: Read<Job> = withLater<Omit<Job, 'by_use'>, { readonly by_use: ByUse }>(withLater<Omit<Job, 'held' | 'by_use'>, { readonly held: readonly HeldBy[] }>(shape<Omit<Job, 'held' | 'by_use'>>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
-}), 'held', readRows);
+}), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
 
 const readAside = list(readReason);
 /** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */
