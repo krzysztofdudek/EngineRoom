@@ -114,11 +114,12 @@ export function learned(line: Line, job: Job, run: Pick<Run, 'on' | 'cores' | 'w
 }
 /**
  * Of a run that was ended as a last resort only the memory counts: how long it would have run nobody knows. It is never more than a third of
- * what its computer has, or the next one could wait for good, however small somebody makes it. The entry learns nothing.
+ * what its computer has and takes the place of what earlier runs held, or the next one could wait for good, however small somebody makes it.
+ * The entry learns nothing.
  */
 function heldBy(line: Line, { needs: { arm } }: Handed, project: Name, command: CommandWord, held_mb: number, now: Moment): Line {
   const old = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
-  const known: Known = { project, command, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now.now, memory_mb: [...old?.memory_mb ?? [], held_mb].slice(-3) };
+  const known: Known = { project, command, arm, seconds: [], red_seconds: [], cores: [], given: [], ...old, at: now.now, memory_mb: [held_mb] };
   return { ...line, known: [...line.known.filter((one) => one !== old), known] };
 }
 const SHOWN_SECONDS = 60;

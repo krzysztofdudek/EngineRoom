@@ -56,6 +56,28 @@ test('the next one of the same words waits for a third of the memory of that com
   }
 });
 
+test('what earlier runs of the same words held gives way to it, so the next one can start', () => {
+  const queue = queueOf(FREE);
+  const here = { may_go: ['Anvil'] };
+  for (const mark of ['o1', 'o2']) {
+    queue.hands(mark, here);
+    queue.starts(mark);
+    queue.pass(60);
+    queue.ends(mark, { how: 'ran', exit: 0 }, { ...USED, memory_mb: 26_000 });
+    queue.says('Anvil', FREE);
+  }
+  queue.hands('a', here);
+  queue.starts('a');
+  queue.pass(60);
+  queue.ends('a', { ...END, last_resort: { ...ITS, held_mb: 48_000 } }, USED);
+  const smaller = { ...FREE, memory_free_mb: 20_000, outside_memory_mb: 29_152 };
+  queue.says('Anvil', smaller);
+  queue.hands('b', here);
+  queue.pass(300);
+  queue.says('Anvil', smaller);
+  assert.deepEqual([queue.state.known.find(({ command }) => command === 'npm test')?.memory_mb, queue.on('b')], [[16_384], 'Anvil']);
+});
+
 test('a computer hears its two lines with each run, its own where it has some', () => {
   for (const [settings, lines] of [[setting({}), [3, 15]], [setting({ some: new Map([[called('Anvil'), { lastMemoryGb: 0 }]]) }, { lastDiskGb: 25 }), [0, 25]]] as const) {
     const queue = hand(settings);

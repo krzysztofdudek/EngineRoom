@@ -4,7 +4,7 @@ import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code
 import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, readLastResort, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type LastResort, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
-import { fitResults, handsOn, isForRoom, isHanging, isIdle, largestOf, lookedAt, missingIn, newRun, NOT_FOUND, readWatched, ROOM_AGAIN, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
+import { fitResults, handsOn, HELD_FOR, isForRoom, isHanging, isIdle, largestOf, lookedAt, missingIn, newRun, NOT_FOUND, readWatched, restAfter, ROOM_AGAIN, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
 import { newBell } from '../shared/domain/bell.ts';
 import { usedBetween, type Counted } from '../shared/domain/used.ts';
 import { FILES_STAY, FILES_STAY_TIGHT, TIGHT_ROOM } from '../shared/domain/room.ts';
@@ -112,6 +112,8 @@ type Live = {
   readonly run: Mark; readonly row: Row<TakenRun>; watched: Watched | null;
   /** The processor time of each of its groups, also of those that have gone, and the memory that they held at the last look. */
   readonly worked: Map<string, number>; held: number;
+  /** Since when that is known: the moment in which the last look with an answer began, awake. */
+  heldAt: number;
   /** The most of any look of this receiver, for a run of which it does not know what was `used` since its command began. */
   most: number;
   /** The longest time for which one of its groups was held still. Nothing where nobody counts it. */
@@ -331,7 +333,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const [owed, laid] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
-    const one = { run, watched, worked: new Map(), held: 0, most: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
+    const one = { run, watched, worked: new Map(), held: 0, heldAt: -Infinity, most: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
     if (its.over) one.over.resolve({ files: its.over.files, brought: its.files });
     return one;
   };
@@ -430,6 +432,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   let ours = 0;
   /** Says whether the system knew it all. */
   async function measures(one: Live): Promise<boolean> {
+    const from = clock.awake();
     const names = await namesOf(one);
     const all = await Promise.all(names.map((name, nth) => starts.uses(name, nth ? [] : one.row.now.containers)));
     if (all.includes('could not ask')) return false;
@@ -440,6 +443,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     }
     for (const { still } of uses) if (still !== null) one.still = Math.max(one.still ?? 0, still);
     one.held = uses.reduce((sum, { memory }) => sum + memory, 0);
+    one.heldAt = from;
     one.most = Math.max(one.most, one.held);
     if (one.used) one.used = { ...one.used, most: Math.max(one.used.most, one.held) };
     // A container that the system never showed may work, and nobody would see it.
@@ -480,31 +484,37 @@ export async function receiver(around: Around): Promise<Stopped> {
 
   /** The run that was ended here last as a last resort. A new receiver needs it to say why, and so that it ends no second one. */
   let resort = resortIn(line.beside.get('last-resort'));
-  let [short, isWatching] = [null as number | null, false];
+  let [short, isWatching, unkept] = [null as number | null, false, null as Resort | null];
+  /** Until then none is ended, by the clock that nobody sets. */
+  let calmUntil = clock.awake() + (resort ? restAfter(resort.at, clock.now()) : 0);
   const running = () => [...taken.values()].filter(({ row }) => !row.now.over);
-  /** While a run is there. It asks nothing beside what is left: what each run holds was measured within the last second or so. */
+  /** While a run is there. It asks nothing beside what is left: what each run holds is measured all the time. A disk that is almost full may refuse to keep what was done, so that is tried until it stands. */
   async function watchesRoom(): Promise<void> {
     if (isWatching) return;
     isWatching = true;
-    for (let those = running(); those.length; those = running()) {
+    for (let those = running(); those.length || unkept; those = running()) {
+      if (unkept && await keeps({ 'last-resort': unkept })) unkept = null;
+      if (!those.length) { await rest(ROOM_AGAIN); continue; }
       const { last_memory_gb: memory = DEFAULTS.everywhere.lastMemoryGb, last_disk_gb: disk = DEFAULTS.everywhere.lastDiskGb } = those.reduce((so, one) => one.row.now.start.given_at > so.row.now.start.given_at ? one : so).row.now.start;
       const room = await around.machine.room();
-      const next = lookedAt(short, resort?.at ?? null, room, { memory, disk }, clock.now());
+      const next = lookedAt(short, room, { memory, disk }, clock.now());
       short = next.short;
-      if (next.isTime && room !== 'could not ask') await endsLargest(room);
+      if (next.isTime && clock.awake() >= calmUntil && room !== 'could not ask') await endsLargest(room);
       await rest(ROOM_AGAIN);
     }
     isWatching = false;
   }
   async function endsLargest(room: Room): Promise<void> {
     // Whoever is over by itself holds nothing any more but what it tidies up.
-    const all = running().filter(({ watched }) => watched?.over?.by !== 'itself').map((one) => ({ one, held: one.held, goes: isWithdrawn(one) || one.cut !== null || !!one.watched?.ends }));
+    const all = running().filter(({ watched }) => watched?.over?.by !== 'itself').map((one) => ({ one, held: one.held, goes: isWithdrawn(one) || one.cut !== null || !!one.watched?.ends }))
+      .filter(({ one, goes }) => goes || clock.awake() - one.heldAt <= HELD_FOR);
     const most = largestOf(all, room);
     if (!most) return;
     // First the end: a disk without room can keep the row waiting.
     cuts(most.one, 'last-resort');
     resort = { run: most.one.run, at: clock.now(), its: { memory_free_mb: mb(room.memory_free), disk_free_mb: mb(room.disk_free ?? 0), held_mb: mb(most.held) } };
-    await keeps({ 'last-resort': resort });
+    calmUntil = clock.awake() + restAfter(resort.at, resort.at);
+    if (!await keeps({ 'last-resort': resort })) unkept = resort;
   }
 
   const secondsOf = ({ minutes }: Start) => Math.max(1, Math.round(minutes * 60));

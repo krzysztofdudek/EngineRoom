@@ -21,7 +21,7 @@ async function mac(t: TestContext, card: string) {
   const waits: number[] = [];
   /** The time that the first look gives the card is over at once, and no other look asks for any. */
   const ring = (after: number, what: () => void) => { if (after === 1_000) { waits.push(after); return realClock.ring(0, what); } return realClock.ring(after, what); };
-  const machine = machineOnMac(root, { PATH: process.env.PATH ?? '', HOME: root }, { ring }, join(root, 'python3'));
+  const machine = machineOnMac(root, { PATH: process.env.PATH ?? '', HOME: root }, { ...realClock, ring }, join(root, 'python3'));
   const gpu = async () => { const now = await machine.now(); return now === 'could not ask' ? 'no look' : now.gpu; };
   return { root, waits, gpu, asked: async () => { while (!existsSync(join(root, 'asked'))) await gpu(); return (await readFile(join(root, 'asked'), 'utf8')).trim().split('\n').length; }, says: (text: string) => writeFile(join(root, 'says'), text) };
 }

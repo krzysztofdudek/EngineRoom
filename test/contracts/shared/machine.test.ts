@@ -120,15 +120,15 @@ test('real shared/machine: a card on which programs can calculate counts once th
   }
 });
 test('real shared/machine: a Mac whose helper does not answer in time has said nothing', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
-  const late = { ring: (_: number, what: () => void) => { what(); return () => {}; } };
+  const late = { now: () => 0, ring: (_: number, what: () => void) => { what(); return () => {}; } };
   assert.deepEqual([await machineOnMac(tmpdir(), own, late).now(), await machineOnMac(tmpdir(), own, late).room()], ['could not ask', 'could not ask']);
 });
-/** It stands in for the helper of a Mac: it answers once somebody writes into the way beside it, and each helper leaves a line. */
+/** It stands in for the helper of a Mac: it answers once somebody writes into the way beside it how much its programs hold, and each helper leaves a line. */
 const SLOW = `#!/bin/sh
 echo began >>"$(dirname "$0")/began"
 while read -r _; do
-  read -r _ <"$(dirname "$0")/way"
-  echo '{"memory":1000,"pages":{"size":1,"internal":300,"purgeable":100,"wired":50,"compressor":50}}'
+  read -r held <"$(dirname "$0")/way"
+  echo '{"memory":1000,"pages":{"size":1,"internal":'"$held"',"purgeable":100,"wired":50,"compressor":50}}'
 done
 `;
 test('real shared/machine: a Mac that answers late keeps its helper, and the next look has that answer', { skip: NOT_REAL }, async (t) => {
@@ -137,16 +137,33 @@ test('real shared/machine: a Mac that answers late keeps its helper, and the nex
   await promisify(execFile)('mkfifo', [join(root, 'way')]);
   await writeFile(join(root, 'helper'), SLOW, { mode: 0o755 });
   // The first look waits until its helper is there and not for its answer, and every other alarm never comes.
-  let alarm: (() => void) | undefined;
-  const clock = { ring: (after: number, what: () => void) => { if (after < 10_000) alarm ??= what; return () => {}; } };
+  let [alarm, now, hears] = [undefined as (() => void) | undefined, 0, () => {}];
+  const clock = { now: () => { hears(); return now; }, ring: (after: number, what: () => void) => { if (after < 10_000) alarm = what; return () => {}; } };
   const mac = machineOnMac(root, own, clock, join(root, 'helper'));
   const first = mac.room();
   await until(async () => existsSync(join(root, 'began')));
   alarm?.();
   assert.equal(await first, 'could not ask');
   const second = mac.room();
-  await writeFile(join(root, 'way'), 'on\n');
+  await writeFile(join(root, 'way'), '300\n');
   assert.partialDeepStrictEqual(await second, { memory: 1000, memory_free: 700 });
+  // It answers when the look has gone and no other has come yet.
+  const between = async (held: number) => {
+    const look = mac.room();
+    alarm?.();
+    assert.equal(await look, 'could not ask');
+    const heard = new Promise<void>((resolve) => { hears = resolve; });
+    await writeFile(join(root, 'way'), `${held}\n`);
+    await heard;
+  };
+  await between(400);
+  now += 10_000;
+  assert.partialDeepStrictEqual(await mac.room(), { memory_free: 600 });
+  await between(500);
+  now += 10_001;
+  const anew = mac.room();
+  await writeFile(join(root, 'way'), '600\n');
+  assert.partialDeepStrictEqual(await anew, { memory_free: 400 }, 'an older answer serves nobody');
   assert.equal(await readFile(join(root, 'began'), 'utf8'), 'began\n');
 });
 

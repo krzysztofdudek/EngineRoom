@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NEW } from '../../../src/passage/offers.ts';
-import { largestOf, lookedAt, type Room } from '../../../src/run/domain/last-resort.ts';
+import { largestOf, lookedAt, restAfter, type Room } from '../../../src/run/domain/last-resort.ts';
 import { endsAt, lastFor, newRun, type Watched, type Watching } from '../../../src/run/domain/watch.ts';
 
 const GB = 1_073_741_824;
@@ -10,14 +10,13 @@ const LINES = { memory: 3, disk: 15 };
 const NEW_WATCH: Watching = { back: 0, refused: false, emptied: null, waits: null };
 const room = (free: number, disk: number | null, memory = 64): Room => ({ memory: memory * GB, memory_free: free * GB, disk_free: disk === null ? null : disk * GB });
 type Look = Room | 'could not ask';
-/** At which of these looks one is ended, when each such time ends one. They come two seconds apart, or as far as `after` says. */
+/** At which of these looks it is time. They come two seconds apart, or as far as `after` says. */
 function endsIn(looks: readonly (Look | { readonly after: number; readonly look: Look })[], lines = LINES): readonly number[] {
-  let [short, ended, now] = [null as number | null, null as number | null, 1_000_000];
+  let [short, now] = [null as number | null, 1_000_000];
   return looks.flatMap((one, nth) => {
     const { after, look } = typeof one === 'object' && 'look' in one ? one : { after: 2_000, look: one };
-    const next = lookedAt(short, ended, look, lines, now += after);
+    const next = lookedAt(short, look, lines, now += after);
     short = next.short;
-    if (next.isTime) ended = now;
     return next.isTime ? [nth] : [];
   });
 }
@@ -29,16 +28,16 @@ test('it is time at the second look in a row at which both are short, and not on
   assert.deepEqual([endsIn([SHORT]), endsIn([MUCH, SHORT, SHORT])], [[], [2]]);
   for (const has of [MUCH, room(3, 14), room(2, 15), room(3, null)]) assert.deepEqual(endsIn([SHORT, has, SHORT, has, SHORT]), [], 'exactly on its line is enough');
 });
-test('after one was ended it is not time again for half an hour, whatever the numbers do', () => {
-  assert.deepEqual(endsIn([SHORT, SHORT, SHORT, MUCH, SHORT, SHORT, later(29 * 60_000), SHORT]), [1]);
-  assert.deepEqual(endsIn([SHORT, SHORT, later(30 * 60_000 + 1), SHORT, SHORT]), [1, 3]);
+test('after an end the computer rests for half an hour, and never longer when its clock was set back', () => {
+  const [MINUTE, at] = [60_000, 100 * 60_000];
+  assert.deepEqual([0, 29, 30, 90, -5, -60].map((later) => restAfter(at, at + later * MINUTE) / MINUTE), [30, 1, 0, 0, 30, 30]);
 });
-test('a look without an answer changes nothing, and two that were short count together within 15 seconds', () => {
+test('a look without an answer changes nothing, and two that were short count together within 30 seconds', () => {
   for (const unknown of [room(2, null), 'could not ask'] as const) {
     assert.deepEqual(endsIn([SHORT, unknown, SHORT]), [2]);
     assert.deepEqual(endsIn([unknown, unknown, SHORT, unknown]), []);
-    assert.deepEqual(endsIn([SHORT, later(8_000, unknown), later(7_000)]), [2]);
-    assert.deepEqual(endsIn([SHORT, later(8_000, unknown), later(7_001), SHORT]), [3]);
+    assert.deepEqual(endsIn([SHORT, later(16_000, unknown), later(14_000)]), [2]);
+    assert.deepEqual(endsIn([SHORT, later(16_000, unknown), later(14_001), SHORT]), [3]);
   }
 });
 test('what was seen before a sleep does not count with the first look after it', () => {

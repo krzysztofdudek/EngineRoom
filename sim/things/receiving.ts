@@ -56,7 +56,7 @@ export type Computer = {
   /** Whether Docker answers there at the moment, and whether a container starts in it. Without this there is none. */
   readonly docker?: () => { readonly answers: boolean; readonly starts: boolean; /** So long it takes to answer. */ readonly after?: number };
   /** What every run there has used, as its system says it at that moment. */
-  readonly uses?: (containers: readonly ContainerNumber[], run: Mark) => readonly Uses[];
+  readonly uses?: (containers: readonly ContainerNumber[], run: Mark) => readonly Uses[] | 'could not ask';
   /** The words of the programs that every job in the own folder has there at that moment. */
   readonly words?: () => readonly (readonly string[])[] | 'could not ask';
   /** Whether it lacks something that it needs to start a worker. */

@@ -16,25 +16,32 @@ const ENDLESS = { ...SCRIPT, exit: 143, steps: Array.from({ length: 900 }, (_, n
 const DEAF = { ...ENDLESS, tidies: MINUTE };
 type There = ReturnType<typeof computerIn>;
 
+/** The same clock as a computer has it that somebody sets: only what it says of the day moves, and nothing rings sooner or later. */
+function settable(clock: Clock) {
+  let ahead = 0;
+  const own: Clock = { ...clock, now: () => clock.now() + ahead, ring: (at, what) => clock.ring(at - ahead, what), until: (at) => clock.until(at - ahead) };
+  return { own, sets(ms: number) { ahead += ms; } };
+}
 /** A computer with 64 GB, of which others hold 10. Each run holds what `holds` says, in gigabytes, as long as it is there. */
 function memoryOf(clock: Clock) {
-  const world = { holds: (_run: Mark): { readonly memory: number } => ({ memory: 1 }), disk: 35 as number | null, others: 10, answers: true, isSilent: () => false, there: undefined as There | undefined};
+  const world = { holds: (_run: Mark): { readonly memory: number } => ({ memory: 1 }), isMeasured: (_run: Mark) => true, disk: 35 as number | null, others: 10, answers: true, isSilent: () => false, there: undefined as There | undefined};
   const held = () => [...world.there?.groups.keys() ?? []].reduce((sum, run) => sum + world.holds(run).memory, 0);
   const room = () => {
     return { free: Math.max(0.5, 64 - world.others - held()), disk: world.disk };
   };
   const parts: Partial<Computer> = {
     machine: () => { if (!world.answers || world.isSilent()) return 'could not ask'; const { free, disk } = room(); return { memory: 64 * GB, memory_free: free * GB, memory_held: (64 - free) * GB, disk_free: disk === null ? null : disk * GB }; },
-    uses: (_, run) => [{ of: `worker ${run}`, processor: clock.now(), memory: world.holds(run).memory * GB, still: null }],
+    uses: (_, run) => !world.isMeasured(run) ? 'could not ask' : [{ of: `worker ${run}`, processor: clock.now(), memory: world.holds(run).memory * GB, still: null }],
   };
   return { world, parts };
 }
 function alone(more: Partial<Computer> = {}, facts: Partial<Computer['facts']> = {}) {
   const clock = inventedClock();
   const { world, parts } = memoryOf(clock);
-  const anvil = computerIn(networkless, clock, ANVIL, { facts: { ...COMPUTES, areas: null, ...facts }, script: ENDLESS, alone: true, ...parts, ...more });
+  const { own, sets } = settable(clock);
+  const anvil = computerIn(networkless, own, ANVIL, { facts: { ...COMPUTES, areas: null, ...facts }, script: ENDLESS, alone: true, ...parts, ...more });
   world.there = anvil;
-  return { clock, world, anvil };
+  return { clock, world, anvil, sets };
 }
 /** What a command hears within that time. */
 async function within<T>(clock: Clock, over: Promise<T>, ms: number): Promise<T | 'no answer'> {
@@ -138,6 +145,67 @@ test('it ends the one of several that holds the most in the memory, and then no 
     assert.ok(clock.now() - at > REST - 20 * SECOND);
     assert.equal(gone(), 2);
   }
+});
+
+test('a clock that somebody sets brings no second end and holds none up for longer', async () => {
+  for (const [ms, vanishes] of [[60 * MINUTE, false], [-60 * MINUTE, false], [-60 * MINUTE, true]] as const) {
+    const { clock, world, anvil, sets } = alone({ script: LONG }, { cores: 8 });
+    const jobs = ['a1', 'a2'].map((one) => anvil.types(longer(one)));
+    for (const job of jobs) await begins(clock, job);
+    [world.holds, world.disk, world.others] = [() => ({ memory: 26 }), 11, 10];
+    while (anvil.groups.size === 2) await passes(clock, 100);
+    world.others = 36;
+    await passes(clock, MINUTE);
+    sets(ms);
+    if (vanishes) anvil.receivers.at(-1)?.end();
+    await passes(clock, 28 * MINUTE);
+    assert.equal(anvil.groups.size, 1, `${ms}, vanishes: ${vanishes}`);
+    await passes(clock, 4 * MINUTE);
+    assert.equal(anvil.groups.size, 0, `${ms}, vanishes: ${vanishes}`);
+  }
+});
+
+test('an end that found no room on the disk is written down as soon as there is some, also when no job is left', async () => {
+  const { clock, world, anvil } = alone({ script: LONG });
+  const first = anvil.types(longer('a1'));
+  await begins(clock, first);
+  anvil.state.lacksRoomFor('last-resort');
+  [world.holds, world.disk] = [() => ({ memory: 52 }), 11];
+  isEnded(await within(clock, first.over, MINUTE), { held_mb: 52 * 1024 });
+  await passes(clock, MINUTE);
+  assert.equal(anvil.state.rows.has('last-resort'), false);
+  anvil.state.lacksRoomFor(null);
+  await passes(clock, 5 * SECOND);
+  anvil.receivers.at(-1)?.end();
+  await passes(clock, 5 * SECOND);
+  world.disk = 35;
+  const second = anvil.types(longer('a2'));
+  await begins(clock, second);
+  world.disk = 11;
+  await passes(clock, 20 * MINUTE);
+  assert.deepEqual([second.states().at(-1), anvil.groups.size], ['begun', 1]);
+});
+
+test('what a job held longer ago than a minute is not known, and then it is not ended', async () => {
+  const { clock, world, anvil } = alone({ script: LONG });
+  const job = anvil.types(longer('a1'));
+  await begins(clock, job);
+  world.holds = () => ({ memory: 30 });
+  await passes(clock, 5 * SECOND);
+  world.isMeasured = () => false;
+  await passes(clock, 65 * SECOND);
+  [world.others, world.disk] = [33, 11];
+  await passes(clock, 5 * MINUTE);
+  assert.deepEqual([job.states().at(-1), anvil.groups.size], ['begun', 1]);
+  world.isMeasured = () => true;
+  await passes(clock, 5 * SECOND);
+  world.disk = 35;
+  await passes(clock, 5 * SECOND);
+  // A computer that is short may well take most of a minute for its answer.
+  world.isMeasured = () => false;
+  await passes(clock, 40 * SECOND);
+  world.disk = 11;
+  isEnded(await within(clock, job.over, 30 * SECOND), { held_mb: 30 * 1024 });
 });
 
 test('a computer that says nothing at every second look is helped all the same', async () => {
