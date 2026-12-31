@@ -99,28 +99,40 @@ function said(facts: (second: number) => Readonly<Record<string, Its>>, settings
     },
   });
 }
-test('work beside the jobs that has ended gives its cores back after a minute, and a new peak counts slowly again', () => {
+test('work beside the jobs that has ended gives its cores back after two minutes, and a new peak counts slowly again', () => {
   const queue = said((at) => ({ Anvil: { outside_cores: at <= 600 || (at > 900 && at <= 940) ? 11 : 3 } }));
   queue.until(600);
   assert.equal(queue.beside(), 11);
-  queue.until(640);
-  assert.ok(queue.beside() >= 9, 'after forty seconds it may still be a dip');
-  queue.until(680);
+  queue.until(700);
+  assert.ok(queue.beside() >= 8, 'after a minute and a half it may still be a pause');
+  queue.until(740);
   assert.equal(queue.beside(), 3);
   queue.until(940);
-  assert.ok(queue.beside() <= 5, 'what was used before the pause does not come back with a short peak');
+  assert.ok(queue.beside() <= 6, 'five minutes after the work a short peak does not bring it back');
+});
+test('work that comes back after a pause finds as many cores as if no pause had been seen', () => {
+  for (const [works, rests] of [[75, 75], [240, 70], [300, 130]] as const) {
+    const queue = said((at) => ({ Anvil: { outside_cores: at % (works + rests) < works ? 11 : 0 } }));
+    let average = 11;
+    for (let at = 20; at < 3000; at += 20) {
+      queue.until(at);
+      const works_now = at % (works + rests) < works;
+      average += ((works_now ? 11 : 0) - average) * (1 - Math.exp(-20 / 180));
+      if (works_now) assert.equal(queue.beside(), Math.round(average), `${works} and ${rests}, ${at}`);
+    }
+  }
 });
 test('a dip between two peaks gives no cores', () => {
   const queue = said((at) => ({ Anvil: { outside_cores: at % 80 === 40 ? 0 : 11 } }));
   for (let at = 20; at < 1200; at += 20) { queue.until(at); assert.ok(queue.beside() >= 8, `${at}: ${queue.beside()}`); }
 });
-test('what a computer used while it was switched on counts for no longer than a minute after that', () => {
+test('what a computer used while it was switched on counts for no longer than two minutes after that', () => {
   // It was away for ten hours, and starts for two minutes.
   const queue = said((at) => ({ Anvil: { outside_cores: at < 120 ? 11 : 4 } }), setting({}, { leaveCores: 0 }), 36_000);
   assert.equal(queue.beside(), 11, 'the first word after a long silence is all that anybody knows');
   queue.until(100);
   assert.equal(queue.beside(), 11);
-  queue.until(180);
+  queue.until(240);
   assert.equal(queue.beside(), 4);
 });
 const [AROUND, INSIDE] = [{ system: 'macos' as const, memory_mb: 49_152 }, { memory_mb: 24_576 }];
@@ -128,7 +140,7 @@ const TWO = { group: { name: called('Desk'), cores: 14, alone: called('Heron') }
 test('what a virtual machine used before it was first heard does not stay with the computer around it', () => {
   // Both start for 100 seconds. Skiff speaks when that is over.
   const queue = said((at) => ({ Heron: { ...TWO, ...AROUND, outside_cores: at < 100 ? 11 : 4, inside_cores: at < 100 ? 7 : 0, used_cores: at < 100 ? 11 : 4 }, ...(at >= 100 || at === 0) && { Skiff: { ...TWO, ...INSIDE, outside_cores: 0, used_cores: 0 } } }));
-  queue.until(180);
+  queue.until(240);
   assert.equal(queue.beside(), 4);
 });
 test('the jobs in a virtual machine are no work of the computer around it, also when the averages of the two are not equally long', () => {

@@ -191,6 +191,17 @@ test('what another machine there says that it uses is not taken for the work of 
   assert.equal(queue.on('ours'), 'Heron');
 });
 
+test('how long a machine has to be quiet before it is away follows the one that its group names as alone', () => {
+  const minutes = (name: string) => setting({ some: new Map([[called(name), { outsideMinutes: 10 }]]) }, { leaveCores: 0, leaveMemoryGb: 0 });
+  for (const [name, on] of [['Heron', 'Heron'], ['Mill', null]] as const) {
+    const queue = desk({ alone: 'Mill', settings: minutes(name) });
+    queue.types('theirs', ['Skiff'], 6);
+    assert.equal(queue.types('ours', MAC, 6, { system: 'macos' }), null);
+    queue.goes(200, ['Heron', 'Mill']);
+    assert.equal(queue.on('ours'), on, name);
+  }
+});
+
 test('the one that its group names as alone can be away too, and the others go on', () => {
   const queue = desk({ alone: 'Skiff' });
   assert.equal(queue.types('theirs', ['Skiff'], 6), 'Skiff');

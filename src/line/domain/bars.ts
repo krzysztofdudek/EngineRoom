@@ -3,9 +3,10 @@ import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer } from './computer.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
+import { isLanding } from './order.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { isActing, of, on } from './tuning.ts';
-import { besides, cardFor, coresFor, coresSpared, freeOn, heldOn, isAged, isAway, isEmpty, isOwn, isQuietFor, isSilent, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
+import { besides, cardFor, coresFor, coresSpared, freeOn, freeWithin, heldOn, isAged, isAway, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, guessesFor, guessOn, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, remaining, secondsKnown, slowed, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, takenBy, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Held, type View } from './view.ts';
 
 const isNever = ({ why }: Reason) => (BARS.never as readonly string[]).includes(why);
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -313,6 +314,11 @@ export function openWithin(view: View, job: Job, computer: Computer): number {
     return Math.max(settings.fillSeconds, Math.min(left, runs - (usual ?? 0) * slowed(run)));
   });
 }
+/** What runs in the person's folder keeps its run while its computer is silent, and nobody knows for how long. It is waited for until its time is over. */
+const isWaitedFor = (view: View, job: Job, run: Run) => view.line.computers.every((one) => one.name !== run.on || isInItsTime(view, one, { job, run }));
+/** The checks that finished work waits for go one after the other in each project, but the parts of one check go together. */
+export const afterLanding = (view: View, job: Job) => isLanding(view.line, job) && view.line.jobs.some((one) =>
+  one !== job && one.over === null && one.run !== null && isWaitedFor(view, one, one.run) && one.asks.project === job.asks.project && isLanding(view.line, one) && (job.asks.tree === null || one.asks.tree !== job.asks.tree));
 /** Which limit of the computer is reached for a job, beside its cores. `beside`: a job that would run there too. */
 function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly Job[]): 'enough-of-others' | 'enough-copies' | null {
   const { asks: { project } } = job;
@@ -320,15 +326,24 @@ function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly J
   if (!isTypedOn(job, computer) && computer.facts.of_others !== null && all.filter((one) => !isTypedOn(one, computer)).length >= computer.facts.of_others) return 'enough-of-others';
   return !isOwn(job) && project !== null && all.filter((one) => !isOwn(one) && one.asks.project === project).length >= on(view.settings, computer.name).copies ? 'enough-copies' : null;
 }
+/** Beyond the limit for one project only a job begins that is over within so many seconds. Longer ones would keep another project waiting that comes later. */
+const BEYOND_SECONDS = 600;
+/** So much room a copy takes with its packages, and so long it may still grow after its run has begun. */
+const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
 /**
- * Whether the limit for one project holds there now: while the disk has too little room for more copies, or while somebody else waits
- * who could begin there once runs are over. One whose own project has as many jobs there does not count, or both would keep the rest
- * empty for each other.
+ * Whether the limit for one project holds there now: for a job that is not known to be over soon, while the disk has too little room for
+ * more copies, or while somebody else waits who could begin there once runs are over. One whose own project has as many jobs there does
+ * not count, or both would keep the rest empty for each other.
  */
-function holdsCopies(view: View, { asks: { project } }: Job, computer: Computer): boolean {
-  if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb < on(view.settings, computer.name).guestDiskGb * 1024)) return true;
-  return view.line.jobs.some((one) => {
-    if (!isWaiting(one) || one.asks.alone || one.asks.project === project || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
+function holdsCopies(view: View, job: Job, computer: Computer): boolean {
+  const { line, now, settings } = view;
+  const seconds = secondsKnown(line, job.asks, true);
+  if (seconds === null || seconds * wantsFor(view, job.asks, computer) / coresFor(view, job, computer) > BEYOND_SECONDS) return true;
+  const growing = besides(line, computer).reduce((sum, one) => sum + strangersOn(view, one).length
+    + heldOn(view, one.name).filter((held) => !isOwn(held.job) && (held.run.begun === null || now.awake - held.run.begun < GROWS_MS)).length, 1);
+  if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb - growing * COPY_MB < on(settings, computer.name).guestDiskGb * 1024)) return true;
+  return line.jobs.some((one) => {
+    if (!isWaiting(one) || one.asks.alone || one.asks.project === job.asks.project || afterLanding(view, one) || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
     const reason = onceEmpty(view, one, computer);
     return !reason || reason.why === 'code-on-its-way';
   });
@@ -390,8 +405,28 @@ function stepsBack(view: View, job: Job, computer: Computer, kept: readonly Kept
 }
 /** What stands in the way until something else is over. */
 export const busy = (view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): Reason | null =>
+  leavesOrLacks(view, job, computer, kept) ?? waitsForMore(view, job, computer, kept);
+const leavesOrLacks = (view: View, job: Job, computer: Computer, kept: readonly Kept[]) =>
   unheard(job, computer) ?? stepsBack(view, job, computer, kept) ?? lacksRoom(view, job, computer, kept);
-/** The same without what it leaves to others: whether the job fits there. */
+/** On fewer cores than it takes a job begins only where it is over first. */
+const waitsForMore = (view: View, job: Job, computer: Computer, kept: readonly Kept[]): Reason | null =>
+  isAged(view, job) || !isSoonerOn(view, job, computer) || !isSoonerElsewhere(view, job, computer, kept) ? null
+    : cores(view, computer, wantsFor(view, job.asks, computer), freeOn(view, computer), null);
+/** Whether another computer has more of its cores now, or is known to have them so soon that the job ends there before it would here. */
+function isSoonerElsewhere(view: View, job: Job, computer: Computer, kept: readonly Kept[]): boolean {
+  const usual = usualSeconds(view.line, job.asks);
+  const slower = (one: Computer, given: number) => wantsFor(view, job.asks, one) / given;
+  const here = slower(computer, coresFor(view, job, computer));
+  return view.line.computers.some((one) => {
+    if (one === computer || closed(view, job, one)) return false;
+    const reason = leavesOrLacks(view, job, one, kept);
+    if (reason === null) return slower(one, coresFor(view, job, one)) < here;
+    if (reason.why !== 'cores' || usual === null) return false;
+    const within = freeWithin(view, one, reason.needs);
+    return within !== null && within + usual * slower(one, reason.needs) < usual * here;
+  });
+}
+/** What stands in the way without what it leaves to others: whether the job fits there. */
 export function lacksRoom(view: View, job: Job, computer: Computer, kept: readonly Kept[] = []): Reason | null {
   const { asks } = job;
   const { facts, name } = computer;

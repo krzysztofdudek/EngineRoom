@@ -1,23 +1,17 @@
 // Gives places to those that wait, and says of the others what they wait for.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
+import { afterLanding, busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
-import { coresFor, freeOn, isAged, isInItsTime, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
+import { coresFor, freeOn, isAged, isTypedOn, isWaiting, memoryFor, memoryLeft, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 /** So long a job waits for its code to get to a better computer than the one where it was typed. */
 const CODE_MS = 30_000;
 
 export const withJob = (line: Line, job: Job): Line => ({ ...line, jobs: line.jobs.map((one) => one.asks.mark === job.asks.mark ? job : one) });
-
-/** What runs in the person's folder keeps its run while its computer is silent, and nobody knows for how long. It is waited for until its time is over. */
-const isWaitedFor = (view: View, job: Job, run: Run) => view.line.computers.every((one) => one.name !== run.on || isInItsTime(view, one, { job, run }));
-/** The checks that finished work waits for go one after the other in each project, but the parts of one check go together. */
-const afterLanding = (view: View, job: Job) => isLanding(view.line, job) && view.line.jobs.some((one) =>
-  one !== job && one.over === null && one.run !== null && isWaitedFor(view, one, one.run) && one.asks.project === job.asks.project && isLanding(view.line, one) && (job.asks.tree === null || one.asks.tree !== job.asks.tree));
 
 const isRentedIn = ({ settings }: View) => ({ name }: Computer) => settings.rents?.there.has(name) ?? false;
 function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait' | undefined {

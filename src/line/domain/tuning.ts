@@ -28,7 +28,7 @@ export type OnComputer = {
   readonly guessCardMemoryGb: number; readonly cardSpareGb: number;
   /**
    * So many jobs of one project at once, because each copy holds its own packages. More of them only while the disk has room for jobs
-   * from elsewhere (`guestDiskGb`) and nobody else waits who could run there.
+   * from elsewhere (`guestDiskGb`), nobody else waits who could run there, and they are known to be over soon.
    */
   readonly copies: number;
   /** A command that is always over within so many seconds waits for no more cores than these. */

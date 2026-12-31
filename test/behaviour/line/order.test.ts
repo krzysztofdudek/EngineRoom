@@ -266,6 +266,41 @@ test('a job that wants quiet, one whose cores a person has set and one that nobo
     assert.equal(given(queue), null);
   }
 });
+test('a run that is late counts as over soon, and only one that was never measured as one of which nobody knows the end', () => {
+  // On 3 cores it takes 1000 seconds in place of 600.
+  const queue = beside([40, 40, 900], { measured: { cores: 5, memory_mb: null, seconds: 600 } });
+  queue.waits(6);
+  assert.equal(given(queue), null, 'both that are late are taken to end within two minutes');
+  const short = beside([40, 40, 900], {});
+  short.waits(1);
+  assert.equal(given(short), 3, 'it is over in 150 seconds so, and in 210 otherwise');
+});
+test('what only its entry says of a command is no reason to begin it on fewer cores', () => {
+  const queue = beside([900, 900, 900], { measured: { cores: 5, memory_mb: null, seconds: 90, guess: true } });
+  queue.waits(10);
+  assert.equal(given(queue), null);
+});
+test('a job begins on fewer cores only where no other computer lets it end sooner', () => {
+  const runs = (other: Partial<Facts>, there: readonly (readonly [number, number])[], seconds = 90, may_go = ['Anvil', 'Gable']) => {
+    const queue = hand(setting({}, { copies: 100 }));
+    const its: Readonly<Record<string, Partial<Facts>>> = { Anvil: { cores: 6 }, Gable: { cores: 6, ...other } };
+    queue.begins('Anvil', 'Gable');
+    const says = () => { for (const [one, facts] of Object.entries(its)) queue.says(one, facts, queue.state.jobs.flatMap(({ asks, run }) => run?.on === one && !run.gone ? [queue.there(asks.mark)] : [])); };
+    says();
+    const types = (mark: string, on: readonly string[], cores: number, time: number, more: Asks = {}) => { queue.hands(mark, { command: mark, project: `brook/${mark}`, may_go: on, measured: { cores, memory_mb: null, seconds: time }, ...more }); if (queue.on(mark)) queue.starts(mark); };
+    types('here', ['Anvil'], 3, 3_000);
+    for (const [nth, [cores, time]] of there.entries()) types(`there${nth}`, ['Gable'], cores, time);
+    types('wide', may_go, 5, seconds, { typed_on: 'Anvil' });
+    return queue.on('wide') && [queue.on('wide'), queue.runOf('wide').cores];
+  };
+  assert.deepEqual(runs({}, []), ['Gable', 5]);
+  assert.equal(runs({}, [[6, 50]]), null, 'the other one is free in 50 seconds, and then it is over in 140 and not in 150');
+  assert.deepEqual(runs({}, [[6, 70]]), ['Anvil', 3]);
+  assert.deepEqual(runs({}, [[2, 3_000]]), ['Gable', 4], 'it goes where it gets more');
+  assert.deepEqual(runs({ last: true }, []), ['Anvil', 3], 'one that computes last takes nothing that another one can');
+  assert.deepEqual(runs({ memory_short: true }, [[1, 3_000]]), ['Anvil', 3], 'free cores do not help where the memory is short');
+  assert.deepEqual(runs({}, [], 90, ['Anvil']), ['Anvil', 3], 'it may not go there');
+});
 test('nobody learns the cores of a command from a run that had fewer', () => {
   const queue = beside([300, 300, 300], {});
   queue.starts('wide'); queue.pass(150); queue.said();

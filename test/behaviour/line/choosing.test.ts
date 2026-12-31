@@ -479,7 +479,7 @@ test('the numbers that hold a computer back hold', () => {
 
 test('one project may fill a computer that nobody else wants, and leaves the next free place to another one that comes', () => {
   const queue = queueOf({ Anvil: { cores: 6 } });
-  const [ours, theirs] = [measured(1), { ...measured(1), project: 'brook/harbour' }];
+  const [ours, theirs] = [measured(1, null, 60), { ...measured(1, null, 60), project: 'brook/harbour' }];
   for (let nth = 0; nth < 9; nth += 1) { queue.hands(`a${nth}`, { ...ours, command: `a${nth}` }); if (queue.on(`a${nth}`)) queue.starts(`a${nth}`); }
   assert.deepEqual([queue.on('a5'), whys(queue, 'a6')], ['Anvil', { Anvil: 'cores' }]);
   // They have waited for so long that they would go before a new one.
@@ -491,6 +491,38 @@ test('one project may fill a computer that nobody else wants, and leaves the nex
   queue.ends('a1');
   assert.equal(queue.on('a6'), 'Anvil', 'and then the place is free for everybody again');
 });
+test('beyond its three a project begins only what is known to be over within ten minutes', () => {
+  const [short, long] = [{ measured: { cores: 1, memory_mb: null, seconds: 600 } }, { measured: { cores: 1, memory_mb: null, seconds: 601 } }];
+  for (const [what, asks, on] of [
+    ['ten minutes', short, 'Anvil'], ['longer', long, null], ['nobody knows it', { measured: null }, null], ['only its entry says it', { measured: { ...short.measured, guess: true } }, null],
+    ['nobody measured what a person calls short', { measured: null, short: true }, null],
+  ] as const) {
+    const queue = queueOf({ Anvil: { cores: 6 } });
+    for (const mark of ['a', 'b', 'c']) queue.hands(mark, { ...long, command: mark });
+    queue.hands('d', { ...asks, command: 'd' });
+    assert.deepEqual([queue.on('c'), queue.on('d')], ['Anvil', on], what);
+    if (!on) assert.deepEqual(whys(queue, 'd'), { Anvil: 'enough-copies' }, what);
+  }
+});
+test('beyond its three a project begins a job only while the disk has room for each copy that may still grow', () => {
+  const GB = 1024;
+  const queue = queueOf({ Anvil: { cores: 12, disk_free_mb: 52 * GB } });
+  const says = (free: number) => { queue.says('Anvil', { cores: 12, disk_free_mb: free * GB }, queue.state.jobs.flatMap(({ asks, run }) => run ? [queue.there(asks.mark)] : [])); };
+  for (let nth = 0; nth < 6; nth += 1) { queue.hands(`a${nth}`, { ...measured(1, null, 60), command: `a${nth}` }); if (queue.on(`a${nth}`)) queue.starts(`a${nth}`); }
+  assert.deepEqual([queue.on('a3'), whys(queue, 'a4')], ['Anvil', { Anvil: 'enough-copies' }], '4 copies of 5 GB leave 32, and a fifth one would leave 27');
+  queue.pass(290); says(36);
+  assert.equal(queue.on('a4'), null, 'they may still grow');
+  queue.pass(15); says(36);
+  assert.deepEqual([queue.on('a4'), queue.on('a5')], ['Anvil', null], 'the copies are whole, and one more leaves 31');
+});
+test('a landing that waits for the first one of its project holds no other project back', () => {
+  const queue = queueOf({ Anvil: { cores: 6 }, Heron: { cores: 6 } });
+  const landing = { ...measured(1, null, 60), project: 'brook/harbour', landing: true };
+  queue.hands('first', { ...landing, command: 'first', may_go: ['Heron'] });
+  queue.hands('second', { ...landing, command: 'second' });
+  for (let nth = 0; nth < 5; nth += 1) queue.hands(`a${nth}`, { ...measured(1, null, 60), command: `a${nth}`, may_go: ['Anvil'] });
+  assert.deepEqual([queue.on('first'), queue.on('second'), queue.on('a4')], ['Heron', null, 'Anvil']);
+});
 test('a job of another project that could not start there anyway holds nobody back', () => {
   const other = { project: 'brook/harbour', command: 'b' };
   for (const [what, asks] of Object.entries({
@@ -498,15 +530,15 @@ test('a job of another project that could not start there anyway holds nobody ba
     'quiet, for which it lets others go first': { ...other, alone: true },
   } as const)) {
     const queue = queueOf({ Anvil: { cores: 6, outside_memory_mb: 16_384 } });
-    queue.hands('a0', { ...measured(1), command: 'a0' });
+    queue.hands('a0', { ...measured(1, null, 60), command: 'a0' });
     queue.hands('b', asks);
-    for (let nth = 1; nth < 6; nth += 1) queue.hands(`a${nth}`, { ...measured(1), command: `a${nth}` });
+    for (let nth = 1; nth < 6; nth += 1) queue.hands(`a${nth}`, { ...measured(1, null, 60), command: `a${nth}` });
     assert.deepEqual([queue.on('b'), queue.on('a5')], [null, 'Anvil'], what);
   }
 });
 test('two projects that both have many jobs on a computer do not keep its other cores empty for each other', () => {
   const queue = queueOf({ Anvil: { cores: 8 } });
-  for (let nth = 0; nth < 5; nth += 1) for (const project of ['brook/tidebook', 'brook/harbour']) queue.hands(`${project} ${nth}`, { ...measured(1), project, command: `${nth}` });
+  for (let nth = 0; nth < 5; nth += 1) for (const project of ['brook/tidebook', 'brook/harbour']) queue.hands(`${project} ${nth}`, { ...measured(1, null, 60), project, command: `${nth}` });
   assert.equal(queue.state.jobs.filter(({ run }) => run).length, 8);
 });
 

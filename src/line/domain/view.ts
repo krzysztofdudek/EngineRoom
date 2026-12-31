@@ -46,6 +46,8 @@ function around(view: View, computer: Computer): Computer | undefined {
   const isAround = (one: Computer) => all.every((other) => other === one || (other.facts.memory_mb ?? 0) < (one.facts.memory_mb ?? 0));
   return all.find((one) => one !== computer && one.facts.inside_memory_mb !== null && !isSilent(view, one) && isAround(one));
 }
+/** Over so many minutes the work beside the jobs is averaged. In a group what one says is taken off what another one says, so all have the number of the one that it names as `alone`. */
+export const minutesOf = (settings: Settings, { name, facts }: Pick<Computer, 'name' | 'facts'>) => on(settings, facts.group?.alone ?? name).outsideMinutes;
 /** So long the computer around a silent one has to see no work inside. A machine that comes back a little later than the other one, or rests for a moment, is not away. */
 const AWAY_MINUTES = 3;
 /**
@@ -56,7 +58,7 @@ export function isAway(view: View, computer: Computer): boolean {
   const by = isSilent(view, computer) ? around(view, computer) : undefined;
   if (!by || by.heard === null || by.steady_since === null) return false;
   const since = Math.max(computer.heard ?? 0, by.steady_since, by.inside_worked ?? 0);
-  return by.heard - since >= Math.max(AWAY_MINUTES, on(view.settings, by.name).outsideMinutes) * 60_000;
+  return by.heard - since >= Math.max(AWAY_MINUTES, minutesOf(view.settings, by)) * 60_000;
 }
 /** All that share its processor, without those that are away. */
 const present = (view: View, computer: Computer) => besides(view.line, computer).filter((one) => one === computer || !isAway(view, one));
@@ -129,15 +131,20 @@ const heardOf = (view: View, all: readonly Computer[]) => all.filter((one) => !i
  * What nobody tells of stays: a system in no queue, or one that is silent. While the jobs of a silent one still hold their places, what
  * they used when it was last heard is no other work.
  */
-export function besideOn(view: View, computer: Computer, use: (one: Computer, of: 'outside' | 'inside' | 'used') => number | null): number {
+function besideOn(view: View, computer: Computer, use: (one: Computer, of: 'outside' | 'inside' | 'used') => number | null): number {
   const [outside, inside] = [use(computer, 'outside') ?? 0, use(computer, 'inside') ?? 0];
   if (inside === 0) return outside;
   const ofJobs = (one: Computer) => usedOn(view, one) > 0 ? Math.max(0, (use(one, 'used') ?? 0) - (use(one, 'outside') ?? 0)) : 0;
   const told = besides(view.line, computer).reduce((so, one) => so + (one.name === computer.name ? 0 : isSilent(view, one) ? ofJobs(one) : use(one, 'used') ?? 0), 0);
   return Math.max(0, outside - Math.min(inside, told));
 }
-/** The same on these together. */
-const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => heardOf(view, all).reduce((so, one) => so + besideOn(view, one, (its, of) => its[of][what]), 0);
+/** The same in cores by the last words alone. */
+export const besideNow = (view: View, computer: Computer) => besideOn(view, computer, ({ facts }, of) => facts[`${of}_cores`]);
+/** The same on these together, on average. The cores are no more than the most of the last words, so they come back soon after such work has ended, and the average still knows it when it was only a pause. */
+const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => heardOf(view, all).reduce((so, one) => {
+  const average = besideOn(view, one, (its, of) => its[of][what]);
+  return so + (what === 'cores' ? Math.min(average, Math.max(besideNow(view, one), ...one.lately.map(({ cores }) => cores))) : average);
+}, 0);
 /** The same, and what stays free beside it. */
 function taken(view: View, all: readonly Computer[], what: 'cores' | 'memory_mb', least: number, spare: (one: Computer) => number): number {
   const sum = usedBeside(view, all, what);
@@ -263,9 +270,11 @@ function byOthers({ seconds, red_seconds, cores, given, memory_mb }: Known): Sho
 const saidOf = ({ measured }: Handed, sure: boolean) => sure && measured?.guess ? null : measured;
 const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? null;
 
+/** How long its runs mostly took, when somebody has measured it. */
+export const secondsKnown = (line: Line, asks: Handed, sure = false): number | null => middle(shownOf(line, asks, sure)?.seconds ?? []) ?? saidOf(asks, sure)?.seconds ?? null;
 /** How long it mostly runs, or nothing when nobody knows. */
 export function usualSeconds(line: Line, asks: Handed): number | null {
-  const seconds = middle(shownOf(line, asks)?.seconds ?? []) ?? asks.measured?.seconds ?? null;
+  const seconds = secondsKnown(line, asks);
   return asks.short ? Math.min(seconds ?? 60, 60) : seconds;
 }
 export const expectedSeconds = ({ line, settings }: View, asks: Handed) => usualSeconds(line, asks) ?? settings.unknownSeconds;
@@ -414,11 +423,11 @@ export const remaining = (view: View, { job, run }: Held): number | null => {
   const left = usual === null ? null : usual * slowed(run) - (view.now.awake - (run.begun ?? run.given)) / 1000;
   return left === null || left <= 0 ? null : left;
 };
-/** Seconds until runs have ended that hold so many cores there, or nothing when nobody knows the end of one that has to. */
-function freeWithin(view: View, computer: Computer, cores: number): number | null {
+/** Seconds until runs have ended that hold so many cores there, or nothing when one has to that nobody ever measured. One that is late is over soon. */
+export function freeWithin(view: View, computer: Computer, cores: number): number | null {
   const { own, group } = roomOf(view, computer);
   let [here, together] = [own - usedOn(view, computer), group - usedTogether(view, computer)];
-  const ends = besides(view.line, computer).flatMap((one) => stillOn(view, one).map((held) => ({ cores: takenBy(one, held), isHere: one === computer, seconds: remaining(view, held) ?? Infinity }))).sort((a, b) => a.seconds - b.seconds);
+  const ends = besides(view.line, computer).flatMap((one) => stillOn(view, one).map((held) => ({ cores: takenBy(one, held), isHere: one === computer, seconds: held.run.end ? 0 : remaining(view, held) ?? (usualSeconds(view.line, held.job.asks) === null ? Infinity : view.settings.fillSeconds) }))).sort((a, b) => a.seconds - b.seconds);
   for (const one of ends) {
     if (one.isHere) here += one.cores;
     together += one.cores;
@@ -426,18 +435,19 @@ function freeWithin(view: View, computer: Computer, cores: number): number | nul
   }
   return null;
 }
-/** So long a job waits for all of its cores when nobody knows when they come free. */
+/** So long a job waits for all of its cores when nobody can tell when they come free. */
 const FEWER_MS = 300_000;
 /**
  * Whether it is over sooner on the cores that are free now than on all of those that it could wait for. One that wants quiet measures
  * itself, for a number that a person has set nobody else decides, and of an unknown command nobody knows what half of it is.
  */
-function isSoonerOn(view: View, job: Job, computer: Computer, room: number): boolean {
+export function isSoonerOn(view: View, job: Job, computer: Computer): boolean {
   const { asks } = job;
+  const { own, group } = roomOf(view, computer);
   const [wants, free] = [wantsFor(view, asks, computer), freeOn(view, computer)];
   const half = Math.ceil(wants / 2);
-  const all = Math.min(wants, Math.max(half, room));
-  if (free < half || free >= all || asks.alone || asks.gpu || setFor(view, asks, computer.name) !== undefined || measuredFor(view, asks) === null) return false;
+  const all = Math.min(wants, Math.max(half, Math.min(own, group)));
+  if (free < half || free >= all || asks.alone || asks.gpu || setFor(view, asks, computer.name) !== undefined || measuredFor(view, asks, true) === null) return false;
   const [usual, within] = [usualSeconds(view.line, asks), freeWithin(view, computer, all)];
   if (usual === null || within === null) return view.now.awake - job.since >= FEWER_MS;
   return usual * wants / free < within + usual * wants / all;
@@ -449,7 +459,7 @@ function isSoonerOn(view: View, job: Job, computer: Computer, room: number): boo
 export function coresFor(view: View, job: Job, computer: Computer): number {
   const wants = wantsFor(view, job.asks, computer);
   const { own, group } = roomOf(view, computer);
-  const mayShare = (isAged(view, job) || isSoonerOn(view, job, computer, Math.min(own, group))) && limitOf(view.settings, computer) !== 0;
+  const mayShare = (isAged(view, job) || isSoonerOn(view, job, computer)) && limitOf(view.settings, computer) !== 0;
   return Math.min(wants, Math.max(isAged(view, job, 2) ? 1 : Math.ceil(wants / 2), mayShare ? freeOn(view, computer) : Math.min(own, group)));
 }
 /** A run with fewer cores than it takes needs so many times as long. */
