@@ -91,7 +91,7 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
     const line = holding.state;
     const its: Settings = { ...settings(), rents: rents() };
     return {
-      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), too_large: tooLargeThere(line), taken: (names) => freeName(line, names),
+      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), too_large: tooLargeThere(line), paused: line.pause !== null, taken: (names) => freeName(line, names),
     };
   };
   const newMark = (): Mark => { const mark = chance.key().slice(0, 20); if (!isMark(mark)) throw fault('a new name is no mark'); return mark; };

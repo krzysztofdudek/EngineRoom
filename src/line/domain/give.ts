@@ -93,7 +93,7 @@ function oneCode({ view, kept }: Given, job: Job, reasons: readonly Reason[]): O
   const soon = reasons.filter(isBusy);
   // One that only leaves the job to others is not what it waits for.
   const isLeft = soon.every(({ on, why }) => why === 'others-can' && view.line.computers.some((one) => one.name === on && leavesIt(view, job, one, kept)));
-  if (reasons.length === view.line.computers.length + view.line.expects.length && isLeft) return { why: soon.length === 0 && mayBeRented(view, job) ? 'no-free-cores' : 'nobody-can', on: null };
+  if (reasons.length === view.line.computers.length + view.line.expects.length && isLeft) return { why: soon.length === 0 && !view.line.pause && mayBeRented(view, job) ? 'no-free-cores' : 'nobody-can', on: null };
   // Those that step back for one without memory wait for it too.
   const short = soon.filter(({ why }) => why === 'short-memory');
   if (short.length > 0 && soon.every(({ why }) => why === 'short-memory' || STEPS_BACK.includes(why))) return { why: 'no-free-memory', on: short.length === 1 ? short[0]?.on ?? null : null };

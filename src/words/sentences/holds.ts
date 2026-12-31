@@ -3,6 +3,7 @@ import { isTooBig, rankOf } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
 import { isBehind, isForRented, isRentedOn, ofRented, type OfRented } from '../domain/holds.ts';
+import { untilTime } from './by-hand.ts';
 import { name, NEVER_RENTED, reasons } from './because.ts';
 import { atTime, called, listed, many, sinceTime } from './pieces.ts';
 
@@ -101,6 +102,7 @@ const itsTurn = ({ place, lone, after }: Waits) => place > 1 ? `waits for its tu
 function held(state: Waits, reason: Reason | null, now: number): { readonly says: string; readonly open: boolean } {
   const open = (says: string) => ({ says, open: true });
   const whole = (says: string) => ({ says, open: false });
+  if (state.paused) return whole(`waits: the person has paused all work${untilTime(state.paused.until, now)}. It begins by itself when work goes on. No longer needed: lease cancel ${state.number}`);
   if (isBehind(state, reason)) return open(comesFirst(state));
   const rented = rents(state, reason);
   if (!reason) {

@@ -179,7 +179,7 @@ export function plainComputer(place: Pick<Place, 'net' | 'port' | 'lists'>, cloc
       return;
     }
     if (tell.tell === 'end') { const one = there.get(tell.run); if (one) { one.stopped = true; there.delete(tell.run); changes(); } return; }
-    if (tell.tell === 'look-for' || tell.tell === 'what-ended') return;
+    if (tell.tell === 'look-for' || tell.tell === 'what-ended' || tell.to === null) return;
     const heard = jobs.get(tell.mark);
     if (!heard) return;
     if (JSON.stringify(heard.tells.at(-1)) !== JSON.stringify(tell)) heard.tells.push(tell);

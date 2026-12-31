@@ -1,0 +1,116 @@
+// The pause of all work and the modes of a processor, asked over the queue, and what `lease status --json` says of them.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Order, RentOrder } from '../../../src/talk/offers.ts';
+import { SERVICE_KEY } from '../../../sim/things/queue.ts';
+import { ANVIL, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
+import { desk } from '../../driver/desk.ts';
+import { FACTS, job, LAPTOP } from '../../driver/way.ts';
+
+const HOUR = 3_600_000;
+const pause = (more: Partial<Extract<Order, { do: 'pause' }>> = {}): Order => ({ do: 'pause', until: null, because: null, ...more });
+const mode = (is: 'full' | 'shared' | null, until: number | null = null): Order => ({ do: 'mode', of: ANVIL, is, until });
+const GABLE = name('Gable');
+const LIMIT = { do: 'limit', day: 6_000_000, month: 40_000_000, key: SERVICE_KEY } as const;
+const queueOn = (more: Parameters<typeof desk>[0] = {}) => desk({ self: KETTLE, ...more });
+type Queue = Awaited<ReturnType<typeof queueOn>>;
+const anvilIn = async (queue: Queue, of = KETTLE) => (await queue.status(of)).groups.find(({ name: its }) => its === ANVIL);
+
+/** Heron, a laptop that gives no cores, is reached by no pause. */
+test('only the computer that keeps the queue pauses all of it, and what runs goes on', async () => {
+  const queue = await queueOn();
+  await queue.types(HERON, job('j1'));
+  const [runs] = await queue.begins(ANVIL);
+  assert.ok(runs);
+  for (const order of [pause(), { do: 'go-on' }, mode('full')] as const) assert.deepEqual(await queue.asks.order(HERON, order), { refused: 'may-not-steer' });
+  assert.equal(await queue.asks.order(KETTLE, pause({ until: queue.clock.now() + HOUR, because: name('lunch') })), 'done');
+  await queue.types(HERON, job('j2', { same: mark('s2') }, { again: true }));
+  assert.deepEqual(await queue.begins(ANVIL), []);
+  const { pause: how, state, standing, standing_hidden, groups, waiting } = await queue.status(KETTLE);
+  assert.ok(how?.on);
+  assert.deepEqual([how.by, how.running, how.reaches, Date.parse(how.until ?? '') - Date.parse(how.since)], ['person', 1, { computers: 1, hidden: 0 }, HOUR]);
+  assert.deepEqual([state?.is, state?.why, state?.ends_by, state?.likely_done_at, state?.waiting_since], ['paused', 'paused', 'person', null, waiting[0]?.typed_at]);
+  assert.deepEqual(standing?.map(({ count, why, on, needs_cores, ends_by }) => [count, why, on, needs_cores, ends_by]), [[1, 'paused', null, null, 'person']]);
+  assert.deepEqual([standing_hidden, waiting[0]?.why, waiting[0]?.reasons.map(({ why }) => why)], [0, 'nobody-takes-work', ['no-jobs', 'out']]);
+  assert.ok(groups.every(({ held }) => held?.length === 1 && held[0]?.why === 'lunch' && held[0].on === null), 'an older page shows each computer as closed');
+  assert.ok(!('pause' in await queue.status(HERON)), 'whoever may not pause is told of none');
+  assert.equal((await queue.status(HERON)).state?.is, 'paused');
+  assert.equal(await queue.asks.order(KETTLE, { do: 'go-on' }), 'done');
+  assert.equal((await queue.begins(ANVIL)).length, 1);
+  assert.deepEqual((await queue.status(KETTLE)).pause, { on: false, reaches: { computers: 1, hidden: 0 } });
+});
+test('a pause ends at its hour, also when the queue was not there then', async () => {
+  const queue = await queueOn();
+  await queue.asks.order(KETTLE, pause({ until: queue.clock.now() + HOUR }));
+  await queue.types(HERON, job('j1'));
+  await queue.again();
+  await queue.later(HOUR - 1_000);
+  assert.deepEqual(await queue.begins(ANVIL), []);
+  await queue.again();
+  await queue.later(1_000);
+  assert.equal((await queue.begins(ANVIL)).length, 1);
+  assert.equal((await queue.status(KETTLE)).pause?.on, false);
+  assert.deepEqual(queue.place.record.words.map(({ what, to, by }) => [what, to, by]), [['pause', 'paused', 'person'], ['pause', 'works', 'program']], 'and the record keeps both');
+});
+test('nothing is rented in a pause, an empty rented computer goes, one that works stays, and after it one comes when a job needs it', async () => {
+  const [FIRST, RENTED] = [name('Rented 1'), { ...FACTS, cores: 4, processors: 4, areas: null }];
+  const may = { may_go: { computers: [ANVIL], rented: true }, rent: 'default' } as const;
+  const queue = await queueOn({ tuning: JSON.stringify({ rent: { emptyMinutes: 0 } }) });
+  const rent = (order: RentOrder) => queue.asks.rent(KETTLE, order);
+  await rent(LIMIT);
+  await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: null, as: null, because: null });
+  await queue.types(HERON, job('j1', may));
+  await queue.later(5_000);
+  queue.facts.set(FIRST, RENTED); queue.there.set(FIRST, []);
+  await queue.later(10_000);
+  const [run] = await queue.begins(FIRST);
+  assert.ok(run);
+  const there = () => queue.place.service.boxes.filter((box) => queue.place.service.isThere(box)).length;
+  await queue.asks.order(KETTLE, pause());
+  await queue.types(HERON, job('j2', { ...may, same: mark('s2') }, { again: true }));
+  for (let at = 0; at < 6; at += 1) await queue.later(30_000);
+  assert.deepEqual([queue.place.service.boxes.length, there()], [1, 1], 'the one that works finishes its job');
+  await queue.ends(FIRST, run);
+  for (let at = 0; at < 6; at += 1) await queue.later(30_000);
+  assert.deepEqual([queue.place.service.boxes.length, there()], [1, 0], 'and goes, though the settings have it stay');
+  queue.facts.delete(FIRST);
+  await queue.asks.order(KETTLE, { do: 'go-on' });
+  for (let at = 0; at < 6; at += 1) await queue.later(10_000);
+  assert.deepEqual([queue.place.service.boxes.length, there()], [2, 1]);
+});
+test('a full computer says its mode with its end and a higher ceiling, and what the settings say comes back', async () => {
+  const queue = await queueOn({ computers: [[HERON, LAPTOP], [ANVIL, { ...FACTS, cores: 4, processors: 12 }]] });
+  const before = await anvilIn(queue);
+  assert.deepEqual([before?.mode, before?.ceiling], [{ is: 'shared', by: 'seen', since: null, until: null, cores: { full: 11, shared: 4 } }, 4]);
+  assert.equal(await queue.asks.order(KETTLE, mode('full', queue.clock.now() + HOUR)), 'done');
+  const full = await anvilIn(queue);
+  assert.deepEqual([full?.mode?.is, full?.mode?.by, Date.parse(full?.mode?.until ?? '') - Date.parse(full?.mode?.since ?? '')], ['full', 'person', HOUR]);
+  assert.deepEqual([full?.ceiling, full?.mode?.cores], [11, before?.mode?.cores], 'what jobs may have in each mode stays the same');
+  await queue.asks.order(KETTLE, mode('shared'));
+  assert.deepEqual([(await anvilIn(queue))?.mode?.is, (await anvilIn(queue))?.ceiling], ['shared', 4]);
+  await queue.later(12 * HOUR);
+  assert.deepEqual((await anvilIn(queue))?.mode, before?.mode);
+  await queue.asks.order(KETTLE, mode('full'));
+  await queue.asks.order(KETTLE, mode(null));
+  assert.deepEqual([(await anvilIn(queue))?.mode, (await anvilIn(queue))?.ceiling], [before?.mode, 4]);
+});
+test('a computer that the queue does not know has no mode', async () => {
+  const queue = await queueOn();
+  assert.deepEqual(await queue.asks.order(KETTLE, { do: 'mode', of: GABLE, is: 'full', until: null }), { refused: 'unknown-computer' });
+});
+test('the record keeps each change of a number that somebody has set, also one that was made while no queue ran, and nothing while nobody changes any', async () => {
+  const queue = await queueOn({ tuning: JSON.stringify({ form: 1, leaveCores: 1 }) });
+  await queue.later(10_000);
+  await queue.later(10_000);
+  const { record } = queue.place;
+  assert.deepEqual(record.changes, []);
+  queue.facts.set(ANVIL, { ...FACTS, cores: 3 });
+  await queue.later(10_000);
+  queue.place.tunes(JSON.stringify({ form: 1, leaveCores: 2 }));
+  await queue.again();
+  await queue.later(10_000);
+  assert.deepEqual(record.changes.map(({ name: its, from, to, until }) => [its, from, to, until]), [['gives.Anvil', FACTS.cores, 3, null], ['leaveCores', 1, 2, null]]);
+  await queue.asks.rent(KETTLE, LIMIT);
+  await queue.later(10_000);
+  assert.deepEqual(record.changes.slice(2).map(({ name: its, from, to }) => [its, from, to]), [['rent.limit.day', null, 6], ['rent.limit.month', null, 40]]);
+});

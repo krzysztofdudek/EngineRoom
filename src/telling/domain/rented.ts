@@ -14,10 +14,11 @@ const dollars = (money: number) => money / DOLLAR;
 
 /** Nothing before somebody has set a limit. */
 export function moneyOf(line: Line, renting: Renting): Money | null {
-  const { limits, on, until, today, month, month_ends, money_ends, why_not, next_cost, must_go, goes_on_at, stopped, there, wanted, ran_month_ms, coming, leaving, empty } = renting.now;
+  const { limits, on, until, switched, price_hour, ends_with_these, today, month, month_ends, money_ends, why_not, next_cost, must_go, goes_on_at, stopped, there, wanted, ran_month_ms, coming, leaving, empty } = renting.now;
   if (!limits) return null;
   const theirs = line.jobs.flatMap(({ asks: { area, may_go } }) => area !== null && may_go !== 'home' && may_go.rented ? [area] : []);
-  const ends = [...until === null ? [] : [until], ...money_ends ? [money_ends.at] : []];
+  // By those that are there now. While there are none nothing is spent, so nothing ends.
+  const ends = there.length ? [until, ends_with_these].filter((one) => one !== null) : [];
   const busy = new Set(line.jobs.flatMap(({ run }) => run && !run.gone && isRentedName(run.on) ? [run.on] : []));
   const emptyOf = (its: Name) => empty.flatMap(({ name, ...one }) => name === its && !busy.has(name) ? [{ empty: one }] : [])[0];
   return {
@@ -25,6 +26,7 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
     works: busy.size,
     spentToday: dollars(today.spent), limitDay: dollars(limits.day), spentMonth: dollars(month.spent), limitMonth: dollars(limits.month),
     endsAt: ends.length ? Math.min(...ends) : null, whyNotMore: WHY_NOT_MORE.find((code) => code === why_not) ?? null,
+    priceHour: Math.round(dollars(price_hour) * 100) / 100, switched,
     more: {
       until, aside: dollars(Math.max(today.aside, month.aside)), monthEnds: month_ends.at, isBilled: month_ends.billed, moneyEnds: money_ends?.at ?? null, moneyOf: money_ends?.of ?? null,
       whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, isAwaited: renting.jobs.some(({ not }) => not === null), there,

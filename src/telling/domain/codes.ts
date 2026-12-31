@@ -1,4 +1,4 @@
-import { BARS, CEILING_BY, type Braking, type Lacking, type Reason } from '../../line/offers.ts';
+import { BARS, CEILING_BY, NEVER_RENTED, type Braking, type Lacking, type Reason, type Said } from '../../line/offers.ts';
 import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
 
 // What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
@@ -13,7 +13,29 @@ export const NOT_RENTED = ['needs-a-mac', 'project-says-no', 'too-large'] as con
 export const WHY_NOT_MORE = ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'] as const;
 export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'] as const;
 export const ENDS = ['by-itself', 'needs-a-person'] as const;
+/** Why one computer could not take a job for which nobody was there: the codes of the line. */
+export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
+/** Why jobs stand still, by project: the codes of one computer, what is so for more than one, and why no rented computer takes them. `kept-off` and `t3-late` are agreed with those who draw a page, and nothing says them now. */
+export const STANDS_STILL = [...COULD_NOT, 'ceiling', 'paused', 'reserved', 'money-used-up', 'kept-off', 't3-late', ...NEVER_RENTED] as const;
+export type StandsStill = typeof STANDS_STILL[number];
+/** Who ends it. `project`: its settings do. */
+export const ENDS_BY = ['by-itself', 'person', 'project'] as const;
+export type EndsBy = typeof ENDS_BY[number];
 export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group'] as const;
+
+/** How all of it is. */
+export const ARE = ['well', 'slow', 'paused', 'broken'] as const;
+export type Is = typeof ARE[number];
+/** Who has said how much of a processor jobs may use. `seen`: nobody, so what the settings say holds. */
+export const MODE_BY = ['seen', ...HELD_BY] as const;
+export type ModeBy = typeof MODE_BY[number];
+/** What the record keeps of a word that was said by hand. */
+export type SaidWhat = Said['what'];
+/** The same of a setting. */
+export const CHANGED = 'setting';
+export type ChangedWhat = typeof CHANGED;
+export type SaidFrom = Said['from'];
+export type SaidBy = Said['by'];
 
 export type ComputerState = typeof COMPUTER_STATES[number];
 export type CardState = typeof CARD_STATES[number];
@@ -73,8 +95,6 @@ export type WaitedFor = typeof WAITED_FOR[number];
 export type Stays = typeof STAYS[number];
 export type Fault = typeof FAULT[number];
 
-/** Why one computer could not take a job for which nobody was there: the codes of the line. */
-export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
 export type CouldNot = typeof COULD_NOT[number];
 /** What held a job for a time: the reason of one computer, or what no computer is meant with. `rented-only`: none of those that it may go to can run it, and it waits for a rented one. */
 export const HOLDS_BACK = [...new Set([...COULD_NOT, ...WAITED_FOR, 'rented-only'])] as readonly HoldsBack[];

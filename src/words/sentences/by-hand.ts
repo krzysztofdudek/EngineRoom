@@ -1,0 +1,47 @@
+// What a person says by hand for a while: a pause of all work, and how much of a processor jobs may use.
+import type { Name } from '../../shared/domain/texts.ts';
+import type { Status } from '../../telling/offers.ts';
+import type { Says } from '../domain/says.ts';
+import { clock, dayAfter, listed, many } from './pieces.ts';
+import { are, there } from './typed.ts';
+
+type Of<S extends Says['say']> = Extract<Says, { say: S }>;
+type Group = Status['groups'][number];
+/** ` until 18:00`, or ` until 00:00 on 2 January`. */
+export function untilTime(until: string | number | null | undefined, now: number): string {
+  if (until === null || until === undefined) return '';
+  const at = new Date(until);
+  return ` until ${clock(at.getTime())}${dayAfter(at.toISOString(), now)}`;
+}
+/** What a job waits for then, whatever each computer says. */
+export const PAUSED = 'waits until work goes on';
+export const isAllPaused = ({ state, pause }: Status): boolean => state?.is === 'paused' || pause?.on === true;
+/** Without what the pause of all work holds there. An older page reads that among the rest, so it stands first. */
+export const heldAlone = (form: Status, { held }: Group): NonNullable<Group['held']> => (held ?? []).slice(isAllPaused(form) ? 1 : 0);
+/** Nothing while work goes on. */
+export function pauseLine(form: Status, now: number): readonly string[] {
+  if (!isAllPaused(form)) return [];
+  const said = form.groups.flatMap(({ held }) => held?.slice(0, 1) ?? [])[0];
+  return [`paused: no new job begins on any computer${untilTime(said?.until, now)}${said?.why == null ? '' : ` ("${said.why}")`}${form.pause ? '. It ends with: lease go on' : ''}`];
+}
+export const modeOf = ({ mode }: Group, now: number): readonly string[] => mode && mode.by !== 'seen' ? [`${mode.is}${untilTime(mode.until, now)}`] : [];
+
+export function isPaused({ until, because, form, now }: Of<'is-paused'>): string {
+  const pause = form?.pause;
+  const [running, reached] = [pause?.on ? pause.running : 0, pause?.reaches.computers];
+  const where = reached === undefined || reached === 1 ? '' : ` on any of the ${many(reached, 'computer')}`;
+  const goes = running ? `, and ${running === 1 ? 'the job that runs goes on to its end' : `the ${running} jobs that run go on to their end`}` : '';
+  return `all work is paused${untilTime(until, now)}${because === null ? '' : ` ("${because}")`}: no new job begins${where}${goes}. It ends${until === null ? '' : ' earlier'} with: lease go on`;
+}
+export function goesOn({ form }: Of<'goes-on'>): string {
+  const out = (form?.groups ?? []).flatMap(({ name, held }) => (held ?? []).flatMap(({ on }) => on?.length ? on : name === null ? [] : [name]));
+  const those = [...new Set<Name>(out)];
+  return `work goes on${those.length ? `. Still out of the queue, by a word of its own: ${listed(those)}` : ''}`;
+}
+export function hasMode({ of, is, form, now }: Of<'has-mode'>): string {
+  const group = form?.groups.find(({ name, computers }) => of.some((one) => one === null || one === name || computers.some((its) => its.name === one)));
+  const [most, all] = [group?.ceiling, group?.processors];
+  const cores = most === undefined || all === undefined ? '' : `: jobs may use up to ${most} of ${of.length > 1 ? 'the' : 'its'} ${many(all, 'core')}${of.length > 1 ? ' of the processor that they share' : ''}`;
+  if (is === null) return `${there(of)} ${are(of)} as the settings say again${cores}`;
+  return `${there(of)} ${are(of)} ${is}${untilTime(group?.mode?.until, now)}${cores}`;
+}

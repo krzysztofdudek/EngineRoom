@@ -47,6 +47,7 @@ export function reasonOf({ reasons }: Waits, last: Name | null = null): Reason |
   return reason && rankOf(reason) >= 7 ? reasons.find(isTooBig) ?? reason : reason;
 }
 function groupOf(state: Waits, reason: Reason | null): string {
+  if (state.paused) return `paused ${state.paused.until}`;
   if (isBehind(state, reason)) return `first ${state.comes_first?.what} ${state.comes_first?.number}`;
   if (reason === null) return state.renting === null ? 'turn' : 'rented';
   const { why, on } = reason;
@@ -59,8 +60,9 @@ function groupOf(state: Waits, reason: Reason | null): string {
 }
 /** Nothing while it waits for the run of another job, of which a line of its own has told. */
 export function waitsOn(state: Waits, last: Name | null, now: number): On | null {
-  const { renting, starts, comes_first } = state;
+  const { renting, starts, comes_first, paused } = state;
   if (comes_first?.what === 'same') return null;
+  if (paused) return { key: groupOf(state, null), rented: '', on: null, reason: null, starts: null, passes: false };
   const reason = reasonOf(state, last);
   const rented = ofRented(state, reason);
   const isWell = rented === null || rented === 'soon' || rented === 'comes' || rented === 'full';

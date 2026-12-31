@@ -4,6 +4,7 @@ import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.t
 import type { Brake, Braking } from './brake.ts';
 import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
+import type { Mode, ModeOf, Pause, Said } from './by-hand.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
@@ -91,6 +92,8 @@ export type Line = {
   /** Groups whose free memory is known, for the brake for memory. Nothing after a restart either. */
   readonly shortages: readonly Shortage[];
   readonly queue: Queue | null;
+  /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
+  readonly pause: Pause | null; readonly modes: readonly ModeOf[];
 };
 
 /** A run that the line of a computer began while its queue was silent. */
@@ -140,6 +143,11 @@ export type Happened =
   | { readonly what: 'out'; readonly of: Whom; readonly out: Omit<Out, 'since' | 'of_group' | 'by'>; readonly by: Name | null }
   /** `as`: the program that ends what it has begun. A person ends all. */
   | { readonly what: 'in'; readonly of: Whom; readonly as: Name | null; readonly by: Name | null }
+  /** No new job begins anywhere until `until`, or until a person says that work goes on. */
+  | { readonly what: 'pause'; readonly until: number | null; readonly because: Name | null; readonly by: Name | null }
+  | { readonly what: 'go-on'; readonly by: Name | null }
+  /** For all that share the processor of the one that is named. `is`: `null` ends what was said. */
+  | { readonly what: 'mode'; readonly of: Name; readonly is: Mode | null; readonly until: number | null; readonly by: Name | null }
   /**
    * A computer has left the queue for good. `asked`: by a person there, and only with no job left; or by one at the queue, and only when it
    * is silent too. `null`: it is gone already.
@@ -156,7 +164,7 @@ export type Happened =
   | { readonly what: 'told'; readonly changes: number | null; readonly highest: number | null; readonly tells: readonly Tell[]; readonly beside: readonly (HeldBeside & { readonly seconds: number })[] };
 
 /** Why nothing changed. */
-export type Refusal = 'unknown-job' | 'has-ended' | 'does-not-wait' | 'may-not-steer' | 'unknown-computer' | NoLeave | 'of-group';
+export type Refusal = 'unknown-job' | 'has-ended' | 'does-not-wait' | 'may-not-steer' | 'unknown-computer' | NoLeave | 'of-group' | 'gives-no-cores';
 /** Why a computer stays in the queue. `not-heard-yet`: the queue listens still, and nobody knows whether that one is silent. */
 export type NoLeave = 'has-jobs' | 'still-there' | 'not-heard-yet';
 
@@ -196,6 +204,8 @@ export type Tell =
       readonly left_out?: true;
       /** It was typed to run with nothing beside it. */
       readonly alone?: true;
+      /** A person has paused all work. */
+      readonly paused?: Omit<Pause, 'because'>;
     }
   | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark }
   /** `again`: a run of it had begun before. */
@@ -209,6 +219,8 @@ export type Tell =
   /** The same of the brake for memory, and once for each hour the least that was free. */
   | { readonly tell: 'memory'; readonly to: null; readonly change: Lacking }
   /** A job was ended as a last resort. For the keeper of the record too, once for each. */
-  | { readonly tell: 'last-resort'; readonly to: null; readonly change: Resorted };
+  | { readonly tell: 'last-resort'; readonly to: null; readonly change: Resorted }
+  /** What a person has said by hand, or what has ended of it. For the keeper of the record too, once for each. */
+  | { readonly tell: 'said'; readonly to: null; readonly change: Said };
 
 export type Step = { readonly state: Line; readonly tells: readonly Tell[]; readonly refused: Refusal | null };

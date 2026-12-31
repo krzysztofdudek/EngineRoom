@@ -1,8 +1,8 @@
 // What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
-import type { HeldTo, LastResort, NeverRented } from '../../line/offers.ts';
+import type { HeldTo, LastResort, Mode, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type HeldBy, type JobState, type Limit, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
+import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
 import type { SeenRuns, SeenStands } from '../domain/status.ts';
 
@@ -21,6 +21,8 @@ export type RunForm = Common & {
   readonly cores: number; readonly given_at: Instant; readonly began_at: Instant | null;
   /** What its programs have in `LEASE_RUN`. Older queues do not say it. */
   readonly run?: Mark;
+  /** How long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. Older queues do not say it. */
+  readonly expected_seconds?: number | null; readonly fewer_cores?: boolean;
 };
 type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
@@ -36,6 +38,8 @@ type GroupForm = {
     readonly on?: readonly Name[] | null;
   }[] | null;
   readonly limits: readonly Limit[] | null;
+  /** What holds for that processor. `seen`: nobody has said a word, so it has no end. `cores`: how many jobs may have there in each mode when nothing else is in the way. Older queues do not say it. */
+  readonly mode?: { readonly is: Mode; readonly by: ModeBy; readonly since: Instant | null; readonly until: Instant | null; readonly cores: Readonly<Record<Mode, number | null>> } | null;
   /** Cores of the whole processor, and those that jobs may have there when nothing else is in the way. Older queues do not say it. */
   readonly processors?: number; readonly ceiling?: number;
   /** Cores that everything on that processor uses, how many of them jobs use, and when that was measured. All three `null` when nobody can say it for the whole, or the reader may not see the computer that did. Older queues do not say it. */
@@ -61,6 +65,8 @@ type RentedForm = {
   readonly currency: Currency; readonly ends_at: Instant | null; readonly why_not_more: WhyNotMore | null; readonly runs: readonly RunForm[]; readonly hidden: { readonly jobs: number };
   /** How many at once are wanted, how many are there, and their hours in the month of the bill. Older queues do not say it. */
   readonly wanted?: number; readonly computers?: number; readonly hours_month?: number;
+  /** What those that are there cost in an hour, and who switched renting on or off last. `null`: an older queue has not kept it. Older queues do not say either. */
+  readonly price_hour?: number; readonly switched?: { readonly on: boolean; readonly by: HeldBy; readonly since: Instant } | null;
   /** Why no other one comes for a job that waits, for the sentence of `lease status` alone: `--json` leaves it out. Older queues do not say it. */
   readonly no_more?: NoMore;
 };
@@ -76,7 +82,18 @@ export type Status = {
   readonly form: number; readonly at: Instant; readonly may_steer: boolean; readonly groups: readonly GroupForm[];
   readonly waiting: readonly WaitForm[]; readonly waiting_hidden: number; readonly rented: RentedForm | null; readonly unusual: readonly UnusualForm[];
   readonly wrong_tuning: readonly WrongValue[];
+  /** The rest came later. Older queues say none of it. What stands still, by project and reason, the largest first. `standing_hidden` is the same as `waiting_hidden`. */
+  readonly standing?: readonly StandingForm[]; readonly standing_hidden?: number;
+  readonly state?: StateForm;
+  /** Jobs that were typed since midnight by the clock of the queue, and how many there usually are by this hour. */
+  readonly today?: { readonly since: Instant; readonly jobs: number; readonly by_project: readonly { readonly project: Name; readonly jobs: number }[]; readonly hidden: number; readonly usual_by_now: number | null };
+  /** Only for whoever may pause. */
+  readonly pause?: PauseForm;
 };
+type StandingForm = { readonly project: Name | null; readonly count: number; readonly why: StandsStill | null; readonly since: Instant; readonly ends_by: EndsBy | null; readonly on: Name | null; readonly needs_cores: number | null; readonly free_cores: number | null; readonly ceiling: number | null };
+type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null };
+type Reaches = { readonly reaches: { readonly computers: number; readonly hidden: number } };
+type PauseForm = ({ readonly on: false } | { readonly on: true; readonly by: HeldBy; readonly since: Instant; readonly until: Instant | null; readonly running: number }) & Reaches;
 
 /** A moment that lies on the clock of no computer can only come from a defect. */
 export function instant(at: number): Instant {
@@ -89,17 +106,17 @@ export const orNull = (at: number | null): Instant | null => at === null ? null 
 const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
 export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((one) => ({
   number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
-  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, ...common(one),
+  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one),
 }));
 
 export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>
   ({ why_not: whyNot, aside, next_cost: nextCost, must_go: mustGo, goes_on_at: orNull(goesOnAt), stopped, stopped_at: orNull(stoppedAt) });
 
-export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning }: SeenStands): Status {
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
-      name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, only_own_jobs: one.onlyOwnJobs,
+      name: one.name, cores: one.cores, given: one.given, held: one.held && one.held.map(({ by, why, until, on }) => ({ by, why, until: orNull(until), on })), limits: one.limits, mode: one.mode && { is: one.mode.is, by: one.mode.said ? 'person' : 'seen', since: one.mode.said && instant(one.mode.said.since), until: one.mode.said && instant(one.mode.said.until), cores: one.mode.cores }, only_own_jobs: one.onlyOwnJobs,
       processors: one.whole.processors, used_cores: one.whole.used && one.whole.used.cores, used_by_jobs: one.whole.used && one.whole.used.jobs, ceiling: one.whole.ceiling, used_at: one.whole.used && instant(one.whole.used.at),
       ...one.brake && { brake: { trial: true, since: instant(one.brake.since), load: one.brake.load, processors: one.brake.processors, cores: one.brake.cores } },
       ...one.memoryBrake && { memory_brake: { trial: !one.memoryBrake.acts, since: instant(one.memoryBrake.since), free_mb: one.memoryBrake.freeMb } },
@@ -117,10 +134,15 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       on: rented.on, works: rented.works, spent_today: rented.spentToday, limit_day: rented.limitDay, spent_month: rented.spentMonth, limit_month: rented.limitMonth, currency: rented.currency,
       ends_at: orNull(rented.endsAt), why_not_more: rented.whyNotMore, runs: runs(rented.runs), hidden: { jobs: rented.hidden },
       wanted: rented.more.wanted, computers: rented.more.there.length, hours_month: rented.more.hoursMonth,
+      price_hour: rented.priceHour, switched: rented.switched && { ...rented.switched, since: instant(rented.switched.since) },
       ...rented.on && rented.more.isAwaited && rented.more.whyNot && { no_more: noMore(rented.more) },
     },
     unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
     wrong_tuning: wrongTuning.map(({ path, why, holds }) => ({ path, why, holds })),
+    standing: standing.map((one) => ({ project: one.project, count: one.count, why: one.why, since: instant(one.since), ends_by: one.endsBy, on: one.on, needs_cores: one.needs, free_cores: one.free, ceiling: one.most })), standing_hidden: waitsHidden,
+    state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince) },
+    today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
+    ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },
   };
 }
 

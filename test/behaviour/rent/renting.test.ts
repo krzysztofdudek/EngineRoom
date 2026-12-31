@@ -525,7 +525,7 @@ test('renting as the first version kept it is read again to the last field, and 
   const { form, ...state } = kept;
   const computers = (state.computers as object[]).map((one) => ({ ...one, ran: true, unseen: null, passed_since: null, ends_since: null, from: null }));
   const went = (state.went as object[]).map((one) => ({ ...one, name: null }));
-  assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null }, 'a field that came later is empty');
+  assert.deepEqual(read(kept), { ...state, computers, went, wanted: null, no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null, switched: null }, 'a field that came later is empty');
   const later = { no_large_at: 7, in_vain: [{ job: 'a1', times: 2, on: 'Rented 1', at: 7 }], took: [{ project: 'brook/tidebook', minutes: 3 }], grown: { from: 7, spent: 8 }, unread: { since: 7, lists: 1 }, wanted: 2, starts_left: 40, lacks: [{ program: 'pandoc', from: 'picture one', at: 7 }] };
   const { no_large_at, in_vain, took, grown, unread, wanted, starts_left, lacks } = read({ ...kept, ...later }) ?? {};
   assert.deepEqual({ no_large_at, in_vain, took, grown, unread, wanted, starts_left, lacks }, later);

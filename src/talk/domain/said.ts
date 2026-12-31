@@ -5,7 +5,7 @@ import {
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
-import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, readFirst, readStarts, readYes, type Files } from './told.ts';
+import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, readFirst, readPaused, readStarts, readYes, type Files } from './told.ts';
 
 /** A run that is over, with how much of it the queue has to have before the result is whole. It goes up in each look until one was answered. */
 export type Ended = {
@@ -50,8 +50,8 @@ export type Beside = Extract<Happened, { what: 'told' }>['beside'];
 export const readBeside: Read<Beside> = listOf(record<Beside[number]>({ run: mark, cores: amount, gpu: orUnsaid(yesOrNo), alone: orUnsaid(yesOrNo), seconds: amount }));
 /** How often the jobs of the queue have changed, and the highest number that it has given. `null`: an earlier version does not say it. */
 export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'>;
-/** What goes to a computer. That a job ended, or what the brake would do, is for the keeper of the record alone. */
-export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' | 'last-resort' }>;
+/** What goes to a computer. That a job ended, what the brake would do, or what a person said by hand is for the keeper of the record alone. */
+export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
 export type Start = Extract<Tell, { tell: 'start' }>;
 export const readStart: Read<Start> = withLater(record<Omit<Start, 'last_memory_gb' | 'last_disk_gb'>>({ tell: oneOf('start'), to: name, mark, run: mark, number: name, cores: amount, told: count, alone: yesOrNo, gpu: yesOrNo, minutes: amount, quiet_minutes: amount, given_at: amount }), { last_memory_gb: amount, last_disk_gb: amount });
 const readKnownTell: Read<ToComputer> = either(
@@ -60,10 +60,10 @@ const readKnownTell: Read<ToComputer> = either(
   record<TellOf<'code'>>({ tell: oneOf('code'), to: name, mark }),
   readStart,
   record<TellOf<'end'>>({ tell: oneOf('end'), to: name, run: mark, why: oneOf('withdrawn', 'not-counting') }),
-  withLater(record<Omit<TellOf<'waits'>, 'starts' | 'alone' | 'comes_first' | 'left_out'>>({
+  withLater(record<Omit<TellOf<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out'>>({
     tell: oneOf('waits'), to: name, mark, number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'), usual_seconds: orNull(amount), minutes: amount,
     why: readWhy, reasons, with: orNull(name), renting: readRenting, never_rented: readNever, stays: readStays,
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused }),
   record<TellOf<'given'>>({ tell: oneOf('given'), to: name, mark, number: name, on: name, run: mark }),
   record<TellOf<'begun'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }),
   record<TellOf<'note'>>({ tell: oneOf('note'), to: name, mark, number: name, nth: count, note: readNote }),

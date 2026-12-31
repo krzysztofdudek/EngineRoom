@@ -4,6 +4,7 @@ import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
+import { heldAlone, isAllPaused, PAUSED, modeOf, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
@@ -99,14 +100,14 @@ function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limi
     ...computers.filter(({ name: its, gpu, state }) => gpu === 'free' && !isShort && !isOut(its) && state !== 'silent' && state !== 'asleep').map((one) => `${one.name} gpu: free`),
   ];
 }
-function groupLines(group: Group, own: OwnJobs, now: number): string[] {
-  const { cores, given, held, limits, computers, hidden } = group;
+function groupLines(form: Status, group: Group, own: OwnJobs, now: number): string[] {
+  const { cores, given, limits, computers, hidden } = group;
   const [runs, jobs] = [group.runs.filter(({ gpu }) => !gpu), hidden.jobs - (hidden.gpu_jobs ?? 0)];
   const name = group.name ?? 'a computer of another area';
   const alone = computers.length === 1 ? computers[0] : undefined;
   const away = computers.filter(({ state }) => state === 'silent' || state === 'asleep').map((one) => `${alone ? '' : `${one.name} `}${one.state}${sinceTime(one.since === null ? null : Date.parse(one.since), now)}`);
-  const kept = (held ?? []).map(({ why, until, on }) => `${on ? `${on.length ? listed(on) : 'a computer of another area'} ` : ''}out of the queue${until === null ? '' : ` until ${clock(Date.parse(until))}`}${why === null ? '' : ` ("${why}")`}`);
-  const notes = [...away, ...kept, ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
+  const kept = heldAlone(form, group).map(({ why, until, on }) => `${on ? `${on.length ? listed(on) : 'a computer of another area'} ` : ''}out of the queue${until === null ? '' : ` until ${clock(Date.parse(until))}`}${why === null ? '' : ` ("${why}")`}`);
+  const notes = [...away, ...kept, ...modeOf(group, now), ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
   const isNamed = (on: Name | null) => on !== group.name && computers.some((one) => one.name === on);
   const front = `${name} cpu${given ? ` (${given} of ${many(cores, 'core')} given)` : ''}: `;
   const lines = [
@@ -144,18 +145,19 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
 export const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
   `tuning: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${holds === null ? 'the default holds' : `${holds} holds as before`}`;
 
-function lone({ groups, waiting }: Status, own: OwnJobs, now: number): string[] {
+function lone(form: Status, own: OwnJobs, now: number): string[] {
+  const { groups, waiting } = form;
   const running = groups.flatMap(({ runs }) => runs);
   const rows = [
     ...running.map((one) => ({ one, how: `${one.state === 'starts' ? 'starts' : 'runs'} for ${long((now - Date.parse(one.since)) / 1000)}` })),
-    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${until(one, running, now)}` })),
+    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${isAllPaused(form) ? ', until work goes on' : until(one, running, now)}` })),
   ].map(({ one, how }) => {
     const [mine, title] = [own.get(String(one.number)), titleOf(one, own)];
     const what = [title === null ? null : `"${title}"`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.project];
     return [`job ${one.number}`, what.filter((its) => its !== null).join(' '), how] as const;
   });
   const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
-  return [...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap((one) => brakeLines(one, now))];
+  return [...pauseLine(form, now), ...groups.flatMap((one) => modeOf(one, now).map((says) => `this computer is ${says}`)), ...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap((one) => brakeLines(one, now))];
 }
 /** How the computers stand, as a person reads it. */
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {
@@ -166,9 +168,10 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
   return [
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...wrong,
+    ...pauseLine(form, now),
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
-    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`),
-    ...groups.flatMap((one) => groupLines(one, own, now)),
+    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${isAllPaused(form) ? `, ${PAUSED}` : `${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`}`),
+    ...groups.flatMap((one) => groupLines(form, one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),
     ...form.unusual.map((one) => unusual(one, form.rented, now)),

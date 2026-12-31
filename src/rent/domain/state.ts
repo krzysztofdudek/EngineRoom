@@ -47,6 +47,8 @@ export type State = {
   readonly on: boolean;
   /** At this hour renting ends by itself. */
   readonly until: number | null;
+  /** Who last switched renting on or off, and when. Nothing when an older version did. */
+  readonly switched: { readonly on: boolean; readonly by: 'person' | 'program'; readonly since: number } | null;
   readonly limits: Limits | null;
   /** So many at once, as a person has said. It then holds in place of the tuning, and those above it go. */
   readonly wanted: number | null;
@@ -78,7 +80,7 @@ export type State = {
   readonly unread: { readonly since: number; readonly lists: number } | null;
 };
 export const NOTHING_RENTED: State = {
-  on: false, until: null, limits: null, wanted: null, computers: [], went: [], listed_at: null, billed: null, stopped: null, failed: 0, pause: null, too_large: [], no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null,
+  on: false, until: null, switched: null, limits: null, wanted: null, computers: [], went: [], listed_at: null, billed: null, stopped: null, failed: 0, pause: null, too_large: [], no_large_at: null, in_vain: [], took: [], grown: null, starts_left: null, lacks: [], unread: null,
 };
 
 /** How readily it rents. The file of the tuning holds only what differs. */
@@ -100,6 +102,8 @@ export type Sees = {
   readonly waits: readonly Rentable[];
   readonly rented: ReadonlyMap<Name, AtRented>;
   readonly too_large: readonly { readonly project: Name; readonly command: CommandWord }[];
+  /** A person has paused all work, so nothing new is rented and an empty one goes. */
+  readonly paused?: boolean;
   /** Names that no new one can have. */
   readonly taken: (names: readonly Name[]) => Name;
 };

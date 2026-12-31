@@ -125,6 +125,8 @@ A line of the job that would show as `lease:` gets the mark of the design, in th
 | the queue | Kettle | all computers, with their cores |
 | Heron while the queue is silent | Heron's receiver | Heron and its cores; jobs are called `Heron-1` |
 
+**What a person says by hand for a while** is part of that state: `pause` and `modes`, in `line/domain/by-hand.ts`. Both hold moments of the wall clock, and each move looks first whether one has passed, so a restart or a sleep changes nothing about their end. The pause is one reason of its own for every computer (`out`) and stands before all others, so the rest of the decision does not know of it. A mode changes the settings and not the decision: `withModes` lays the ceilings of a full processor (`raised`) over them before anybody looks at the line. While nobody has said a word, both hand back the very same objects, and every decision is as before. An earlier version passes over the two fields.
+
 ### Two jobs never run where only one may
 
 1. **One holder.** The lock is a file of its own beside the state, `line.lock`. The kernel gives it to one program and frees it when that program is gone. **Nobody ever reads that file:** a program that opens a locked file a second time loses the lock and gets no error.
@@ -171,6 +173,8 @@ Two numbers of cores, and neither is made from the other:
 If the second always came from the first, a test runner that obeys it would get less each time, and one that waits a lot would end with one process and never come back up. Where the tuning names a number for a command, both are that number.
 
 **Memory** is set aside in the same way, from the start of a job: the most that its last three runs held, or what it holds now when that is more. For words that have not run it is what eight of the last ten runs under their entry fit into, and that holds a job back only beside others and before `agedMinutes`. A command with neither has no such number, so it starts, unless it says `memory`. That suggestion holds back no job with `--now`, and no computer is kept for it.
+
+**The ceiling of a full processor** is all its cores without `leaveCores`, for each computer of it and for all of them together, and never less than the settings give. A computer that gives no cores keeps running one job at a time. `wholeOf` says the ceiling for the status in both modes, with the same settings that decide.
 
 **What a run may take of which nobody knows it** is a guess, and stands apart from all that: `guessesFor` gives it for the runs that have just begun, by what their entry suggests or by `guessMemoryGb` of the tuning, until `hasShown` says that the run was measured for a minute. That is the moment at which its cores are weighed too. `memoryLeft` takes it off only for whoever asks with it, and only `lacksBesideGuesses` does, as the last question of `lacksRoom`. So it never hides another reason, and what keeps a computer or rents one reckons without it. `waitsForGuess` says that nothing else is in the way: then no computer is rented for the job, and it goes to no rented one if it could start at home. A run on a silent computer has no guess. One that is on its way to its beginning for longer than a minute has none either until it begins. Runs that begin after a job has waited for a minute do not count against it, unless both are unknown and that run's job is the older one. So nobody waits for ever behind new ones.
 
@@ -402,6 +406,8 @@ Where the service is installed, a command starts none. It has systemd or launchd
 
 A computer may do everything about itself: end the jobs that were typed on it, take itself out and back, and see what its areas may see. To end jobs of others, take other computers out, switch renting and read the whole record is for the computer that keeps the queue.
 
+To pause all work and to say `full` or `shared` goes by the same rule as to take another computer out. These are orders of `talk` beside `out` and `in`, so a queue before 0.11.0 refuses them as unknown and nothing changes. When the queue is silent, the receiver keeps none of them for later, because a pause that arrives late would surprise somebody.
+
 The computer that a group names as `alone` may also take the others of its group out and back. Each computer says itself who that is, so nobody gets power over others by naming itself.
 
 Another computer may do that too once `lease key "<computer>" --may steer` was typed on the one that keeps the queue. The default is the narrow one, because whatever runs on that other computer may then steer too. A refusal says on which computer the command can be typed. With `--json` it is `{ "form": 1, "refused": "<code>" }`, and the command ends with 1.
@@ -510,6 +516,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 - **A month is the one that the service bills,** when it says when that ends. Otherwise it is the calendar month, in the time of the computer that keeps the queue.
 - **A rented computer that hears nothing goes away by itself** when the time set aside for it is over.
 - **It works for one project,** so nothing has to be emptied between two.
+- **While all work is paused** the queue hands `paused` to `rent`. Then nothing is rented, and `halted` lets each computer go that runs nothing. The state of renting stays as it is, so the next move after the pause rents again when a job needs it.
 - **Starts run out before the money does,** so an empty one stays for `STAYS_MS`, or `STAYS_LONG_MS` when fewer than `STARTS_FEW` starts of 24 hours are left. That number comes with the answer about the money, and without it the shorter time holds. `rent.emptyMinutes` of the tuning takes the place of both, and `staysUntil` is the only one that reads it for a decision; 0 is a moment that never comes. However long the stay, `stayed` sets aside no more than `PAID_AHEAD_MS` from now on, and adds to it when half of that is over. The stay is set aside after everything that jobs need, and `yields` ends the stay of as many as keep a job from its place or its money, before `shared` looks for one with a job. One that is `goes` counts as gone for `LEAVES_MS` after its end was first asked for (`ends_since`), and as there after that, as `whyNot` counts it. `passed_since` is another moment than `idle_since`: the two minutes for one that takes nothing count from when a job waits that it could take.
 - **A refused start names its window** (`NoStarts`). The pages of the service do not give the form of `startWindowFull`, so the adapter takes the moment as a text or a number, and each part that it cannot read is as if nothing had been said. The pause ends at that moment, or after half an hour. It is `starts-of-the-day` only when the service names the window of 24 hours, and `pause` for a shorter one and for a refusal that names none, such as 402 or 429 to the start itself.
 - **The queue asks its own cards too.** `Judge.letsRent` answers by project and area, and any doubt is no. The line hears it as `Rents.lets` before each move, from the cards as they were read last: at each limit and each code that comes up, and every ten minutes. Before the work or the code of a job goes down to a rented computer the cards alone are read anew (`letsRentNow`), and `letsRent` goes by them from then on. What a judge knows of the kept repositories may be a minute old, because reading that can mean to look through all of them. While they cannot be read, nothing goes.
@@ -535,6 +542,12 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 **What the brake would do** comes from the line as a `tell` of its own, for the keeper of the record alone, once at each change. It lies beside the lines about jobs in a file of its own for each day, so whoever reads the jobs meets nothing else, and it goes with them after 90 days. When the disk is full the line is lost, because nobody waits for it. No command prints it: a program reads the file. The brake for memory has a `tell` and a form of its own (`memory`) and writes into the same file, at each change and once for each hour. `acts` stands there only where it held jobs back.
 
 **A job that was ended as a last resort** gives a `tell` of its own too, `last-resort`, once, when the line that decides hears of its end. It lies in the same file.
+
+**A word that was said by hand** gives the `tell` `said`, for the record alone. `saidBetween` compares the state before and after a move, so also an end at its hour is written down, and no order writes by itself.
+
+**A number that somebody has set** is compared by the queue at each tick (`changedIn`) with what it saw last. That lies in the row `settings` beside the line and is kept after the record has the change, so a stop between the two can write a change twice and never loses one. The first look writes nothing, because there is nothing to compare with.
+
+**What a page shows first** (`standing`, `state`, `today`) is worked out when somebody asks for the status, from the same reasons that the command gets, and never at a decision. `whyOf` makes one code out of the reasons of a job. For `today` and for what counts as slow the queue reads the record of seven days, once an hour, and keeps only times and areas of it.
 
 **What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`. A silent computer is on it only when it has to be on (`mustBeOn`, design 14).
 

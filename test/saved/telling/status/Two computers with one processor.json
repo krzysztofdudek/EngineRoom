@@ -9,6 +9,16 @@
       "given": 0,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 8
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 1.1,
@@ -40,6 +50,16 @@
       "given": 11,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 12,
+          "shared": 12
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 12,
@@ -77,7 +97,10 @@
           "state": "runs",
           "cores": 5,
           "given_at": "2027-04-14T12:02:00Z",
-          "began_at": "2027-04-14T12:02:05Z",          "run": "00029300000000000000001",
+          "began_at": "2027-04-14T12:02:05Z",
+          "run": "00029300000000000000001",
+          "expected_seconds": null,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T12:02:00Z",
           "system": "macos",
@@ -97,7 +120,10 @@
           "state": "runs",
           "cores": 6,
           "given_at": "2027-04-14T12:04:00Z",
-          "began_at": "2027-04-14T12:04:05Z",          "run": "00031600000000000000001",
+          "began_at": "2027-04-14T12:04:05Z",
+          "run": "00031600000000000000001",
+          "expected_seconds": null,
+          "fewer_cores": false,
           "typed_on": "Mill",
           "typed_at": "2027-04-14T12:04:00Z",
           "system": "linux",
@@ -120,5 +146,38 @@
   "waiting_hidden": 0,
   "rented": null,
   "unusual": [],
-  "wrong_tuning": []
+  "wrong_tuning": [],
+  "standing": [],
+  "standing_hidden": 0,
+  "state": {
+    "is": "well",
+    "why": null,
+    "since": null,
+    "likely_done_at": null,
+    "ends_by": null,
+    "waiting_since": null
+  },
+  "today": {
+    "since": "2027-04-14T10:00:00Z",
+    "jobs": 2,
+    "by_project": [
+      {
+        "project": "brook/harbour",
+        "jobs": 1
+      },
+      {
+        "project": "brook/tidebook",
+        "jobs": 1
+      }
+    ],
+    "hidden": 0,
+    "usual_by_now": null
+  },
+  "pause": {
+    "on": false,
+    "reaches": {
+      "computers": 3,
+      "hidden": 0
+    }
+  }
 }

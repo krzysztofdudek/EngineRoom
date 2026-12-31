@@ -9,6 +9,16 @@
       "given": 6,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 8
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 5.6,
@@ -37,7 +47,10 @@
           "state": "drags",
           "cores": 6,
           "given_at": "2027-04-14T11:57:00Z",
-          "began_at": "2027-04-14T11:57:05Z",          "run": "00025500000000000000001",
+          "began_at": "2027-04-14T11:57:05Z",
+          "run": "00025500000000000000001",
+          "expected_seconds": 360,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T11:57:00Z",
           "system": "linux",
@@ -61,6 +74,16 @@
       "given": 5,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 6
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 1.7,
@@ -89,7 +112,10 @@
           "state": "starts",
           "cores": 5,
           "given_at": "2027-04-14T12:09:57Z",
-          "began_at": null,          "run": "00037700000000000000001",
+          "began_at": null,
+          "run": "00037700000000000000001",
+          "expected_seconds": null,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T12:09:57Z",
           "system": "macos",
@@ -113,6 +139,16 @@
       "given": 0,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 4
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 0.7,
@@ -143,5 +179,38 @@
   "waiting_hidden": 0,
   "rented": null,
   "unusual": [],
-  "wrong_tuning": []
+  "wrong_tuning": [],
+  "standing": [],
+  "standing_hidden": 0,
+  "state": {
+    "is": "well",
+    "why": null,
+    "since": null,
+    "likely_done_at": null,
+    "ends_by": null,
+    "waiting_since": null
+  },
+  "today": {
+    "since": "2027-04-14T10:00:00Z",
+    "jobs": 3,
+    "by_project": [
+      {
+        "project": "brook/tidebook",
+        "jobs": 2
+      },
+      {
+        "project": "brook/harbour",
+        "jobs": 1
+      }
+    ],
+    "hidden": 0,
+    "usual_by_now": null
+  },
+  "pause": {
+    "on": false,
+    "reaches": {
+      "computers": 3,
+      "hidden": 0
+    }
+  }
 }

@@ -6,16 +6,18 @@ import test, { type TestContext } from 'node:test';
 import { inventedRecord } from '../../../sim/ports/telling/record.ts';
 import { recordIn } from '../../../src/telling/adapters/record/files.ts';
 import { inOrder } from '../../../src/telling/domain/stands.ts';
+import type { Changed } from '../../../src/telling/domain/changed.ts';
 import type { Record } from '../../../src/telling/ports/record.ts';
-import type { Braking, Lacking, Resorted } from '../../../src/line/offers.ts';
+import type { Braking, Lacking, Resorted, Said } from '../../../src/line/offers.ts';
 import { brakeForm, type BrakeForm } from '../../../src/telling/forms/brake.ts';
 import { lastResortForm, type LastResortForm } from '../../../src/telling/forms/last-resort.ts';
+import { changedForm, saidForm, type ChangedForm, type SaidForm } from '../../../src/telling/forms/said.ts';
 import { memoryForm, type MemoryForm } from '../../../src/telling/forms/memory.ts';
 import { at, name } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 
 /** `tears` leaves only a part of the last line. */
-type Open = { readonly record: Record; tears(): Promise<void>; /** What a program finds that reads what the brake would do. */ brakes(): Promise<readonly (BrakeForm | MemoryForm | LastResortForm)[]> };
+type Open = { readonly record: Record; tears(): Promise<void>; /** What a program finds that reads what the brake would do. */ brakes(): Promise<readonly (BrakeForm | MemoryForm | LastResortForm | SaidForm | ChangedForm)[]> };
 
 function contract(side: string, open: (t: TestContext) => Promise<Open>) {
   const jobs = async (record: Record, since = 0) => (await record.since(since)).map(({ job }) => job).sort();
@@ -65,11 +67,17 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     const resort: Resorted = { group: name('Desk'), at: at('10:30:00'), memory_free_mb: 2_210, disk_free_mb: 11_400, held_mb: 53_700 };
     assert.equal(await record.lastResort(resort), 'kept');
     assert.deepEqual([await jobs(record), await brakes()], [[1], [brakeForm(change), memoryForm(lacks), lastResortForm(resort)]], 'and a last resort');
+    const word: Said = { what: 'pause', of: null, from: 'works', to: 'paused', by: 'person', at: at('10:40:00'), until: null };
+    assert.equal(await record.said(word), 'kept');
+    assert.deepEqual((await brakes()).at(-1), saidForm(word), 'and a word that somebody has said by hand');
+    const setting: Changed = { name: name('computers.Anvil.cores'), from: null, to: 6, at: at('10:50:00'), until: null };
+    assert.equal(await record.changed(setting), 'kept');
+    assert.deepEqual((await brakes()).at(-1), changedForm(setting), 'and a setting that has another value');
     await record.forget(at('23:59:00') + 86_400_000);
     assert.deepEqual(await brakes(), []);
   });
 }
-contract('simulated', async () => { const record = inventedRecord(); return { record, async tears() { record.tears(); }, brakes: async () => [...record.brakes.map(brakeForm), ...record.lacks.map(memoryForm), ...record.resorts.map(lastResortForm)] }; });
+contract('simulated', async () => { const record = inventedRecord(); return { record, async tears() { record.tears(); }, brakes: async () => [...record.brakes.map(brakeForm), ...record.lacks.map(memoryForm), ...record.resorts.map(lastResortForm), ...record.words.map(saidForm), ...record.changes.map(changedForm)] }; });
 contract('real', async (t) => {
   const place = await mkdtemp(join(tmpdir(), 'record-'));
   t.after(() => rm(place, { recursive: true, force: true }));
@@ -82,7 +90,7 @@ contract('real', async (t) => {
     },
     async brakes() {
       const files = (await readdir(join(place, 'record'))).filter((one) => one.endsWith('.brake.ndjson')).sort();
-      return (await Promise.all(files.map((one) => readFile(join(place, 'record', one), 'utf8')))).flatMap((text) => text.trim().split('\n')).map((one) => JSON.parse(one) as BrakeForm | MemoryForm | LastResortForm);
+      return (await Promise.all(files.map((one) => readFile(join(place, 'record', one), 'utf8')))).flatMap((text) => text.trim().split('\n')).map((one) => JSON.parse(one) as BrakeForm | MemoryForm | LastResortForm | SaidForm | ChangedForm);
     },
   };
 });

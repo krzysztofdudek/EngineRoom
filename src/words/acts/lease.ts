@@ -6,18 +6,19 @@ import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } fr
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { isDone, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
-import { readEnded, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
+import { readEnded, refusalForm, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { asksAgainIn, ASKS_FOR, ends, hears, NOTHING, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
 import type { Speaks } from '../domain/speaks.ts';
 import { enveloped, failedIn } from '../domain/envelope.ts';
 import { rentOrder, type RentTyped } from '../domain/rent.ts';
+import { nextOf } from '../domain/hours.ts';
 import { reportOf } from '../domain/report.ts';
 import { ranHere, REFUSED_RESULT, resultOf, type Result } from '../domain/result.ts';
 import { cannotBeJob, isKeptHere } from '../domain/here.ts';
 import { withOwn } from '../domain/own.ts';
 import { standsOf } from '../domain/stands.ts';
-import { wholeOf, whoIn, typed as read, type Options, type Own, type Typed } from '../domain/typed.ts';
+import { wholeOf, whoIn, typed as read, type Options, type ByHandTyped, type Own, type Typed } from '../domain/typed.ts';
 import type { ResultFile } from '../ports/result.ts';
 import type { Runs } from '../ports/runs.ts';
 import type { Cut, Terminal } from '../ports/terminal.ts';
@@ -90,6 +91,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       return DONE;
     }
     case 'out': case 'in': return outOrIn(what, shown, parts);
+    case 'pause': case 'go-on': case 'mode': return byHand(what, shown, parts);
     case 'leave': return leave(what, shown, parts);
     case 'status': {
       const came = await receiver.status();
@@ -199,6 +201,32 @@ async function outOrIn(what: Extract<Typed, { do: 'out' | 'in' }>, shown: Show, 
   const later = came === 'later';
   const stands = typeof now === 'object' && 'form' in now ? standsOf(JSON.parse(new TextDecoder().decode(now.form)) as Status, whom.find((one) => one !== null) ?? null, whom.length > 1) : { runs: null, held: false };
   await shown.answer(what.do === 'out' ? { say: 'is-out', of: whom, until, because: what.because, runs: stands.runs, later } : { say: 'is-in', of: whom, still: stands.held, later });
+  return DONE;
+}
+/** A program knows only the codes of `lease status --json`. All others say that nothing was done, as when the queue cannot be asked. */
+const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group' };
+async function byHand(what: ByHandTyped, shown: Show, { receiver, clock, mine }: Parts): Promise<number> {
+  const at = 'until' in what && what.until !== null ? nextOf(what.until, clock.now()) : null;
+  const late = lateFrom(clock);
+  const came = await Promise.race([late, receiver.order(what.do === 'pause' ? { do: what.do, until: at, because: what.because } : what.do === 'go-on' ? { do: what.do } : { do: what.do, of: what.of, is: what.ends ? null : what.is, until: at })]);
+  if (!isDone(came)) {
+    const silent = came === 'late' || came === 'no answer' || 'unsure' in came;
+    if (what.json) await shown.form(new TextEncoder().encode(JSON.stringify(refusalForm(silent ? 'connection-ended' : REFUSAL[came.refused] ?? 'connection-ended'))));
+    else if (came === 'late') await shown.lines([{ say: 'out-or-in-unsure' }]);
+    else if (!silent && came.refused === 'may-not-steer') await shown.lines([{ say: 'only-queue-steers' }]);
+    else await notDone(shown, came, null, clock, 'status');
+    return NOT_DONE;
+  }
+  const now = await Promise.race([late, receiver.status()]);
+  const form = typeof now === 'object' && 'form' in now ? JSON.parse(new TextDecoder().decode(now.form)) as Status : null;
+  if (what.json) {
+    // Without the state in time it is done all the same, so nothing here calls it refused.
+    await shown.form(new TextEncoder().encode(form && typeof now === 'object' && 'own' in now ? withOwn(form, now.own) : JSON.stringify({ form: 1 })));
+    return DONE;
+  }
+  if (what.do === 'pause') await shown.answer({ say: 'is-paused', until: at, because: what.because, form, now: clock.now() });
+  else if (what.do === 'go-on') await shown.answer({ say: 'goes-on', form });
+  else await shown.answer({ say: 'has-mode', of: typeof came === 'object' ? came.whom : [mine.name === null ? null : what.of], is: what.ends ? null : what.is, form, now: clock.now() });
   return DONE;
 }
 /** What the queue says first counts, and only then this computer forgets it. */

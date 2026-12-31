@@ -13,7 +13,7 @@ const readComputer = shape<Computer>({
   ran: since(flag, true), unseen: since(orNull(count), null), passed_since: since(orNull(whole), null), ends_since: since(orNull(whole), null), from: since(orNull(name), null),
 });
 export const readState = shape<State>({
-  on: flag, until: orNull(whole), limits: orNull(shape<NonNullable<State['limits']>>({ day: count, month: count })), computers: list(readComputer), wanted: since(orNull(count), null),
+  on: flag, until: orNull(whole), switched: since(orNull(shape<NonNullable<State['switched']>>({ on: flag, by: one('person', 'program'), since: whole })), null), limits: orNull(shape<NonNullable<State['limits']>>({ day: count, month: count })), computers: list(readComputer), wanted: since(orNull(count), null),
   went: list(shape<State['went'][number]>({ called: mark, name: since(orNull(name), null), from: whole, to: whole, per_minute: count })), listed_at: orNull(whole),
   billed: orNull(shape<NonNullable<State['billed']>>({ spent: count, ends_at: orNull(whole), at: whole })),
   stopped: orNull(shape<NonNullable<State['stopped']>>({ why: one('refuses-key', 'does-not-start'), since: whole })), failed: count,

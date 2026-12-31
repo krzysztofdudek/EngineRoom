@@ -1,6 +1,7 @@
 // What can be read from a line at one moment: who holds what where, and what a job will need.
 import { isMeant } from '../../shared/domain/named.ts';
 import type { Name } from '../../shared/domain/texts.ts';
+import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
 import type { Ceiling, Fewer, Handed, Job, Measured, Run } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
@@ -22,7 +23,7 @@ export class View implements Seen {
   constructor({ line, now, settings, held }: Seen) { this.line = line; this.now = now; this.settings = settings; this.held = held; }
   with(other: Partial<Seen>): View { return new View({ line: this.line, now: this.now, settings: this.settings, held: this.held, ...other }); }
   /** The same moment of a line that may have changed since. While it has not, this very look, with all that is known. */
-  of(line: Line): View { return line === this.line ? this : line.jobs === this.line.jobs ? this.with({ line }) : viewOf(line, this.now, this.settings); }
+  of(line: Line): View { return line === this.line ? this : line.jobs === this.line.jobs ? this.with({ line, settings: withModes(line, this.settings) }) : viewOf(line, this.now, this.settings); }
   /** `about` is compared by identity. */
   answer<About, Answer>(work: (view: View, about: About) => Answer, about: About): Answer {
     let known = this.#answers.get(work);
@@ -53,7 +54,7 @@ export function viewOf(line: Line, now: Moment, settings: Settings): View {
     if (there) there.push({ job, run }); else held.set(run.on, [{ job, run }]);
   };
   for (const job of line.jobs) { for (const run of job.before) note(job, run); note(job, job.run); }
-  return new View({ line, now, settings, held });
+  return new View({ line, now, settings: withModes(line, settings), held });
 }
 export const heldOn = (view: View, name: Name): readonly Held[] => view.held.get(name) ?? [];
 export const isWaiting = (job: Job) => job.over === null && job.run === null && job.with === null;
@@ -111,8 +112,9 @@ export const strangerWantsQuietOn = (on: Computer, computer: Computer) => comput
 
 /** Cores for jobs there: what it says, or less when the tuning says so. `null`: one job at a time. */
 export const limitOf = (settings: Settings, computer: Computer): number | null =>
-  computer.facts.cores === null ? null : Math.min(computer.facts.cores, of(settings, computer.name).cores ?? Infinity);
-const groupLimit = once((view, computer: Computer): number => Math.min(...present(view, computer).map((one) => one.facts.group?.cores ?? Infinity)));
+  computer.facts.cores === null ? null : settings.raised?.get(computer.name)?.own ?? Math.min(computer.facts.cores, of(settings, computer.name).cores ?? Infinity);
+export const groupLimitOf = (settings: Settings, computer: Computer): number => settings.raised?.get(computer.name)?.group ?? computer.facts.group?.cores ?? Infinity;
+const groupLimit = once((view, computer: Computer): number => Math.min(...present(view, computer).map((one) => groupLimitOf(view.settings, one))));
 
 /** Whether so many seconds have not passed since its last word. */
 function isWithin(view: View, computer: Computer, most_seconds: number) {

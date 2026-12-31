@@ -89,7 +89,12 @@ function inVain(state: State, one: Computer, sees: Sees, now: number): State {
 const refused = (state: State, now: number): State => state.stopped?.why === 'refuses-key' ? state : { ...state, stopped: { why: 'refuses-key', since: now } };
 const answered = (state: State): State => state.stopped?.why === 'refuses-key' ? { ...state, stopped: null } : state;
 
-function ordered(state: State, order: Order): State {
+/** It is written down who switched it only when that changes something. */
+function ordered(state: State, order: Order, by: 'person' | 'program', now: number): State {
+  const next = orderedNow(state, order);
+  return next.on === state.on ? next : { ...next, switched: { on: next.on, by, since: now } };
+}
+function orderedNow(state: State, order: Order): State {
   const again = { stopped: null, failed: 0, in_vain: [], lacks: [], pause: state.pause?.starts ? state.pause : null };
   switch (order.do) {
     // The first limit is the word with which a person lets renting begin.
@@ -100,6 +105,8 @@ function ordered(state: State, order: Order): State {
   }
 }
 
+/** While all work is paused an empty one would cost money for nothing. One that works goes when its last job is over. */
+const halted = (state: State, sees: Sees): State => state.computers.reduce((next, one) => isComing(one) || (one.phase === 'up' && !sees.rented.get(one.name)?.runs) ? only(next, one.called, givesUp) : next, state);
 /** So many at once: what a person has said, and otherwise the tuning. */
 export const mostOf = ({ wanted }: State, { most }: Around['tuning']): number => wanted ?? most;
 /** Those above the number of a person or of the tuning take nothing new: first those on their way, then the empty ones, then those that would go first. */
@@ -356,8 +363,9 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
   };
   state = { ...state, lacks: lackingNow(state, seen, from, now) };
   const sees = withoutLacking(seen, state);
-  if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true });
+  if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true }, 'program', now);
   for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, from, around);
+  if (!sees.listens && sees.paused) state = halted(state, sees);
   if (!sees.listens) state = shrunk(state, mostOf(state, around.tuning), sees);
   if (!sees.listens) {
     const given = yields(state, sees, around);
@@ -365,7 +373,7 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
     state = given === state ? shared(state, sees, around) : given;
   }
   for (const one of state.computers) state = longer(state, one, sees.rented.get(one.name), sees, now);
-  const next = sees.listens ? undefined : nextToRent(state, sees, around);
+  const next = sees.listens || sees.paused ? undefined : nextToRent(state, sees, around);
   let come: Computer | undefined;
   if (next) {
     const { job: { project, size }, to } = next;
@@ -414,7 +422,7 @@ export function step(state: State, happened: Happened, around: Around): Step {
   const says = (next: State): Step => ({ state: next, does: [] });
   switch (happened.what) {
     case 'time': return time(state, happened, around);
-    case 'ordered': return says(ordered(state, happened.order));
+    case 'ordered': return says(ordered(state, happened.order, 'person', now));
     case 'rented': {
       const { called, how } = happened;
       // The answer can come after the queue has given it up, and nobody else would end it.

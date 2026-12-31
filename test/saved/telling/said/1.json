@@ -1,0 +1,7 @@
+[
+  { "form": 1, "what": "pause", "of": null, "from": "works", "to": "paused", "by": "person", "at": "2027-04-14T11:18:00Z", "until": "2027-04-14T13:00:00Z" },
+  { "form": 1, "what": "pause", "of": null, "from": "paused", "to": "works", "by": "program", "at": "2027-04-14T13:00:00Z", "until": null },
+  { "form": 1, "what": "mode", "of": "Desk", "from": null, "to": "full", "by": "person", "at": "2027-04-14T18:02:00Z", "until": "2027-04-15T06:02:00Z" },
+  { "form": 1, "what": "out", "of": "Heron", "from": "in", "to": "out", "by": "program", "at": "2027-04-14T18:05:00Z", "until": "2027-04-14T18:35:00Z" },
+  { "form": 1, "what": "setting", "setting": "computers.Anvil.cores", "from": 6, "to": null, "by": null, "at": "2027-04-14T18:10:00Z", "until": null }
+]

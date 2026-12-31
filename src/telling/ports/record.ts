@@ -1,4 +1,5 @@
-import type { Braking, Lacking, Resorted } from '../../line/offers.ts';
+import type { Braking, Lacking, Resorted, Said } from '../../line/offers.ts';
+import type { Changed } from '../domain/changed.ts';
 import type { Ended } from '../domain/ended.ts';
 
 export type Record = {
@@ -10,6 +11,10 @@ export type Record = {
   memory(change: Lacking): Promise<'kept' | 'not kept'>;
   /** Writes down that a job was ended as a last resort, in the same place. */
   lastResort(change: Resorted): Promise<'kept' | 'not kept'>;
+  /** Writes down what a person has said by hand and what has ended of it, in the same place. */
+  said(change: Said): Promise<'kept' | 'not kept'>;
+  /** Writes down that a setting has another value now, in the same place. */
+  changed(change: Changed): Promise<'kept' | 'not kept'>;
   /** Those that ended at that moment or later, in no order. A line that a power cut tore is not among them. */
   since(at: number): Promise<readonly Ended[]>;
   /** Drops the days that were over before that moment. */

@@ -1,6 +1,7 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { HeldTo, LastResort, NeverRented, Whole, Wrong } from '../../line/offers.ts';
+import type { Ceiling, HeldTo, LastResort, Mode, NeverRented, Pause, Whole, Wrong } from '../../line/offers.ts';
+import type { Lately, Typed } from './today.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
 export const SYSTEMS = ['any', 'linux', 'macos'] as const;
@@ -27,7 +28,7 @@ export type MemoryBraked = { readonly of: Name; readonly since: number; readonly
 /** A job was ended there as a last resort within a day. The last one. `of`: the computer whose numbers these are. */
 export type ResortedTo = { readonly of: Name; readonly at: number } & LastResort;
 /** One computer, or several that share a processor. `whole`: all of that processor, and `used` of it is for whoever may see the computer that measured it. */
-export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null; readonly whole: Whole; readonly computers: readonly Computer[] };
+export type Group = { readonly name: Name; readonly cores: number; readonly held: readonly Held[]; readonly limits: readonly Limit[]; readonly onlyOwnJobs: boolean; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null; readonly whole: Whole; /** `said`: a word of a person, which has an end. `cores`: how many jobs may have there in each mode. Nothing when no computer there is known. */ readonly mode: { readonly is: Mode; readonly said: { readonly since: number; readonly until: number } | null; readonly cores: Readonly<Record<Mode, number>> } | null; readonly computers: readonly Computer[] };
 
 /** What a job is called. A number in the queue, and `Heron-1` when the line of a computer has begun it while the queue was silent. */
 export type JobNumber = number | Name;
@@ -43,19 +44,21 @@ export type Job = Whose & {
   readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
   readonly typedAt: number;
 };
-export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; readonly state: JobState };
+export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; /** It has fewer cores than it usually takes, and `expectedSeconds` reckons with that. */ readonly fewerCores: boolean; readonly expectedSeconds: number | null; readonly state: JobState };
 /** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free, and `tuned` what the tuning holds that computer to, when only that is in the way. `keptMb`: so much memory is kept for the person's own work there, when only that is. `memory`: what a job for the graphics card has to find, in place of a bare lack. */
-export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; /** Cores are free there that jobs may not have. */ readonly ceiling?: Pick<Ceiling, 'idle' | 'most'>; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
 export type CardMemory = { readonly needsMb: number; readonly freeMb: number; /** So much stays free beside it. */ readonly spareMb: number; /** Nobody has measured what it needs. */ readonly guess: boolean };
 /** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
 export type Alone = Whose & { /** Where it runs, or what is kept for it. `null`: the reader may not see that computer. */ readonly on: Name | null; readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };
-export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; /** What has no code in `notRented`. */ readonly neverRented: NeverRented | null; readonly startsAbout: number | null };
+export type Waits = Job & { readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; /** What has no code in `notRented`. */ readonly neverRented: NeverRented | null; readonly startsAbout: number | null; /** Since when it waits, on the clock on the wall: when it was typed, or when its last run ended. */ readonly sinceAt: number; readonly usualSeconds: number | null; /** A computer could be rented for it. */ readonly mayBeRented: boolean; /** None of the own computers that are on could ever take it, those included that a reader may not see. */ readonly onlyRented: boolean };
 
 export type Money = {
   /** The areas whose card lets work go to a rented computer. Nobody else hears of the money. */
   readonly areas: readonly Name[];
   readonly on: boolean; readonly works: number; readonly spentToday: number; readonly limitDay: number | null; readonly spentMonth: number; readonly limitMonth: number | null;
   readonly currency: Currency; readonly endsAt: number | null; readonly whyNotMore: WhyNotMore | null;
+  /** What all that are there cost in an hour, and who switched renting on or off last. */
+  readonly priceHour: number; readonly switched: { readonly on: boolean; readonly by: HeldBy; readonly since: number } | null;
   /** For whoever asks for renting alone. */
   readonly more: MoreMoney;
 };
@@ -86,6 +89,10 @@ export type Stands = {
   /** Nothing when there is no renting. Its runs stand among the others, on computers of no group. */
   readonly rented: Money | null;
   readonly unusual: readonly Unusual[];
+  /** A person has paused all work. */
+  readonly pause: Pause | null;
+  /** All that were typed within a day and more, and what the record says of the days before. Nothing when nobody has asked it. */
+  readonly typed: readonly Typed[]; readonly lately: Lately | null;
   /** Values of the tuning that are none, with what holds in their place. */
   readonly wrongTuning: readonly WrongValue[];
 };

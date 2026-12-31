@@ -223,3 +223,12 @@ test('a job runs once when its end could not be kept at first', async () => {
   }
   assert.deepEqual(wrong, []);
 });
+
+test('a computer without a queue pauses its own line, and the job begins when the hour is over', async () => {
+  const { clock, anvil } = alone();
+  assert.equal(await passing(clock, anvil.command.order({ do: 'pause', until: clock.now() + 600_000, because: null })), 'done');
+  const typed = anvil.types(typedJob('a1'));
+  await passes(clock, 590_000);
+  assert.equal(typed.states().includes('begun'), false);
+  isWhole(anvil, typed, await passing(clock, typed.over), '1');
+});

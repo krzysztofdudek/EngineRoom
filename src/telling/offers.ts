@@ -1,4 +1,6 @@
-export { rented, report, status, writeDown } from './acts/tell.ts';
+export { changedIn, settingsSet, type Setting } from './domain/changed.ts';
+export type { Lately } from './domain/today.ts';
+export { latelyIn, rented, report, status, writeDown } from './acts/tell.ts';
 export { endedOf, expectedOf, standsOf, tellFor } from './domain/line.ts';
 export type { Because, ComputerState, CouldNot, Fault, HeldBy, How, JobState, Limit, NotRented, Refusal, RunEndedBy, Stays, WaitedFor, What, WhyNotMore, WhyWaiting } from './domain/codes.ts';
 export type { Ended, Known, Try, Waited } from './domain/ended.ts';

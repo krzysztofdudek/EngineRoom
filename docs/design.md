@@ -305,6 +305,7 @@ lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins
 - **What passes by itself is said after a minute,** and another cause of that kind a minute after the one that was said has ended, whatever came in between. When such causes go on taking turns, the next one is said ten minutes after the last change at the earliest. What somebody has to mend, that a computer is away, and that no computer can run the job, is said at once.
 - **What the sentence does not say is no change,** so the same sentence never comes twice in a row.
 - **When somebody has to mend something,** the sentence says who: `waits: only Anvil can run it, and Docker does not work there. Whoever looks after Anvil has to mend it; tell the person if nobody does.`
+- **While all work is paused,** every waiting job has this one sentence, whatever each computer would say, and it comes at once: `lease: job 418 waits: the person has paused all work until 18:00. It begins by itself when work goes on. No longer needed: lease cancel 418`. Without an hour the words `until 18:00` are missing.
 
 Asking brings nothing sooner, so the agent goes on with other work.
 
@@ -924,6 +925,45 @@ When the computer is only kept for that job, because it has waited for long, the
 
 When the queue does not answer, an order of `lease out` or `lease in` holds at once on the computer where it was typed, and the queue hears it when it is back: a pause with what is left of its time, and its end too. A program may type the end of its pause so soon that it arrives before the beginning. Then that pause does not begin, and `lease out` says so and ends with 1.
 
+**All work can be paused,** on the computer that keeps the queue:
+
+```
+$ lease pause --until 18:00 --because "lunch"
+all work is paused until 18:00 ("lunch"): no new job begins on any of the 5 computers, and the 3 jobs that run go on to their end. It ends earlier with: lease go on
+[0]
+
+$ lease go on
+work goes on
+[0]
+```
+
+- **No new job begins,** for any area, neither one with `--now` nor one with `--here`. What waits, and what is handed in meanwhile, keeps its place. Nothing that runs is ended.
+- **It ends at its hour by itself,** also when the queue was restarted or its computer slept meanwhile. An hour that is over today means tomorrow. Without `--until` it lasts until `lease go on`. Another `lease pause` gives it another end and another reason.
+- **It ends alone.** A computer that is out by a word of its own stays out, and the answer says so: `work goes on. Still out of the queue, by a word of its own: Anvil`.
+- **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once, also with `emptyMinutes` 0.
+- **It is the queue that pauses.** A computer for which the queue is silent goes on with its own line (part 11) and does not know of the pause.
+- **A computer alone** pauses its own line with the same words. There the answer is `all work is paused: no new job begins. It ends with: lease go on`.
+
+**How much of a processor jobs may use** can be said for a while, on the same computer:
+
+```
+$ lease full "Anvil" --until 22:00
+Anvil is full until 22:00: jobs may use up to 11 of its 12 cores
+[0]
+
+$ lease full "Anvil" --end
+Anvil is as the settings say again: jobs may use up to 8 of its 12 cores
+[0]
+```
+
+- **`full`** gives jobs every core of the processor but those that `leaveCores` of the tuning keeps free (one). The numbers of cores in `computer.json`, of the group and of the tuning do not hold meanwhile. A limit of jobs in the tuning does, and so do memory, disk, heat and the two brakes. What the person's own work uses is still taken off.
+- **`shared`** means what the settings say. That holds anyhow while nobody has said a word, so it only takes the place of a `full`.
+- **It holds for the whole processor.** The name of any computer of a group means all of them: `Heron and Mill are full until 22:00: jobs may use up to 9 of the 10 cores of the processor that they share`.
+- **It always has an end:** the hour that is said, or the beginning of the weekday (`--until saturday`), else 12 hours, and 14 days at most. A second word takes the place of the first. When it ends, the jobs that run keep their cores, and new ones wait until there is room again.
+- **A computer that gives no cores to jobs** runs one at a time, so there is nothing to raise: `lease: that computer runs one job at a time and gives no cores, so there is nothing to raise. Nothing changed`, with 1.
+
+Whoever may not steer the queue gets a refusal with 1: `lease: only somebody at the computer that keeps the queue can say this. Type it there. Nothing changed`. While the queue does not answer, neither a pause nor a mode can be said, and nothing changes. An Engine Room before 0.11.0 on the queue's computer knows neither. When one is put back there, both are forgotten.
+
 **A job names a system, never a computer.** `linux`, `macos` or `any` is all it says. Each computer with that system may get it when the card of its area names that computer, whoever typed it and wherever. A computer that should do less says so itself, in `~/.oma/engine-room/config/computer.json`:
 
 | Field | What it means |
@@ -1411,6 +1451,8 @@ With an empty one there, no line says that nothing more is rented until one has 
 
 With `emptyMinutes` 0 and an empty one there, the end of the money is reckoned with all that are there at their price from now on, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
 
+While all work is paused (part 9) nothing is rented, and an empty one goes at once, whatever `emptyMinutes` says. When work goes on, a new one comes as soon as a job needs it.
+
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 
 ```
@@ -1543,6 +1585,14 @@ A job that was typed on this computer stands there with its title, its folder an
 
 While renting is on and a job waits that a rented computer would take, the line `rented` says why no other one comes and until when, in the words of `lease rent` (part 13): `rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00`. Here no job waits for one. When renting has stopped, a line with `unusual` says that.
 
+While all work is paused, both forms of `lease status` begin with that, and each job that waits says only `waits until work goes on`. The last sentence stands there for whoever may end it:
+
+```
+paused: no new job begins on any computer until 18:00 ("lunch"). It ends with: lease go on
+```
+
+A processor for which somebody has said a word shows it: `Anvil cpu: full until 22:00`, and in the short form `Anvil is full until 22:00`.
+
 A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
 ```
@@ -1669,6 +1719,8 @@ The program keeps the key in a file that only its account can read, and names th
 
 That is the answer to a key made with `--may look`. The other refusals are `connection-ended`, when the key was taken away, and `unknown-group`.
 
+`lease pause`, `lease go on`, `lease full` and `lease shared` (part 9) answer with `--json` in the same way. What cannot be told apart by these codes comes as the nearest one: `unknown-group` for a computer that gives no cores, and `connection-ended` when the queue does not answer or could not keep the word.
+
 `lease status --json` prints the state: with `--key <file>` what the key may see, and without it what this computer may see. When the queue does not answer, the command ends with 1. This is the answer at 14:10, without Heron and Skiff, which look like these two:
 
 ```json
@@ -1676,12 +1728,14 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
   "groups": [
     { "name": "Anvil", "cores": 8, "given": 6, "held": [], "limits": [], "only_own_jobs": false,
       "processors": 12, "used_cores": 11.1, "used_by_jobs": 2.6, "ceiling": 8, "used_at": "2027-04-14T12:09:50Z",
+      "mode": { "is": "shared", "by": "seen", "since": null, "until": null, "cores": { "full": 11, "shared": 8 } },
       "computers": [{ "name": "Anvil", "state": "works", "since": null, "load_percent": 71, "disk_free_mb": 210000, "memory_free_mb": 9200 }],
-      "runs": [{ "number": 478, "on": "Anvil", "project": "brook/tidebook", "title": "Tides page", "since": "2027-04-14T12:06:05Z", "usual_seconds": 360, "state": "runs" },
-               { "number": 469, "on": "Anvil", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T11:50:05Z", "usual_seconds": null, "state": "runs" }],
+      "runs": [{ "number": 478, "on": "Anvil", "project": "brook/tidebook", "title": "Tides page", "since": "2027-04-14T12:06:05Z", "usual_seconds": 360, "expected_seconds": 360, "fewer_cores": false, "state": "runs" },
+               { "number": 469, "on": "Anvil", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T11:50:05Z", "usual_seconds": null, "expected_seconds": null, "fewer_cores": false, "state": "runs" }],
       "hidden": { "jobs": 0, "cores": 0, "computers": 0 } },
     { "name": "Gable", "cores": 4, "given": 2, "held": [], "limits": [], "only_own_jobs": false,
       "processors": 8, "used_cores": null, "used_by_jobs": null, "ceiling": 4, "used_at": null,
+      "mode": { "is": "shared", "by": "seen", "since": null, "until": null, "cores": { "full": 7, "shared": 4 } },
       "computers": [], "runs": [], "hidden": { "jobs": 1, "cores": 2, "computers": 1 } }
   ],
   "waiting": [
@@ -1692,11 +1746,20 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
   ],
   "waiting_hidden": 1,
   "rented": { "on": true, "works": 3, "spent_today": 4.65, "limit_day": 6.00, "spent_month": 21.40, "limit_month": 40.00, "currency": "USD", "ends_at": "2027-04-14T12:58:00Z", "why_not_more": "money-set-aside", "wanted": 3, "computers": 3, "hours_month": 12.5,
-    "runs": [{ "number": 472, "on": "Rented 1", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
-             { "number": 473, "on": "Rented 2", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "state": "runs" },
-             { "number": 475, "on": "Rented 3", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:04:00Z", "usual_seconds": 540, "state": "runs" }],
+    "price_hour": 0.39, "switched": { "on": true, "by": "person", "since": "2027-04-12T07:30:00Z" },
+    "runs": [{ "number": 472, "on": "Rented 1", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" },
+             { "number": 473, "on": "Rented 2", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" },
+             { "number": 475, "on": "Rented 3", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:04:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" }],
     "hidden": { "jobs": 0 } },
-  "unusual": [{ "what": "money-ends", "computer": null, "since": "2027-04-14T12:09:00Z", "ends": "by-itself", "who": null, "why": null }] }
+  "unusual": [{ "what": "money-ends", "computer": null, "since": "2027-04-14T12:09:00Z", "ends": "by-itself", "who": null, "why": null }],
+  "standing": [
+    { "project": "brook/tidebook", "count": 1, "why": "cores", "since": "2027-04-14T12:08:00Z", "ends_by": "by-itself", "on": "Anvil", "needs_cores": 4, "free_cores": 2, "ceiling": null },
+    { "project": "brook/harbour", "count": 1, "why": "cores", "since": "2027-04-14T12:09:00Z", "ends_by": "by-itself", "on": "Anvil", "needs_cores": 6, "free_cores": 2, "ceiling": null }
+  ],
+  "standing_hidden": 1,
+  "state": { "is": "well", "why": null, "since": null, "likely_done_at": null, "ends_by": null, "waiting_since": "2027-04-14T12:07:00Z" },
+  "today": { "since": "2027-04-13T22:00:00Z", "jobs": 63, "by_project": [{ "project": "brook/harbour", "jobs": 31 }, { "project": "brook/tidebook", "jobs": 27 }], "hidden": 5, "usual_by_now": 52 },
+  "pause": { "on": false, "reaches": { "computers": 4, "hidden": 2 } } }
 ```
 
 A group is one computer, or several that share a processor (part 11). `only_own_jobs` is `true` while its disk is getting full (part 17). With a key, `out` and `in` take the name of a group and mean all of it. When only some of a group are out, `on` in `held` names them, and the line of `lease status` does too: `Desk cpu: Mill out of the queue`. `null` means the whole group. Computers that this key may not see are left out, so the list can be empty. Gable works only for an area that this key may not see, so the computer is only counted. Its group still has a name, because this key may take it out. For a key made with `--may look`, and on a computer that may not steer, the `name`, `held`, `limits` and `only_own_jobs` of such a group are `null`, and so is `computer` in `unusual`. Without `--json` its lines say `a computer of another area`. The `on` of a job that this key may see is `null` when it may not see the computer on which it runs. A computer that works for several areas is named to whoever may see one of them, and the jobs of the others are counted under `hidden`. Work that may not leave its computer is counted whatever the key, because Kettle does not know its name. `starts_about` is a guess. So is `ends_at`, when the money sets it; with `--until` it is that hour, if it comes first. `"rented": null` means that there is no renting, and any other `null` that something is not known or does not apply.
@@ -1712,6 +1775,25 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `used_at` | when it was measured |
 
 `used_cores` is what was in use since the computer spoke last, mostly for 5 to 20 seconds, and no average over minutes. Of computers that share a processor it is what the one around the virtual machines measures, because their work is in its numbers already. `load_percent` of a computer is something else: only the work beside the jobs. `used_cores`, `used_by_jobs` and `used_at` are `null` together when nobody can say it for the whole: the computer that measures it is silent, or a machine that has jobs is silent or does not say what they use. They never say a part. They are `null` too when the reader may not see the computer that measured it. An older queue does not have these five fields.
+
+**What a page shows first** stands in fields that came with 0.11.0. An older queue has none of them. `null` always means that it is not known.
+
+| Field | What it says |
+|---|---|
+| `state` | how all of it is, in `is`: `broken`, `paused`, `slow` or `well`, the most serious first. `why` is a code of `unusual` with `broken`, one of `standing` with `slow`, and `paused` with `paused`. `since` says from when on, and `ends_by` who ends it. With `well` these three are `null` |
+| `likely_done_at`, in `state` | when all the work that waits now is likely to be over; only with `slow`, and `null` as soon as this cannot be foreseen for one of the jobs |
+| `waiting_since`, in `state` | since when the oldest job waits, also one that this reader may not see |
+| `standing` | the jobs that wait, put together by project, reason and computer, the largest group first. `since` and the numbers of cores are those of the job that waits longest. `on` is `null` when it is no single computer. `standing_hidden` is the same number as `waiting_hidden` |
+| `today` | the jobs that were typed since midnight, by the clock of the computer that keeps the queue. `usual_by_now` is the middle of what the last seven days had by this hour, and `null` with fewer than four days that had jobs. `hidden` counts jobs without a name |
+| `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores and takes no jobs of others is not counted |
+| `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
+| `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
+| `price_hour`, in `rented` | what all rented computers that are there cost in an hour together, 0 without any |
+| `switched`, in `rented` | who switched renting on or off last, and when; `null` when that was before 0.11.0 |
+
+It is `slow` when a job that could run on a computer that is on has waited longer than nine of ten jobs did in the last seven days, and ten minutes at least. With fewer than four days in the record that is half an hour. It is `broken` when something under `unusual` needs a person. A computer that is only away is neither. `ends_at` in `rented` reckons with the computers that are there now, and is `null` when there is none.
+
+During a pause each group also has an entry in `held`, and each waiting job has the reason `out`, so an older page shows all of it as closed.
 
 **A group on which the brake would hold jobs back** (part 14) has the field `brake`, such as `{ "trial": true, "since": "2027-04-14T12:05:00Z", "load": 41, "processors": 10, "cores": null }`. `trial` says that it holds none back yet. `cores` is `null` while no new job would start, and then says how many cores all jobs there might have together, until that is the usual number. At any other time there is no `brake`. Nor is there one when this key may not see the computer whose numbers these are, the one that the group names as `alone`, and then `lease status` has no line about it either.
 
@@ -1732,8 +1814,15 @@ These are all codes of this form:
 | `why_not_more` | `starts-of-the-day`, `money-set-aside`, `money-of-the-day`, `money-of-the-month`, `most-at-once` |
 | `what`, in `unusual` (part 14) | `computer-silent` (only one that has to be on, part 14; that any other is away says its `state`), `held-without-need`, `money-ends`, `renting-stopped` |
 | `ends` | `by-itself`, `needs-a-person` |
+| `is`, in `state` | `well`, `slow`, `paused`, `broken` |
+| `ends_by`, in `state` and `standing` | `by-itself`, `person`, `project` (its settings) |
+| `why`, in `standing` | the codes of `reasons` below; `ceiling` (cores are free, but jobs have all that they may have there), `reserved` (cores are not in use just now, but running jobs have them), `paused`, `money-used-up`, and the codes of `never_rented`; later also `kept-off` and `t3-late`, which nothing says yet. `null` when no computer gives a reason |
+| `is`, in `mode` | `full`, `shared` |
+| `by`, in `mode` | `seen`, `person`, `program` |
 
 **Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For a job on the graphics card, `memory` says beside it what it needs, such as `{ "needs_mb": 12288, "free_mb": 10240, "spare_mb": 8192, "guess": true }`: `spare_mb` has to stay free as well, and `guess` says that nobody has measured the job. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
+
+**Why no rented computer takes the work** stands in `standing` only when none of the own computers that are on could ever take the job, so that a rented one would be the only way. That goes for `card-says-no` (`ends_by` is `person`), for `project-says-no` and the other codes of `never_rented` (`project`), and for `money-used-up` (`person`). When own computers are only full, the reason is theirs. While renting is off, and for a job that needs a Mac, none of these codes comes.
 
 For this job it stays so:
 
@@ -1844,6 +1933,17 @@ These are numbers of one moment and no averages, and `null` when nobody has said
 ```json
 { "form": 1, "what": "last-resort", "group": "Desk", "at": "2027-04-14T12:05:00Z", "memory_free_mb": 2210, "disk_free_mb": 11400, "held_mb": 53700 }
 ```
+
+**Each word that was said by hand, and each number that somebody has set,** leaves a line there too:
+
+```json
+{ "form": 1, "what": "pause", "of": null, "from": "works", "to": "paused", "by": "person", "at": "2027-04-14T11:18:00Z", "until": "2027-04-14T13:00:00Z" }
+{ "form": 1, "what": "mode", "of": "Desk", "from": null, "to": "full", "by": "person", "at": "2027-04-14T18:02:00Z", "until": "2027-04-15T06:02:00Z" }
+{ "form": 1, "what": "out", "of": "Heron", "from": "in", "to": "out", "by": "program", "at": "2027-04-14T18:05:00Z", "until": "2027-04-14T18:35:00Z" }
+{ "form": 1, "what": "setting", "setting": "computers.Anvil.cores", "from": 6, "to": null, "by": null, "at": "2027-04-14T18:10:00Z", "until": null }
+```
+
+`to` holds from `at` on, until `until`. A word that ends at its hour has a line of its own, with `program` as `by`. `of` is `null` for all computers. A `setting` is a number of the tuning, a limit or the number of rented computers (`rent.limit.day`, in dollars, `rent.size`), or how many cores a computer or a group gives (`gives.Anvil`). `null` means that nobody has set it. Its `by` is always `null`, because a file does not say who has changed it. The queue compares them every few seconds with what it saw last, so a change that was made while it was off is written down when it is back. Other fields of `computer.json`, such as those for memory, leave no line. Only the queue writes settings; a computer that decides alone does not.
 
 **A job that starts several processes** finds in `LEASE_CORES` how many. A test runner that asks the system instead hears all the cores of the computer, and its processes then wait for each other. Without a queue the variable is not there, and the system is asked.
 
@@ -1959,6 +2059,8 @@ lease: heavy commands take turns
   lease guard [on|off]              end heavy work beside the queue on this computer
                                     what you type with ! in the window of an agent counts as its own
 * lease out ["<computer>"] [--for 30m --because "<why>" [--as <name>]]   no new job there; lease in ends that, and lease in --as <name> only what that name began
+  lease pause [--until <hour>] [--because "<why>"]   no new job on any computer; lease go on ends that. What runs goes on
+  lease full|shared "<computer>" [--until <hour or weekday>|--end]   full: jobs may use all its cores but the spare; shared: what the settings say. 12 hours when no end is said
 *     --key <file>    for a program: with out, in, rent, status and report, as the key in this file; out, in and rent then print the new state with --json, or why not
 * lease rent [on [--until <hour>]|off [--now]]   the rented computers
 * lease rent size <n>               how many there may be, 0 to 100
@@ -1978,7 +2080,7 @@ This is Engine Room 1.0.0, and 1.1.0 is out. The first command of the installati
 
 The last line comes only when a newer version is out, and `lease help` does not wait for the answer.
 
-The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`, `out`, `in`, `rent`, `report` or `status` could not do it; 127 and 137, which are the command's own; and 129, 130 or 143, when this command was cut and the job goes on.
+The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`, `out`, `in`, `pause`, `go on`, `full`, `shared`, `rent`, `report` or `status` could not do it; 127 and 137, which are the command's own; and 129, 130 or 143, when this command was cut and the job goes on.
 
 **The job goes back into the queue by itself** after `Anvil did not take the job in time`, `the run on Anvil was ended from outside, without a result`, `Anvil lacks node 24 or newer (it has 20.1)`, or `Anvil could not prepare the copy ("npm ci" ended with 1; what it printed stands above)`. When a second computer cannot prepare it either, the job ends with 76. It also ends with 76 when the only computer that can run it has lost it twice. A command that had begun in your own folder, with `--here`, is not repeated: `lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again`. Nor does a job start again whose worker broke the rules of the passage: `lease: what came back from the run on Anvil cannot be believed, so job 451 ends without a result`.
 

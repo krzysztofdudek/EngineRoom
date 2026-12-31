@@ -49,7 +49,8 @@ export function movedTo(line: Line, self: Name | null, queue: Line['queue']): Li
   const its = self === null ? line : called(line, self);
   if (line.of === of && (line.queue === null) === (queue === null)) return its;
   const isPlain = (number: Name) => /^[0-9]+$/.test(number);
-  return { ...its, of, queue, jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
+  // What was said by hand was said for the line as it stood.
+  return { ...its, of, queue, pause: null, modes: [], jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
 }
 
 /** From now on this line decides. Its jobs that the queue has never numbered get numbers of its own. */
@@ -141,6 +142,8 @@ export function besideOf(state: Line, name: Name, now: Moment, settings: Setting
   });
 }
 
+/** Nothing without a pause, so that a key is as it was. */
+export const pausedKey = (paused: { readonly since: number; readonly until: number | null } | null | undefined): string => paused ? ` paused ${paused.since} ${paused.until ?? ''}` : '';
 /** Each thing that the queue said, by what makes it another one. */
 export function keyOf(tell: Tell): string {
   switch (tell.tell) {
@@ -150,12 +153,13 @@ export function keyOf(tell: Tell): string {
     case 'start': case 'end': return `${tell.tell} ${tell.run}`;
     // A run goes on for another job when the first one was taken back.
     case 'given': case 'begun': return `${tell.tell} ${tell.mark} ${tell.run}`;
-    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.never_rented ?? ''} ${tell.stays ?? ''} ${tell.reasons.map(({ on, why }) => `${on} ${why}`).join(' ')}`;
+    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.never_rented ?? ''} ${tell.stays ?? ''} ${tell.reasons.map(({ on, why }) => `${on} ${why}`).join(' ')}${pausedKey(tell.paused)}`;
     case 'note': return `note ${tell.mark} ${tell.nth}`;
     case 'over': return `over ${tell.mark}`;
     case 'ended': return `ended ${tell.job.asks.mark}`;
     case 'brake': return `brake ${tell.change.group} ${tell.change.at}`;
     case 'memory': return `memory ${tell.change.does} ${tell.change.group} ${tell.change.at}`;
     case 'last-resort': return `last-resort ${tell.change.group} ${tell.change.at}`;
+    case 'said': return `said ${tell.change.what} ${tell.change.of ?? ''} ${tell.change.to} ${tell.change.at}`;
   }
 }

@@ -33,6 +33,8 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['  lease guard [on|off]              end heavy work beside the queue on this computer'],
   ['                                    what you type with ! in the window of an agent counts as its own'],
   ['  lease out ["<computer>"] [--for 30m --because "<why>" [--as <name>]]   no new job there; lease in ends that, and lease in --as <name> only what that name began', SEVERAL],
+  ['  lease pause [--until <hour>] [--because "<why>"]   no new job on any computer; lease go on ends that. What runs goes on'],
+  ['  lease full|shared "<computer>" [--until <hour or weekday>|--end]   full: jobs may use all its cores but the spare; shared: what the settings say. 12 hours when no end is said'],
   ['  lease rent [on [--until <hour>]|off [--now]]   the rented computers', SEVERAL],
   ['  lease rent size <n>               how many there may be, 0 to 100', SEVERAL],
   ['  lease rent limit <day> <month>    how much they may cost', SEVERAL],

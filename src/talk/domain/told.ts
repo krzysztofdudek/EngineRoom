@@ -48,6 +48,7 @@ export type Reason = { readonly on: Name | null } & (
 const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another'];
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
+export type Paused = { readonly since: number; readonly until: number | null };
 export type State =
   /** `after` is the job before it, and `lone` a computer with a line of its own. `renting`: what stands between it and a rented computer, or nothing when it goes to none. `never_rented`: why it goes to none, while computers are rented; an older queue does not say so. `stays`: why the queue gives its code to no other computer; an older queue does not say so. */
   | {
@@ -61,6 +62,8 @@ export type State =
     readonly left_out?: true;
     /** It was typed to run with nothing beside it. */
     readonly alone?: true;
+    /** A person has paused all work. */
+    readonly paused?: Paused;
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
@@ -141,6 +144,8 @@ export const REFUSED = [
   'not-heard-yet',
   /** The job has ended, or has begun, so this cannot be done any more. */
   'too-late',
+  /** Nobody has said that jobs may have more than one core there, so there is nothing to raise. */
+  'gives-no-cores',
   /** Whoever asks says another name than the one whose key it has. */
   'other-name',
   /** So many jobs of this computer wait already that the queue takes no more. */
@@ -218,15 +223,16 @@ const readBack = known<Of<'back'>>('why', {
 /** For what is only said when it is so. */
 export const readYes: Read<true> = (some) => some === true || undefined;
 export const readFewer: Read<Fewer | null> = orNull(withLater<Omit<Fewer, 'sooner'>, { readonly sooner: true }>(record<Omit<Fewer, 'sooner'>>({ cores: amount, usual_cores: amount, minutes: amount, usual_minutes: amount }), { sooner: readYes }));
+export const readPaused = record<Paused>({ since: amount, until: orNull(amount) });
 export const readFirst = record<ComesFirst>({ what: oneOf(...COMES_FIRST), number: orNull(name) });
 export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'comes_first' | 'left_out'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   record<Of<'begun'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }),
   readBack,

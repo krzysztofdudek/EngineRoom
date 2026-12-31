@@ -8,6 +8,7 @@ import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
 import { brakeForm } from '../../../src/telling/forms/brake.ts';
 import { memoryForm } from '../../../src/telling/forms/memory.ts';
 import { lastResortForm } from '../../../src/telling/forms/last-resort.ts';
+import { changedForm, saidForm } from '../../../src/telling/forms/said.ts';
 import { at, DESK, name, STANDS } from '../../driver/alice.ts';
 import { AT_HOME, ended } from '../../driver/ended.ts';
 import { MINUTES } from '../../driver/minutes.ts';
@@ -15,15 +16,17 @@ import { savedOf, statusOf } from '../../driver/saved.ts';
 import lines from '../../saved/telling/ended/1.json' with { type: 'json' };
 import brakes from '../../saved/telling/brake/1.json' with { type: 'json' };
 import lacks from '../../saved/telling/memory/1.json' with { type: 'json' };
+import said from '../../saved/telling/said/1.json' with { type: 'json' };
 import resort from '../../saved/telling/last-resort/1.json' with { type: 'json' };
 import status from '../../saved/telling/status/1.json' with { type: 'json' };
 
+const runsOf = (all: readonly Record<string, unknown>[]) => all.map(({ expected_seconds, fewer_cores, ...one }) => one);
 test('the status is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(statusForm(statusFor(DESK, STANDS))));
-  const { rented, ...rest } = written;
+  const { rented, standing, standing_hidden, state, today, pause, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
-  const { wanted, computers, hours_month, ...first } = rented;
-  const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, ...one }: Record<string, unknown>) => one);
+  const { wanted, computers, hours_month, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
+  const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
 for (const [example, stands, reader] of MINUTES) test(`the status is written as its example says: ${example}`, () => {
@@ -33,7 +36,7 @@ test('how renting stands is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(rentForm(statusFor(DESK, STANDS))));
   const { rented, ...rest } = written;
   assert.deepEqual(written, JSON.parse(savedOf('telling/rented', '1.wanted')));
-  const { wanted, hours_month, each, ...first } = rented;
+  const { wanted, hours_month, each, ...first } = { ...rented, runs: runsOf(rented.runs) };
   assert.deepEqual({ ...rest, rented: first }, JSON.parse(savedOf('telling/rented', 1)), 'and what came later stands beside the old fields');
 });
 test('why no other computer comes goes along only while a job waits for one, and renting is on', () => {
@@ -74,6 +77,15 @@ test('a line about the brake for memory is written as its first number wrote it'
     memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, acts: false, lowest_mb: 3_120, seconds: 260 }),
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
   ], lacks);
+});
+test('a line about a word by hand is written as its first number wrote it', () => {
+  assert.deepEqual([
+    saidForm({ what: 'pause', of: null, from: 'works', to: 'paused', by: 'person', at: at('11:18:00'), until: at('13:00:00') }),
+    saidForm({ what: 'pause', of: null, from: 'paused', to: 'works', by: 'program', at: at('13:00:00'), until: null }),
+    saidForm({ what: 'mode', of: name('Desk'), from: null, to: 'full', by: 'person', at: at('18:02:00'), until: at('18:02:00') + 12 * 3_600_000 }),
+    saidForm({ what: 'out', of: name('Heron'), from: 'in', to: 'out', by: 'program', at: at('18:05:00'), until: at('18:35:00') }),
+    changedForm({ name: name('computers.Anvil.cores'), from: 6, to: null, at: at('18:10:00'), until: null }),
+  ], said);
 });
 test('a line about a last resort is written as its first number wrote it', () => {
   assert.deepEqual(lastResortForm({ group: name('Anvil'), at: at('12:05:00'), memory_free_mb: 2_209.6, disk_free_mb: 11_400, held_mb: 53_700.2 }), resort);

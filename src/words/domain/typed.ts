@@ -3,6 +3,7 @@ import { secretInWords } from '../../code/offers.ts';
 import type { GuardOrder } from '../../talk/offers.ts';
 import { SESSIONS } from '../../shared/domain/sessions.ts';
 import { rentTyped, type RentTyped } from './rent.ts';
+import { hourOrDay, type When } from './hours.ts';
 import { isCommandWord, isName, isWholePath, type CommandWord, type Name, type WholePath } from '../../shared/domain/texts.ts';
 
 export type Options = {
@@ -17,7 +18,7 @@ export type WrongWords =
   | { readonly why: 'option'; readonly option: string }
   | { readonly why: 'without-value'; readonly option: string }
   | { readonly why: 'number'; readonly of: 'wait' | 'cancel' | 'first' }
-  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'leave' | 'status' | 'check' | 'help' };
+  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'leave' | 'status' | 'check' | 'help' };
 /** Commands of the design that this program does not have yet. */
 export const LATER = ['key', 'share', 'join'] as const;
 export type Later = (typeof LATER)[number];
@@ -37,6 +38,8 @@ export type Typed =
   /** `of` is a computer or a group, and nothing for this one. `lasts` is in milliseconds. `as` is the program that asks. */
   | { readonly do: 'out'; readonly of: Name | null; readonly lasts: number | null; readonly because: Name | null; readonly as: Name | null }
   | { readonly do: 'in'; readonly of: Name | null; readonly as: Name | null }
+  /** What a person says for a while. `json`: a program reads the answer. */
+  | ByHandTyped
   /** `of`: a silent computer that somebody at the queue lets go of, and nothing for this one. */
   | { readonly do: 'leave'; readonly of: Name | null }
   | { readonly do: 'help'; readonly about: 'all' | 'agents' | 'trust' | 'fault' }
@@ -53,6 +56,12 @@ export type Typed =
   | { readonly do: 'guard'; readonly how: GuardOrder }
   | { readonly do: 'later'; readonly word: Later }
   | { readonly do: 'wrong'; readonly wrong: WrongWords };
+
+export type ByHandTyped =
+  | { readonly do: 'pause'; readonly until: When | null; readonly because: Name | null; readonly json: boolean }
+  | { readonly do: 'go-on'; readonly json: boolean }
+  /** `of` is a computer or a group. `ends`: the word is over now. */
+  | { readonly do: 'mode'; readonly is: 'full' | 'shared'; readonly of: Name; readonly until: When | null; readonly ends: boolean; readonly json: boolean };
 
 const wrong = (what: WrongWords): Typed => ({ do: 'wrong', wrong: what });
 const isOf = <T extends string>(some: string | undefined, of: readonly T[]): some is T => (of as readonly (string | undefined)[]).includes(some);
@@ -121,6 +130,28 @@ function outOrIn(does: 'out' | 'in', words: readonly string[]): Typed {
   return (lasts === null) !== (because === null) || (as !== null && lasts === null) ? wrong({ why: 'for-and-because' }) : { do: does, of, lasts, because, as };
 }
 
+function byHand(first: 'pause' | 'go' | 'full' | 'shared', words: readonly string[]): Typed {
+  const usage = wrong({ why: 'usage', of: first });
+  if (first === 'go') return words[0] !== 'on' || words.length > 2 || (words.length === 2 && words[1] !== '--json') ? usage : { do: 'go-on', json: words.length === 2 };
+  const left = [...words];
+  let [json, ends, until]: [boolean, boolean, When | null] = [false, false, null];
+  const said: { of?: Name; because?: Name } = {};
+  for (let word = left.shift(); word !== undefined; word = left.shift()) {
+    if (word === '--json') { json = true; continue; }
+    if (word === '--end' && first !== 'pause') { ends = true; continue; }
+    const [name = '', beside] = word.startsWith('--') ? word.slice(2).split(/=(.*)/s) : ['of', word];
+    if (!isOf(name, first === 'pause' ? ['until', 'because'] : ['of', 'until']) || (name === 'of' && (word.startsWith('--') || said.of !== undefined))) return usage;
+    const value = beside ?? left.shift();
+    if (value === undefined || !isName(value)) return name === 'of' ? usage : wrong({ why: 'without-value', option: `--${name}` });
+    if (name !== 'until') { said[name] = value; continue; }
+    const when = hourOrDay(value);
+    if (!when) return usage;
+    until = when;
+  }
+  if (first === 'pause') return { do: first, until, because: said.because ?? null, json };
+  return said.of === undefined || (ends && until !== null) ? usage : { do: 'mode', is: first, of: said.of, until, ends, json };
+}
+
 /** The record keeps no more. */
 const DAYS_MOST = 90;
 const MOMENT = /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?)?$/;
@@ -165,6 +196,7 @@ export function typed(words: readonly string[]): Typed {
     return most === undefined ? wrong({ why: 'max' }) : { do: 'wait', number: second, most };
   }
   if (isOf(first, ['out', 'in'])) return outOrIn(first, words.slice(1));
+  if (isOf(first, ['pause', 'go', 'full', 'shared'])) return byHand(first, words.slice(1));
   if (first === 'leave') return second === undefined ? { do: first, of: null } : more.length || second.startsWith('--') || !isName(second) ? wrong({ why: 'usage', of: first }) : { do: first, of: second };
   if (first === 'report') return report(words.slice(1));
   if (first === 'rent') {

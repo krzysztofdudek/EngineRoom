@@ -1,16 +1,17 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, processorOf, isActing, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
 import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesComputer, type Sees } from './sees.ts';
+import type { Lately } from './today.ts';
 import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
-type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' }>;
+type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
 
 const MINUTE_MS = 60_000;
 /** So long a job may hold a computer that another one waits for, before that is unusual. */
@@ -69,11 +70,17 @@ function lastResortOf({ jobs }: Line, all: readonly Kept[], now: Moment): Group[
   const those = resortedIn(jobs).flatMap(({ run: { on, ended_at: at }, its }) => at !== null && now.now - at < DAY_MS && all.some(({ name }) => name === on) ? [{ of: on, at, ...its }] : []);
   return those.toSorted((a, b) => b.at - a.at)[0] ?? null;
 }
+function modeOf(line: Line, now: Moment, settings: Settings, one: Kept): Group['mode'] {
+  const [of, others] = [processorOf(one), line.modes.filter((its) => its.of !== processorOf(one))];
+  const its = line.modes.find((mode) => mode.of === of);
+  const ceilingIn = (is: Mode) => wholeOf({ ...line, modes: [...others, { of, is, since: now.now, until: now.now + 1 }] }, now, settings, one).ceiling;
+  return one.facts.processors > 0 ? { is: its?.is ?? 'shared', said: its ? { since: its.since, until: its.until } : null, cores: { full: ceilingIn('full'), shared: ceilingIn('shared') } } : null;
+}
 function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[] {
   const own = line.computers.filter(({ name }) => !isRentedName(name));
-  const names = [...new Set(own.map(({ name, facts }) => facts.group?.name ?? name))];
+  const names = [...new Set(own.map(processorOf))];
   return names.map((name) => {
-    const all = own.filter((one) => (one.facts.group?.name ?? one.name) === name);
+    const all = own.filter((one) => processorOf(one) === name);
     const computers = all.map((one): Computer => {
       const state = stateOf(line, one, now, settings);
       const isThere = state === 'works' || state === 'free';
@@ -88,7 +95,7 @@ function groupsOf(line: Line, now: Moment, settings: Settings): readonly Group[]
     const speak = there.length ? there : all;
     return {
       name, cores: all[0] ? coresTogether(line, now, settings, all[0].name) : 0,
-      held: heldIn(all, now.now), limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers,
+      held: [...line.pause ? [{ by: 'person', why: line.pause.because, until: line.pause.until, on: null } as const] : [], ...heldIn(all, now.now)], limits: [...new Set(speak.flatMap((one) => limitsOf(one, settings)))], onlyOwnJobs: takesOnlyItsOwn(speak, settings), brake: brakeOf(line, name, headOf(all)), memoryBrake: memoryBrakeOf(line, settings, name, headOf(all)), lastResort: lastResortOf(line, all, now), computers, mode: all[0] ? modeOf(line, now, settings, all[0]) : null,
       whole: all[0] ? wholeOf(line, now, settings, all[0]) : { processors: 0, ceiling: 0, used: null },
     };
   });
@@ -109,8 +116,9 @@ const jobOf = ({ number, asks }: Of): Job => ({
 function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
   const usual = usualOf(line, job.asks);
   const drags = usual !== null && run.begun !== null && (now.awake - run.begun) / 1_000 > dragsAfter(usual);
+  const isFewer = run.cores > 0 && run.cores < run.wants;
   return {
-    ...jobOf(job), run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at, usualSeconds: usual,
+    ...jobOf(job), run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at, usualSeconds: usual, fewerCores: isFewer, expectedSeconds: usual === null ? null : Math.round(isFewer ? usual * run.wants / run.cores : usual),
     state: run.begun === null ? 'starts' : drags ? 'drags' : 'runs',
   };
 }
@@ -133,12 +141,15 @@ const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-mem
 const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake && one.free_mb !== null ? { brake: { since: one.brake.since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : null, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
 };
+/** Whether no own computer that is on, busy or not, says it. A rented one says nothing of what others can. */
+const cannotEver = (one: Reason): boolean => one.on !== null && (isRentedName(one.on) || rankOf(one) >= 7 || one.why === 'silent' || one.why === 'group-waits');
 /** Of each job that waits its place and why. `told` is what the line tells the computers where they were typed. */
-const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>): readonly Waits[] => told.flatMap((one) => {
+const sinceOf = ({ asks, before }: Of) => Math.max(asks.typed_at, ...before.map(({ ended_at }) => ended_at ?? 0));
+const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>, rentable: ReadonlySet<string>): readonly Waits[] => told.flatMap((one) => {
   const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
-  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: one.starts?.at ?? null, reasons: one.reasons.flatMap(notThere(line)) }] : [];
+  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: one.starts?.at ?? null, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(job.asks.mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }] : [];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 function unusualOf(line: Line, groups: readonly Group[], now: Moment): readonly Unusual[] {
@@ -168,10 +179,11 @@ const couldGo = (line: Line, { may_go, system }: Handed, not: Name) => may_go !=
   && line.computers.some(({ name, facts }) => name !== not && may_go.computers.includes(name) && facts.cores !== 0 && (system === 'any' || facts.system === system));
 
 /** `told` is what `standing` of the line says to every computer. */
-export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null): Stands {
+export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null, lately: Lately | null = null): Stands {
   const groups = groupsOf(line, now, settings);
   return {
-    at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map()),
+    at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
+    pause: line.pause, lately, typed: line.jobs.map(({ asks }) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }
@@ -260,7 +272,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
         : (one.why === 'needs-quiet' || one.why === 'kept-for-another') && one.alone ? { ...one, alone: aloneFor(one.alone) }
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
-    case 'ended': case 'brake': case 'memory': case 'last-resort': return null;
+    case 'ended': case 'brake': case 'memory': case 'last-resort': case 'said': return null;
     case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...(tell.left_out || !tell.reasons.every(isHeard)) && { left_out: true }, ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } };
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;

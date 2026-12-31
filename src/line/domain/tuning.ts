@@ -83,6 +83,8 @@ export type Settings = {
   readonly computers: ReadonlyMap<Name, OfComputer>;
   /** What whoever rents computers says now. It stands in no file. `null`: nobody rents any. */
   readonly rents: Rents | null;
+  /** Cores that jobs may have on a processor that a person has said to use in full. It stands in no file either. */
+  readonly raised?: ReadonlyMap<Name, { readonly own: number; readonly group: number }>;
 };
 export const DEFAULTS: Settings = {
   agedMinutes: 30, unknownSeconds: 120, fillSeconds: 120, ahead: new Map(), setAside: [], some: new Map(), computers: new Map(), rents: null,

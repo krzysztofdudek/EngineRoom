@@ -1,0 +1,124 @@
+// What a person says by hand for a while: a pause of all work, and how much of a processor jobs may use.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { called, hand, setting } from '../../../sim/things/queued.ts';
+import type { Happened, Said, Step } from '../../../src/line/offers.ts';
+
+const HOUR = 3_600;
+type Queue = ReturnType<typeof hand>;
+const nowOf = (queue: Queue) => 1_000_000_000 + queue.awake;
+const pause = (queue: Queue, seconds: number | null = null, by: string | null = null) => queue.move({ what: 'pause', until: seconds === null ? null : nowOf(queue) + seconds * 1_000, because: called('lunch'), by: by === null ? null : called(by) });
+const goOn = (queue: Queue, by: string | null = null) => queue.move({ what: 'go-on', by: by === null ? null : called(by) });
+const mode = (queue: Queue, of: string, is: 'full' | 'shared' | null, seconds: number | null = null, by: string | null = null) =>
+  queue.move({ what: 'mode', of: called(of), is, until: seconds === null ? null : nowOf(queue) + seconds * 1_000, by: by === null ? null : called(by) });
+const saidIn = ({ tells }: Step): readonly Said[] => tells.flatMap((tell) => tell.tell === 'said' ? [tell.change] : []);
+/** Anvil has eight cores for jobs, of twelve. */
+function anvil(settings?: Parameters<typeof hand>[0]) {
+  const queue = hand(settings);
+  queue.begins('Anvil');
+  const speaks = () => queue.says('Anvil', {}, queue.state.jobs.flatMap(({ asks, run }) => run && !run.gone ? [queue.there(asks.mark)] : []));
+  speaks();
+  return Object.assign(queue, { speaks });
+}
+const FOUR = { measured: { cores: 4, memory_mb: 100, seconds: 900 } };
+const waitsOf = (queue: Queue, mark: string) => queue.stands('Heron').find((tell) => tell.tell === 'waits' && tell.mark === mark);
+
+test('a pause ends nothing that runs and begins nothing new, and what waits keeps its place until work goes on', () => {
+  const queue = anvil();
+  queue.hands('a', FOUR); queue.starts('a');
+  pause(queue);
+  queue.hands('b', FOUR); queue.hands('c', FOUR); queue.speaks();
+  assert.deepEqual([queue.on('a'), queue.runOf('a').ends, queue.on('b'), queue.on('c')], ['Anvil', null, null, null]);
+  const waits = waitsOf(queue, 'b');
+  assert.ok(waits?.tell === 'waits');
+  assert.deepEqual([waits.paused?.until, waits.reasons.map(({ on, why }) => [on, why]), waits.why], [null, [['Anvil', 'out']], 'nobody-can'], 'an older command reads that it is out');
+  queue.ends('a'); queue.speaks();
+  assert.equal(queue.on('b'), null);
+  goOn(queue); queue.speaks();
+  assert.deepEqual([queue.on('b'), queue.on('c')], ['Anvil', 'Anvil']);
+});
+test('a pause ends at its hour by itself, also when the computer slept meanwhile or the queue began anew', () => {
+  for (const sleeps of [false, true]) {
+    let queue = anvil();
+    pause(queue, HOUR);
+    queue.hands('a', FOUR);
+    if (sleeps) { queue = Object.assign(hand(undefined, queue.state), { speaks: () => queue.says('Anvil') }) as typeof queue; queue.begins('Anvil'); }
+    queue.pass(HOUR - 1); queue.speaks();
+    assert.equal(queue.on('a'), null);
+    queue.pass(1);
+    const said = saidIn(queue.speaks());
+    assert.equal(queue.on('a'), 'Anvil');
+    assert.deepEqual(said.map(({ what, to, by }) => [what, to, by]), [['pause', 'works', 'program']]);
+  }
+});
+test('whoever pauses once more says another end of the same pause, and going on ends only that pause', () => {
+  const queue = anvil();
+  queue.move({ what: 'out', of: called('Anvil'), by: null, out: { until: null, because: null, as: null } });
+  pause(queue);
+  const since = queue.state.pause?.since;
+  queue.pass(60);
+  assert.deepEqual(saidIn(pause(queue, HOUR)).map(({ from, to, by }) => [from, to, by]), [['paused', 'paused', 'person']]);
+  assert.equal(queue.state.pause?.since, since);
+  goOn(queue);
+  queue.hands('a', FOUR); queue.speaks();
+  assert.deepEqual([queue.state.pause, queue.on('a')], [null, null], 'Anvil was out before, and stays out');
+});
+test('only who may steer says any of it', () => {
+  const queue = anvil();
+  for (const done of [pause(queue, null, 'Anvil'), goOn(queue, 'Anvil'), mode(queue, 'Anvil', 'full', null, 'Heron')]) assert.equal(done.refused, 'may-not-steer');
+  assert.deepEqual([queue.state.pause, queue.state.modes], [null, []]);
+  assert.equal(mode(queue, 'Anvil', 'full', null, 'Anvil').refused, null, 'a computer decides about itself, as with out');
+  assert.equal(mode(queue, 'Gable', 'full').refused, 'unknown-computer');
+});
+test('a full computer gives all its cores but the spare until its hour, and a shared one what the settings say', () => {
+  const queue = anvil();
+  const all = ['a', 'b', 'c'];
+  for (const one of all) queue.hands(one, { ...FOUR, project: `brook/${one}` });
+  const on = () => { queue.speaks(); return all.filter((one) => queue.on(one)).length; };
+  assert.equal(on(), 2, 'eight cores for two jobs of four');
+  mode(queue, 'Anvil', 'full', HOUR);
+  const given = () => queue.state.jobs.reduce((sum, { run }) => sum + (run?.cores ?? 0), 0);
+  on();
+  assert.ok(given() > 8 && given() < 12, `${given()}`);
+  const before = given();
+  mode(queue, 'Anvil', 'shared', HOUR);
+  on();
+  assert.equal(given(), before, 'nothing that runs is ended');
+  assert.deepEqual(queue.state.modes.map(({ of, is }) => [of, is]), [['Anvil', 'shared']]);
+  queue.pass(HOUR);
+  assert.deepEqual(saidIn(queue.speaks()).map(({ what, from, to, by }) => [what, from, to, by]), [['mode', 'shared', null, 'program']]);
+  assert.deepEqual(queue.state.modes, []);
+});
+test('without an end a mode holds for twelve hours, and never for more than fourteen days', () => {
+  const queue = anvil();
+  const lasts = () => ((queue.state.modes[0]?.until ?? 0) - nowOf(queue)) / 1_000 / HOUR;
+  mode(queue, 'Anvil', 'full');
+  assert.equal(lasts(), 12);
+  mode(queue, 'Anvil', 'full', 30 * 24 * HOUR);
+  assert.equal(lasts(), 14 * 24);
+  mode(queue, 'Anvil', null);
+  assert.deepEqual(queue.state.modes, []);
+});
+test('a mode holds for the whole processor, and one that gives no cores has nothing to raise', () => {
+  const queue = hand();
+  const group = { name: called('Desk'), cores: 6, alone: called('Heron') };
+  queue.begins('Heron', 'Skiff', 'Gable');
+  for (const name of ['Heron', 'Skiff']) queue.says(name, { group, cores: 6 });
+  queue.says('Gable', { cores: 0 });
+  mode(queue, 'Skiff', 'full');
+  assert.deepEqual(queue.state.modes.map(({ of }) => of), ['Desk']);
+  assert.equal(mode(queue, 'Skiff', 'shared', null, 'Skiff').refused, 'may-not-steer', 'one of several does not decide for all');
+  assert.equal(mode(queue, 'Gable', 'full').refused, 'gives-no-cores');
+});
+test('a limit of jobs holds on a full computer too', () => {
+  const queue = anvil(setting({ computers: new Map([[called('Anvil'), { jobs: 1 }]]) } as never));
+  mode(queue, 'Anvil', 'full');
+  for (const one of ['a', 'b']) queue.hands(one, { ...FOUR, project: `brook/${one}` });
+  queue.speaks();
+  assert.deepEqual([queue.on('a'), queue.on('b')], ['Anvil', null]);
+});
+test('while nobody says anything the line writes nothing about it', () => {
+  const queue = anvil();
+  const moves: readonly Happened[] = [{ what: 'go-on', by: null }, { what: 'mode', of: called('Anvil'), is: null, until: null, by: null }];
+  assert.deepEqual(moves.flatMap((one) => saidIn(queue.move(one))), []);
+});

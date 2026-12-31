@@ -1,0 +1,65 @@
+// lease pause, go on, full and shared: what is asked, what a person reads, and what a program gets.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { LONE, nameOf, onDay, types, type Evening } from '../../../sim/things/typing.ts';
+
+const at = (time: string) => new Date(onDay(time)).toISOString();
+type Group = { readonly name: string; readonly held?: readonly object[]; readonly mode?: object | null; readonly computers?: readonly object[]; readonly ceiling?: number; readonly processors?: number };
+const formOf = (groups: readonly Group[], more: object = {}) => JSON.stringify({
+  form: 1, waiting: [], waiting_hidden: 0, unusual: [], rented: null, groups: groups.map((one) => ({ held: [], limits: [], runs: [], given: 0, cores: 8, processors: 12, ceiling: 8, mode: null, computers: [{ name: one.name, state: 'free', since: null, gpu: null }], hidden: { jobs: 0, cores: 0, computers: 0 }, ...one })), ...more,
+});
+const HELD = { by: 'person', why: 'lunch', until: at('18:00'), on: null };
+const PAUSED = { pause: { on: true, by: 'person', since: at('10:12'), until: at('18:00'), running: 3, reaches: { computers: 5, hidden: 1 } }, state: { is: 'paused' } };
+const says = async (words: readonly string[], evening: Evening = {}) => { const { exit, orders, screen } = await types(words, evening); return [exit, orders, screen.shown] as const; };
+
+test('a pause says how long it lasts, what runs on, and how it ends', async () => {
+  const form = formOf([{ name: 'Anvil', held: [HELD] }], PAUSED);
+  assert.deepEqual(await says(['pause', '--until', '18:00', '--because', 'lunch'], { form }), [0, [{ do: 'pause', until: onDay('18:00'), because: 'lunch' }],
+    'all work is paused until 18:00 ("lunch"): no new job begins on any of the 5 computers, and the 3 jobs that run go on to their end. It ends earlier with: lease go on\n']);
+  assert.deepEqual(await says(['pause'], { mine: LONE, form: formOf([{ name: 'here' }], { pause: { on: true, running: 0, reaches: { computers: 1, hidden: 0 } } }) }), [0, [{ do: 'pause', until: null, because: null }], 'all work is paused: no new job begins. It ends with: lease go on\n']);
+});
+test('an hour that is over today is that of tomorrow, and a day of the week begins at midnight', async () => {
+  const until = async (word: string) => { const [, [order]] = await says(['full', 'Heron', '--until', word], { form: formOf([]) }); return order?.do === 'mode' && order.until; };
+  const day = (days: number, hours = 0) => new Date(2027, 3, 14 + days, hours).getTime();
+  assert.equal(await until('9'), day(1, 9));
+  // The fourteenth is a Wednesday.
+  assert.deepEqual([await until('saturday'), await until('Thursday'), await until('wednesday')], [day(3), day(1), day(7)]);
+});
+test('going on names what stays out by a word of its own', async () => {
+  assert.deepEqual(await says(['go', 'on'], { form: formOf([{ name: 'Anvil' }]) }), [0, [{ do: 'go-on' }], 'work goes on\n']);
+  assert.equal((await says(['go', 'on'], { form: formOf([{ name: 'Anvil', held: [HELD] }, { name: 'Heron' }]) }))[2], 'work goes on. Still out of the queue, by a word of its own: Anvil\n');
+});
+test('a mode says how many cores jobs may use and until when, and names all that share the processor', async () => {
+  const full = { is: 'full', by: 'person', until: at('22:12'), since: at('10:12') };
+  assert.deepEqual(await says(['full', 'Anvil'], { form: formOf([{ name: 'Anvil', mode: full, ceiling: 10 }]) }), [0, [{ do: 'mode', of: 'Anvil', is: 'full', until: null }], 'Anvil is full until 22:12: jobs may use up to 10 of its 12 cores\n']);
+  const desk = { name: 'Desk', mode: { ...full, is: 'shared' }, computers: ['Heron', 'Skiff'].map((name) => ({ name })) };
+  assert.equal((await says(['shared', 'Skiff', '--until', '22:12'], { order: { whom: [nameOf('Heron'), nameOf('Skiff')] }, form: formOf([desk]) }))[2], 'Heron and Skiff are shared until 22:12: jobs may use up to 8 of the 12 cores of the processor that they share\n');
+  assert.deepEqual(await says(['full', 'Anvil', '--end'], { form: formOf([{ name: 'Anvil' }]) }), [0, [{ do: 'mode', of: 'Anvil', is: null, until: null }], 'Anvil is as the settings say again: jobs may use up to 8 of its 12 cores\n']);
+});
+test('a refusal is a sentence for a person, and a code for a program', async () => {
+  const refused = async (words: readonly string[], order: NonNullable<Evening['order']>) => { const { exit, screen } = await types(words, { order }); return [exit, screen.out, screen.err]; };
+  assert.deepEqual(await refused(['pause'], { refused: 'may-not-steer' }), [1, '', 'lease: only somebody at the computer that keeps the queue can say this. Type it there. Nothing changed\n']);
+  assert.deepEqual(await refused(['full', 'Anvil'], { refused: 'gives-no-cores' }), [1, '', 'lease: that computer runs one job at a time and gives no cores, so there is nothing to raise. Nothing changed\n']);
+  const codes = [['may-not-steer', 'may-not-steer'], ['connection-ended', 'connection-ended'], ['unknown-computer', 'unknown-group'], ['gives-no-cores', 'unknown-group'], ['not-kept', 'connection-ended']] as const;
+  for (const [refusal, code] of codes) assert.deepEqual(await refused(['full', 'Anvil', '--json'], { refused: refusal }), [1, `${JSON.stringify({ form: 1, refused: code })}\n`, ''], refusal);
+  for (const order of ['no answer', 'never'] as const) assert.deepEqual(await refused(['pause', '--json'], order), [1, '{"form":1,"refused":"connection-ended"}\n', ''], order);
+});
+test('a program gets the new state', async () => {
+  const { exit, screen } = await types(['pause', '--json'], { form: formOf([{ name: 'Anvil', held: [HELD] }], PAUSED) });
+  assert.deepEqual([exit, JSON.parse(screen.out).pause], [0, PAUSED.pause]);
+  assert.deepEqual([(await types(['go', 'on', '--json'], { form: 'no answer' })).screen.out], ['{"form":1}\n'], 'it is done, and only the state is missing');
+});
+test('words that do not fit are said, and nothing is asked', async () => {
+  for (const [words, usage] of [
+    [['pause', '--until', 'soon'], 'lease pause [--until 18:00] [--because "<why>"]'], [['pause', 'Anvil'], 'lease pause [--until 18:00] [--because "<why>"]'], [['go'], 'lease go on'], [['go', 'on', 'now'], 'lease go on'],
+    [['full'], 'lease full "<computer>" [--until <18:00 or saturday>|--end]'], [['shared', 'Anvil', '--end', '--until', '9'], 'lease shared "<computer>" [--until <18:00 or saturday>|--end]'],
+  ] as const) assert.deepEqual(await says(words), [2, [], `lease: ${usage}. Nothing ran\n`], words.join(' '));
+});
+test('lease status says the pause once, and each mode with its end', async () => {
+  const mode = { is: 'full', by: 'person', until: at('18:00'), since: at('10:12') };
+  const form = formOf([{ name: 'Anvil', held: [HELD, { ...HELD, until: null, why: null, on: ['Anvil'] }], mode }, { name: 'Heron', held: [HELD] }], PAUSED);
+  const [short, whole] = [(await types(['status'], { form })).screen.out, (await types(['status', '--all'], { form })).screen.out];
+  assert.match(short, /^paused: no new job begins on any computer until 18:00 \("lunch"\)\. It ends with: lease go on\n/);
+  assert.match(short, /\nAnvil is out of the queue · Anvil is full until 18:00\n/);
+  assert.match(whole, /^paused: .*\nwaiting: nothing\nAnvil cpu: Anvil out of the queue and full until 18:00\nHeron cpu: free/);
+});

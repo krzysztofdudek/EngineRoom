@@ -6,9 +6,11 @@ import { atTime, clock, listed, many, short } from './pieces.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
-const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'leave' | 'status' | 'check' | 'help', string>> = {
+const MODE = (is: string) => `lease ${is} "<computer>" [--until <18:00 or saturday>|--end]`;
+const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'leave' | 'status' | 'check' | 'help', string>> = {
   status: 'lease status [--all|--json]', check: 'lease check [--json]', help: 'lease help, lease help agents, lease help trust or lease help fault', report: 'lease report [--days 7] [--project "<name>"]', project: 'lease project try -- <command>, or lease project format',
   guard: 'lease guard [on [--only-says]|off]', out: 'lease out ["<computer>"] [--for 30m --because "<why>"] [--as "<name>"]', in: 'lease in ["<computer>"] [--as "<name>"]', rent: 'lease rent [on [--until 18:00]|off [--now]|size <0 to 100>], or lease rent limit <day> <month>, both in dollars',
+  pause: 'lease pause [--until 18:00] [--because "<why>"]', go: 'lease go on', full: MODE('full'), shared: MODE('shared'),
   key: 'lease key "<program>"', share: 'lease share [--cores <n>] [--last]', join: 'lease join <address> <word>', leave: 'lease leave ["<computer>"]',
 };
 function wrong(words: WrongWords): string {
@@ -36,14 +38,15 @@ export const cancelled = ({ number }: Of<'cancelled'>): string => `job ${number}
 export const isFirst = ({ number }: Of<'is-first'>): string => `job ${number} is now the first of its project`;
 export const onlyItself = ({ here, of }: Of<'only-itself'>): string => here !== null && of === here ? `lease: ${here} is also the name of its group, and only the computer that the group names as "alone" decides about all of it. For this one alone type the command without a name. Nothing changed`
   : `lease: ${here ?? 'this computer'} decides only about itself. Type this ${of === null ? '' : `on ${of}, or `}on the computer that keeps the queue. Nothing changed`;
+export const onlyQueueSteers = (): string => 'lease: only somebody at the computer that keeps the queue can say this. Type it there. Nothing changed';
 export const resultNotPut = ({ file }: Of<'result-not-put'>): string => `lease: how it ended could not be written to ${short(file)}, the file that LEASE_RESULT names`;
 type Names = Of<'is-in'>['of'];
 /** A hidden one has no name. A computer that is in no queue has none either, and is the only one. */
-function there(of: Names): string {
+export function there(of: Names): string {
   const [named, hidden] = [of.filter((one) => one !== null), of.filter((one) => one === null).length];
   return of.length === 1 ? of[0] ?? 'this computer' : listed([...named, ...hidden ? [hidden === 1 ? 'a computer of another area' : `${hidden} computers of other areas`] : []]);
 }
-const are = (of: Names) => of.length === 1 ? 'is' : 'are';
+export const are = (of: Names) => of.length === 1 ? 'is' : 'are';
 const LATER = '. The queue does not answer, and hears this as soon as it is back';
 export function isOut({ of, until, because, runs, later }: Of<'is-out'>): string {
   const time = until === null ? '' : ` until ${clock(until)}`;
@@ -101,6 +104,7 @@ export function notDone({ why, number, kept, now }: Of<'not-done'>): string {
     case 'unknown-computer': return 'lease: nobody here knows a computer of that name. Nothing changed';
     case 'connection-ended': return 'lease: the queue does not answer. Nothing changed';
     case 'of-group': return `lease: it is out only because its whole group is, and that ends only for all of it${why.group === null ? '' : `: lease in "${why.group}"`}. Nothing changed`;
+    case 'gives-no-cores': return 'lease: that computer runs one job at a time and gives no cores, so there is nothing to raise. Nothing changed';
     case 'may-not-steer': return 'lease: this computer decides only about itself. Nothing changed';
     case 'is-back': return 'lease: this pause is over already: lease in --as with the same name came before it. Nothing changed';
     case 'stays-home': return 'lease: this code may not leave its computer, so no other one takes the job. Nothing ran';

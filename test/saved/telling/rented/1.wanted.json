@@ -10,7 +10,6 @@
   "limit_day": 6,
   "spent_month": 21.4,
   "limit_month": 40,
-  "aside": 1.2,
   "month_ends": "2027-04-27T09:00:00Z",
   "month_is_billed": true,
   "areas": [
@@ -19,13 +18,18 @@
   "money_ends": "2027-04-14T12:58:00Z",
   "money_of": "day",
   "why_not": "money-set-aside",
+  "aside": 1.2,
   "next_cost": 0.63,
   "must_go": 2,
   "goes_on_at": null,
   "stopped": null,
   "stopped_at": null,
   "computers": 3,
-  "there": ["Rented 1", "Rented 2", "Rented 3"], "wanted": 3, "hours_month": 12.5, "each": [{ "name": "Rented 1", "state": "runs", "leaves": false }, { "name": "Rented 2", "state": "runs", "leaves": false }, { "name": "Rented 3", "state": "runs", "leaves": false }],
+  "there": [
+   "Rented 1",
+   "Rented 2",
+   "Rented 3"
+  ],
   "runs": [
    {
     "number": 472,
@@ -37,7 +41,10 @@
     "state": "runs",
     "cores": 4,
     "given_at": "2027-04-14T12:02:55Z",
-    "began_at": "2027-04-14T12:03:00Z",    "run": "r472",
+    "began_at": "2027-04-14T12:03:00Z",
+    "run": "r472",
+    "expected_seconds": 540,
+    "fewer_cores": false,
     "typed_on": "Anvil",
     "typed_at": "2027-04-14T12:02:00Z",
     "system": "linux",
@@ -57,7 +64,10 @@
     "state": "runs",
     "cores": 4,
     "given_at": "2027-04-14T12:02:55Z",
-    "began_at": "2027-04-14T12:03:00Z",    "run": "r473",
+    "began_at": "2027-04-14T12:03:00Z",
+    "run": "r473",
+    "expected_seconds": 540,
+    "fewer_cores": false,
     "typed_on": "Anvil",
     "typed_at": "2027-04-14T12:02:00Z",
     "system": "linux",
@@ -77,7 +87,10 @@
     "state": "runs",
     "cores": 4,
     "given_at": "2027-04-14T12:03:55Z",
-    "began_at": "2027-04-14T12:04:00Z",    "run": "r475",
+    "began_at": "2027-04-14T12:04:00Z",
+    "run": "r475",
+    "expected_seconds": 540,
+    "fewer_cores": false,
     "typed_on": "Anvil",
     "typed_at": "2027-04-14T12:02:00Z",
     "system": "linux",
@@ -90,6 +103,25 @@
   ],
   "hidden": {
    "jobs": 0
-  }
+  },
+  "wanted": 3,
+  "hours_month": 12.5,
+  "each": [
+   {
+    "name": "Rented 1",
+    "state": "runs",
+    "leaves": false
+   },
+   {
+    "name": "Rented 2",
+    "state": "runs",
+    "leaves": false
+   },
+   {
+    "name": "Rented 3",
+    "state": "runs",
+    "leaves": false
+   }
+  ]
  }
 }

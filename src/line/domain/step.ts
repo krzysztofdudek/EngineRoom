@@ -3,6 +3,7 @@ import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shortened } from './shortage.ts';
+import { endOfMode, givesCores, processorOf, saidBetween, stillSaid } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -31,7 +32,7 @@ const countOf = (number: Name) => Number(number.slice(number.lastIndexOf('-') + 
 
 /** A line that nobody has held yet. `of` stands before its numbers: that of a computer whose queue is silent. `null`: plain numbers. */
 export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
-  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue });
+  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [] });
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
@@ -275,6 +276,21 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       return outOrIn(line, of, happened.by, (one) => as === null || hasEnded ? { outs: one.outs.filter((out) => !ends(one, out)) }
         : { ended: [...one.ended.filter((end) => now.now < end.at + ON_ITS_WAY_MS && (end.as !== as || end.of_group === !isForGroup(one, of))), { as, at: now.now, of_group: isForGroup(one, of) }] });
     }
+    // Whoever pauses once more says another end of the same pause.
+    case 'pause': return happened.by !== null ? 'may-not-steer' : { ...line, pause: { since: line.pause?.since ?? now.now, until: happened.until, because: happened.because } };
+    case 'go-on': return happened.by !== null ? 'may-not-steer' : line.pause ? { ...line, pause: null } : line;
+    case 'mode': {
+      const named = meant(line, happened.of);
+      const [first] = named;
+      if (!first) return 'unknown-computer';
+      const of = processorOf(first);
+      const all = line.computers.filter((one) => processorOf(one) === of);
+      if (!all.every((one) => mayTakeOut(happened.by, one, of))) return 'may-not-steer';
+      const others = only(line.modes, (one) => one.of !== of);
+      if (happened.is === null) return { ...line, modes: others };
+      if (happened.is === 'full' && !all.some((one) => givesCores(settings, one))) return 'gives-no-cores';
+      return { ...line, modes: [...others, { of, is: happened.is, since: now.now, until: endOfMode(happened.until, now.now) }] };
+    }
     case 'leaves': {
       const { computer: name, asked } = happened;
       const stays = asked && mayNotLeave(line, name, asked, now, settings);
@@ -284,7 +300,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       for (const job of line.jobs) for (const run of job.run ? [job.run, ...job.before] : job.before) if (run.on === happened.computer) next = isGone(next, happened.computer, run.run, now);
       // Nobody else of its group could end what it began for all of them.
       const outs = (one: Computer) => only(one.outs, (out) => !out.of_group || out.by !== name);
-      return { ...next, computers: next.computers.flatMap((one) => one.name === name ? [] : [{ ...one, outs: outs(one) }]), expects: next.expects.filter((name) => name !== happened.computer) };
+      return { ...next, modes: only(next.modes, ({ of }) => of !== name || line.computers.some((one) => one.name !== name && processorOf(one) === of)), computers: next.computers.flatMap((one) => one.name === name ? [] : [{ ...one, outs: outs(one) }]), expects: next.expects.filter((name) => name !== happened.computer) };
     }
     case 'meanwhile': return happened.jobs.reduce((next, one) => meanwhile(next, happened.computer, one, now), line);
     case 'measured': return measured(line, happened, now);
@@ -299,7 +315,7 @@ const isUnderWay = ({ run }: Job) => run !== null && run.end === null;
 /** What time alone changes, before anything is given. */
 function passed(line: Line, filled: Name | null, now: Moment, settings: Settings): Line {
   let next: Line = {
-    ...line, awake: now.awake,
+    ...stillSaid(line, now.now), awake: now.awake,
     computers: line.computers.map((one) => one.outs.some(({ until }) => until !== null && now.now >= until) ? { ...one, outs: one.outs.filter(({ until }) => until === null || now.now < until) } : one),
     jobs: only(line.jobs, (job) => job.over === null || (!isLed(line) && isUnderWay(job) && !job.run?.gone) || now.now - (job.over_at ?? 0) < DAY || (now.now - (job.over_at ?? 0) < UNHEARD_MS && isUnheard(line, job))),
     had: only(line.had, ({ at }) => now.now - at < DAY),
@@ -488,7 +504,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   }
   const all = waited({ ...given, view: given.view.of(line) }, now);
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
-  return { state: done, tells: [...news(state, done, given), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const))], refused: null };
+  return { state: done, tells: [...news(state, done, given), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const)), ...saidBetween(state, done, now.now).map((change) => ({ tell: 'said', to: null, change } as const))], refused: null };
 }
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 /** What holds now and did not hold before. */

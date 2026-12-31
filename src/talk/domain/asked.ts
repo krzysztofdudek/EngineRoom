@@ -1,5 +1,6 @@
 // What is asked beside handing in and looking: to steer, to fetch and to bring.
 import { isCommitNumber, isFileName, isMark, isName, isServiceKey, type CommitNumber, type FileName, type Mark, type Name, type ServiceKey } from '../../shared/domain/texts.ts';
+import { MODES, type Mode } from '../../line/offers.ts';
 import type { Also } from '../../shared/domain/together.ts';
 import { amount, count, either, listOf, oneOf, orNull, record, text, withLater, yesOrNo, type Read } from './fields.ts';
 import { readFiles, readWhich, type Files, type Piece, type Which } from './told.ts';
@@ -11,7 +12,13 @@ export type Order =
   | { readonly do: 'out'; readonly of: Name | null; readonly until: number | null; readonly as: Name | null; readonly because: Name | null }
   | { readonly do: 'in'; readonly of: Name | null; readonly as: Name | null }
   /** A computer leaves the queue for good. Its own person says so there, or somebody at the queue of one that is silent. */
-  | { readonly do: 'leave'; readonly of: Name | null };
+  | { readonly do: 'leave'; readonly of: Name | null }
+  | ByHand;
+/** What holds for a while on the word of a person: a pause of all work, and how much of a processor jobs may use. `is`: `null` ends the word. */
+export type ByHand =
+  | { readonly do: 'pause'; readonly until: number | null; readonly because: Name | null }
+  | { readonly do: 'go-on' }
+  | { readonly do: 'mode'; readonly of: Name; readonly is: Mode | null; readonly until: number | null };
 export type OutOrIn = Extract<Order, { readonly do: 'out' | 'in' }>;
 export type Leave = Extract<Order, { readonly do: 'leave' }>;
 
@@ -54,7 +61,9 @@ export const readOutOrIn: Read<OutOrIn> = either(
   record<Extract<Order, { do: 'out' }>>({ do: oneOf('out'), of, until: orNull(amount), as: orNull(name), because: orNull(name) }),
   record<Extract<Order, { do: 'in' }>>({ do: oneOf('in'), of, as: orNull(name) }),
 );
-export const readOrder: Read<Order> = either(record<{ readonly do: 'cancel' | 'first'; readonly which: Which }>({ do: oneOf('cancel', 'first'), which: readWhich }), readOutOrIn, record<Leave>({ do: oneOf('leave'), of }));
+export const readOrder: Read<Order> = either(record<{ readonly do: 'cancel' | 'first'; readonly which: Which }>({ do: oneOf('cancel', 'first'), which: readWhich }), readOutOrIn, record<Leave>({ do: oneOf('leave'), of }),
+  record<Extract<Order, { do: 'pause' }>>({ do: oneOf('pause'), until: orNull(amount), because: orNull(name) }), record<Extract<Order, { do: 'go-on' }>>({ do: oneOf('go-on') }),
+  record<Extract<Order, { do: 'mode' }>>({ do: oneOf('mode'), of: name, is: orNull(oneOf(...MODES)), until: orNull(amount) }));
 export const readRentOrder: Read<RentOrder> = either(
   record<Extract<RentOrder, { do: 'limit' }>>({ do: oneOf('limit'), day: count, month: count, key: orNull(text(isServiceKey)) }),
   record<Extract<RentOrder, { do: 'on' }>>({ do: oneOf('on'), until: orNull(amount) }),

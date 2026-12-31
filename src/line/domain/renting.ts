@@ -29,7 +29,7 @@ const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job
 
 /** All that wait for a place and for no other job, the next one first. One that only a guess or the brake for memory holds back starts soon, so none is rented for it. */
 export function toRent(line: Line, now: Moment, settings: Settings): readonly Rentable[] {
-  if (line.listens !== null) return [];
+  if (line.listens !== null || line.pause) return [];
   const view = viewOf(line, now, settings);
   return inOrder(view).filter((job) => !line.computers.some((one) => waitsShortly(view, job, one))).map((job) => {
     return {

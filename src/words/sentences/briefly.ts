@@ -4,6 +4,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Status } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
+import { heldAlone, isAllPaused, PAUSED, modeOf, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, listed, long } from './pieces.ts';
 import { money } from './rented.ts';
@@ -40,7 +41,7 @@ function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenti
   if (Object.hasOwn(MENDS, one.why)) return `waits for ${one.on}: ${MENDS[one.why]}`;
   return Object.hasOwn(AWAY, one.why) ? `waits for ${one.on}, which ${AWAY[one.why]}` : 'waits';
 }
-const waits = (one: Waits, isRenting: boolean): string => `${one.number} ${what(one, isRenting)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
+const waits = (one: Waits, form: Status): string => `${one.number} ${isAllPaused(form) ? PAUSED : what(one, hasRented(form.rented))}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
 
 function few(all: readonly string[], more: string): readonly string[] {
   return all.length <= MOST ? all : [...all.slice(0, MOST), `${all.length - MOST} more ${more}`];
@@ -55,8 +56,8 @@ function ofProject(project: string, running: readonly Runs[], waiting: readonly 
   return parts.length ? `${project}: ${parts.join(DOT)}` : null;
 }
 /** Computers that take no new jobs because somebody has said so. */
-const kept = ({ groups }: Status, now: number): readonly string[] => groups.flatMap(({ name, held }) => (held ?? []).map(({ on, why, until }) =>
-  `${on ? on.length ? listed(on) : 'a computer of another area' : name ?? 'a computer of another area'} ${on && on.length > 1 ? 'are' : 'is'} ${why === null ? 'out of the queue' : `kept for "${why}"`}${until === null ? '' : ` until ${clock(Date.parse(until))}${dayAfter(until, now)}`}`));
+const kept = (form: Status, now: number): readonly string[] => form.groups.flatMap((group) => heldAlone(form, group).map(({ on, why, until }) =>
+  `${on ? on.length ? listed(on) : 'a computer of another area' : group.name ?? 'a computer of another area'} ${on && on.length > 1 ? 'are' : 'is'} ${why === null ? 'out of the queue' : `kept for "${why}"`}${until === null ? '' : ` until ${clock(Date.parse(until))}${dayAfter(until, now)}`}`));
 const hasRented = (its: Status['rented']) => its !== null && (its.on || its.works > 0 || (its.computers ?? 0) > 0);
 function rented({ rented: its }: Status): readonly string[] {
   if (!its || !hasRented(its)) return [];
@@ -72,11 +73,13 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
   const isMine = ({ number }: Runs | Waits) => mine.has(String(number));
   const [ran, stood] = [running.filter(isMine), form.waiting.filter(isMine)];
   const projects = [...new Set([...[...ran, ...stood].map((one) => one.project), project])].filter((one): one is Name => one !== null);
-  const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, hasRented(form.rented)))];
+  const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, form))];
   const wrong = [...faults.map(faultIn), ...changes ? [WAITS_TO_CHANGE] : [], ...(form.wrong_tuning ?? []).map(tuning), ...form.unusual.filter(({ ends }) => ends === 'needs-a-person').map((one) => unusual(one, form.rented, now).replace(/^unusual: /, ''))];
-  const beside = [...kept(form, now), ...rented(form)];
+  const modes = form.groups.flatMap((one) => modeOf(one, now).map((says) => `${one.name ?? 'a computer of another area'} is ${says}`));
+  const beside = [...kept(form, now), ...modes, ...rented(form)];
   return [
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
+    ...pauseLine(form, now),
     `yours: ${its.length ? few(its, 'of yours').join(DOT) : 'nothing runs or waits'}`,
     ...projects.flatMap((name) => ofProject(name, running.filter((one) => one.project === name && !isMine(one)), form.waiting.filter((one) => one.project === name && !isMine(one)), now) ?? []),
     `all: ${running.length + hidden} run, ${form.waiting.length + form.waiting_hidden} wait`,

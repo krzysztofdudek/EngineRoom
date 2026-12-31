@@ -11,7 +11,9 @@ const MONEY: readonly WhyNot[] = ['money-set-aside', 'money-of-the-day', 'money-
 export type Rented = {
   /** Nothing before a person has set one. Then nothing can be rented. */
   readonly limits: Limits | null;
-  readonly on: boolean; readonly until: number | null;
+  readonly on: boolean; readonly until: number | null; readonly switched: State['switched'];
+  /** What all that are there cost in an hour, and when the money ends if they stay. Nothing when there are none, or when a new day or month comes first. */
+  readonly price_hour: Millionths; readonly ends_with_these: number | null;
   readonly today: Sum; readonly month: Sum;
   /** `billed`: the service has named this end. Otherwise it is that of the calendar. */
   readonly month_ends: { readonly at: number; readonly billed: boolean };
@@ -60,13 +62,15 @@ export function rentedNow(state: State, sees: Sees, around: Around, minutes: num
   const empty = emptyMinutes === null ? [] : free.map(({ one, since }) => ({ name: one.name, project: one.project, since, minutes: emptyMinutes, ...endOfStay(state, one, since, around) }));
   const staying = computers.filter(({ phase }) => phase !== 'empties' && phase !== 'goes').reduce((sum, one) => sum + one.per_minute, 0);
   const rate = emptyMinutes === 0 && free.length ? staying / MINUTE_MS : lastHour(state, now) / HOUR_MS;
-  const ends = !on || !limits || state.wanted === 0 || stopped || rate === 0 ? [] : ([['day', limits.day - day.spent, dayOf(now).to], ['month', limits.month - month.spent, its.to]] as const)
+  const price = computers.reduce((sum, one) => sum + one.per_minute, 0);
+  const endOf = (rate: number): readonly { readonly at: number; readonly of: 'day' | 'month' }[] => !limits || rate === 0 ? [] : ([['day', limits.day - day.spent, dayOf(now).to], ['month', limits.month - month.spent, its.to]] as const)
     .flatMap(([of, left, over]) => { const at = now + Math.max(0, left) / rate; return left > 0 && at < over ? [{ at: Math.round(at), of }] : []; }).toSorted((a, b) => a.at - b.at);
+  const ends = !on || state.wanted === 0 || stopped ? [] : endOf(rate);
   const isUsedUp = why_not === 'money-of-the-day' || why_not === 'money-of-the-month';
   const goesOn = { 'money-of-the-day': dayOf(now).to, 'money-of-the-month': its.to, pause: pause?.until ?? null, 'starts-of-the-day': pause?.until ?? null } as const;
   const goes_on_at = why_not && why_not in goesOn ? goesOn[why_not as keyof typeof goesOn] : null;
   return {
-    limits, on, until, today: day, month, month_ends: { at: its.to, billed: billed?.ends_at != null }, money_ends: isUsedUp ? null : ends[0] ?? null,
+    limits, on, until, switched: state.switched, price_hour: price * 60, ends_with_these: isUsedUp ? null : endOf(price / MINUTE_MS)[0]?.at ?? null, today: day, month, month_ends: { at: its.to, billed: billed?.ends_at != null }, money_ends: isUsedUp ? null : ends[0] ?? null,
     why_not, next_cost: Math.ceil((to - now) / MINUTE_MS * per_minute - 1e-6), must_go: (why_not === 'money-set-aside' || why_not === 'most-at-once') && (!free.length || state.starts_left === 0) ? mustGo(state, to, per_minute, around) : null,
     goes_on_at: goes_on_at !== null && until !== null && goes_on_at >= until ? null : goes_on_at, stopped, there: computers.map(({ name }) => name),
     wanted: mostOf(state, around.tuning), ran_month_ms: ranThisMonth(state, now),

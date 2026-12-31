@@ -109,6 +109,7 @@ export function closed(view: View, job: Job, computer: Computer): Reason | null 
   const lacks = lacking(job, computer);
   if (lacks) return lacks;
   if (rented) return rented;
+  if (view.line.pause) return { on: name, why: 'out', since: view.line.pause.since };
   const [out] = computer.outs;
   if (out) return { on: name, why: 'out', since: out.since };
   if (isSilent(view, computer)) return { on: name, why: 'silent', since: computer.heard_at };
@@ -494,6 +495,7 @@ export const pairOf = (line: Line, job: Job): Held | undefined => job.asks.pair 
 /** The cores that the tuning leaves to a computer, when so many as this job needs would be free there without it. */
 function heldToCores(view: View, computer: Computer, needs: number): number | null {
   const { cores: most, ...rest } = of(view.settings, computer.name);
+  if (view.settings.raised?.has(computer.name)) return null;
   if (most === undefined || computer.facts.cores === null || most >= computer.facts.cores) return null;
   const untuned = view.with({ settings: { ...view.settings, computers: new Map([...view.settings.computers, [computer.name, rest]]) } });
   return needs <= freeOn(untuned, computer) ? most : null;

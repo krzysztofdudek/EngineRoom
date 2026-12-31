@@ -1,7 +1,7 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { groupHead, isMeantFor, landingBefore, programsOf, reasonsOf, waitsShortly, type Kept } from './bars.ts';
-import { atQueue, keyOf } from './follow.ts';
+import { atQueue, keyOf, pausedKey } from './follow.ts';
 import type { ComesFirst, Job } from './job.ts';
 import type { Tell } from './line.ts';
 import { inOrder } from './order.ts';
@@ -75,7 +75,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       continue;
     }
     const last = job.waited.at(-1);
-    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}`, () => {
+    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}${pausedKey(line.pause)}`, () => {
       const [place, before] = placeOf(job);
       const lone = line.of !== null || line.computers.length === 1;
       // The version that typed it knows its own rule under this name.
@@ -88,7 +88,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
-        renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true },
+        renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true }, ...line.pause && !main && { paused: { since: line.pause.since, until: line.pause.until } },
       };
     });
   }

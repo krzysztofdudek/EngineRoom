@@ -9,6 +9,7 @@
       "given": 6,
       "held": [],
       "limits": [],
+      "mode": null,
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 9.7,
@@ -37,7 +38,10 @@
           "state": "runs",
           "cores": 4,
           "given_at": "2027-04-14T12:06:00Z",
-          "began_at": "2027-04-14T12:06:05Z",          "run": "r478",
+          "began_at": "2027-04-14T12:06:05Z",
+          "run": "r478",
+          "expected_seconds": 360,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T12:06:00Z",
           "system": "linux",
@@ -57,7 +61,10 @@
           "state": "runs",
           "cores": 2,
           "given_at": "2027-04-14T11:50:00Z",
-          "began_at": "2027-04-14T11:50:05Z",          "run": "r469",
+          "began_at": "2027-04-14T11:50:05Z",
+          "run": "r469",
+          "expected_seconds": null,
+          "fewer_cores": false,
           "typed_on": "Anvil",
           "typed_at": "2027-04-14T11:50:00Z",
           "system": "linux",
@@ -81,6 +88,7 @@
       "given": 3,
       "held": [],
       "limits": [],
+      "mode": null,
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 9.7,
@@ -109,7 +117,10 @@
           "state": "runs",
           "cores": 3,
           "given_at": "2027-04-14T12:01:00Z",
-          "began_at": "2027-04-14T12:01:05Z",          "run": "r470",
+          "began_at": "2027-04-14T12:01:05Z",
+          "run": "r470",
+          "expected_seconds": null,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T12:01:00Z",
           "system": "macos",
@@ -133,6 +144,7 @@
       "given": 2,
       "held": [],
       "limits": [],
+      "mode": null,
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": null,
@@ -154,6 +166,7 @@
       "given": 2,
       "held": [],
       "limits": [],
+      "mode": null,
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": null,
@@ -222,7 +235,7 @@
     "limit_month": 40,
     "currency": "USD",
     "ends_at": "2027-04-14T12:58:00Z",
-    "wanted": 3, "computers": 3, "hours_month": 12.5, "why_not_more": "money-set-aside",
+    "why_not_more": "money-set-aside",
     "runs": [
       {
         "number": 472,
@@ -234,7 +247,10 @@
         "state": "runs",
         "cores": 4,
         "given_at": "2027-04-14T12:02:55Z",
-        "began_at": "2027-04-14T12:03:00Z",        "run": "r472",
+        "began_at": "2027-04-14T12:03:00Z",
+        "run": "r472",
+        "expected_seconds": 540,
+        "fewer_cores": false,
         "typed_on": "Anvil",
         "typed_at": "2027-04-14T12:02:00Z",
         "system": "linux",
@@ -254,7 +270,10 @@
         "state": "runs",
         "cores": 4,
         "given_at": "2027-04-14T12:02:55Z",
-        "began_at": "2027-04-14T12:03:00Z",        "run": "r473",
+        "began_at": "2027-04-14T12:03:00Z",
+        "run": "r473",
+        "expected_seconds": 540,
+        "fewer_cores": false,
         "typed_on": "Anvil",
         "typed_at": "2027-04-14T12:02:00Z",
         "system": "linux",
@@ -274,7 +293,10 @@
         "state": "runs",
         "cores": 4,
         "given_at": "2027-04-14T12:03:55Z",
-        "began_at": "2027-04-14T12:04:00Z",        "run": "r475",
+        "began_at": "2027-04-14T12:04:00Z",
+        "run": "r475",
+        "expected_seconds": 540,
+        "fewer_cores": false,
         "typed_on": "Anvil",
         "typed_at": "2027-04-14T12:02:00Z",
         "system": "linux",
@@ -287,6 +309,15 @@
     ],
     "hidden": {
       "jobs": 0
+    },
+    "wanted": 3,
+    "computers": 3,
+    "hours_month": 12.5,
+    "price_hour": 1.8,
+    "switched": {
+      "on": true,
+      "by": "person",
+      "since": "2027-04-14T08:00:00Z"
     }
   },
   "unusual": [
@@ -299,5 +330,52 @@
       "why": null
     }
   ],
-  "wrong_tuning": []
+  "wrong_tuning": [],
+  "standing": [
+    {
+      "project": "brook/tidebook",
+      "count": 1,
+      "why": null,
+      "since": "2027-04-14T12:08:00Z",
+      "ends_by": null,
+      "on": null,
+      "needs_cores": null,
+      "free_cores": null,
+      "ceiling": null
+    },
+    {
+      "project": "brook/harbour",
+      "count": 1,
+      "why": null,
+      "since": "2027-04-14T12:09:00Z",
+      "ends_by": null,
+      "on": null,
+      "needs_cores": null,
+      "free_cores": null,
+      "ceiling": null
+    }
+  ],
+  "standing_hidden": 1,
+  "state": {
+    "is": "well",
+    "why": null,
+    "since": null,
+    "likely_done_at": null,
+    "ends_by": null,
+    "waiting_since": "2027-04-14T12:08:00Z"
+  },
+  "today": {
+    "since": "2027-04-14T10:00:00Z",
+    "jobs": 0,
+    "by_project": [],
+    "hidden": 0,
+    "usual_by_now": null
+  },
+  "pause": {
+    "on": false,
+    "reaches": {
+      "computers": 4,
+      "hidden": 2
+    }
+  }
 }

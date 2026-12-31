@@ -2,9 +2,25 @@
 
 ## 0.11.0
 
+The computer that keeps the queue needs 0.11.0 for all of this.
+
 ### Added
 
+- `lease pause` stops all work for a while: no new job begins on any computer, what runs goes on to its end, and what waits keeps its place. `--until 18:00` gives it an end, `--because "<why>"` a reason, and `lease go on` ends it. Meanwhile no computer is rented, and an empty rented one goes. With several computers, only the one that keeps the queue can say this. On a computer alone it pauses that computer's own line.
+- `lease full "<computer>"` lets jobs use all cores of a computer but one, whatever its settings say. `lease shared "<computer>"` goes back to the settings. Both take `--until <hour or weekday>`, hold for 12 hours without it and for 14 days at most, and end earlier with `--end`. For computers that share a processor the word holds for all of them.
+- A waiting command says when all work is paused, and until when. `lease status` begins with the pause, and shows which computer is full.
+- `lease status --json` says how all of it is, in `state`: well, slow, paused or broken, with why, since when and who ends it.
+- `lease status --json` puts the waiting jobs together by project and reason in `standing`, with who can end it: a person, the project's settings, or nobody because it passes.
+- `lease status --json` counts the jobs of the day in `today`, beside how many there usually are by this hour.
+- `lease status --json` has `pause` for whoever may pause, and `mode` for each processor, with the cores that jobs may have when it is full and when it is shared.
+- `lease status --json` says for each run how long it will probably take on the cores that it got (`expected_seconds`), and whether they are fewer than usual (`fewer_cores`).
+- `lease status --json` says under `rented` what the computers that are there cost in an hour (`price_hour`), and who switched renting on or off and when (`switched`).
+- The queue writes down each pause, mode and `lease out`, and each changed number of its tuning, of the limits of money and of the cores that a computer gives. The lines lie in the files `<day>.brake.ndjson` of its record.
 - `lease report --json` says for each run of a job, in the new field `run`, what its programs had in `LEASE_RUN`. A program that keeps this value finds its own job in the record. The value is there for runs that ended on a queue with 0.11.0 or newer. Older ones have `null`.
+
+### Changed
+
+- `ends_at` under `rented` in `lease status --json` reckons only with the rented computers that are there now. It is `null` when there is none.
 
 ## 0.10.0 (2026-12-31)
 

@@ -126,6 +126,15 @@ $ lease cpu --system any -- npm test
 
 The other words are `linux` and `macos`. `lease status` shows your jobs, `lease status --all` every job and computer, and both say first what is wrong when the queue does not let one in.
 
+**To stop everything for a while,** type this on the computer that keeps the queue. What runs goes on to its end, and what waits keeps its place:
+
+```
+$ lease pause --until 18:00
+$ lease go on
+```
+
+**To give jobs more of a computer,** for example overnight, type `lease full "Anvil" --until 7:00` there. Jobs may then use all its cores but one, whatever its `cores` say. `lease full "Anvil" --end` ends that earlier.
+
 ## What leaves a computer
 
 **With one computer Engine Room sends nothing.** It has no server of its own and tells nobody that you use it. The install line fetches the program from GitHub. A job has your network, and could send away whatever you can read.

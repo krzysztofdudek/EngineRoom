@@ -3,7 +3,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer } from './computer.ts';
 import type { Line, Moment } from './line.ts';
 import type { Settings } from './tuning.ts';
-import { besides, isAway, isSilent, limitOf, mayGoOnAlone, stillOn, strangersStillOn, viewOf, type View } from './view.ts';
+import { besides, isAway, isSilent, groupLimitOf, limitOf, mayGoOnAlone, stillOn, strangersStillOn, viewOf, type View } from './view.ts';
 
 /** `of`: the computer that measured all of it. `jobs`: how much of `cores` jobs use, those that nobody here knows included. `at`: when it was heard, on the wall clock. */
 export type InUse = { readonly of: Name; readonly cores: number; readonly jobs: number; readonly at: number };
@@ -43,9 +43,9 @@ export function wholeOf(line: Line, now: Moment, settings: Settings, computer: C
   const there = all.filter((one) => !isAway(view, one));
   const processors = Math.max(...all.map(({ facts }) => facts.processors));
   // One of which nobody said how many cores it gives runs one job at a time, and that may take all.
-  const each = there.map((one) => Math.min(one.facts.processors, limitOf(settings, one) ?? Infinity));
+  const each = there.map((one) => Math.min(one.facts.processors, limitOf(view.settings, one) ?? Infinity));
   return {
     processors, used: usedOf(view, all),
-    ceiling: Math.min(processors, ...there.map(({ facts }) => facts.group?.cores ?? Infinity), each.reduce((so, one) => so + one, 0)),
+    ceiling: Math.min(processors, ...there.map((one) => groupLimitOf(view.settings, one)), each.reduce((so, one) => so + one, 0)),
   };
 }

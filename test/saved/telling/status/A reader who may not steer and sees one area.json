@@ -9,6 +9,16 @@
       "given": 6,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 8
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 12,
@@ -37,7 +47,10 @@
           "state": "runs",
           "cores": 6,
           "given_at": "2027-04-14T12:06:00Z",
-          "began_at": "2027-04-14T12:06:05Z",          "run": "00034100000000000000001",
+          "began_at": "2027-04-14T12:06:05Z",
+          "run": "00034100000000000000001",
+          "expected_seconds": 360,
+          "fewer_cores": false,
           "typed_on": "Heron",
           "typed_at": "2027-04-14T12:06:00Z",
           "system": "linux",
@@ -61,6 +74,16 @@
       "given": 0,
       "held": [],
       "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 6
+        }
+      },
       "only_own_jobs": false,
       "processors": 12,
       "used_cores": 1.7,
@@ -92,6 +115,7 @@
       "given": 3,
       "held": null,
       "limits": null,
+      "mode": null,
       "only_own_jobs": null,
       "processors": 12,
       "used_cores": null,
@@ -148,5 +172,43 @@
   "waiting_hidden": 1,
   "rented": null,
   "unusual": [],
-  "wrong_tuning": []
+  "wrong_tuning": [],
+  "standing": [
+    {
+      "project": "brook/harbour",
+      "count": 1,
+      "why": "ceiling",
+      "since": "2027-04-14T12:08:00Z",
+      "ends_by": "by-itself",
+      "on": "Anvil",
+      "needs_cores": 5,
+      "free_cores": 6,
+      "ceiling": 8
+    }
+  ],
+  "standing_hidden": 1,
+  "state": {
+    "is": "well",
+    "why": null,
+    "since": null,
+    "likely_done_at": null,
+    "ends_by": null,
+    "waiting_since": "2027-04-14T12:08:00Z"
+  },
+  "today": {
+    "since": "2027-04-14T10:00:00Z",
+    "jobs": 5,
+    "by_project": [
+      {
+        "project": "brook/tidebook",
+        "jobs": 2
+      },
+      {
+        "project": "brook/harbour",
+        "jobs": 1
+      }
+    ],
+    "hidden": 2,
+    "usual_by_now": null
+  }
 }

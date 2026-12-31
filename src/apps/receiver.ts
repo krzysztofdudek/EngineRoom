@@ -19,7 +19,7 @@ import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
-import { endedOf, expectedOf, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
+import { endedOf, expectedOf, latelyIn, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
 export { clearing, tidying } from '../run/offers.ts';
@@ -274,6 +274,8 @@ export async function receiver(around: Around): Promise<Stopped> {
         if (tell.tell === 'brake') void around.record.brake(tell.change).catch(around.faults);
         if (tell.tell === 'memory') void around.record.memory(tell.change).catch(around.faults);
         if (tell.tell === 'last-resort') void around.record.lastResort(tell.change).catch(around.faults);
+        // In a queue it is the queue that writes it down.
+        if (tell.tell === 'said' && !queue) void around.record.said(tell.change).catch(around.faults);
       }
       said_ = said_?.then(() => hears(tells));
     },
@@ -1185,6 +1187,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const SEES: Sees = { self: name, areas: 'all', steers: true };
   const withOwn = (said: { readonly form: Uint8Array } | Refusal) => 'refused' in said ? said : { ...said, own: typed.own(), trouble: queue && far.trouble(), waits_to_change: around.anew?.() ?? false, kept_for: kept.map(({ program, with: words, will, held }) => ({ program: program.slice(program.lastIndexOf('/') + 1) as Name, with: words, memory_mb: mb(will + held) })) };
   const formOf = (some: object) => ({ form: new TextEncoder().encode(JSON.stringify(some)) });
+  const lately = latelyIn(around.record);
   /** Without a queue the record is kept here. */
   const written = new Set<Mark>();
   async function writes(): Promise<void> {
@@ -1198,7 +1201,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** Whether it is about this computer, or about the group for which it stands. A name that both have means the group. */
   function isOurs(asked: Exclude<Order, Leave>): asked is OutOrIn {
     const { group } = around.own();
-    return 'of' in asked && (asked.of === null || (asked.of === group?.name ? group.alone === name : asked.of === name));
+    return (asked.do === 'out' || asked.do === 'in') && (asked.of === null || (asked.of === group?.name ? group.alone === name : asked.of === name));
   }
   let turn: Promise<unknown> = Promise.resolve();
   /**
@@ -1230,11 +1233,13 @@ export async function receiver(around: Around): Promise<Stopped> {
     const here = asked.do !== 'leave' ? isOurs(asked) && (() => orderHere(asked)) : (asked.of === null || asked.of === name) && leavesQueue;
     if (here) { const mine = turn.then(here); turn = mine; return mine; }
     if (isLed()) { const how = await asksQueue(asked); return how === 'no answer' ? { refused: 'connection-ended' } : how; }
+    // They are the queue's to decide, and nobody keeps such a word for it.
+    if (queue && (asked.do === 'pause' || asked.do === 'go-on' || asked.do === 'mode')) return { refused: 'connection-ended' };
     const happened = asked.do === 'leave' ? null : happens(asked, line.state);
     const refused = happened ? await moves(happened) : 'unknown-job';
     if (refused === null) return 'done';
     if (queue && (refused === 'unknown-job' || refused === 'unknown-computer')) return { refused: 'connection-ended' };
-    return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' ? refused : 'not-kept' };
+    return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' || refused === 'gives-no-cores' ? refused : 'not-kept' };
   }
   /** A queue that is silent, or that does not let this computer in, holds nobody. `later`: nobody has told it. */
   async function leavesQueue(): Promise<DoneHere | Refusal> {
@@ -1258,6 +1263,9 @@ export async function receiver(around: Around): Promise<Stopped> {
   }
   const outOrIn = (asked: OutOrIn, of: Whom, by: Name | null): Happened => asked.do === 'in' ? { what: 'in', of, as: asked.as, by } : { what: 'out', of, by, out: { until: asked.until, because: asked.because, as: asked.as } };
   function happens(asked: Exclude<Order, Leave>, { jobs }: Line): Happened | null {
+    if (asked.do === 'pause') return { what: 'pause', until: asked.until, because: asked.because, by: null };
+    if (asked.do === 'go-on') return { what: 'go-on', by: null };
+    if (asked.do === 'mode') return { what: 'mode', of: asked.of, is: asked.is, until: asked.until, by: null };
     if ('which' in asked) {
       const { which } = asked;
       const mark = 'mark' in which ? which.mark : jobs.find(({ number }) => number === which.number)?.asks.mark;
@@ -1300,7 +1308,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     status: answers(async () => {
       if (isLed()) return withOwn(namedForm(orEnded(await far.status()), unnamed));
       const { state } = line;
-      return withOwn(formOf(status(standsOf(state, standing(state, name, moment(), DEFAULTS), moment(), DEFAULTS), SEES)));
+      return withOwn(formOf(status(standsOf(state, standing(state, name, moment(), DEFAULTS), moment(), DEFAULTS, [], null, await lately(clock.now())), SEES)));
     }),
     guard: answers(async (how) => how && await guarding.turn(how === 'off' ? null : how) !== 'done' ? { refused: 'not-kept' } : { form: new TextEncoder().encode(JSON.stringify(guarding.now())) }),
     guardEnded: answers(async (session) => ({ form: new TextEncoder().encode(JSON.stringify({ ...guarding.now(), noted: guarding.unsaid(session) })) })),
