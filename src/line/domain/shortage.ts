@@ -5,7 +5,8 @@ import { nameOf, speaksFor, waitingFor } from './brake.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
-import { besides, isSilent, memoryReckoned, memoryTogether, togetherOn, type View } from './view.ts';
+import { modeOn, type InMode } from './room.ts';
+import { besides, coresReckoned, isSilent, memoryReckoned, memoryTogether, togetherOn, type CoresReckoned, type View } from './view.ts';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
@@ -49,10 +50,11 @@ export type Lacking =
   | Seen & { readonly does: 'hold' }
   | Seen & { readonly does: 'let-go'; readonly lowest_mb: number; readonly seconds: number }
   | { readonly does: 'lowest-of-hour'; readonly group: Name; readonly at: number; readonly lowest_mb: number }
-  /** Once a minute, of all computers that say what is free: what a later look needs to judge the rule for memory. */
+  /** Once a minute, of all computers that say what is free: what a later look needs to judge the rules for memory and for cores. */
   | { readonly does: 'free'; readonly at: number; readonly computers: readonly FreeOn[] };
-/** `jobs_mb`: what its own jobs hold. `reckoned_mb`: what was reckoned for them. `over_mb`: what some of them hold beyond that. */
-export type FreeOn = { readonly name: Name; readonly memory_mb: number | null; readonly free_mb: number; readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number };
+/** Whether somebody is there and the mode that follows, or that somebody has said, stand for the whole processor. `t3`: as in `Facts`.
+ * `jobs_mb`: what its own jobs hold. `reckoned_mb`: what was reckoned for them. `over_mb`: what some of them hold beyond that. */
+export type FreeOn = { readonly name: Name; readonly memory_mb: number | null; readonly free_mb: number; readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number; readonly cores: CoresReckoned; readonly mode: InMode; readonly t3: Computer['facts']['t3'] };
 
 const minuteOf = (now: number) => Math.floor(now / MINUTE_MS);
 const hourOf = (now: number) => Math.floor(now / HOUR_MS);
@@ -88,11 +90,11 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
   return { ...so, held: isShort && !so.spent ? { from: heard, since: now, lowest_mb: free_mb } : null };
 }
 
-/** What is free on each computer that says so, once a minute. */
+/** What is free on each computer that says so, what is used there and who is there, once a minute. */
 function noted(view: View): { readonly line: Line; readonly changes: readonly Lacking[] } {
   const { line, now: { now } } = view;
   if (isLed(line) || line.noted_minute === minuteOf(now)) return { line, changes: [] };
-  const computers = line.computers.flatMap((one): FreeOn[] => one.facts.memory_free_mb === null || isSilent(view, one) ? [] : [{ name: one.name, memory_mb: one.facts.memory_mb, free_mb: one.facts.memory_free_mb, ...memoryReckoned(view, one) }]);
+  const computers = line.computers.flatMap((one): FreeOn[] => one.facts.memory_free_mb === null || isSilent(view, one) ? [] : [{ name: one.name, memory_mb: one.facts.memory_mb, free_mb: one.facts.memory_free_mb, ...memoryReckoned(view, one), cores: coresReckoned(view, one), mode: modeOn(view, besides(line, one)), t3: one.facts.t3 }]);
   return computers.length === 0 ? { line, changes: [] } : { line: { ...line, noted_minute: minuteOf(now) }, changes: [{ does: 'free', at: now, computers }] };
 }
 /** The line with what the brake for memory does now, and what has changed in that. A line that follows a queue judges nothing. */

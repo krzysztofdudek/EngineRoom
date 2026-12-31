@@ -29,6 +29,11 @@ export type Is = typeof ARE[number];
 /** Who has said how much of a processor jobs may use. `seen`: nobody, so what the settings say holds. */
 export const MODE_BY = ['seen', ...HELD_BY] as const;
 export type ModeBy = typeof MODE_BY[number];
+/** What the record keeps each minute of whether somebody was there, and whether the mode follows from that or somebody has said it. */
+export const PERSON = ['yes', 'no', 'unknown'] as const;
+export type Person = typeof PERSON[number];
+export const MODE_OF = ['seen', 'said'] as const;
+export type ModeFrom = typeof MODE_OF[number];
 /** What the record keeps of a word that was said by hand. */
 export type SaidWhat = Said['what'];
 /** The same of a setting. */

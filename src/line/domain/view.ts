@@ -489,6 +489,16 @@ export function memoryReckoned(view: View, computer: Computer): { readonly jobs_
   }
   return { jobs_mb, reckoned_mb, over_mb };
 }
+/** What a later look needs to judge a rule for cores: those that other work and jobs used in the last minute, and those that its jobs were given. `null`: nobody has said it. */
+export type CoresReckoned = { readonly processors: number; readonly others: number | null; readonly jobs: number | null; readonly given: number };
+export function coresReckoned(view: View, computer: Computer): CoresReckoned {
+  const { facts, minute, there } = computer;
+  const [all, outside] = [minute?.used ?? null, minute?.outside ?? null];
+  return {
+    processors: facts.processors, given: there.reduce((so, { cores }) => so + cores, 0), jobs: all === null || outside === null ? null : Math.max(0, all - outside),
+    others: outside === null || facts.outside_cores === null ? null : besideOn(view, computer, (one, of) => one.minute?.[of] ?? one.facts[`${of}_cores`]),
+  };
+}
 /** So long a run is measured before it has shown what an unknown command takes, and so long one on the graphics card, which loads a model first. */
 const [SHOWN_MS, CARD_SHOWN_MS] = [60_000, 300_000];
 export const hasShown = ({ begun }: Run, { heard }: Computer, within = SHOWN_MS): boolean => begun !== null && heard !== null && heard - begun >= within;

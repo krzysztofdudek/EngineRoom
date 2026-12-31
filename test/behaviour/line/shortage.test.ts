@@ -156,9 +156,20 @@ test('what is free on each computer is noted once a minute, with what its jobs h
   queue.goes(600);
   assert.equal(queue.minutes.length, 10);
   // Each of the two holds 3 GB. For the second, which nobody knows, 2 GB were reckoned.
-  for (const { computers } of queue.minutes) assert.deepEqual(computers, [{ name: 'Anvil', memory_mb: 64 * GB, free_mb: 20 * GB, jobs_mb: 6 * GB, reckoned_mb: 7 * GB, over_mb: GB }], 'one that says nothing has no number');
+  for (const { computers } of queue.minutes) assert.deepEqual(computers.map(({ cores: _, mode: __, t3: ___, ...its }) => its), [{ name: 'Anvil', memory_mb: 64 * GB, free_mb: 20 * GB, jobs_mb: 6 * GB, reckoned_mb: 7 * GB, over_mb: GB }], 'one that says nothing has no number');
   queue.goes(120, {});
   queue.minutes.length = 0;
   for (let at = 0; at < 10; at += 1) { queue.pass(60); queue.move({ what: 'time' }); }
   assert.deepEqual(queue.minutes, [], 'and a silent one neither');
+});
+test('each minute also has the cores of other work and of jobs, the mode and why, and whether somebody was there', () => {
+  const queue = place(anvil(20, { processors: 12, outside_cores: 2, inside_cores: 0, used_cores: 5, untouched_minutes: 60, t3: [{ on: null, ms: 300, late: false }] }));
+  queue.hands('a', { typed_on: 'Anvil', measured: { cores: 4, memory_mb: GB, seconds: 600 } });
+  queue.starts('a');
+  const last = () => { const [one] = queue.minutes.at(-1)?.computers ?? []; return one && [one.cores, one.mode.is, one.mode.said === null, one.mode.person, one.t3]; };
+  queue.goes(120);
+  assert.deepEqual(last(), [{ processors: 12, others: 2, jobs: 3, given: 4 }, 'full', true, 'no', [{ on: null, ms: 300, late: false }]]);
+  queue.move({ what: 'mode', of: called('Anvil'), is: 'shared', until: null, by: null });
+  queue.goes(80, anvil(20, { processors: 12 }));
+  assert.deepEqual(last(), [{ processors: 12, others: null, jobs: null, given: 4 }, 'shared', false, 'unknown', null], 'what an older receiver does not say is unknown');
 });

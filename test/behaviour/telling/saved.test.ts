@@ -79,9 +79,9 @@ test('a line about the brake for memory is written as its first number wrote it'
     memoryForm({ does: 'let-go', group, at: at('12:14:20'), free_mb: 12_300, jobs_mb: 6_100, others_mb: 14_368, waiting: 2, lowest_mb: 3_120, seconds: 260 }),
     memoryForm({ does: 'lowest-of-hour', group, at: at('12:11:40'), lowest_mb: 3_120 }),
   ], lacks.map((one) => one.does === 'lowest-of-hour' ? one : { ...one, acts: true }), 'and with the word that no job starts there');
-  assert.deepEqual(memoryForm({ does: 'free', at: at('12:12:00'), computers: [{ name: group, memory_mb: 65_536, free_mb: 20_480.4, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 0.7 }] }), {
-    form: 1, what: 'memory', does: 'free', at: '2027-04-14T12:12:00Z', computers: [{ on: 'Desk', memory_mb: 65_536, free_mb: 20_480, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 1 }],
-  }, 'what is free on each computer, once a minute');
+  assert.deepEqual(memoryForm({ does: 'free', at: at('12:12:00'), computers: [{ name: group, memory_mb: 65_536, free_mb: 20_480.4, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 0.7, cores: { processors: 12, others: 2.14, jobs: null, given: 6 }, mode: { is: 'shared', said: null, person: 'unknown' }, t3: [{ on: null, ms: 240, late: false }] }] }), {
+    form: 1, what: 'memory', does: 'free', at: '2027-04-14T12:12:00Z', computers: [{ on: 'Desk', memory_mb: 65_536, free_mb: 20_480, jobs_mb: 6_100, reckoned_mb: 7_000, over_mb: 1, cores: { of: 12, others: 2.1, jobs: null, given: 6 }, mode: 'shared', mode_by: 'seen', person: 'unknown', t3: [{ on: 'Desk', ms: 240, late: false }] }],
+  }, 'what is free on each computer and who is there, once a minute');
 });
 test('a line about a word by hand is written as its first number wrote it', () => {
   assert.deepEqual([
