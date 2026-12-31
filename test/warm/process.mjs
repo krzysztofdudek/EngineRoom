@@ -78,33 +78,40 @@ const strays = (error) => { if (now) now.fails(error); else late.push(error); };
 process.on('uncaughtException', strays);
 process.on('unhandledRejection', strays);
 
-/** What keeps a process alive besides the tests: the parent's channel and the looks below. */
-const own = () => process.getActiveResourcesInfo().sort().join();
-let calm;
-let isQuiet = false;
+/**
+ * While a test runs, neither the parent's channel nor the looks below keep this process alive. So `beforeExit` comes when nothing at all is
+ * on its way any more, however slow it is, and at once. `process.getActiveResourcesInfo()` cannot say that: it leaves out what the thread
+ * pool of Node does, such as writing a small file, packing and sums.
+ */
+let stands = null;
+process.on('beforeExit', () => {
+  // Without it this process would end here.
+  setImmediate(() => {});
+  stands?.();
+});
+/** `what` hears when nothing is on its way any more. With nothing given the parent's channel keeps this process alive again. */
+function watches(what) { stands = what; if (what) process.channel?.unref(); else process.channel?.ref(); }
 /** A test that was cut may still go on, and then nothing here is as it was. Whoever gave it has to begin a new process. */
 let isSpoiled = false;
 setInterval(() => {
   if (!now) return;
   const { user, system } = process.cpuUsage(now.used);
   if ((user + system) / 1000 > now.most || performance.now() - now.began > now.clock) now.hangs(`it did not end within ${now.most / 1000} s`);
-  const stands = own() === calm;
-  if (stands && isQuiet) now.hangs('it waits for something that nobody will ever do');
-  isQuiet = stands;
-}, LOOKS_MS);
+}, LOOKS_MS).unref();
 
 async function does(what, most = HANGS_MS, clock = most * WAITS_TIMES) {
   const last = [];
   let fails;
   const fault = new Promise((_, reject) => { fails = reject; });
   fault.catch(() => {});
-  isQuiet = false;
   now = { began: performance.now(), used: process.cpuUsage(), most, clock, fails, hangs(how) { isSpoiled = true; fails(new Error(how)); } };
+  watches(() => now.hangs('it waits for something that nobody will ever do'));
   const ended = async (run) => { try { await Promise.race([run(), fault]); } catch (error) { return error ?? new Error('it threw nothing'); } return null; };
   // A rejection that nobody handles is told only after everything that could still handle it.
   let error = await ended(async () => { await what({ after: (one) => { last.push(one); }, mock: { method(of, name, other) { const was = of[name]; of[name] = other; last.push(() => { of[name] = was; }); } } }); await new Promise((resolve) => { setImmediate(resolve); }); });
-  for (const one of last) { isQuiet = false; now = { ...now, began: performance.now(), used: process.cpuUsage() }; error = await ended(one) ?? error; }
+  for (const one of last) { now = { ...now, began: performance.now(), used: process.cpuUsage() }; error = await ended(one) ?? error; }
   now = null;
+  watches(null);
   return error;
 }
 /** What a test can change for whoever comes after it in this process, beside the modules of the program. */
@@ -112,12 +119,12 @@ const SHARED = Object.entries({ process, Date, Math, JSON, Promise, console, glo
 const NAMES = new Set(Object.getOwnPropertyNames(globalThis));
 const LISTENS = ['uncaughtException', 'unhandledRejection', 'exit', 'beforeExit', 'SIGINT', 'SIGTERM'];
 /** `keeps`: the file has last deeds of its own, so what it holds for all its tests may stay until this process ends. */
-const stands = (keeps) => ({ folder: process.cwd(), zone: process.env.TZ, variables: JSON.stringify(process.env), listeners: LISTENS.filter((one) => !(keeps && one === 'exit')).map((one) => process.listenerCount(one)).join() });
+const standing = (keeps) => ({ folder: process.cwd(), zone: process.env.TZ, variables: JSON.stringify(process.env), listeners: LISTENS.filter((one) => !(keeps && one === 'exit')).map((one) => process.listenerCount(one)).join() });
 /** Puts it back too, so that one test is blamed and not all that follow. */
 function leaves(before, keeps) {
   const out = SHARED.filter(({ its, name, was }) => its[name] !== was).map(({ what, its, name, was }) => { its[name] = was; return what; });
   for (const name of Object.getOwnPropertyNames(globalThis)) if (!NAMES.has(name)) { NAMES.add(name); out.push(`globalThis.${name}`); }
-  const after = stands(keeps);
+  const after = standing(keeps);
   if (after.folder !== before.folder) { process.chdir(before.folder); out.push('the folder of the process'); }
   if (after.variables !== before.variables) {
     const was = JSON.parse(before.variables);
@@ -142,7 +149,7 @@ async function run({ file, nth, most, clock }) {
   if (one.skip) return { ...out, skipped: true, because: one.skip };
   const [began, from, before] = [performance.eventLoopUtilization(), performance.now(), programs];
   const keeps = its.after.length > 0;
-  const was = stands(keeps);
+  const was = standing(keeps);
   let error = await does(one.does, most ?? one.timeout, clock);
   const left = leaves(was, keeps);
   if (left.length) error ??= new Error(`it leaves this behind for the next test: ${left.join(', ')}`);
@@ -174,7 +181,8 @@ async function judge({ at, text, tests }) {
 }
 async function ends() {
   // What a test has left running may still throw.
-  for (const until = performance.now() + LEFT_MS; own() !== calm && performance.now() < until;) await new Promise((resolve) => { setImmediate(resolve); });
+  await new Promise((resolve) => { watches(resolve); setTimeout(resolve, LEFT_MS).unref(); });
+  watches(null);
   const bad = late.splice(0).map((error) => `something that a test left behind failed after it: ${why(error)}`);
   for (const its of files.values()) for (const one of its.after.splice(0)) { const error = await does(one); if (error) bad.push(why(error)); }
   // The end of this process does the same to their input, and whoever stays only for that is not left.
@@ -203,4 +211,4 @@ const deeds = { run, judge, ends };
 process.on('message', async ({ do: what, ...asked }) => { process.send(await deeds[what](asked)); if (what === 'run') await measures(); });
 // Whoever gives the tests is gone, so nobody hears any more how they end.
 process.once('disconnect', () => process.exit(1));
-process.send('ready', () => { calm = own(); });
+process.send('ready');

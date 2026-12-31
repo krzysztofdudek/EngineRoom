@@ -27,7 +27,11 @@ const RED = {
   'a last deed that goes wrong': "test('one', (t) => { t.after(() => { throw new Error('clearing'); }); });",
   'a last deed of the file that goes wrong': "import { after } from 'node:test'; after(() => { throw new Error('clearing'); }); test('one', () => {});",
 };
-const GREEN = { 'a test that is right': "test('one', async (t) => { t.after(() => {}); assert.equal(await Promise.resolve(1), 1); });" };
+const GREEN = {
+  'a test that is right': "test('one', async (t) => { t.after(() => {}); assert.equal(await Promise.resolve(1), 1); });",
+  'a test that waits long for the thread pool': "import { pbkdf2 } from 'node:crypto'; test('one', async () => { const { promise, resolve } = Promise.withResolvers(); pbkdf2('a', 'b', 500_000, 32, 'sha512', resolve); await promise; });",
+  'a test that writes a small file after each long piece of work': "import { mkdtemp, rm, writeFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; test('one', async (t) => { const folder = await mkdtemp(join(tmpdir(), 'tried-')); t.after(() => rm(folder, { recursive: true })); for (let nth = 0; nth < 4; nth += 1) { for (const from = performance.now(); performance.now() - from < 60;); await writeFile(join(folder, 'a'), 'x'); } });",
+};
 
 const place = mkdtempSync(join(tmpdir(), 'tried-'));
 process.on('exit', () => rmSync(place, { recursive: true, force: true }));
