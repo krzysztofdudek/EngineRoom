@@ -7,6 +7,8 @@ export type Cards = {
   cards(): Promise<readonly Written[] | 'could not ask'>;
   /** The settings of a project that may not get a file. */
   settings(repository: Address): Promise<Written | 'not there' | 'could not ask'>;
+  /** The address of every project whose settings stand there. */
+  projects(): Promise<readonly Address[] | 'could not ask'>;
   /** The values in the files of which nothing may leave. They are only compared, and go nowhere. */
   values(): Promise<readonly string[] | 'could not ask'>;
 };

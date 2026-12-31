@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { isWholePath, type WholePath } from '../../../shared/domain/texts.ts';
+import { isAddress, isWholePath, type WholePath } from '../../../shared/domain/texts.ts';
 import type { Cards, Written } from '../../ports/cards.ts';
 
 /** A shorter value stands in every other file, and says nothing about a password. */
@@ -41,6 +41,10 @@ export function cardsOn({ areas, projects, secrets }: { readonly areas: readonly
       const got = await read(file);
       if (got === 'not there' || got === 'could not ask') return got;
       return isWholePath(file) ? { file, text: got.text } : 'could not ask';
+    },
+    async projects() {
+      const names = await there(readdir(projects, { recursive: true }));
+      return typeof names === 'string' ? names === 'not there' ? [] : names : names.map((name) => name.replaceAll('\\', '/')).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -'.json'.length)).filter(isAddress).toSorted();
     },
     async values() {
       const out: string[] = [];

@@ -1,5 +1,5 @@
 import type { Cards } from '../../../src/code/ports/cards.ts';
-import { isWholePath } from '../../../src/shared/domain/texts.ts';
+import { isAddress, isWholePath } from '../../../src/shared/domain/texts.ts';
 import type { Person } from '../../things/person.ts';
 import { given } from '../../worlds/one-job.ts';
 
@@ -23,6 +23,10 @@ export function cardsIn(person: Person, places: { readonly areas: readonly strin
       const file = given(isWholePath, `${places.projects}/${repository}.json`);
       const thing = person.files.get(file);
       return !thing ? 'not there' : thing.shut ? 'could not ask' : { file, text: thing.text };
+    },
+    async projects() {
+      const below = `${places.projects}/`;
+      return [...person.files.keys()].filter((file) => file.startsWith(below) && file.endsWith('.json')).map((file) => file.slice(below.length, -'.json'.length)).filter(isAddress).toSorted();
     },
     async values() {
       const all = places.secrets.map((file) => person.files.get(file)).filter((thing) => thing !== undefined);

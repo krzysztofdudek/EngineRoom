@@ -34,7 +34,9 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
   });
   about('gives the settings of one project', async (computer) => {
     const [one, other] = [address('example.com/brook/tidebook'), address('example.com/brook/tide')];
-    await computer.puts({ 'config/projects/example.com/brook/tidebook.json': '{}' });
+    assert.deepEqual(await computer.cards.projects(), []);
+    await computer.puts({ 'config/projects/example.com/brook/tidebook.json': '{}', 'config/projects/example.com/brook/notes.txt': 'x', 'config/projects/letters.json': '{}' });
+    assert.deepEqual(await computer.cards.projects(), [one]);
     assert.deepEqual(await computer.cards.settings(one), { file: computer.path('config/projects/example.com/brook/tidebook.json'), text: '{}' });
     assert.equal(await computer.cards.settings(other), 'not there');
     await computer.shuts('config/projects/example.com/brook/tide.json');

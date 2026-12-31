@@ -134,7 +134,8 @@ test('behind a clone of a folder the one other address names the settings, and n
   const table: readonly (readonly [remotes: Readonly<Record<string, string>>, settings: 'computer' | null, at?: string | null])[] = [
     [{ origin: '/srv/git/tidebook', hub: SSH }, 'computer', TIDEBOOK], [{ hub: SSH, origin: '../tidebook.git' }, 'computer', TIDEBOOK], [{ origin: 'file:///srv/git/tidebook', hub: SSH, web: HTTPS }, 'computer', TIDEBOOK],
     [{ origin: '/srv/git/tidebook', disk: '/srv/disk/tidebook', hub: HTTPS }, 'computer', TIDEBOOK], [{ origin: '/srv/git/tidebook', hub: OTHER }, null, 'example.com/brook/letters'],
-    [{ origin: '/srv/git/tidebook', hub: SSH, other: OTHER }, null, null], [{ origin: '/srv/git/tidebook' }, null, null], [{ origin: '/srv/git/tidebook', disk: '/srv/disk/tidebook' }, null, null],
+    [{ origin: '/srv/git/tidebook', hub: SSH, other: OTHER }, null, null], [{ origin: '/srv/git/tidebook' }, null, null], [{ origin: '/srv/git/tidebook', disk: '/srv/disk/tidebook' }, null, null], [{ origin: '/srv/git/letters' }, null, null],
+    [{ origin: '/srv/git/tidebook', hub: OTHER, other: 'https://example.com/brook/kiln-log.git' }, null],
     [{ origin: 'git@example.com:', hub: SSH }, null], [{ hub: SSH, web: OTHER }, null], [{}, null], [{ origin: OTHER, hub: SSH }, null],
   ];
   for (const [remotes, settings, at] of table) {
@@ -150,6 +151,17 @@ test('behind a clone of a folder the one other address names the settings, and n
     if (remotes.origin === OTHER) continue;
     assert.deepEqual([found.may_go, found.runs, found.repository, found.area, found.of_client, found.project], ['home', 'copy', null, null, true, 'tidebook'], what);
     assert.deepEqual(await staysHome(typed, computer, ['make']), { why: 'no-card' }, what);
+  }
+});
+
+test('behind a clone of a folder nothing is said of settings when none stand there that can be meant', async () => {
+  for (const [file, at] of [[null, undefined], ['example.com/brook/letters', undefined], ['example.com/brook/tidebook', null]] as const) {
+    const computer = alice();
+    await computer.repository('tide-copy', { origin: '/srv/git/tidebook.git' });
+    await computer.puts({ 'tide-copy/a.ts': 'a', ...file && { [`config/projects/${file}.json`]: '{"form":1,"jobs":[]}' } });
+    await computer.commits('tide-copy');
+    const { settings, settings_at } = await finds(typing(computer), computer, ['make'], 'tide-copy', { here: true });
+    assert.deepEqual([settings, settings_at], [null, at], `${file}`);
   }
 });
 

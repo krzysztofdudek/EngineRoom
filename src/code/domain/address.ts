@@ -29,6 +29,13 @@ export function settingsAddress([first = '', ...others]: readonly string[]): { r
   return { address: one !== undefined && !more.length ? one : null, behind_folder: true };
 }
 
+const lastOf = (path: string) => path.replace(/[\\/]+$/, '').replace(/[\\/]?\.git$/i, '').split(/[\\/]/).at(-1)?.toLowerCase();
+/** Whether one of these projects can be the repository behind a clone of a folder: by the address of another remote, and without any by the name of either folder. */
+export function canBeBehind([first = '', ...others]: readonly string[], folder: string, projects: readonly Address[]): boolean {
+  const theirs = others.map(addressOf).filter((its) => its !== null);
+  return projects.some((one) => theirs.length ? theirs.includes(one) : [first, folder].some((path) => lastOf(path) === lastOf(one)));
+}
+
 const NAME = /^[a-z0-9._~+*-]+$/;
 /** What a card names: `example.com/brook/*`, one repository, or `*` for all. Nothing when nobody could tell what it means. */
 export function patternOf(said: string): string | null {
