@@ -305,7 +305,7 @@ lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins
 - **What passes by itself is said after a minute,** and another cause of that kind a minute after the one that was said has ended, whatever came in between. When such causes go on taking turns, the next one is said ten minutes after the last change at the earliest. What somebody has to mend, that a computer is away, and that no computer can run the job, is said at once.
 - **What the sentence does not say is no change,** so the same sentence never comes twice in a row.
 - **When somebody has to mend something,** the sentence says who: `waits: only Anvil can run it, and Docker does not work there. Whoever looks after Anvil has to mend it; tell the person if nobody does.`
-- **While all work is paused,** every waiting job has this one sentence, whatever each computer would say, and it comes at once: `lease: job 418 waits: the person has paused all work until 18:00. It begins by itself when work goes on. No longer needed: lease cancel 418`. Without an hour the words `until 18:00` are missing.
+- **While all work is paused,** every waiting job has this one sentence, whatever each computer would say, and it comes at once: `lease: job 418 waits: all work is paused until 18:00. It begins by itself when work goes on. No longer needed: lease cancel 418`. Without an hour the words `until 18:00` are missing.
 
 Asking brings nothing sooner, so the agent goes on with other work.
 
@@ -940,7 +940,7 @@ work goes on
 - **No new job begins,** for any area, neither one with `--now` nor one with `--here`. What waits, and what is handed in meanwhile, keeps its place. Nothing that runs is ended.
 - **It ends at its hour by itself,** also when the queue was restarted or its computer slept meanwhile. An hour that is over today means tomorrow. Without `--until` it lasts until `lease go on`. Another `lease pause` gives it another end and another reason.
 - **It ends alone.** A computer that is out by a word of its own stays out, and the answer says so: `work goes on. Still out of the queue, by a word of its own: Anvil`.
-- **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once, also with `emptyMinutes` 0.
+- **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once. With `emptyMinutes` in the tuning (part 13) both stay for as long as that says, and with 0 they never go for being empty.
 - **It is the queue that pauses.** A computer for which the queue is silent goes on with its own line (part 11) and does not know of the pause.
 - **A computer alone** pauses its own line with the same words. There the answer is `all work is paused: no new job begins. It ends with: lease go on`.
 
@@ -1451,7 +1451,7 @@ With an empty one there, no line says that nothing more is rented until one has 
 
 With `emptyMinutes` 0 and an empty one there, the end of the money is reckoned with all that are there at their price from now on, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
 
-While all work is paused (part 9) nothing is rented, and an empty one goes at once, whatever `emptyMinutes` says. When work goes on, a new one comes as soon as a job needs it.
+While all work is paused (part 9) nothing is rented. An empty one goes at once, unless `emptyMinutes` keeps it. When work goes on, a new one comes as soon as a job needs it.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 

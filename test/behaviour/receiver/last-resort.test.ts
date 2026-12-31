@@ -259,3 +259,16 @@ test('it ends in the same way and with the same words when the receiver vanishes
   const [from, to] = await run([]);
   for (let step = from; step <= to; step += 3) await run([step]);
 });
+
+test('a full computer ends its largest job as a last resort at the same numbers as any other', async () => {
+  for (const [free, disk, ends] of [[2, 14, true], [2, 16, false], [4, 14, false]] as const) for (const is of ['shared', 'full'] as const) {
+    const { clock, world, anvil } = alone();
+    assert.equal(await passing(clock, anvil.command.order({ do: 'mode', of: ANVIL, is, until: null })), 'done');
+    const job = anvil.types(typed('a1'));
+    await begins(clock, job);
+    world.holds = () => ({ memory: 64 - world.others - free });
+    world.disk = disk;
+    const over = await within(clock, job.over, 30 * SECOND);
+    if (ends) isEnded(over, {}, is); else assert.equal(over, 'no answer', `${is}: ${free} GB of memory and ${disk} GB of the disk are free`);
+  }
+});

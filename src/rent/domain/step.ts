@@ -105,8 +105,8 @@ function orderedNow(state: State, order: Order): State {
   }
 }
 
-/** While all work is paused an empty one would cost money for nothing. One that works goes when its last job is over. */
-const halted = (state: State, sees: Sees): State => state.computers.reduce((next, one) => isComing(one) || (one.phase === 'up' && !sees.rented.get(one.name)?.runs) ? only(next, one.called, givesUp) : next, state);
+/** While all work is paused an empty one would cost money for nothing, unless the tuning says how long it stays. One that works goes when its last job is over. */
+const halted = (state: State, sees: Sees, { emptyMinutes }: Tuning): State => emptyMinutes !== null ? state : state.computers.reduce((next, one) => isComing(one) || (one.phase === 'up' && !sees.rented.get(one.name)?.runs) ? only(next, one.called, givesUp) : next, state);
 /** So many at once: what a person has said, and otherwise the tuning. */
 export const mostOf = ({ wanted }: State, { most }: Around['tuning']): number => wanted ?? most;
 /** Those above the number of a person or of the tuning take nothing new: first those on their way, then the empty ones, then those that would go first. */
@@ -365,7 +365,7 @@ function time(before: State, { sees: seen, mark, from }: Extract<Happened, { wha
   const sees = withoutLacking(seen, state);
   if (state.until !== null && now >= state.until) state = ordered(state, { do: 'off', now: true }, 'program', now);
   for (const one of state.computers) state = aged(state, one, sees.rented.get(one.name), sees, from, around);
-  if (!sees.listens && sees.paused) state = halted(state, sees);
+  if (!sees.listens && sees.paused) state = halted(state, sees, around.tuning);
   if (!sees.listens) state = shrunk(state, mostOf(state, around.tuning), sees);
   if (!sees.listens) {
     const given = yields(state, sees, around);

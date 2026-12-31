@@ -102,7 +102,7 @@ export type Sees = {
   readonly waits: readonly Rentable[];
   readonly rented: ReadonlyMap<Name, AtRented>;
   readonly too_large: readonly { readonly project: Name; readonly command: CommandWord }[];
-  /** A person has paused all work, so nothing new is rented and an empty one goes. */
+  /** A person has paused all work, so nothing new is rented, and an empty one goes unless `emptyMinutes` keeps it. */
   readonly paused?: boolean;
   /** Names that no new one can have. */
   readonly taken: (names: readonly Name[]) => Name;

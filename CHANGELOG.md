@@ -6,8 +6,8 @@ The computer that keeps the queue needs 0.11.0 for all of this.
 
 ### Added
 
-- `lease pause` stops all work for a while: no new job begins on any computer, what runs goes on to its end, and what waits keeps its place. `--until 18:00` gives it an end, `--because "<why>"` a reason, and `lease go on` ends it. Meanwhile no computer is rented, and an empty rented one goes. With several computers, only the one that keeps the queue can say this. On a computer alone it pauses that computer's own line.
-- `lease full "<computer>"` lets jobs use all cores of a computer but one, whatever its settings say. `lease shared "<computer>"` goes back to the settings. Both take `--until <hour or weekday>`, hold for 12 hours without it and for 14 days at most, and end earlier with `--end`. For computers that share a processor the word holds for all of them.
+- `lease pause` stops all work for a while: no new job begins on any computer, what runs goes on to its end, and what waits keeps its place. `--until 18:00` gives it an end, `--because "<why>"` a reason, and `lease go on` ends it. Meanwhile no computer is rented, and an empty rented one goes, unless `emptyMinutes` keeps it. With several computers, only the one that keeps the queue can say this. On a computer alone it pauses that computer's own line.
+- `lease full "<computer>"` lets jobs use all cores of a computer but a small spare, whatever its settings say. The limits for memory and disk still hold. `lease shared "<computer>"` goes back to the settings. Both take `--until <hour or weekday>`, hold for 12 hours without it and for 14 days at most, and end earlier with `--end`. For computers that share a processor the word holds for all of them.
 - A waiting command says when all work is paused, and until when. `lease status` begins with the pause, and shows which computer is full.
 - `lease status --json` says how all of it is, in `state`: well, slow, paused or broken, with why, since when and who ends it.
 - `lease status --json` puts the waiting jobs together by project and reason in `standing`, with who can end it: a person, the project's settings, or nobody because it passes.

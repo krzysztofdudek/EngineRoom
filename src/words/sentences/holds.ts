@@ -102,7 +102,7 @@ const itsTurn = ({ place, lone, after }: Waits) => place > 1 ? `waits for its tu
 function held(state: Waits, reason: Reason | null, now: number): { readonly says: string; readonly open: boolean } {
   const open = (says: string) => ({ says, open: true });
   const whole = (says: string) => ({ says, open: false });
-  if (state.paused) return whole(`waits: the person has paused all work${untilTime(state.paused.until, now)}. It begins by itself when work goes on. No longer needed: lease cancel ${state.number}`);
+  if (state.paused) return whole(`waits: all work is paused${untilTime(state.paused.until, now)}. It begins by itself when work goes on. No longer needed: lease cancel ${state.number}`);
   if (isBehind(state, reason)) return open(comesFirst(state));
   const rented = rents(state, reason);
   if (!reason) {

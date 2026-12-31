@@ -1,7 +1,7 @@
 // The pause of all work and the modes of a processor, asked over the queue, and what `lease status --json` says of them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Order, RentOrder } from '../../../src/talk/offers.ts';
+import type { Order } from '../../../src/talk/offers.ts';
 import { SERVICE_KEY } from '../../../sim/things/queue.ts';
 import { ANVIL, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
 import { desk } from '../../driver/desk.ts';
@@ -52,12 +52,12 @@ test('a pause ends at its hour, also when the queue was not there then', async (
   assert.equal((await queue.status(KETTLE)).pause?.on, false);
   assert.deepEqual(queue.place.record.words.map(({ what, to, by }) => [what, to, by]), [['pause', 'paused', 'person'], ['pause', 'works', 'program']], 'and the record keeps both');
 });
-test('nothing is rented in a pause, an empty rented computer goes, one that works stays, and after it one comes when a job needs it', async () => {
+/** One rented computer that works when all is paused, and whose job ends a while later. */
+async function rentedIn(emptyMinutes: number | null) {
   const [FIRST, RENTED] = [name('Rented 1'), { ...FACTS, cores: 4, processors: 4, areas: null }];
   const may = { may_go: { computers: [ANVIL], rented: true }, rent: 'default' } as const;
-  const queue = await queueOn({ tuning: JSON.stringify({ rent: { emptyMinutes: 0 } }) });
-  const rent = (order: RentOrder) => queue.asks.rent(KETTLE, order);
-  await rent(LIMIT);
+  const queue = await queueOn({ tuning: JSON.stringify({ form: 1, rent: { ...emptyMinutes !== null && { emptyMinutes } } }) });
+  await queue.asks.rent(KETTLE, LIMIT);
   await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: null, as: null, because: null });
   await queue.types(HERON, job('j1', may));
   await queue.later(5_000);
@@ -65,18 +65,38 @@ test('nothing is rented in a pause, an empty rented computer goes, one that work
   await queue.later(10_000);
   const [run] = await queue.begins(FIRST);
   assert.ok(run);
-  const there = () => queue.place.service.boxes.filter((box) => queue.place.service.isThere(box)).length;
+  const goes = async (seconds: number) => { for (let at = 0; at < seconds; at += 30) await queue.later(30_000); };
+  /** How many were rented, and how many of them are there. */
+  const boxes = () => [queue.place.service.boxes.length, queue.place.service.boxes.filter((box) => queue.place.service.isThere(box)).length];
   await queue.asks.order(KETTLE, pause());
   await queue.types(HERON, job('j2', { ...may, same: mark('s2') }, { again: true }));
-  for (let at = 0; at < 6; at += 1) await queue.later(30_000);
-  assert.deepEqual([queue.place.service.boxes.length, there()], [1, 1], 'the one that works finishes its job');
+  await goes(180);
+  assert.deepEqual(boxes(), [1, 1], 'the one that works finishes its job');
   await queue.ends(FIRST, run);
-  for (let at = 0; at < 6; at += 1) await queue.later(30_000);
-  assert.deepEqual([queue.place.service.boxes.length, there()], [1, 0], 'and goes, though the settings have it stay');
+  await goes(180);
+  return { queue, FIRST, goes, boxes };
+}
+test('nothing is rented in a pause, an empty rented computer goes, one that works stays, and after it one comes when a job needs it', async () => {
+  const { queue, FIRST, goes, boxes } = await rentedIn(null);
+  assert.deepEqual(boxes(), [1, 0], 'its job is over');
   queue.facts.delete(FIRST);
   await queue.asks.order(KETTLE, { do: 'go-on' });
-  for (let at = 0; at < 6; at += 1) await queue.later(10_000);
-  assert.deepEqual([queue.place.service.boxes.length, there()], [2, 1]);
+  await goes(60);
+  assert.deepEqual(boxes(), [2, 1]);
+});
+test('an empty rented computer that emptyMinutes keeps stays in a pause too, and takes the job that has waited', async () => {
+  const { queue, FIRST, goes, boxes } = await rentedIn(0);
+  await goes(3_600);
+  assert.deepEqual([boxes(), await queue.begins(FIRST)], [[1, 1], []], 'it stays, and nothing begins there');
+  await queue.asks.order(KETTLE, { do: 'go-on' });
+  await goes(60);
+  assert.deepEqual([boxes(), (await queue.begins(FIRST)).length], [[1, 1], 1]);
+});
+test('with a number of minutes an empty one goes in a pause when they are over', async () => {
+  const { goes, boxes } = await rentedIn(10);
+  assert.deepEqual(boxes(), [1, 1]);
+  await goes(600);
+  assert.deepEqual(boxes(), [1, 0]);
 });
 test('a full computer says its mode with its end and a higher ceiling, and what the settings say comes back', async () => {
   const queue = await queueOn({ computers: [[HERON, LAPTOP], [ANVIL, { ...FACTS, cores: 4, processors: 12 }]] });

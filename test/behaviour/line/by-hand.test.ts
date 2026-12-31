@@ -122,3 +122,41 @@ test('while nobody says anything the line writes nothing about it', () => {
   const moves: readonly Happened[] = [{ what: 'go-on', by: null }, { what: 'mode', of: called('Anvil'), is: null, until: null, by: null }];
   assert.deepEqual(moves.flatMap((one) => saidIn(queue.move(one))), []);
 });
+/** The same computer as its settings have it, and full, with eleven cores for jobs. */
+function both(does: (queue: ReturnType<typeof anvil>, says: (facts?: Parameters<Queue['says']>[1]) => Step, how: string) => void, settings?: Parameters<typeof hand>[0]) {
+  for (const how of ['shared', 'full'] as const) {
+    const queue = anvil(settings);
+    mode(queue, 'Anvil', how);
+    does(queue, (facts = {}) => queue.says('Anvil', facts, queue.state.jobs.flatMap(({ asks, run }) => run && !run.gone ? [queue.there(asks.mark)] : [])), how);
+  }
+}
+const whyNot = (queue: Queue, mark: string) => { const waits = waitsOf(queue, mark); return waits?.tell === 'waits' ? waits.reasons.map(({ why }) => why) : []; };
+const GB = 1_024;
+test('the brake for memory holds a full computer as any other, and lets go of it', () => {
+  both((queue, says, how) => {
+    const memory_mb = 64 * GB;
+    queue.pass(20); says({ memory_mb, memory_free_mb: 4 * GB });
+    queue.hands('a', FOUR);
+    queue.pass(20); says({ memory_mb, memory_free_mb: 4 * GB });
+    assert.deepEqual([queue.on('a'), whyNot(queue, 'a')], [null, ['short-memory']], how);
+    for (let at = 0; at < 120; at += 20) { queue.pass(20); says({ memory_mb, memory_free_mb: 40 * GB }); }
+    assert.equal(queue.on('a'), 'Anvil', how);
+  }, setting({}, { memoryBrake: 'acts' }));
+});
+test('a job waits for the memory that it needs on a full computer too, however many cores are free', () => {
+  both((queue, says, how) => {
+    const large = { measured: { cores: 1, memory_mb: 10 * GB, seconds: 900 } };
+    says({ memory_mb: 32 * GB, memory_free_mb: 15 * GB });
+    queue.hands('a', { ...large, project: 'brook/a' }); queue.hands('b', { ...large, project: 'brook/b' });
+    says({ memory_mb: 32 * GB, memory_free_mb: 15 * GB });
+    assert.deepEqual([queue.on('a'), queue.on('b'), whyNot(queue, 'b')], ['Anvil', null, ['short-memory']], how);
+  });
+});
+test('a disk with little room keeps jobs from a full computer as from any other', () => {
+  for (const [free, why] of [[1, 'short-disk'], [21, 'only-own-jobs']] as const) both((queue, says, how) => {
+    says({ disk_free_mb: free * GB });
+    queue.hands('a', FOUR);
+    says({ disk_free_mb: free * GB });
+    assert.deepEqual([queue.on('a'), whyNot(queue, 'a')], [null, [why]], `${how}, ${free} GB`);
+  });
+});

@@ -133,7 +133,7 @@ $ lease pause --until 18:00
 $ lease go on
 ```
 
-**To give jobs more of a computer,** for example overnight, type `lease full "Anvil" --until 7:00` there. Jobs may then use all its cores but one, whatever its `cores` say. `lease full "Anvil" --end` ends that earlier.
+**To give jobs more of a computer,** for example overnight, type `lease full "Anvil" --until 7:00` there. Jobs may then use all its cores but a small spare, whatever its `cores` say. The limits for memory and disk still hold. `lease full "Anvil" --end` ends that earlier.
 
 ## What leaves a computer
 

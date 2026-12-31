@@ -157,9 +157,9 @@ test('a job always hears a cause: what comes first, or else its place', () => {
 });
 test('a job hears of a pause of all work before anything else, and of another end anew', () => {
   const paused = (until: number | null, more: Parameters<typeof waits>[1] = {}) => waits('418', { paused: { since: onDay('10:00'), until }, reasons: [on(HERON, { why: 'out', since: onDay('10:00') })], ...more });
-  assert.equal(sentence(paused(onDay('18:00'))), 'lease: job 418 waits: the person has paused all work until 18:00. It begins by itself when work goes on. No longer needed: lease cancel 418');
-  assert.equal(sentence(paused(null)), 'lease: job 418 waits: the person has paused all work. It begins by itself when work goes on. No longer needed: lease cancel 418');
-  assert.match(sentence(paused(null, { comes_first: { what: 'landing', number: nameOf('412') } })), /paused all work/);
+  assert.equal(sentence(paused(onDay('18:00'))), 'lease: job 418 waits: all work is paused until 18:00. It begins by itself when work goes on. No longer needed: lease cancel 418');
+  assert.equal(sentence(paused(null)), 'lease: job 418 waits: all work is paused. It begins by itself when work goes on. No longer needed: lease cancel 418');
+  assert.match(sentence(paused(null, { comes_first: { what: 'landing', number: nameOf('412') } })), /all work is paused/);
   const keys = [paused(onDay('18:00')), paused(null), waits('418', {})].map((one) => waitsOn(one, null, NOW)?.key);
   assert.equal(new Set(keys).size, 3);
   assert.equal(waitsOn(paused(null), null, NOW)?.passes, false, 'it is said at once, because a minute does not end it');
