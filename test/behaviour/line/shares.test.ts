@@ -336,3 +336,20 @@ test('two landings of one project go one after the other, also when the first is
     assert.deepEqual(order, another ? ['first 1', 'another', 'first 2', 'first 3', 'first 4', 'second'] : ['first 1', 'first 2', 'first 3', 'first 4', 'second'], how);
   }
 });
+
+test('another job of the same project that has waited as long does not wait behind its parts', () => {
+  const queue = yard({ Anvil: { cores: 1 } });
+  for (let k = 1; k <= 3; k += 1) queue.hands(`part ${k}`, { command: `npm run check -- --share ${k}/3`, tree: TREE, ...needs(1, 600) });
+  queue.starts('part 1'); queue.waits(1);
+  queue.hands('own', { command: 'own', ...needs(1, 600) }); queue.waits(1);
+  queue.hands('other', { project: 'brook/other', command: 'other', ...needs(1, 600) }); queue.waits(40);
+  const order: string[] = [];
+  for (let last = 'part 1', nth = 0; nth < 4; nth += 1) {
+    queue.ends(last);
+    const next = queue.state.jobs.find(({ run, over }) => run && !run.end && !over);
+    assert.ok(next);
+    order.push(last = next.asks.mark);
+    queue.starts(last); queue.waits(1);
+  }
+  assert.deepEqual(order, ['own', 'other', 'part 2', 'part 3']);
+});

@@ -21,7 +21,7 @@ The computer that keeps the queue needs 0.15.0 for shares, and so does each comp
 
 ### Changed
 
-- A check that was cut by hand into many jobs no longer holds up another project until all of them are over. Jobs of one project on the same files whose commands differ only in the first number of one `3/10`, as in `--share 3/10`, count as parts of one work. When one of them begins or ends, a job of another project that has waited for half an hour comes before the next one. What each part has waited still counts.
+- A check that was cut by hand into many jobs no longer holds up another project until all of them are over. Jobs of one project on the same files whose commands differ only in the first number of one `3/10`, as in `--share 3/10`, count as parts of one work. When one of them begins or ends, another job that has waited for half an hour comes before the next one. What each part has waited still counts.
 - A job that was started five times in a row, and each time ended within a minute for the same reason before its command began, ends with that reason. Until now the queue started it again without end, for example when its code could not be fetched.
 - `lease help agents` says that `ran` is green. Until now it said `ran on`.
 

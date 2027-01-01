@@ -201,7 +201,7 @@ export type Job = {
   readonly code_since: number;
   /** Nobody else may have its code, so only the computer where it was typed can run it. `asks.may_go` says so too, for an older version. */
   readonly refused: Refused | null;
-  /** When another part of the same work has last begun or ended. The next turn of its project counts from then, and its own waiting still from `since`. */
+  /** When another part of the same work has last begun or ended. Its next turn counts from then, and its own waiting still from `since`. */
   readonly turn?: number;
   /** When somebody put it in front. */
   readonly first: number | null;

@@ -88,7 +88,7 @@ export function areParts({ asks: a, share }: Job, { asks: b, share: other }: Job
   const [one, two] = [partIn(a.command), partIn(b.command)];
   return one !== null && one.of === two?.of && one.k !== two.k;
 }
-/** A part has begun or is over, so the work has had its turn, and the next one of its project counts from now. Else one large work would have all turns of a day. */
+/** A part has begun or is over, so the work has had its turn, and its next one counts from now. Else one large work would have all turns of a day. */
 export const hadTurn = (line: Line, job: Job, { awake }: Moment): Line => {
   const waits = (one: Job) => one.over === null && one.run === null && one.with === null && !one.split && (one.turn ?? one.since) < awake && areParts(job, one);
   return line.jobs.some(waits) ? { ...line, jobs: line.jobs.map((one) => waits(one) ? { ...one, turn: awake } : one) } : line;

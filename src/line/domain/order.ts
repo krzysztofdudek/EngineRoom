@@ -26,18 +26,17 @@ function shares(view: View) {
   return { of: (job: Job) => used.get(partyOf(job)) ?? 0, take: (job: Job) => { used.set(partyOf(job), (used.get(partyOf(job)) ?? 0) + weigh(2, expectedSeconds(view, job.asks))); } };
 }
 
-/**
- * The same jobs, with a new turn between the projects for each work in parts that has had one. Inside of a project the order stays: a job comes no sooner
- * than one of its project that stands before it. So such a work lets another project in, and none of its own.
- */
-function inTurns(jobs: readonly Job[]): readonly Job[] {
-  if (!jobs.some(({ turn }) => turn !== undefined)) return jobs;
+const turnOf = ({ turn, since }: Job) => turn ?? since;
+/** The same jobs, and a work in parts that has had a turn comes behind those that wait since before that. */
+const inTurns = (jobs: readonly Job[]) => jobs.toSorted((a, b) => turnOf(a) - turnOf(b));
+/** Landings of one project go one after the other, so none of them comes sooner than one of its project that stands before it, parts or not. */
+function landingsInTurns(landings: readonly Job[]): readonly Job[] {
   const latest = new Map<Name, number>();
-  return jobs.map((job) => {
-    const at = Math.max(job.turn ?? job.since, latest.get(partyOf(job)) ?? -Infinity);
-    latest.set(partyOf(job), at);
-    return { job, at };
-  }).sort((a, b) => a.at - b.at).map(({ job }) => job);
+  return landings.map((job) => {
+    const turn = Math.max(turnOf(job), latest.get(partyOf(job)) ?? -Infinity);
+    latest.set(partyOf(job), turn);
+    return { job, turn };
+  }).sort((a, b) => a.turn - b.turn).map(({ job }) => job);
 }
 /** All that wait, the next one first. */
 export const inOrder = once((view, _: void): readonly Job[] => {
@@ -47,7 +46,7 @@ export const inOrder = once((view, _: void): readonly Job[] => {
   if (waiting.length < 2) return waiting;
   const landings = waiting.filter((job) => isLanding(view, job));
   const others = waiting.filter((job) => !landings.includes(job));
-  const order = [...inTurns(landings)];
+  const order = [...landingsInTurns(landings)];
 
   // Whoever has waited too long has the next turn, but `first` holds inside of a project: such a job takes the turn of an older one.
   const aged = inTurns(others.filter((job) => isAged(view, job)));
