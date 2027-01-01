@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.15.0 (Unreleased)
+
+The computer that keeps the queue needs 0.15.0 for shares, and so does each computer where such a job is typed. A computer that only runs jobs can have an older version.
+
+### Before you upgrade
+
+- Upgrade the computer that keeps the queue first. It changes nothing for a project whose `lease.json` does not name `shares`, apart from the turns of a check that was cut by hand, under "Changed".
+- Add `shares` to a `lease.json` only when every computer where its commands are typed has 0.15.0. An older `lease` calls the file wrong for that field and runs nothing.
+- A project that cuts its check by hand, with one job for each share, can take that out again and name `shares` in its place.
+
+### Added
+
+- A large test can run in shares, on several computers at once. The project says in `lease.json` how its command does a share, such as `"shares": { "words": "--share {k}/{n}", "most": 10 }`. Whoever types the command gets one job, one number and one result. The queue picks the number of shares from the places that are free and from how long earlier runs took.
+- The output of each share stands together under one line, such as `lease: share 3 of 8, on Anvil, 2 min 10 s, red`. It comes as soon as that share is over, so the first red one is known while the others go on. The files of each share lie in a folder of their own, such as `share-3`.
+- `lease --red <number>` runs once more what was red in a job, on your files as they are now. Of a job in shares only the red ones run.
+- `lease status` shows a job in shares as one job, with how many shares are over, red, running and waiting. In `lease status --json` that is `shares`, in `runs` and in `waiting`. In `lease report --json` the line of the job has `shares`, and each of its `runs` has `share`.
+- `lease project try` says into how many shares a command may be cut.
+
+### Changed
+
+- A check that was cut by hand into many jobs no longer holds up another project until all of them are over. Jobs of one project on the same files whose commands differ only in their numbers count as parts of one work. When one of them begins or ends, the others count as handed in at that moment, so the next place can go to another project.
+- `lease help agents` says that `ran` is green. Until now it said `ran on`.
+
 ## 0.14.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.14.0 for all of this. `--clean` needs it on every computer where the job may run.

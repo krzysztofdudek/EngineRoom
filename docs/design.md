@@ -217,7 +217,7 @@ typed in the root of the repository:
 - Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
 - It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: `ran on` is green, and `failed` came to its own end and is red.
+- The exit code is that of your command. The last line says how it ended: `ran` is green, and `failed` came to its own end and is red.
 - When your command was cut, the job goes on: `lease wait <number>`.
 - A job runs as this account, with its keys and sign-ins.
 - Red, and you doubt it? Repeat only what failed, in your own folder: `lease --here cpu -- <the failed test>`.
@@ -228,10 +228,11 @@ typed in the root of the repository:
 - `lease` itself does something wrong: `lease help fault`.
 ```
 
-With several computers one line more stands before the last one, and another one while the queue is silent (part 11):
+With several computers two lines more stand before the last one, and another one while the queue is silent (part 11):
 
 ```markdown
 - There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. `any` runs the same everywhere. A command that lease.json names needs none of it, and `lease gpu` neither: only a computer with a card gets it.
+- A large test may run in shares, on several computers at once. It is still one job with one number, and it ends with one result. When some were red, `lease --red <number>` runs only these once more.
 - The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.
 ```
 
@@ -366,7 +367,7 @@ lease: the output above may lack its end, and files may be missing: not everythi
 lease: some of the files are missing: not everything came back from Anvil. The result stands. For a new run: lease --again
 ```
 
-**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project of which somebody said that it goes first (part 9). Then the one that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. While cores come free for it, a job that is over before then may still start.
+**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project of which somebody said that it goes first (part 9). Then the one that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. The parts of one large work count their waiting anew whenever one of them begins or ends (part 9). While cores come free for it, a job that is over before then may still start.
 
 **One project does not fill a computer that others wait for.** Three of its jobs may run there at once (`copies` in the tuning). More of them start while nobody else waits who could run there, so no core stands empty for a project that has nothing to do. That holds only for jobs that are known to be over within ten minutes, and only on cores that your own work has left free during all of the last two minutes. So when a job of another project comes, it gets the next cores that come free, and those come soon. Jobs that wait for quiet, for another system, or for memory that your own work holds do not count. With less than 30 GB of the disk free (`guestDiskGb`) the limit of three always holds, because each job may have a copy of the code with its own packages. 5 GB are reckoned for each copy that is new or may still grow.
 
@@ -788,6 +789,7 @@ A project needs no settings. With them its agents type less, its files come back
 | `bring`, `env` | files that come back, such as `report/*` or `$TMPDIR/logs-*`; a folder comes with all that is in it. Two files of one name both come: the one from `$TMPDIR` then lies below `TMPDIR/`. Variables and their values, never a secret |
 | `minutes`, `quietMinutes` | how long it may run, when 30 is too short; how long it may do nothing, when 5 is too short |
 | `cores` | how many cores it gets, for a command that takes all it is told and is no faster for it. Without it they are measured. It counts where jobs get their cores by what is really used (part 3), and an Engine Room before 0.13.0 calls the whole file wrong for it |
+| `shares` | how the command does a share of its work, and how many shares there may be, from 2 to 64, such as `{ "words": "--share {k}/{n}", "most": 10 }`. The words stand behind the command, without quotes, and both signs have to be there. The queue then has several computers do it at once (part 9) |
 | `remember` | `false`: a green result is not given again, because it depends on more than the code |
 | `gap` | an exit code that does not count as red: "it did its work and found something" |
 | `rent` | `false`: this command cannot work on a rented computer, for example because it needs your own network or a file outside the repository. It says nothing of who may see the code: the card of the area does. In the entry `*` it counts for nothing. `"large"`: a rented computer with 8 cores, at twice the price. `true` in an older file says no more than the card does (part 13) |
@@ -802,7 +804,7 @@ lease: no settings were found for tidebook, because its origin is a folder and n
 
 `lease project try` says it too: `Project tidebook, without settings, because its origin is a folder and no address`.
 
-`lease project format` prints this list, on one laptop without `system` and `rent`. A command needs no number of cores: `lease` measures the cores in the last three runs of a command and the memory in the last ten. An unknown one gets two cores and counts with 2 GB for its first minute, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
+`lease project format` prints this list, on one laptop without `system`, `rent` and `shares`. A command needs no number of cores: `lease` measures the cores in the last three runs of a command and the memory in the last ten. An unknown one gets two cores and counts with 2 GB for its first minute, and one that used up what it got gets up to twice as many the next time, without waiting for more than it had.
 
 **A command with other words each time,** such as `npm test src/tides.test.ts`, is not unknown when its entry ends with `*` and others have run under it. Until its own words have run, it counts with what the last ten runs under that entry show: as many cores and as much memory as eight of ten need, so that the largest one does not set the number for all and most still fit (of fewer than five runs, the most), and the middle of their times. A run that used up its cores counts there as if it had needed twice as many, until three of the ten had more than it. So a single greedy command does not raise the number for the others. All this is a guess about the new words. So the run is still weighed after a minute, and gets the cores that it really uses, as far as they are free. What was learned is forgotten 14 days after the last run, as with the words of a command.
 
@@ -1104,6 +1106,65 @@ When the newer queue does not start, this line comes in its place:
 ```
 The queue stays at 1.0.0: 1.1.0 was not ready within 2 minutes, so the one before runs again. Nothing is lost.
 ```
+
+### A large test in shares
+
+A test runner that can do a part of its work, such as `--share 3/8`, can have a large test done by several computers at once. The project says once how its command takes a share:
+
+```json
+{ "command": "npm run check",
+  "prepare": "npm ci",
+  "keep": ["node_modules"],
+  "bring": ["report/*"],
+  "shares": { "words": "--share {k}/{n}", "most": 10 } }
+```
+
+`{k}` is the number of the share, and `{n}` how many there are. The agent types the command as before, without a share. It is one job with one number:
+
+```
+$ lease cpu -- npm run check
+lease: job 418 is handed in. If this command breaks off, type: lease wait 418
+lease: job 418 runs in 8 shares, on commit b27e04f1 of main with 2 uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)
+lease: share 3 of 8, on Anvil, 2 min 10 s, red
+not ok 7 - the tide at noon
+…
+lease: share 1 of 8, on Gable, 2 min 31 s, green
+ok 1 - it opens
+…
+lease: files of job 418: /Users/alice/.oma/engine-room/cache/results/418 (16 files)
+lease: job 418 failed (exit 1). Red: shares 3 and 5 of 8. To run only what was red once more: lease --red 418
+[1]
+```
+
+When all were green the last line is `lease: job 418 ran in 8 shares`.
+
+**The output of each share stands together,** in the order in which they end. So the first red one is there as soon as it is over, and the others go on. The files of share 3 lie in the folder `share-3` of the results. The exit code is 0 when all were green, and else that of the share that was red first.
+
+**The queue picks the number of shares** when the first place for the job is free. It takes the number with which the whole is likely to be over first, and the smaller one of two that are equal. It reckons with the places that are free now, with those that come free later, with the whole work as earlier runs show it, and with what each share costs before its part begins. That is 20 seconds until two different numbers of shares have run. No share is reckoned with less than a minute of work. While nobody knows how large the work is, there are as many shares as free places. Afterwards the number stays. A rented computer that is there counts as a place. None is rented for a larger number, but a share that waits may bring one as any job may.
+
+**Each share is a run like any other.** Cores, memory, a pause, `--landing` and `lease avoid` hold for each of them. When the computer of one goes away, the same share begins elsewhere, so the whole is red only for a red test. `lease cancel 418` ends all of them.
+
+**Another project does not wait for the whole.** When a part of one large work begins or ends, its other parts wait as if they had been handed in at that moment. So a short job of another project has its turn after the next share that ends, and not after the last. The same holds for a check that somebody has cut by hand: jobs of one project on the same files whose commands differ only in their numbers.
+
+**Only what was red, once more:** `lease --red 418` types the same command again in the same folder, on the files as they are now, and runs only the shares that were red. A job without shares that was red runs again as a whole. It says so when there is nothing to do:
+
+```
+lease: job 418 is not over, so nobody knows yet all that is red in it. Nothing ran
+lease: nothing was red in job 418. Nothing ran
+lease: the words of job 418 were not kept, because they looked as if they held a password, or because an older Engine Room took them. Type the command again. Nothing ran
+```
+
+**What is remembered** is the green result of the whole job. A green share alone is never given again, and neither is what `--red` has run.
+
+**What runs as a whole all the same:** a job with `--alone`, `--pair` or `--here`, one whose code may not leave its computer, a command that names a share itself, and every job while the queue does not answer. An older queue runs the whole as one job too. An older `lease` calls `lease.json` wrong for the field `shares` and runs nothing, so a project adds it only when every computer where its commands are typed has 0.15.0. An older computer runs a share as an ordinary command. When the queue goes back to an older version while shares run, they end, and the job begins again as a whole.
+
+**The status shows one job:**
+
+```
+brook/tidebook: 418 runs, 3 of 8 shares over, 1 red, 2 run now, 3 wait
+```
+
+With `--all` each computer says how many shares it has, `2 shares here, 3 of 8 shares over, 1 red`, and the line of a second computer says `2 shares of job 418`.
 
 ## 10. A computer vanishes
 
@@ -1893,9 +1954,20 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `no_cores`, of a computer | only while the tuning gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
+| `shares`, of a run or a job that waits | only for a job in shares, since 0.15.0: how they stand. The job has one entry, under the computer of the first share that runs, or among those that wait while none runs. See below |
 | `renews_at`, in `rented` | the moment from which the money of the month counts anew, as `lease rent` says it in words, since 0.14.0. It is the end of the month that the renting service bills. `null` while the service has not said what was spent, and when it names no end: nobody knows it then, whether renting is on or off |
 | `price_hour`, in `rented` | what all rented computers that are there cost in an hour together, 0 without any |
 | `switched`, in `rented` | who switched renting on or off last, and when; `null` when that was before 0.11.0 |
+
+**A job in shares** is one entry, and one job for `today` and for the record. `on`, `run` and `given_at` are those of the first share that runs, `began_at` is when the first of all began, and `cores` are those of all that run, on all computers together:
+
+```json
+"shares": { "of": 8, "done": 3, "red": 1, "waits": 3, "running": [
+  { "share": 4, "on": "Anvil", "cores": 2, "since": "2027-04-14T12:06:05Z", "run": "r418s4" },
+  { "share": 6, "on": null, "cores": 2, "since": "2027-04-14T12:06:40Z", "run": "r418s6" } ] }
+```
+
+`of` is into how many the work was cut, `done` how many are over, and `red` how many of these were red. After `lease --red` fewer than `of` run. `on` is `null` for a computer that the reader may not see. The other computers have no entry of their own for the job, so a page that draws what runs on each goes by `running`.
 
 It is `slow` when a job that could run on a computer that is on has waited longer than nine of ten jobs did in the last seven days, and ten minutes at least. With fewer than four days in the record that is half an hour. Time in which all work was paused counts neither for the job nor for those of the seven days. It is `broken` when something under `unusual` needs a person. A computer that is only away is neither. `ends_at` in `rented` says when the money ends if the computers that are there now stay, also when no other one can be paid any more. With nothing left it is when the time that is paid already ends. It is `null` when there is none, and when a new day and a new month come before the money ends.
 
@@ -2005,6 +2077,8 @@ Each job has these fields too:
 `lease report --json --since 2027-04-14T00:00:00Z` prints one line for each job that ended since then, for whoever measures the queue. New fields may come, and a field that is there keeps its meaning.
 
 **Each run** under `runs` has `run`, the id that its programs had in `LEASE_RUN` and that `lease status --json` showed while it ran. So a program that kept the id finds its own job in the record. A run that a queue from before 0.11.0 wrote down has `null`.
+
+**A job in shares** (part 9) is one line. Its `runs` are those of all shares, each with `share`, the number of the share. Beside them stands `"shares": { "of": 8, "ran": [1, 2, 3, 4, 5, 6, 7, 8], "red": [3, 5] }`. `cores_set_aside` is the most that they had at once, and `cpu_seconds` is what all used together.
 
 **What held a job while it waited** stands there under `held_by`, also for a job that ended without having begun:
 
@@ -2164,6 +2238,7 @@ lease: heavy commands take turns
       --as "<name>"   whose job it is; the variable LEASE_WHO does the same
   lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)
   lease cancel <number>             withdraw a job that waits, or end one of yours that runs
+  lease --red <number>              run once more what was red in that job, on your files as they are now
   lease first <number>              put a waiting job before the other jobs of its project
   lease status [--all|--json]       your jobs and how many others there are; --all: every job and computer
   lease check [--json]              whether the installation here is whole; starts and changes nothing

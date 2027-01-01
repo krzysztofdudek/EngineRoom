@@ -36,7 +36,7 @@ job 2  npm run firing  waits for 46 s, until job 1 ends
 - **The last line says how it ended.** `ran on` is green, and `failed` is red. The exit code is that of your command.
 - **A closed session loses nothing.** The job goes on, and `lease wait 2` gives its result. The output is kept for 24 hours.
 - **A command that hangs is ended** after 5 minutes without work or output, and any command after 30 minutes. `--minutes` allows more.
-- **A project can have settings.** `lease.json` in its repository says which files come back and what a command needs. `lease project format` lists the fields.
+- **A project can have settings.** `lease.json` in its repository says which files come back and what a command needs. `lease project format` lists the fields. With `shares` a large test runs on several computers at once, as one job with one result.
 
 ## Put it up on one laptop
 
