@@ -1,7 +1,7 @@
 // The brake for memory: while the one that stands for a group has little of it free, no new job starts there. Here it is judged, and
 // `isBraked` in the bars holds the jobs back. It also notes what a later look at the record needs.
 import type { Name } from '../../shared/domain/texts.ts';
-import { nameOf, speaksFor, waitingFor } from './brake.ts';
+import { isFullFor, nameOf, speaksFor, waitingFor } from './brake.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
@@ -52,9 +52,9 @@ export type Lacking =
   | { readonly does: 'lowest-of-hour'; readonly group: Name; readonly at: number; readonly lowest_mb: number }
   /** Once a minute, of all computers that say what is free: what a later look needs to judge the rules for memory and for cores. */
   | { readonly does: 'free'; readonly at: number; readonly computers: readonly FreeOn[] };
-/** Whether somebody is there and the mode that follows, or that somebody has said, stand for the whole processor. `t3`: as in `Facts`.
+/** The mode stands for the whole processor. `null`: nobody has said one, and no job waits for cores there. `t3`: as in `Facts`.
  * `jobs_mb`: what its own jobs hold. `reckoned_mb`: what was reckoned for them. `over_mb`: what some of them hold beyond that. */
-export type FreeOn = { readonly name: Name; readonly memory_mb: number | null; readonly free_mb: number; readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number; readonly cores: CoresReckoned; readonly mode: InMode; readonly t3: Computer['facts']['t3'] };
+export type FreeOn = { readonly name: Name; readonly memory_mb: number | null; readonly free_mb: number; readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number; readonly cores: CoresReckoned; readonly mode: InMode | null; readonly t3: Computer['facts']['t3'] };
 
 const minuteOf = (now: number) => Math.floor(now / MINUTE_MS);
 const hourOf = (now: number) => Math.floor(now / HOUR_MS);
@@ -90,11 +90,16 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
   return { ...so, held: isShort && !so.spent ? { from: heard, since: now, lowest_mb: free_mb } : null };
 }
 
-/** What is free on each computer that says so, what is used there and who is there, once a minute. */
+/** The mode there, when somebody has said it or a job waits for cores there. Else nobody needs it later, and minute by minute it would tell when a person sat there. */
+function modeToKeep(view: View, computer: Computer): InMode | null {
+  const mode = modeOn(view, besides(view.line, computer));
+  return mode.said || isFullFor(view, computer) ? mode : null;
+}
+/** What is free on each computer that says so, and what is used there, once a minute. */
 function noted(view: View): { readonly line: Line; readonly changes: readonly Lacking[] } {
   const { line, now: { now } } = view;
   if (isLed(line) || line.noted_minute === minuteOf(now)) return { line, changes: [] };
-  const computers = line.computers.flatMap((one): FreeOn[] => one.facts.memory_free_mb === null || isSilent(view, one) ? [] : [{ name: one.name, memory_mb: one.facts.memory_mb, free_mb: one.facts.memory_free_mb, ...memoryReckoned(view, one), cores: coresReckoned(view, one), mode: modeOn(view, besides(line, one)), t3: one.facts.t3 }]);
+  const computers = line.computers.flatMap((one): FreeOn[] => one.facts.memory_free_mb === null || isSilent(view, one) ? [] : [{ name: one.name, memory_mb: one.facts.memory_mb, free_mb: one.facts.memory_free_mb, ...memoryReckoned(view, one), cores: coresReckoned(view, one), mode: modeToKeep(view, one), t3: one.facts.t3 }]);
   return computers.length === 0 ? { line, changes: [] } : { line: { ...line, noted_minute: minuteOf(now) }, changes: [{ does: 'free', at: now, computers }] };
 }
 /** The line with what the brake for memory does now, and what has changed in that. A line that follows a queue judges nothing. */

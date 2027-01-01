@@ -162,17 +162,28 @@ test('what is free on each computer is noted once a minute, with what its jobs h
   for (let at = 0; at < 10; at += 1) { queue.pass(60); queue.move({ what: 'time' }); }
   assert.deepEqual(queue.minutes, [], 'and a silent one neither');
 });
-test('each minute also has the cores of other work and of jobs, and the mode and why', () => {
+test('each minute also has the cores of other work and of jobs, and the mode and why only when somebody has said it or a job waits for cores', () => {
   const queue = place(anvil(20, { processors: 12, outside_cores: 2, inside_cores: 0, used_cores: 5, untouched_minutes: 60, t3: [{ on: null, ms: 300, late: false }] }));
   queue.hands('a', { typed_on: 'Anvil', measured: { cores: 4, memory_mb: GB, seconds: 600 } });
   queue.starts('a');
-  const last = () => { const [one] = queue.minutes.at(-1)?.computers ?? []; return one && [one.cores, one.mode.is, one.mode.said === null, one.t3]; };
+  const last = () => { const [one] = queue.minutes.at(-1)?.computers ?? []; return one && [one.cores, one.mode && [one.mode.is, one.mode.said === null], one.t3]; };
   queue.goes(120);
-  assert.deepEqual(last(), [{ processors: 12, others: 2, jobs: 3, given: 4 }, 'full', true, [{ on: null, ms: 300, late: false }]]);
+  assert.deepEqual(last(), [{ processors: 12, others: 2, jobs: 3, given: 4 }, null, [{ on: null, ms: 300, late: false }]]);
   queue.move({ what: 'mode', of: called('Anvil'), is: 'shared', until: null, by: null });
   queue.goes(80, anvil(20, { processors: 12 }));
-  assert.deepEqual(last(), [{ processors: 12, others: null, jobs: null, given: 4 }, 'shared', false, null], 'what an older receiver does not say is unknown');
+  assert.deepEqual(last(), [{ processors: 12, others: null, jobs: null, given: 4 }, ['shared', false], null], 'what an older receiver does not say is unknown');
   queue.goes(80, anvil(20, { processors: 12, outside_cores: 2, inside_cores: 0, used_cores: 5, load_percent: 20 }));
   queue.goes(80, anvil(20, { processors: 12, load_percent: null }));
   assert.deepEqual(last()?.[0], { processors: 12, others: null, jobs: null, given: 4 }, 'and so is what nobody can measure');
+  const day = place(anvil(20, { processors: 12, cores: 4, outside_cores: 0, inside_cores: 0, untouched_minutes: 60 }));
+  const mode = () => { day.goes(70); return day.minutes.at(-1)?.computers[0]?.mode?.is ?? null; };
+  const wants = (mark: string, memory_mb: number) => day.hands(mark, { typed_on: 'Anvil', measured: { cores: 4, memory_mb, seconds: 600 } });
+  wants('b', GB);
+  day.starts('b');
+  assert.equal(mode(), null);
+  wants('c', GB);
+  assert.equal(mode(), 'full', 'a later look asks whether it had to wait');
+  day.move({ what: 'cancel', mark: 'c' as never, by: null });
+  wants('d', 40 * GB);
+  assert.equal(mode(), null, 'one that waits for memory asks nothing of the mode');
 });

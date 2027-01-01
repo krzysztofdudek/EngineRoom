@@ -178,7 +178,7 @@ When the queue gives a job to another computer, the new run counts. **After half
 
 **While it is late, no new job begins on that processor** (`isT3Late` in `line/domain/bars.ts`), where `room` is `by-use`. It holds jobs for the graphics card too, since the first late word (`t3_late` of a computer) and for 30 minutes at most, and not again before a good answer has come. A job that has waited for an hour passes it over. The reason is `busy-beside` with `late`: which computer's T3 that is, and until when at the latest. An older version passes `late` over and says that too few cores are free. The name of a system that is no computer of the queue is never told. No job that runs is ended or slowed.
 
-None of this is kept on the disk: each receiver says it anew. An older queue passes over both fields. The record keeps the mode of each minute, and no field of whether somebody was there.
+None of this is kept on the disk: each receiver says it anew. An older queue passes over both fields. The record keeps the mode of a minute only when somebody has said it, or when a job waits for cores of that processor (`modeToKeep` in `line/domain/shortage.ts`), for only then does a later look at the rule need it. In each minute it would tell when a person sat there.
 
 ### How many cores, and how much memory
 

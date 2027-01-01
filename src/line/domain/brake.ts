@@ -1,7 +1,7 @@
 // The brake: while more programs want the processor of a group than it can serve, no new job should start there. It is on trial, so it
 // is judged, told and shown, and nothing that gives places reads it.
 import type { Name } from '../../shared/domain/texts.ts';
-import { isClosedForGood } from './bars.ts';
+import { busy, closed, isClosedForGood } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
@@ -44,6 +44,11 @@ export const speaksFor = ({ name, facts }: Computer) => !isRentedName(name) && (
 /** So many jobs wait and could run there. */
 export const waitingFor = (view: View, head: Computer): number =>
   view.line.jobs.filter((job) => isWaiting(job) && besides(view.line, head).some((one) => !isClosedForGood(view, job, one))).length;
+/** Whether a job waits for cores of that processor, because jobs or other work have them. */
+export const isFullFor = (view: View, computer: Computer): boolean => view.line.jobs.some((job) => isWaiting(job) && besides(view.line, computer).some((one) => {
+  const reason = closed(view, job, one) === null ? busy(view, job, one) : null;
+  return reason?.why === 'cores' || (reason?.why === 'busy-beside' && !reason.late);
+}));
 
 function next(view: View, head: Computer, old: Brake | undefined): Brake | null {
   const { heard, facts: { load, processors } } = head;

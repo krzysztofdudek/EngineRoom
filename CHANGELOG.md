@@ -16,7 +16,7 @@ The computer that keeps the queue needs 0.13.0 for all of this. Each other compu
 - `cores` in an entry of `lease.json` says how many cores a command gets, where `room` is `by-use`. It is for a command that takes all it is told and is no faster for it. An older version of Engine Room calls a `lease.json` with this field wrong, so upgrade every computer before you use it.
 - `lease check` on the computer that keeps the queue names the settings that have no effect because `room` is `by-use`.
 - `lease report --json` says in `by_use` when and where a job would have begun by the new rule, as long as the old one decides.
-- The line that the record gets each minute also has the cores that jobs and other work use, the mode (`full` or `shared`), and how fast T3 Code answered.
+- The line that the record gets each minute also has the cores that jobs and other work use, and how fast T3 Code answered. It has the mode (`full` or `shared`) only when somebody set it by hand, or while a job waits for cores there.
 
 ### Changed
 
