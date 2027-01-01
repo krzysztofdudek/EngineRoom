@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (2027-01-02)
+## 0.14.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.14.0 for all of this. `--clean` needs it on every computer where the job may run.
 
