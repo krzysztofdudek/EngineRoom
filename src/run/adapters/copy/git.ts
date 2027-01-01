@@ -501,7 +501,9 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       let how = await lays(last);
       if (isOver()) return how;
       // A job may have closed folders to itself, or left a Git that is none. The folders that stay are kept.
-      if (!await goes((async () => { await there(unlock(mine)); await removeLocked(`${mine}/.git`); await remove(`${mine}.index`); })())) return how;
+      // A link in the place of one is none of them: without the index nobody knows whether a commit has brought it, and a preparation would empty what it leads to.
+      const unlinks = async (name: string) => { if ((await there(lstat(`${mine}/${name}`)))?.isSymbolicLink()) { await remove(`${mine}/${name}`); await remove(`${mine}.prepared`); } };
+      if (!await goes((async () => { await there(unlock(mine)); await removeLocked(`${mine}/.git`); await remove(`${mine}.index`); for (const name of what.keep) if (!await leadsOut(mine, name)) await unlinks(name.replace(/\/+$/, '')); })())) return how;
       how = await lays(last && { ...last, packages: '' });
       if (isOver()) return how;
       // No copy can come from a store that lacks something. The next job is asked for all of it.

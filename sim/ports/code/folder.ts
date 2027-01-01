@@ -1,6 +1,7 @@
 import { hostOf, withHost } from '../../../src/code/domain/address.ts';
 import { isCalled, isNamed } from '../../../src/code/domain/folders.ts';
 import { hasPackages, packagesOf } from '../../../src/code/domain/packages.ts';
+import { staysInside } from '../../../src/code/domain/paths.ts';
 import { ALIKE_FROM } from '../../../src/code/domain/strangers.ts';
 import { look, lookForValues } from '../../../src/code/offers.ts';
 import type { Folder, Part, Repository, ToTake, Where } from '../../../src/code/ports/folder.ts';
@@ -15,7 +16,11 @@ const nameOf = (text: string) => text.slice(text.lastIndexOf('/') + 1);
 const key = (store: Mark, picture: Mark) => `${store} ${picture}`;
 
 export function folderOn(person: Person): Folder {
-  const packedIn = (top: string, folders: readonly string[]): Files => new Map(folders.flatMap((name) => [...filesBelow(person, `${top}/${name}`)].filter(([one]) => !one.startsWith('.cache/')).map(([one, thing]) => [`${name}/${one}`, thing] as const)));
+  const isOut = ([name, { leads }]: readonly [string, Thing]) => leads !== undefined && !staysInside(name, leads);
+  const allIn = (top: string, folders: readonly string[]) => folders.flatMap((name) => [...filesBelow(person, leadsTo(person, `${top}/${name}`) ?? '')].filter(([one]) => !one.startsWith('.cache/')).map(([one, thing]) => [`${name}/${one}`, thing] as const));
+  const packedIn = (top: string, folders: readonly string[]): Files => new Map(allIn(top, folders).filter((one) => !isOut(one)));
+  /** What Git knows is code, also when it is a link. */
+  const isNewOut = (top: string) => (one: readonly [string, Thing]) => { const its = person.repositories.get(top); return isOut(one) && !its?.staged.has(one[0]) && (!its?.head || person.commits.get(its.head)?.files.get(one[0])?.leads === undefined); };
   const sumOf = (all: Files) => given(isSum, digits(JSON.stringify([...all].toSorted(([a], [b]) => a < b ? -1 : 1)), 64));
   const remotesOf = (top: string) => {
     const all = person.repositories.get(top)?.remotes ?? [];
@@ -67,6 +72,11 @@ export function folderOn(person: Person): Folder {
       last = next;
     }
     if (changed) return { not: 'still-changes', names: changed };
+    const out: string[] = [];
+    const without = (files: Map<string, Thing>, leaves: (one: readonly [string, Thing]) => boolean, called = (name: string) => name) => { for (const one of [...files]) if (leaves(one)) { files.delete(one[0]); out.push(called(one[0])); } };
+    without(last.files, isNewOut(top));
+    without(last.full, isNewOut(top));
+    for (const [place, { path: whole }] of along.entries()) without(last.brought, ([name, thing]) => name.startsWith(`${place}/`) && isOut([name.slice(`${place}/`.length), thing]), (name) => `${nameOf(whole)}/${name.slice(`${place}/`.length)}`);
     for (const [name, { shut }] of [...last.full, ...last.brought]) if (shut) return { not: 'cannot-read', path: path(`${top}/${name}`) };
     const { files, full, brought, head } = last;
     const work = commit(person, full, head, head ? `${at}` : '');
@@ -84,7 +94,7 @@ export function folderOn(person: Person): Folder {
     return {
       work, head: head ?? work, brought: carried, branches, tree: treeOf(files), commit: head, branch: repository?.branch ? given(isFolderName, repository.branch) : null, changed: repository ? differs.length : 0,
       numbers: [...ignored.filter((name) => [...full.keys()].some((file) => file === name || file.startsWith(`${name}/`))).map((name) => ({ name, number: numbered(full, name) })), ...along.map(({ path: whole, kind }, place) => ({ name: given(isFileName, nameOf(whole)), number: numbered(brought, kind === 'file' ? `${place}/${nameOf(whole)}` : `${place}`) }))],
-      notes: [...missing.length ? [{ what: 'no-such-branch', names: missing } as const] : [], ...repository && inside.length ? [{ what: 'repository-inside', names: inside } as const] : []], packages,
+      notes: [...out.length ? [{ what: 'link-out', names: [...new Set(out)].filter(isFileName) } as const] : [], ...missing.length ? [{ what: 'no-such-branch', names: missing } as const] : [], ...repository && inside.length ? [{ what: 'repository-inside', names: inside } as const] : []], packages,
     };
   }
   const partOf = (store: Mark, picture: Mark, part?: Part) => [...person.pictures.get(key(store, picture))?.refs ?? []].filter(([name]) => !part || (name === 'brought') === (part === 'brought')).map(([, one]) => one);
@@ -114,7 +124,7 @@ export function folderOn(person: Person): Folder {
     take: async (what) => !isOver && folderAt(person, what.from.top) ? take(what) : 'could not ask',
     async stamp({ from: { top } }) {
       const files = filesBelow(person, top, (name) => !person.repositories.has(top) || !isIgnored(person, top, name));
-      return !person.room || !folderAt(person, top) || [...files.values()].some(({ shut }) => shut) ? 'could not ask' : treeOf(files);
+      return !person.room || !folderAt(person, top) || [...files.values()].some(({ shut }) => shut) ? 'could not ask' : treeOf(new Map([...files].filter((one) => !isNewOut(top)(one))));
     },
     async repositories(below, closely = []) {
       const isNear = (top: string) => below.some((root) => { const names = top === root ? [] : top.startsWith(`${root}/`) ? top.slice(root.length + 1).split('/') : null; return names !== null && names.length <= DEEPEST && !names.some((name) => name.startsWith('.')); });
@@ -178,8 +188,11 @@ export function folderOn(person: Person): Folder {
     },
     async packages({ top }) {
       const folders = [...new Set([...person.files.keys()].filter((file) => file.startsWith(`${top}/`)).map((file) => /^((?:[^/]+\/)*?node_modules)\//.exec(file.slice(top.length + 1))?.[1]).filter((name) => name !== undefined))].filter((name) => isIgnored(person, top, name) && hasPackages([...filesBelow(person, `${top}/${name}`).keys()])).filter(isFileName);
-      const all = folders.flatMap((name) => [...filesBelow(person, `${top}/${name}`)]);
-      return { folders, moves: !all.some(([name, { leads, text, runs }]) => name.endsWith('.node') || leads?.startsWith('/') || (runs && text.startsWith('\x7fELF'))) };
+      const own = (file: string) => { const real = leadsTo(person, file); const its = real && nameOf(real) === 'node_modules' && repositoryOf(person, real); return Boolean(its) && mainOf(person, its as string) === mainOf(person, top) && hasPackages([...filesBelow(person, real as string).keys()]); };
+      folders.push(...[...person.files].filter(([file, { leads }]) => leads !== undefined && file.startsWith(`${top}/`) && nameOf(file) === 'node_modules' && own(file)).map(([file]) => file.slice(top.length + 1)).filter(isFileName));
+      const all = allIn(top, folders);
+      const out = all.filter(isOut).map(([name]): string => name).filter(isFileName);
+      return { folders, out, moves: !out.length && !all.some(([name, { text, runs }]) => name.endsWith('.node') || (runs && text.startsWith('\x7fELF'))) };
     },
     async known(store, { top }, folders, rules) {
       const sum = sumOf(packedIn(top, folders));

@@ -53,7 +53,11 @@ export async function take(around: Around, found: Found, what: Takes, tells: Tel
   }
   const refused = nowhere(here, { project: found.project, system: found.system, stays });
   if (refused) { await folder.drop(store, mark); return refused; }
-  const { work, head, brought, branches, tree, commit, branch, changed, numbers, notes } = taken;
+  const { work, head, brought, branches, tree, commit, branch, changed, numbers } = taken;
+  // What the job has as packages, or makes anew, is missing nowhere.
+  const has = [...what.packages, ...found.job.prepare ? found.job.keep : []];
+  const out = [...taken.notes.flatMap((one) => one.what === 'link-out' ? one.names : []), ...what.out].filter((name) => !has.some((one) => name === one || (!what.out.includes(name) && name.startsWith(`${one}/`))));
+  const notes: readonly Note[] = [...taken.notes.filter((one) => one.what !== 'link-out'), ...out.length ? [{ what: 'link-out', names: out } as const] : []];
   return {
     mark, store, work, head, brought, branches, tree, packages, commit, branch, changed, at, along: numbers,
     may_go: stays ? 'home' : less.may_go, stays, ...met && { to_rented: met.what }, exactly: exactly(around, found, taken, packages), notes: [...notes, ...met ? [met] : [], ...what.left.length ? [{ what: 'ignored-folder', names: what.left } as const] : []],

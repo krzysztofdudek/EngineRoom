@@ -363,6 +363,10 @@ report 42 1290
 
 The worker lays the copy, starts `git`, prepares and packs. For a link or a right the passage has no word. The receiver compares the name of a file with `bring`, and makes a new one.
 
+### Links in the picture
+
+**No link of which Git knows nothing leads out of a copy.** `staysInside` in `code/domain/paths.ts` is the one rule: a link says the way from where it lies, goes up no further than to the top of its folder, and never goes up behind a name. `folder.take` has its own index forget every other new link, in the work, in what Git ignores and the command names, and in what is taken along. `pack` leaves them out of the packages. `git add` alone does not do that: a line `node_modules/` in `.gitignore` means a folder, so Git takes a link of that name as a new file. What was left out comes as the note `link-out`, but not for a folder that the preparation makes or that goes along as packages. Nothing that lays, clears or tidies a copy follows a link. A link that an older version has laid goes with the next lay, because the index beside the copy names it. When that index is broken, a link in the place of a folder that stays goes too, and the copy is prepared again.
+
 ### Packages without settings
 
 A project without `lease.json` runs "with the packages from your folder". The receiver sends that folder through `fetch` once, and the worker keeps it under the sum of its files: two folders can have one lock file and other packages. A Python environment cannot move, so it is made new from its lock file. No packages go to a rented computer. `made_there` in the work says how they are made instead, and `workThere` of the queue puts it in their place; without it the job has `packages` as its `to_rented`, and the queue gives the work to no rented computer. A picture that has a folder of packages in it, which no commit holds, says the same (`packagesOf`).

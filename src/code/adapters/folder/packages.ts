@@ -4,7 +4,7 @@ import { lstat, readdir, readFile, readlink, stat } from 'node:fs/promises';
 import { beginningOf, folder as makes, isNoRoom, move, packAll, remove, touch, write, type ToPack } from '../../../careful/files.ts';
 import { fault } from '../../../shared/domain/fault.ts';
 import { isSum, isWholePath, type FileName, type Mark, type Sum } from '../../../shared/domain/texts.ts';
-import { joined } from '../../domain/paths.ts';
+import { staysInside } from '../../domain/paths.ts';
 import { isBuilt, isNamedLikeBuilt } from '../../domain/packages.ts';
 import type { Folder } from '../../ports/folder.ts';
 
@@ -32,12 +32,15 @@ async function within(top: string, folders: readonly string[]): Promise<readonly
   for (const folder of folders.toSorted()) await walks(folder);
   return out;
 }
-/** A link leads to the same place in the copy only when it says the way from where it lies, and stays inside. */
-const leadsOut = (top: string, { name, leads }: ToPack) => leads.startsWith('/') || !joined(`${top}/${name.slice(0, name.lastIndexOf('/'))}`, leads).startsWith(`${top}/`);
-/** Whether nothing in them was made for this system alone. */
+const leadsOut = ({ kind, name, leads }: ToPack) => kind === 'link' && !staysInside(name, leads);
+/** What of them can be packed: through a link that leads out a job could change what lies outside of its copy. */
+const carried = async (top: string, folders: readonly string[]) => (await within(top, folders)).filter((one) => !leadsOut(one));
+/** The links in them that stay behind. */
+export const outOf = async (top: string, folders: readonly string[]): Promise<readonly string[]> => (await within(top, folders)).filter(leadsOut).map(({ name }) => name);
+/** Whether nothing in them was made for this system alone, and nothing has to stay behind. */
 export async function moves(top: string, folders: readonly string[]): Promise<boolean> {
   for (const one of await within(top, folders)) {
-    if (one.kind === 'link' ? leadsOut(top, one) : one.kind === 'file' && (isNamedLikeBuilt(one.name) || (one.mode === 0o755 && isBuilt(await beginningOf(`${top}/${one.name}`, 4))))) return false;
+    if (one.kind === 'link' ? leadsOut(one) : one.kind === 'file' && (isNamedLikeBuilt(one.name) || (one.mode === 0o755 && isBuilt(await beginningOf(`${top}/${one.name}`, 4))))) return false;
   }
   return true;
 }
@@ -46,7 +49,7 @@ export async function moves(top: string, folders: readonly string[]): Promise<bo
 const notedAt = (at: string, top: string, rules: Mark, all: readonly One[]) => `${at}/${createHash('sha256').update(JSON.stringify([top, rules, all])).digest('hex')}.noted`;
 /** The sum of what was packed before out of the same files, wherever that lies in the cache. */
 export async function known(at: string, top: string, folders: readonly FileName[], rules: Mark, now: number): Promise<{ readonly sum: Sum } | null> {
-  const noted = notedAt(at, top, rules, await within(top, folders));
+  const noted = notedAt(at, top, rules, await carried(top, folders));
   const sum = await textIn(noted);
   if (!isSum(sum) || await packed(at, sum) === 'gone') return null;
   for (const one of [noted, fileOf(at, sum)]) await touch(one, now);
@@ -60,7 +63,7 @@ export async function packs(at: string, top: string, folders: readonly FileName[
   const half = halfOf(at, rules, now);
   try {
     for (let looks = 0; looks < LOOKS_MOST; looks += 1) {
-      const all = await within(top, folders);
+      const all = await carried(top, folders);
       const noted = notedAt(at, top, rules, all);
       const sum = createHash('sha256');
       let [last, sees, found]: [string | null, ReturnType<typeof look>, string | undefined] = [null, look(), undefined];
@@ -73,7 +76,7 @@ export async function packs(at: string, top: string, folders: readonly FileName[
         });
       } catch (error) { if (['CHANGED', 'ENOENT', 'ENOTDIR'].includes(codeOf(error)) && !isNoRoom(error)) continue; throw error; }
       if (found !== undefined) return { found };
-      if (JSON.stringify(await within(top, folders)) !== JSON.stringify(all)) continue;
+      if (JSON.stringify(await carried(top, folders)) !== JSON.stringify(all)) continue;
       const said = sum.digest('hex');
       if (!isSum(said)) throw fault('a sum has a sign that no sum has');
       await move(half, fileOf(at, said));

@@ -173,6 +173,51 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     assert.deepEqual(await takes(computer, 'tidebook'), { not: 'still-changes', names: ['a.ts'] });
     assert.equal(await computer.folder.bundle(STORE, TWO, []), 'gone');
   });
+  about('leaves out a new link that leads out of its folder, and keeps one that stays inside or that Git tracks', async (computer) => {
+    const { path, folder } = computer;
+    await computer.repository('tidebook');
+    await computer.puts({ 'tidebook/.gitignore': 'out\n', 'tidebook/lib/a.ts': 'a', 'other/keep/b.ts': 'b', 'x/one.ts': '1' });
+    await computer.links('tidebook/tracked', path('other/keep'));
+    await computer.commits('tidebook');
+    await computer.links('tidebook/node_modules', path('other/keep'));
+    await computer.links('tidebook/lib/deep/far', path('other/keep'));
+    await computer.links('tidebook/file.ts', path('other/keep/b.ts'));
+    await computer.links('tidebook/up', '../other/keep');
+    await computer.links('tidebook/lib/round', 'deep/../../../other');
+    await computer.links('tidebook/whole', path('tidebook/lib'));
+    await computer.links('tidebook/lib/near', '../lib/a.ts');
+    await computer.links('tidebook/out/far', path('other/keep'));
+    await computer.puts({ 'tidebook/out/c.ts': 'c' });
+    await computer.links('x/far', path('other/keep'));
+    await computer.links('x/near', 'one.ts');
+    const before = await computer.untouched('tidebook');
+    const got = await taken(computer, 'tidebook', { ignored: [file('out')], along: [{ path: path('x'), kind: 'folder' }] });
+    assert.deepEqual(got.notes.map((one) => one.what === 'link-out' ? [...one.names].toSorted() : one), [['file.ts', 'lib/deep/far', 'lib/round', 'node_modules', 'out/far', 'up', 'whole', 'x/far']]);
+    const lies = { '.gitignore': 'out\n', 'lib/a.ts': 'a', 'lib/near': '-> ../lib/a.ts', 'out/c.ts': 'c', tracked: `-> ${path('other/keep')}` };
+    assert.deepEqual(await laid(computer, ONE, got), lies);
+    const bundle = await folder.bundle(STORE, ONE, []);
+    assert.ok(typeof bundle !== 'string' && got.brought);
+    assert.deepEqual(await computer.unpacks([bundle.file], got.brought), { '0/near': '-> one.ts', '0/one.ts': '1' });
+    assert.equal(await folder.stamp({ mark: TWO, store: STORE, from: await from(folder, computer, 'tidebook') }), got.tree);
+    assert.equal(await computer.untouched('tidebook'), before);
+  });
+  about('takes linked packages of the same repository as files, and packs no link that leads out', async (computer) => {
+    const { path, folder } = computer;
+    for (const name of ['tidebook', 'stranger']) { await computer.repository(name); await computer.puts({ [`${name}/a.ts`]: 'a' }); await computer.commits(name); }
+    await computer.copies('side', 'tidebook');
+    await computer.puts({ 'side/node_modules/x/x.js': 'x', 'stranger/node_modules/y/y.js': 'y' });
+    await computer.links('side/node_modules/.bin/x', '../x/x.js');
+    await computer.links('tidebook/node_modules', path('side/node_modules'));
+    await computer.links('tidebook/web/node_modules', path('stranger/node_modules'));
+    const packages = async () => { const where = await from(folder, computer, 'tidebook'); assert.ok(where.kind === 'repository'); const got = await folder.packages(where); assert.ok(typeof got !== 'string'); return { where, got }; };
+    const { where, got } = await packages();
+    assert.deepEqual(got, { folders: ['node_modules'], moves: true, out: [] }, 'whose the others are nobody knows');
+    const packs = async () => { const made = await folder.pack(STORE, where, got.folders, RULES, [], AT); assert.ok(typeof made === 'object' && 'sum' in made); return made.sum; };
+    const sum = await packs();
+    await computer.links('side/node_modules/lib', path('stranger'));
+    assert.deepEqual((await packages()).got, { folders: ['node_modules'], moves: false, out: ['node_modules/lib'] });
+    assert.equal(await packs(), sum);
+  });
   about('refuses a file that it cannot read', async (computer) => {
     await computer.repository('tidebook');
     await computer.puts({ 'tidebook/a.ts': 'a' });
@@ -696,6 +741,7 @@ real('odd names, links, rights and empty files', async (computer) => {
   await base(computer);
   await computer.puts({ 'tidebook/a\nb': 'line', 'tidebook/-rf': 'dash', 'tidebook/:(top)x': 'magic', 'tidebook/*.ts': 'star', 'tidebook/ space ': '', 'tidebook/tab\t"q"\\': 'q' });
   await computer.links('tidebook/out', '/etc/hostname');
+  await computer.stages('tidebook', 'out');
   await computer.links('tidebook/nowhere', 'gone/for/good');
   await chmod(computer.path('tidebook/a.ts'), 0o755);
   const got = await sameAsCommit(computer);

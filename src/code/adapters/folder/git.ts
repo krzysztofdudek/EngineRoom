@@ -1,7 +1,7 @@
 // The folder of the person, read with Git. Nothing in it is written, its index included: Git works on a copy of that index and
 // puts what it makes into a repository of its own, which lives for one picture. From there the store takes what it lacks.
 import { createHash } from 'node:crypto';
-import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, readlink, realpath, stat } from 'node:fs/promises';
 import { copyOne, folder as makes, isNoRoom, move, remove, touch, wholeFolder, write } from '../../../careful/files.ts';
 import { lock } from '../../../careful/kept.ts';
 import { behind, endsTogether, prints, start, together, type Ended } from '../../../careful/programs.ts';
@@ -14,12 +14,12 @@ import type { Note } from '../../domain/found.ts';
 import { hasPackages, packagesOf } from '../../domain/packages.ts';
 import { ALIKE_FROM } from '../../domain/strangers.ts';
 import { isIn } from '../../domain/folders.ts';
-import { folderOf, nameOf } from '../../domain/paths.ts';
+import { folderOf, nameOf, staysInside } from '../../domain/paths.ts';
 import type { Lying } from '../../domain/whose.ts';
 import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Unseen, Where } from '../../ports/folder.ts';
 import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
 import { filesBelow, repositoriesBelow, type Loose, type Named } from './lying.ts';
-import { halfOf, known, moves, packed } from './packages.ts';
+import { halfOf, known, moves, outOf, packed } from './packages.ts';
 
 const NOTHING = { around: [], outside: [] } as const;
 /** A large repository on a slow disk, or one that the store sees for the first time. */
@@ -177,7 +177,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   }
 
   /** One look at everything that belongs into the picture. Two that are the same say that it is of one moment. */
-  type Look = { readonly head: CommitNumber | null; readonly tree: CommitNumber; readonly full: CommitNumber; readonly brought: CommitNumber | null };
+  type Look = { readonly head: CommitNumber | null; readonly tree: CommitNumber; readonly full: CommitNumber; readonly brought: CommitNumber | null; /** The links that stay behind. */ readonly out: readonly string[] };
 
   async function isBare(folder: string): Promise<boolean> {
     const all = await there(readdir(folder, { recursive: true, withFileTypes: true }));
@@ -218,7 +218,22 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       if (how.code !== 0) throw how.code === null || /No space left|Disk quota exceeded/.test(how.bad) ? new No(how) : new Stop('again');
     }
 
-    const inside = new Set<string>();
+    /** Has an index forget each new link that leads out of its folder: through it a job could change what lies outside of its copy. */
+    async function withoutLinksOut(folder: string, variables: Readonly<Record<string, string>>, tracked: ReadonlySet<string> = new Set()): Promise<readonly string[]> {
+      const out: string[] = [];
+      for (const line of namesOf(await git(['-C', folder, 'ls-files', '-s', '-z'], variables))) {
+        const name = /^120000 \S+ \d\t([\s\S]*)$/.exec(line)?.[1];
+        if (name === undefined || tracked.has(name)) continue;
+        // One that is no link any more has changed since Git read it.
+        const leads = await there(readlink(`${folder}/${name}`));
+        if (leads === 'not there' || leads === 'could not ask') throw new Stop('again');
+        if (!staysInside(name, leads)) out.push(name);
+      }
+      for (let one = 0; one < out.length; one += NAMES_AT_ONCE) await git(['-C', folder, 'update-index', '--force-remove', '--', ...out.slice(one, one + NAMES_AT_ONCE)], variables);
+      return out;
+    }
+
+    const [inside, links] = [new Set<string>(), new Set<string>()];
     if (from.kind === 'repository') await begin();
     /** The index of the person knows which files have not changed. In the copy no file is marked as one that nobody has to look at. */
     async function begin() {
@@ -232,6 +247,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       for (const line of namesOf(await git(['-C', top, 'ls-files', '-v', '-s', '-z'], mine))) {
         const [, tag = '', mode, name = ''] = /^(\S) (\d+) \S+ \d\t([\s\S]*)$/.exec(line) ?? [];
         if (mode === '160000') inside.add(name);
+        if (mode === '120000') links.add(name);
         if (/[a-z]/.test(tag) || (tag === 'S' && typeof await there(lstat(`${top}/${name}`)) !== 'string')) marked.push(name);
       }
       for (let one = 0; one < marked.length; one += NAMES_AT_ONCE) {
@@ -242,6 +258,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     async function look(): Promise<Look> {
       const head = await headNow();
       await adds(mine, top, from.kind === 'repository' ? [] : ['-f', '--', '.']);
+      const out = [...await withoutLinksOut(top, mine, links)];
       const tree = commitOf(await git(['-C', top, 'write-tree'], mine));
       let full = tree;
       if (ignored.length) {
@@ -249,11 +266,12 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
         const beside = { ...mine, GIT_INDEX_FILE: `${index}-full` };
         await copyOne(index, `${index}-full`);
         await adds(beside, top, ['-f', '--', ...ignored]);
+        out.push(...await withoutLinksOut(top, beside, links));
         full = commitOf(await git(['-C', top, 'write-tree'], beside));
       }
-      return { head, tree, full, brought: along.length ? await bring(along) : null };
+      return { head, tree, full, brought: along.length ? await bring(along, out) : null, out };
     }
-    async function bring(all: readonly Along[]): Promise<CommitNumber> {
+    async function bring(all: readonly Along[], out: string[]): Promise<CommitNumber> {
       const whole = { ...RAW, GIT_DIR: own, GIT_WORK_TREE: own, GIT_INDEX_FILE: `${index}-brought` };
       await remove(`${index}-brought`);
       for (const [place, { path, kind }] of all.entries()) {
@@ -264,6 +282,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
         } else {
           const one = { ...whole, GIT_WORK_TREE: path, GIT_INDEX_FILE: `${index}-${place}` };
           await adds(one, path, ['-f', '--', '.']);
+          out.push(...(await withoutLinksOut(path, one)).map((name) => `${nameOf(path)}/${name}`));
           await git(['read-tree', `--prefix=${place}/`, commitOf(await git(['-C', path, 'write-tree'], one))], whole);
         }
       }
@@ -291,9 +310,9 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       last = next;
     }
     if (!last || !rests) throw new Stop({ not: 'still-changes', names: shown(changed) });
-    const { head: commit, tree, full, brought: along_ } = last;
+    const { head: commit, tree, full, brought: along_, out } = last;
 
-    const notes: Note[] = [];
+    const notes: Note[] = out.length ? [{ what: 'link-out', names: shown(out) }] : [];
     const commits = async (of: CommitNumber, parent: CommitNumber | null, when: Readonly<Record<string, string>>) => commitOf(await git(['-C', own, 'commit-tree', of, ...parent ? ['-p', parent] : [], '-m', 'picture'], { ...RAW, ...when }));
     /** The same files give the same commit, so nothing is sent twice. */
     const always = { GIT_AUTHOR_DATE: '@0 +0000', GIT_COMMITTER_DATE: '@0 +0000' };
@@ -352,7 +371,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       const [, number] = /^\d+ \w+ (\S+)\t/.exec(await git(['-C', own, 'ls-tree', '-z', full, '--', name])) ?? [];
       if (number !== undefined) numbers.push({ name, number: commitOf(number) });
       // A folder without a file is in no tree. What Git left out for another reason, such as a repository in between, would be missed.
-      else if (!await isBare(`${top}/${name}`)) throw new Stop({ not: 'cannot-read', path: `${top}/${name}` as WholePath });
+      else if (!out.some((one) => isIn(one, name)) && !await isBare(`${top}/${name}`)) throw new Stop({ not: 'cannot-read', path: `${top}/${name}` as WholePath });
     }
     for (const [place, { path, kind }] of along.entries()) {
       const name = nameOf(path);
@@ -400,6 +419,15 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   async function isCopyOf(about: string, folder: string): Promise<boolean> {
     const { code, out, bad } = await asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
     return code === 0 ? await there(realpath(out.replace(/\n$/, ''))) === await there(realpath(about)) : !/not a git repository/.test(bad);
+  }
+  /** Whether a link leads to the packages of a working copy of the same repository. Those of another one may be somebody else's. */
+  async function leadsToOwn(top: string, name: string): Promise<boolean> {
+    const real = await there(realpath(`${top}/${name}`));
+    if (nameOf(real) !== 'node_modules') return false;
+    const its = await there(readdir(real));
+    if (typeof its === 'string' || !hasPackages(its)) return false;
+    const [own, theirs] = await Promise.all([top, real].map((folder) => asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir'])));
+    return own?.code === 0 && theirs?.code === 0 && own.out === theirs.out;
   }
   /** The files of a folder that are in no commit as they lie there. Where Git knows no files, as beside a repository without any or in a copy of which it has forgotten, all count. */
   async function changedIn(about: string, folder: string, places: ReadonlySet<string>): Promise<readonly string[]> {
@@ -586,11 +614,13 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
       return made === 'gone' ? 'gone' : made;
     },
     packages: ({ top }) => unlessAsked(async () => {
-      const names = namesOf(await git(['-C', top, 'ls-files', '-o', '-i', '--exclude-standard', '--directory', '-z']));
+      const [names, others] = (await Promise.all([['-i', '--directory'], []].map((more) => git(['-C', top, 'ls-files', '-o', ...more, '--exclude-standard', '-z'])))).map(namesOf) as [string[], string[]];
       const all = names.filter((name) => /(^|\/)node_modules\/$/.test(name)).map((name) => name.slice(0, -1)).filter(isFileName);
       const folders: FileName[] = [];
       for (const name of all) { const its = await there(readdir(`${top}/${name}`)); if (typeof its === 'string' || hasPackages(its)) folders.push(name); }
-      return { folders, moves: await moves(top, folders) };
+      // Git sees a link as a file, and a line of `.gitignore` that ends with `/` does not mean it.
+      for (const name of [...names, ...others]) if (/(^|\/)node_modules$/.test(name) && isFileName(name) && await leadsToOwn(top, name)) folders.push(name);
+      return { folders, moves: await moves(top, folders), out: shown(await outOf(top, folders)) };
     }),
     known: (store, { top }, folders, rules, moment) => unlessAsked(() => known(at(store), top, folders, rules, moment)),
     pack: (store, { top }, folders, rules, values, now) => making(async () => {

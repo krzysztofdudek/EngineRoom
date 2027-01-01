@@ -124,6 +124,7 @@ export function note({ note: it }: Of<'note'>): string {
     case 'repository-inside': return `lease: ${some(it.names)} ${it.names.length === 1 ? 'is a repository of its own, and its files are' : 'are repositories of their own, and their files are'} not in the copy`;
     case 'stored-otherwise': return `lease: ${some(it.names)} ${it.names.length === 1 ? 'is' : 'are'} kept outside of Git's own store, and the copy has only what stands for ${it.names.length === 1 ? 'it' : 'them'}`;
     case 'ignored-folder': return `lease: Git ignores ${some(it.names)}, so ${it.names.length === 1 ? 'it' : 'they'} did not come along. If the job needs ${it.names.length === 1 ? 'it' : 'them'}, type ${some(it.names.map((one) => `./${one}`))}`;
+    case 'link-out': return `lease: ${some(it.names)} ${it.names.length === 1 ? 'is a link that leads' : 'are links that lead'} out of the copy, so ${it.names.length === 1 ? 'it' : 'they'} did not come along: a job could change or delete your own files through ${it.names.length === 1 ? 'it' : 'them'}`;
     case 'no-history': return 'lease: this clone holds only a part of the history, so the copy has none';
     case 'client-file': return `lease: ${it.name === null ? 'a commit of this project' : `${it.name}, as it is now or was once,`} is also in a repository of a client, so this code goes to no rented computer`;
     case 'packages': return `lease: ${it.folder} goes along and stands in no commit, so this code goes to no rented computer`;

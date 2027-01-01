@@ -17,6 +17,16 @@ export function relative(from: string, to: string): string {
   while (same < a.length && same < b.length && a[same] === b[same]) same += 1;
   return [...a.slice(same).map(() => '..'), ...b.slice(same)].join('/') || '.';
 }
+/**
+ * Whether a link leads to a place in its own folder, also when that folder lies elsewhere: it says the way from where it lies and goes up no
+ * further than to the top. A `..` behind a name would go on from wherever that name leads, so it counts as a way out.
+ */
+export function staysInside(name: string, leads: string): boolean {
+  const ways = leads.split('/').filter((one) => one !== '' && one !== '.');
+  const down = ways.findIndex((one) => one !== '..');
+  const up = down < 0 ? ways.length : down;
+  return !leads.startsWith('/') && up < name.split('/').length && !ways.slice(up).includes('..');
+}
 export const nameOf = (path: string): string => path.split('/').at(-1) as string;
 export const folderOf = (path: string): string => path.slice(0, path.lastIndexOf('/')) || '/';
 

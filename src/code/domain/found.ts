@@ -116,6 +116,8 @@ export type Note =
   | { readonly what: 'not-compared'; readonly why: 'cannot-read' | 'too-many' | 'too-many-files' | 'counts-otherwise'; readonly path: WholePath | null }
   /** Folders that Git ignores, as the command names them. Without a `/` nobody can tell them from a plain word, so they did not come along. */
   | { readonly what: 'ignored-folder'; readonly names: readonly FileName[] }
+  /** Links that Git does not track and that lead out of the folder. A job could change through them what lies there. */
+  | { readonly what: 'link-out'; readonly names: readonly FileName[] }
   | { readonly what: 'no-such-branch'; readonly names: readonly FolderName[] };
 
 export type Picture = {

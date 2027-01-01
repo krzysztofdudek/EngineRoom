@@ -276,6 +276,14 @@ A folder that Git ignores can look like a plain word of the command, as `dist` d
 lease: Git ignores dist, so it did not come along. If the job needs it, type ./dist
 ```
 
+**A link goes along only when it leads to something in the folder itself,** by a way that begins where the link lies: `current -> releases/4` does, and `/Users/alice/tidebook/releases/4` does not. Through any other one a job could empty your own folder: `npm ci` first deletes all that lies in `node_modules`, also when that is a link to the `node_modules` of another working copy. So such a link stays behind. What the preparation makes, it makes in the copy. Without a preparation, packages that you have linked from another working copy of the same repository come along as files. For anything else that is missing then, the command says so:
+
+```
+lease: tools is a link that leads out of the copy, so it did not come along: a job could change or delete your own files through it
+```
+
+The same holds for links in a folder that the command names, and for links in packages that go along. The tree is then the number of the files without these links. **A link that Git tracks is code** and comes along as Git has it. When it leads out of the folder by a whole path, a preparation or a job on this computer can change or delete what lies there. So track no link to `node_modules`, or to another folder that a preparation fills. With `--here` nothing is copied, and every link leads where you have laid it.
+
 The output is kept for 24 hours, and one line about the job for 90 days:
 
 ```

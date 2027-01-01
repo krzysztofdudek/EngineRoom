@@ -60,7 +60,8 @@ export type Folder = {
   light(path: WholePath, most: { readonly files: number; readonly bytes: number }): Promise<'light' | 'too large' | 'holds a repository' | 'could not ask'>;
   /**
    * Takes the picture and changes nothing in the folder, its index included. The files are those of one moment: what changes
-   * meanwhile is taken again, and a folder that does not come to rest is refused.
+   * meanwhile is taken again, and a folder that does not come to rest is refused. A link that Git does not track and that leads out of its
+   * folder is left out and named in a note.
    */
   take(what: ToTake): Promise<Taken | NotTaken | 'no-room' | 'could not ask'>;
   /** Git's number for the files as they lie there now, looked at once and not kept. What `take` holds for the folder and its index holds here too. */
@@ -99,8 +100,8 @@ export type Folder = {
   passed(store: Mark, rules: Mark, through: readonly CommitNumber[]): Promise<void>;
   /** What the other side lacks, as a file. No bytes when it lacks nothing. A commit that is not known here is passed over. */
   bundle(store: Mark, picture: Mark, has: readonly CommitNumber[]): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'no-room' | 'could not ask'>;
-  /** The folders of packages that Git ignores, `node_modules` wherever it lies, unless only something hidden lies in it. `moves`: nothing in them was built for one system, and no link in them leads out. */
-  packages(from: Repository): Promise<{ readonly folders: readonly FileName[]; readonly moves: boolean } | 'could not ask'>;
+  /** The folders of packages that Git ignores, `node_modules` wherever it lies, unless only something hidden lies in it. A link to those of another working copy of the same repository counts as the folder. `moves`: nothing in them was built for one system, and no link in them leads out. `out` are the links that do, and that are never packed. */
+  packages(from: Repository): Promise<{ readonly folders: readonly FileName[]; readonly moves: boolean; readonly out: readonly FileName[] } | 'could not ask'>;
   /**
    * Packs them, in a program of its own that comes after all others. The same files have the same sum, wherever they lie. A file that holds one of
    * the `values` is named, and then nothing is kept. `rules` says by which rules that was.

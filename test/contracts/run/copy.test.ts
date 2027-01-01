@@ -994,6 +994,22 @@ real('lays the code of a repository whose commits have the longer numbers', asyn
   assert.equal((await lies(copy.where(COPY)))['src/a.ts'], 'another a');
 });
 
+real('keeps no link in the place of a folder that stays when it lays a copy anew', async (t) => {
+  const { one, bundle, worker, home } = await onDisk(t, copiesIn);
+  const copy = worker();
+  const { tmp } = await copy.begin(RUN) as { tmp: string };
+  await takes(copy, one, bundle(one));
+  const what = { code: one, packages: null, keep: [name('node_modules')], tmp };
+  await copy.lay(COPY, what);
+  await copy.note(COPY, 'prepared');
+  await mkdir(`${home}/theirs`);
+  await writeFile(`${home}/theirs/x.js`, 'theirs');
+  await symlink(`${home}/theirs`, `${copy.where(COPY)}/node_modules`);
+  await writeFile(`${copy.where(COPY)}.index`, 'nonsense');
+  assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY) });
+  assert.deepEqual([(await readdir(copy.where(COPY))).includes('node_modules'), await copy.noted(COPY), await readdir(`${home}/theirs`)], [false, null, ['x.js']]);
+});
+
 real('puts no packages through a link that leads out of the copy', async (t) => {
   const { one, bundle, worker, archive, home } = await onDisk(t, copiesIn);
   const copy = worker();

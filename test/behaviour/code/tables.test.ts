@@ -8,7 +8,7 @@ import { actsOutside, isInContainer, namedBy, systemOf } from '../../../src/code
 import { holds, isNamed, names } from '../../../src/code/domain/folders.ts';
 import { readJson } from '../../../src/code/domain/json.ts';
 import { isBuilt, isNamedLikeBuilt } from '../../../src/code/domain/packages.ts';
-import { isOfMany, isOfSystem, isTemporary, joined, partsOf, pathsIn, relative } from '../../../src/code/domain/paths.ts';
+import { isOfMany, isOfSystem, isTemporary, joined, partsOf, pathsIn, relative, staysInside } from '../../../src/code/domain/paths.ts';
 import { lookThrough, secretIn, secretInWords, secretName } from '../../../src/code/domain/secrets.ts';
 import type { Named } from '../../../src/code/domain/settings.ts';
 import { filesIn } from '../../../src/shared/domain/held.ts';
@@ -39,6 +39,11 @@ test('a pattern of a card means what a person would say it means', () => {
   ];
   for (const [pattern, of, lets, keeps] of table) assert.deepEqual([means(pattern, address(of)), canMean(pattern, address(of))], [lets, keeps], `${pattern} and ${of}`);
   for (const [said, meant] of [['Example.com/Brook/*', 'example.com/brook/*'], ['git@example.com:brook/letters.git', 'example.com/brook/letters'], ['*', '*'], ['https://example.com/brook/letters', 'example.com/brook/letters'], ['Brook/Letters', 'brook/letters'], ['letters', null], ['', null], ['example.com/brook/[ab]', null], ['example.com/../x', null], ['example.com//x', null]] as const) assert.equal(patternOf(said), meant, said);
+});
+
+test('a link stays inside only when it says the way from where it lies, and never goes up behind a name', () => {
+  for (const [name, leads, is] of [['a', 'b', true], ['a', './b/c', true], ['a', '.', true], ['a', '..', false], ['a', '../b', false], ['a', '/b', false], ['d/a', '../b', true], ['d/a', '..', true], ['d/a', '../../b', false], ['d/e/a', '.././../b/', true], ['d/a', 'b/../c', false], ['d/a', '../b/../../c', false], ['a', '..b', true]] as const)
+    assert.equal(staysInside(name, leads), is, `${name} -> ${leads}`);
 });
 
 test('only the host of an address is asked and replaced', () => {

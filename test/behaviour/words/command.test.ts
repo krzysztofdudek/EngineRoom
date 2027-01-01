@@ -91,6 +91,8 @@ test('packages of the folder say what a rented computer does instead, and a file
   const noted = async (note: (typeof PICTURE)['notes'][number]) => (await first({}, false, { notes: [note] }))[1];
   assert.equal(await noted({ what: 'client-file', name: 'src/fares.ts' }), 'lease: src/fares.ts, as it is now or was once, is also in a repository of a client, so this code goes to no rented computer');
   assert.equal(await noted({ what: 'client-file', name: null }), 'lease: a commit of this project is also in a repository of a client, so this code goes to no rented computer');
+  assert.equal(await noted({ what: 'link-out', names: [given(isFileName, 'tools')] }), 'lease: tools is a link that leads out of the copy, so it did not come along: a job could change or delete your own files through it');
+  assert.equal(await noted({ what: 'link-out', names: [given(isFileName, 'tools'), given(isFileName, 'x/far')] }), 'lease: tools and x/far are links that lead out of the copy, so they did not come along: a job could change or delete your own files through them');
   assert.equal(await noted({ what: 'packages', folder: 'web/node_modules' }), 'lease: web/node_modules goes along and stands in no commit, so this code goes to no rented computer');
   assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: PROBE }), `lease: ${PROBE} cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer`);
   assert.equal(await noted({ what: 'not-compared', why: 'cannot-read', path: null }), 'lease: Git or a card on this computer cannot be read, so nobody knows whether a client has files of this code, and it goes to no rented computer');

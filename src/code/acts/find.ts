@@ -21,6 +21,8 @@ export type Takes = {
   readonly left: readonly FileName[];
   /** The folders of packages that go as they are. */
   readonly packages: readonly FileName[];
+  /** Links in these that stay behind. */
+  readonly out: readonly FileName[];
   readonly cards: readonly Laid[] | 'could not ask'; readonly area: Name | null;
   readonly settings: Settings; readonly written: string | null;
 };
@@ -102,7 +104,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const job = { prepare: prepared.prepare, keep: prepared.keep, command: went.words, folder: inside, variables, docker: what.needs.docker, bring: named?.bring ?? [] };
   return {
     found: { ...what, to_rented, ...prepared.made_there && { made_there: prepared.made_there }, ...together([area, ...went.areas]), ...also.length && { also }, runs, may_go: went.may_go, stays: went.stays, copy: folder.sum(JSON.stringify([from.top, named?.command ?? null, prepared.prepare, prepared.keep])), job },
-    takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, cards, area: area?.name ?? null, settings, written },
+    takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, out: prepared.out ?? [], cards, area: area?.name ?? null, settings, written },
   };
 }
 
@@ -144,7 +146,7 @@ async function settingsOf({ folder, cards }: Around, from: Where & { readonly to
 }
 
 /** By its own settings, else as another command of the project for the same system is. Without any the packages of the folder go along, or are made new by the lock file when they were built for one system. */
-type Prepared = { readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly packages: readonly FileName[]; readonly made_there?: MadeThere };
+type Prepared = { readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly packages: readonly FileName[]; /** Links in these that stay behind. */ readonly out?: readonly FileName[]; readonly made_there?: MadeThere };
 async function preparedBy({ folder }: Around, from: Where & { readonly top: WholePath }, named: Named | undefined, { jobs }: Settings, system: System): Promise<Prepared | Refused> {
   if (named) return { prepare: named.prepare, keep: named.keep, packages: [] };
   const like = jobs.filter(({ prepare }) => prepare).toSorted((a, b) => Number(b.system === system) - Number(a.system === system))[0];
@@ -160,7 +162,7 @@ async function preparedBy({ folder }: Around, from: Where & { readonly top: Whol
     return null;
   };
   const made = await locked(from.top);
-  if (!there.folders.length || !there.moves) return made ? { ...made, packages: [] } : { prepare: null, keep: [], packages: there.folders };
+  if (!there.folders.length || !there.moves) return made ? { ...made, packages: [] } : { prepare: null, keep: [], packages: there.folders, out: there.out };
   // The lock file in the root makes no packages of a folder that has one of its own.
   const own = await Promise.all(there.folders.filter((one) => one.includes('/')).map((one) => locked(`${from.top}/${folderOf(one)}`)));
   return { prepare: null, keep: [], packages: there.folders, ...made?.keep.includes('node_modules' as FileName) && own.every((one) => one === null) && { made_there: made } };

@@ -308,6 +308,24 @@ test('packages that are packed by now wait for nobody', async () => {
   assert.equal(second.picture.packages, first.picture.packages);
 });
 
+test('linked packages serve the job as files or are made anew, and a link that is missing in the copy is named', async () => {
+  const computer = alice();
+  await tidebook(computer, { '.gitignore': 'node_modules/\n' });
+  await computer.copies('side', 'tidebook');
+  await computer.puts({ 'side/node_modules/x.js': 'x' });
+  await computer.links('tidebook/node_modules', computer.path('side/node_modules'));
+  const typed = typing(computer);
+  const made = await pictures(typed, computer);
+  assert.deepEqual([made.found.job.prepare?.text, made.picture.packages, made.picture.notes], ['npm ci', null, []]);
+  await computer.links('tidebook/tools', '/home/alice/side');
+  assert.deepEqual((await pictures(typed, computer)).picture.notes, [{ what: 'link-out', names: ['tools'] }]);
+  await computer.deletes('tidebook/lease.json');
+  await computer.links('side/node_modules/far', '/home/alice/side');
+  const carried = await pictures(typed, computer);
+  assert.ok(carried.picture.packages !== null);
+  assert.deepEqual([carried.found.job.prepare, carried.picture.notes], [null, [{ what: 'link-out', names: ['tools', 'node_modules/far'] }]]);
+});
+
 test('a bundle that the passage cannot carry is refused, and pictures are forgotten after three days', async () => {
   const computer = alice();
   await tidebook(computer);
