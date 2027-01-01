@@ -888,7 +888,7 @@ export const FAULTS = [
   { what: 'a command ends its receiver after a night asleep', at: TO_RECEIVER, swap: ['=> clock.awake() - asked >= HEARS_WITHIN - EARLY', '=> clock.now() - asked >= HEARS_WITHIN - EARLY'], tests: [HERE_TESTS] },
   { what: 'a command that was held still while it knocked ends its receiver', at: TO_RECEIVER, swap: ['if (end === undefined && !isSilence(asked)) continue;', ''], tests: [HERE_TESTS] },
   { what: 'on a Mac a sleep counts whole', at: 'src/shared/domain/awake.ts', swap: ['Math.min(Math.max(0, now - at), LONGEST_STEP)', 'Math.max(0, now - at)'], tests: ['test/contracts/shared/clock.test.ts'] },
-  { what: 'the command as it is shown goes on to the line', at: HANDED, swap: ['{ resource: on, whole: _, session: __, words: ___, only: ____, ...typed }', '{ resource: on, session: __, words: ___, only: ____, ...typed }'], tests: [WIRE_TESTS] },
+  { what: 'the command as it is shown goes on to the line', at: HANDED, swap: ['{ resource: on, whole: _, session: __, words: ___, only, ...typed }', '{ resource: on, session: __, words: ___, only, ...typed }'], tests: [WIRE_TESTS] },
   { what: 'an ending that the line knows makes the whole answer wrong', at: SAID, swap: ["'withdrawn', 'not-for-here'", "'withdrawn'"], tests: [WIRE_TESTS] },
   { what: 'why a job may not run in the folder is not said', at: TOLD, swap: ["  'not-for-here',\n", ''], tests: [HERE_TESTS] },
 
@@ -1075,7 +1075,7 @@ export const FAULTS = [
   { what: 'a job waits for ever for a shorter one', at: VIEW, swap: ['now.awake - job.since >= times * settings.agedMinutes * 60_000', 'false'], tests: [ORDER] },
   { what: 'the project that has used most is next', at: NEXT, swap: ['share.of(jobs[0]) < share.of(next[0])', 'share.of(jobs[0]) > share.of(next[0])'], tests: [ORDER] },
   { what: 'the longest job of a project is first', at: NEXT, swap: ['expectedSeconds(view, a.asks) - expectedSeconds(view, b.asks)', 'expectedSeconds(view, b.asks) - expectedSeconds(view, a.asks)'], tests: [ORDER] },
-  { what: 'a check of finished work waits like any other', at: NEXT, swap: ['const order = [...landings];', 'const order: Job[] = []; others.unshift(...landings);'], tests: [ORDER] },
+  { what: 'a check of finished work waits like any other', at: NEXT, swap: ['const order = [...inTurns(landings)];', 'const order: Job[] = []; others.unshift(...landings);'], tests: [ORDER] },
   { what: 'two checks of finished work of one project run at once', at: GIVE, swap: [`    if (afterLanding(view, job)) return;\n`, ''], tests: [ORDER] },
   { what: 'a short job takes cores that a waiting one needs', at: BAR, swap: ["kept, (one) => mayFill(view, job, computer, one));", "kept, () => true);"], tests: [ORDER] },
   { what: 'a computer gets one core more than it has', at: VIEW, swap: ['Math.max(0, fullOf(view, computer, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer))));', 'Math.max(0, fullOf(view, computer, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer))) + 1);'], tests: [CHOOSING] },

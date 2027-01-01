@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, readRanShares, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type RanShares, type Refused, type Renting, type Resort, type Shares, type Smaller, type Starts, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readInVain, readLastResort, readRanShares, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type InVain, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type RanShares, type Refused, type Renting, type Resort, type Shares, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readOnly, readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -9,7 +9,7 @@ import { TROUBLES, type Trouble } from './key.ts';
 export type Which = { readonly mark: Mark } | { readonly number: Name };
 /** What is kept for programs of the person that run on this computer. Only whoever asks here hears their names, and the words `with` which the setting knows them. */
 export type KeptFor = { readonly program: Name; readonly with: readonly Name[]; readonly memory_mb: number };
-/** What was typed in a folder, for whoever wants what was red in it once more. `only`: the red ones of its shares, and nothing for a job that ran as a whole. */
+/** What was typed in a folder, for whoever wants what was red in it once more. `only`: those of its shares that were red or did not run, and nothing for a job that ran as a whole. */
 export type Repeats = { readonly words: readonly CommandWord[]; readonly folder: WholePath; readonly only: NonNullable<Shares['only']> | null };
 /** How far somebody has read. `at` counts the bytes of this run. */
 export type From = { readonly run: Mark; readonly at: number };
@@ -109,7 +109,9 @@ export type Piece = { readonly run: Mark; readonly from: Source; readonly at: nu
 export const HOW = ['ran', 'too-long', 'hung', 'did-not-run', 'withdrawn', 'replaced', 'not-now', 'full-disk', 'full-queue'] as const;
 export type How = (typeof HOW)[number];
 /** Why files stayed behind, or how many there are. */
-export type Files = { readonly count: number } | { readonly left: 'too-large' | 'no-room' };
+export type Files = Came | { readonly left: 'too-large' | 'no-room' };
+/** `behind`: those of some shares stayed there, and why. */
+type Came = { readonly count: number; readonly behind?: 'too-large' | 'no-room' };
 /** How a job ended. With `full-disk` it was the disk of `on`, or of this computer when that is nothing, and `last_resort` says that its memory was short too. `why` belongs to `did-not-run`. With `let-go` the queue does not let this computer in any more, so nobody here can say whether it ran, and `other` is every code that this version does not know. What nobody knows is `null`. */
 export type Over = {
   readonly what: 'over'; readonly number: Name; readonly how: How; readonly on: Name | null; readonly exit: number | null;
@@ -119,7 +121,7 @@ export type Over = {
   /** The job that took its place, and the one whose result this is. */
   readonly by: Name | null; readonly result_of: Name | null;
   /** `folder` is where they lie on this computer. */
-  readonly files: { readonly count: number; readonly folder: WholePath } | { readonly left: 'too-large' | 'no-room' } | null;
+  readonly files: (Came & { readonly folder: WholePath }) | { readonly left: 'too-large' | 'no-room' } | null;
   readonly why: 'nowhere' | 'lost-twice' | 'not-believed' | 'not-prepared' | 'own-folder' | 'stays-home' | 'looks-like-password' | 'let-go' | 'other' | null;
   /** Why the queue gave the code to nobody else, when `why` says that it did not. */
   readonly stays: Refused | null;
@@ -137,7 +139,9 @@ export type Over = {
   readonly in_order?: boolean;
   /** With `lost-twice`: what waited in the person's folder for the place of the job was gone when that came, or was there and did not answer. An older receiver does not say it. */
   readonly no_worker?: 'gone' | 'silent';
-  /** It ran in so many shares, and those that were red. `exit` and `on` are of the first of these. */
+  /** Beside `nowhere`: its runs all ended at once, and for this reason. */
+  readonly in_vain?: InVain;
+  /** It ran in so many shares, and those that were red or did not run. `exit` and `on` are of the first red one. */
   readonly shares?: InShares;
 } & Resort;
 /** `n`: into how many the work was cut. `ks`: those that ran, which are all unless it repeats the red ones of another job. */
@@ -174,8 +178,8 @@ export const REFUSED = [
   'needs-key', 'no-limit',
   /** Nobody knows whether a rented computer is left, because what was kept of them cannot be read, or whether something was done, because renting had a fault. */
   'rent-unknown', 'rent-fault',
-  /** What was red in a job cannot be repeated: it is not over, nothing of it was red, or its words looked like a password and were not kept. */
-  'not-over', 'nothing-red', 'words-not-kept',
+  /** What was red in a job cannot be repeated: it is not over, nothing of it was red, it has no result, or its words looked like a password and were not kept. */
+  'not-over', 'nothing-red', 'no-result', 'words-not-kept',
   /** This piece does not follow what is there, or no such code or file was brought. */
   'not-there',
   'other',
@@ -276,16 +280,17 @@ export const isDone = (came: object | string): came is DoneHere => typeof came =
 export const readSource = oneOf('out', 'err', 'prepare', 'programs', 'files');
 export const readPiece = record<Piece>({ run: mark, from: readSource, at: count });
 
+const BEHIND = { behind: oneOf('too-large', 'no-room') } as const;
 const left = record<{ readonly left: 'too-large' | 'no-room' }>({ left: oneOf('too-large', 'no-room') });
-export const readFiles: Read<Files> = either(record<{ readonly count: number }>({ count }), left);
+export const readFiles: Read<Files> = either(withLater(record<{ readonly count: number }>({ count }), BEHIND), left);
 const WHY = ['nowhere', 'lost-twice', 'not-believed', 'not-prepared', 'own-folder', 'stays-home', 'looks-like-password', 'let-go'] as const;
 /** `null` is said, and what this version does not know is `other`. */
 const why: Read<Over['why']> = (some) => some === null ? null : typeof some === 'string' ? WHY.find((one) => one === some) ?? 'other' : undefined;
-export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 'in_order' | 'no_worker' | 'shares'>>({
+export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 'in_order' | 'no_worker' | 'shares' | 'in_vain'>>({
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
-  by: orNull(name), result_of: orNull(name), files: orNull(either(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), left)), why,
+  by: orNull(name), result_of: orNull(name), files: orNull(either(withLater(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), BEHIND), left)), why,
   stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
-}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: oneOf('gone', 'silent'), shares: readRanShares });
+}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: oneOf('gone', 'silent'), shares: readRanShares, in_vain: readInVain });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });
 export const readRefusal: Read<Refusal> = known<Refusal>('refused', {

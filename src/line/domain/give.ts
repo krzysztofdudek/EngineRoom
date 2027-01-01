@@ -37,10 +37,10 @@ function guessOf(view: View, { asks }: Job, n: number, work: Work | null, on: Na
   const like = { ...whole, command: commandOf(asks, work?.like ?? 1) };
   return { cores: measuredFor(view, like, on) ?? measuredFor(view, whole, on), memory_mb: memoryKnown(view, like) ?? memoryKnown(view, whole), seconds: work && work.seconds / n + work.each, guess: true, ...work && { reckoned: true } };
 }
-/** Into how many shares it is cut, now that a place for it is free. One that may not be cut is one. */
-function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[]): number {
+/** Into how many shares it is cut, now that a place for it is free. `null`: it runs as a whole. */
+function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[]): number | null {
   const { shares } = job.asks;
-  if (!shares || !mayShare(job) || !job.code_here) return 1;
+  if (!shares || !mayShare(job) || !job.code_here) return null;
   if (shares.only) return shares.only.n;
   const work = workOf(view.line, job.asks);
   const most = shares.most;
@@ -68,7 +68,8 @@ function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[])
   };
   // Only short shares may take more places of a computer than the limit for one project, so there are two counts.
   const [long, short] = [once(() => placesFor(1)), once(() => placesFor(most))];
-  return howMany(work, most, (seconds) => seconds > BEYOND_SECONDS ? long() : short());
+  const n = howMany(work, most, (seconds) => seconds > BEYOND_SECONDS ? long() : short());
+  return n > 1 ? n : null;
 }
 
 function placed(view: View, job: Job, computer: Computer, run: Mark, fills: boolean): Line {
@@ -107,8 +108,8 @@ export function give(from: View, cuts = 0): Given {
       const without = pick(view, job, [...free, ...open.filter((one) => !isRented(one) && waitsForGuess(view, job, one, kept))]);
       if (without && without !== 'wait' && !isRented(without)) return;
     }
-    const n = best ? numberFor(view, job, best, kept) : 1;
-    if (best && (n > 1 || job.asks.shares?.only)) {
+    const n = best ? numberFor(view, job, best, kept) : null;
+    if (best && n !== null) {
       next = view.of(cut(view.line, job, n, best.name, guessOf(view, job, n, workOf(view.line, job.asks), best.name), `${view.now.key.slice(0, 19)}${cuts.toString(36)}`, view.now));
       return;
     }

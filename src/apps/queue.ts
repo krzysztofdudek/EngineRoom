@@ -408,21 +408,25 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       const { share: { k }, run: { run, on, begun_at, ended_at }, over } = next;
       const [into, from] = [shelved.output(all), shelved.output(run)];
       const before = lies<AllPrinted>(beside.end(all)) ?? { printed: 0, files: { count: 0 } };
-      if (await shelf.length(into) > before.printed && await shelf.cut(into, before.printed) === 'no room') return;
+      const adds = async (side: From, bytes: Uint8Array) => await shelf.add(into, side, bytes) === 'no room';
+      if (isAlmostFull(settings(), self(), await shelf.free())) { noRoom(); return; }
+      if (await shelf.length(into) > before.printed && await shelf.cut(into, before.printed) === 'no room') { noRoom(); return; }
       const seconds = Math.max(0, Math.round(((ended_at ?? 0) - (begun_at ?? ended_at ?? 0)) / 1_000));
-      if (await shelf.add(into, 'programs', asNote({ note: 'share', k, n, on, seconds, red: isRed(next, over) })) === 'no room') return;
+      if (await adds('programs', asNote({ note: 'share', k, n, on, seconds, red: isRed(next, over) }))) { noRoom(); return; }
       const open = new Set<From>();
       for (let at = 0, piece; (piece = await shelf.piece(from, at)) !== 'nothing'; at = piece.at + piece.bytes.length) {
-        if (await shelf.add(into, piece.from, piece.bytes) === 'no room') return;
+        if (await adds(piece.from, piece.bytes)) { noRoom(); return; }
         if (piece.bytes.at(-1) === NEW_LINE) open.delete(piece.from); else open.add(piece.from);
       }
       // What the next one says begins at the left edge.
-      for (const side of open) if (await shelf.add(into, side, new Uint8Array([NEW_LINE])) === 'no room') return;
+      for (const side of open) if (await adds(side, new Uint8Array([NEW_LINE]))) { noRoom(); return; }
       const its = lies<AllPrinted>(beside.end(run))?.files ?? null;
       const rows = its && 'count' in its ? Array.from({ length: its.count }, (_, nth) => lies<FileKept>(beside.file(run, nth))).filter((one) => one !== undefined) : [];
       const first = before.files && 'count' in before.files ? before.files.count : 0;
       const moved = rows.map((one, nth): FileKept => ({ ...one, run: all, nth: first + nth, name: `share-${k}/${one.name}` as FileName, of: { run, nth: one.nth } }));
-      const files = before.files && 'left' in before.files ? before.files : its && 'left' in its ? its : { count: first + moved.length };
+      const left = [before.files, its].flatMap((one) => one && 'left' in one ? one.left : one?.behind ?? [])[0];
+      const count = first + moved.length;
+      const files: AllPrinted['files'] = !left ? { count } : count ? { count, behind: left } : { left };
       const puts = new Map([[beside.end(all), JSON.stringify({ printed: await shelf.length(into), files } satisfies AllPrinted)], ...moved.map((one) => [beside.file(all, one.nth), JSON.stringify(one)] as const)]);
       if (await move({ what: 'gathered', mark, k }, { puts })) return;
       stirReaders(all);

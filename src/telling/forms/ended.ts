@@ -28,8 +28,8 @@ type Whole = Bare & {
   readonly from_memory: JobNumber | null; readonly with: JobNumber | null; readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
   /** Its computer had hardly any memory and disk left, and it held the most. Older queues do not say it. */
   readonly last_resort?: LastResort;
-  /** It was cut into so many shares, and ran these of them. `runs` are those of all. Only for a job in shares. */
-  readonly shares?: RanInShares;
+  /** It was cut into so many shares, ran these of them, and these did not run. `runs` are those of all. Only for a job in shares. */
+  readonly shares?: { readonly of: number; readonly ran: readonly number[]; readonly red: readonly number[]; readonly did_not_run: readonly number[] };
   /** What held it while it waited. Older queues do not say it. */
   readonly held_by?: readonly HeldForm[];
   /** When it would have begun by what is really used, and where, while the limits of the settings decided. All null: later than it did. Only while that is on trial. */
@@ -49,14 +49,14 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     runs: known.runs.map(({ share, run, on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ ...share !== undefined && { share }, run, on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
-    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.shares && { shares: known.shares }, ...known.lastResort && { last_resort: known.lastResort },
+    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.shares && { shares: { of: known.shares.of, ran: known.shares.ran, red: known.shares.red, did_not_run: known.shares.notRun } }, ...known.lastResort && { last_resort: known.lastResort },
     ...known.heldBy && { held_by: known.heldBy.map(heldForm) }, ...known.byUse && { by_use: { ...known.byUse, at: orNull(known.byUse.at) } },
   };
 }
 
 const called = (some: unknown) => isNumber(some) ? some : undefined;
 const readTry = objectOf((one) => { const share = count(one.share); const its = every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }); return its && { ...its, ...share !== undefined && { share } }; });
-const readShares = objectOf((one) => every<RanInShares>({ of: count(one.of), ran: list(count)(one.ran), red: list(count)(one.red) }));
+const readShares = objectOf((one) => every<RanInShares>({ of: count(one.of), ran: list(count)(one.ran), red: list(count)(one.red), notRun: list(count)(one.did_not_run) }));
 const readNobody = objectOf((one) => every<Nobody>({ on: text(isName)(one.on), why: code(COULD_NOT)(one.why) }));
 const readWaited = objectOf((one) => {
   const [part, nobody] = [every<Waited>({ why: code(WAITED_FOR)(one.why), seconds: count(one.seconds), on: or(text(isName))(one.on) }), list(readNobody)(one.nobody)];

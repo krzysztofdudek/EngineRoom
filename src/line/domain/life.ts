@@ -3,9 +3,9 @@ import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import { programsOf } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { withJob } from './give.ts';
-import { KILLED, RESULTS, type Because, type Handed, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Split, type Used } from './job.ts';
+import { KILLED, RESULTS, type Because, type Handed, type InVain, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Split, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
-import { hadTurn, wholeOver } from './shares.ts';
+import { hadTurn, sharesOf, wholeOver } from './shares.ts';
 import { besides, isOwn, mayRunOn } from './view.ts';
 
 const DAY = 86_400_000;
@@ -62,14 +62,18 @@ export function unsplit(line: Line, job: Job, now: Moment): Line {
   const next = withoutShares(line, job, now);
   const { split: _, ...whole } = job;
   // What still runs of them is told to end. They belong to nobody now.
-  return { ...next, jobs: next.jobs.map((one) => one.asks.mark === job.asks.mark ? whole : one.share?.of === job.asks.mark ? { ...one, share: { ...one.share, of: one.asks.mark } } : one) };
+  const then = { ...next, jobs: next.jobs.map((one) => one.asks.mark === job.asks.mark ? whole : one.share?.of === job.asks.mark ? { ...one, share: { ...one.share, of: one.asks.mark } } : one) };
+  // It runs where it was typed, and those of other computers could not see that.
+  return job.refused === null ? then : parted(then, job.asks.mark, job.asks.typed_on);
 }
 /** Ends the jobs whose shares are all over. */
 export function gathered(line: Line, now: Moment): Line {
   let next = line;
   for (const job of line.jobs) {
     if (!job.split || job.over) continue;
-    const over = wholeOver(next, job);
+    // No computer can get the code for a share that still waits. The whole can run where it was typed.
+    const isStuck = job.refused !== null && sharesOf(next, job).some((one) => !one.run && !one.over);
+    const over = isStuck ? 'torn' : wholeOver(next, job);
     if (over === 'torn') next = unsplit(next, job, now);
     else if (over) next = ended(next, jobOf(next, job.asks.mark) ?? job, over, now);
   }
@@ -111,6 +115,17 @@ export const has = ({ facts }: Computer, program: Name) => facts.programs.some((
 /** One that has said so already. Nobody has looked for the program anywhere else yet. */
 export const whoHas = (line: Line, { asks }: Job, program: Name): Name | null =>
   line.computers.find((one) => has(one, program) && mayRunOn(asks, one.name) && (asks.system === 'any' || asks.system === one.facts.system))?.name ?? null;
+/** What ends a run before it begins and keeps no computer from getting the job once more. A place that was not taken says nothing of the job, and all else has a limit for each computer. */
+const IN_VAIN: readonly InVain['how'][] = ['no-code', 'no-room'];
+const VAIN_TIMES = 5;
+const AT_ONCE_MS = 60_000;
+/** Why the last runs of a job ended at once, when it was the same for all of them. Nothing says that the next one would get further. */
+function inVain({ before }: Job): InVain | null {
+  const last = before.slice(-VAIN_TIMES);
+  const how = IN_VAIN.find((one) => one === last[0]?.end?.how);
+  const isSame = ({ end, begun, ended, given }: Run) => end?.how === how && begun === null && (ended ?? Infinity) - given < AT_ONCE_MS && !(end && 'behind' in end && end.behind.length);
+  return how && last.length === VAIN_TIMES && last.every(isSame) ? { how, times: VAIN_TIMES } : null;
+}
 /** A run has ended without a result. The job goes back into its place, unless a second try would do harm or bring nothing. */
 export function putBack(from: Line, job: Job, end: NonNullable<Run['end']>, now: Moment): Line {
   let line = from;
@@ -128,6 +143,8 @@ export function putBack(from: Line, job: Job, end: NonNullable<Run['end']>, now:
   if (end.how === 'lacks' && !programsOf(job).some(({ name }) => name === end.program)) back = { ...back, also_needs: [...back.also_needs, { name: end.program, least: null }] };
   // What it waits for now is no turn of theirs any more.
   const next = job.refused === null || run.on === job.asks.typed_on ? withJob(line, back) : parted(withJob(line, back), job.asks.mark, job.asks.typed_on);
+  const in_vain = inVain(back);
+  if (in_vain) return ended(next, back, { how: 'did-not-run', because: 'nobody-can', reasons: [], stays: null, in_vain }, now);
   if (end.how === 'not-believed') return failed(next, back, 'not-believed', [], now);
   if (isLast) return end.how === 'lacks' ? resulted(next, back, run, { how: 'ran', exit: end.exit }, now) : failed(next, back, 'in-own-folder', [], now);
   if (end.how === 'no-docker') return { ...next, computers: next.computers.map((one) => one.name === run.on ? { ...one, facts: { ...one.facts, docker: false } } : one) };

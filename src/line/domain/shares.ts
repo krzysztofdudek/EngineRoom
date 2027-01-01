@@ -72,16 +72,26 @@ export function cut(line: Line, job: Job, n: number, on: Name, measured: Measure
   return { ...line, jobs: line.jobs.flatMap((one) => one.asks.mark === job.asks.mark ? [whole, ...all] : [one]) };
 }
 
-const pattern = (command: string) => command.replace(/\d+/g, '0');
-/** Whether two jobs are parts of one work: shares of one job, or the same command on the same code but for its numbers, as whoever cuts a check by hand types it. */
+/** A `k/n` that stands alone or behind a `=`, so no date and no path. */
+const PART = /(?<![^\s=])(\d+)\/(\d+)(?!\S)/g;
+/** The command without the number of its part, when it names exactly one. */
+function partIn(command: string): { readonly of: string; readonly k: number } | null {
+  const [its, other] = [...command.matchAll(PART)];
+  if (!its || other) return null;
+  const [k, n] = [Number(its[1]), Number(its[2])];
+  return k >= 1 && k <= n ? { of: `${command.slice(0, its.index)}/${n}${command.slice(its.index + its[0].length)}`, k } : null;
+}
+/** Whether two jobs are parts of one work: shares of one job, or the same command on the same code for another `k` of one `k/n`, as whoever cuts a check by hand types it. */
 export function areParts({ asks: a, share }: Job, { asks: b, share: other }: Job): boolean {
   if (share || other) return share !== undefined && share.of === other?.of;
-  return a.project !== null && a.project === b.project && a.tree !== null && a.tree === b.tree && a.command !== null && b.command !== null && a.command !== b.command && pattern(a.command) === pattern(b.command);
+  if (a.project === null || a.project !== b.project || a.tree === null || a.tree !== b.tree || a.command === null || b.command === null) return false;
+  const [one, two] = [partIn(a.command), partIn(b.command)];
+  return one !== null && one.of === two?.of && one.k !== two.k;
 }
-/** A part has begun or is over, so the work has had its turn: the parts that still wait have waited since now. Else one large work would have all turns of a day. */
+/** A part has begun or is over, so the work has had its turn, and the next one of its project counts from now. Else one large work would have all turns of a day. */
 export const hadTurn = (line: Line, job: Job, { awake }: Moment): Line => {
-  const waits = (one: Job) => one.over === null && one.run === null && one.with === null && !one.split && one.since < awake && areParts(job, one);
-  return line.jobs.some(waits) ? { ...line, jobs: line.jobs.map((one) => waits(one) ? { ...one, since: awake } : one) } : line;
+  const waits = (one: Job) => one.over === null && one.run === null && one.with === null && !one.split && (one.turn ?? one.since) < awake && areParts(job, one);
+  return line.jobs.some(waits) ? { ...line, jobs: line.jobs.map((one) => waits(one) ? { ...one, turn: awake } : one) } : line;
 };
 
 /** Whether it has come to an end that is not green. */
@@ -96,10 +106,12 @@ export function wholeOver(line: Line, job: Job): Over | 'torn' | null {
   if (split.ks.some((k, at) => !overs[at] || ('exit' in (overs[at] ?? {}) && !split.got.includes(k)))) return null;
   const inTurn = split.got.flatMap((k) => { const over = all.get(k)?.over; return over && 'exit' in over ? [{ k, over }] : []; });
   const red = inTurn.filter(({ over }) => isRed(job, over));
+  const not_run = split.ks.filter((_, at) => overs[at]?.how === 'did-not-run');
   const failed = overs.find((over) => over?.how === 'did-not-run');
   const found = inTurn.find(({ over }) => over.exit !== 0);
   const [its] = [...red, ...failed ? [] : [found ?? inTurn.at(-1)]].filter((one) => one !== undefined);
-  if (!its) return failed ?? 'torn';
+  const shares = { n: split.n, ks: split.ks, red: red.map(({ k }) => k).sort((a, b) => a - b), not_run };
+  if (!its) return failed?.how === 'did-not-run' ? { ...failed, shares } : 'torn';
   const still = Math.max(0, ...inTurn.map(({ over }) => over.still_seconds ?? 0));
-  return { ...its.over, run: split.run, of: null, from_memory: false, had_company: null, still_seconds: still || its.over.still_seconds, shares: { n: split.n, ks: split.ks, red: red.map(({ k }) => k).sort((a, b) => a - b) } };
+  return { ...its.over, run: split.run, of: null, from_memory: false, had_company: null, still_seconds: still || its.over.still_seconds, shares };
 }

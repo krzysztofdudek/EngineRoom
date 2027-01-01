@@ -26,6 +26,19 @@ function shares(view: View) {
   return { of: (job: Job) => used.get(partyOf(job)) ?? 0, take: (job: Job) => { used.set(partyOf(job), (used.get(partyOf(job)) ?? 0) + weigh(2, expectedSeconds(view, job.asks))); } };
 }
 
+/**
+ * The same jobs, with a new turn between the projects for each work in parts that has had one. Inside of a project the order stays: a job comes no sooner
+ * than one of its project that stands before it. So such a work lets another project in, and none of its own.
+ */
+function inTurns(jobs: readonly Job[]): readonly Job[] {
+  if (!jobs.some(({ turn }) => turn !== undefined)) return jobs;
+  const latest = new Map<Name, number>();
+  return jobs.map((job) => {
+    const at = Math.max(job.turn ?? job.since, latest.get(partyOf(job)) ?? -Infinity);
+    latest.set(partyOf(job), at);
+    return { job, at };
+  }).sort((a, b) => a.at - b.at).map(({ job }) => job);
+}
 /** All that wait, the next one first. */
 export const inOrder = once((view, _: void): readonly Job[] => {
   const { line } = view;
@@ -34,10 +47,10 @@ export const inOrder = once((view, _: void): readonly Job[] => {
   if (waiting.length < 2) return waiting;
   const landings = waiting.filter((job) => isLanding(view, job));
   const others = waiting.filter((job) => !landings.includes(job));
-  const order = [...landings];
+  const order = [...inTurns(landings)];
 
   // Whoever has waited too long has the next turn, but `first` holds inside of a project: such a job takes the turn of an older one.
-  const aged = others.filter((job) => isAged(view, job));
+  const aged = inTurns(others.filter((job) => isAged(view, job)));
   const firsts = others.filter((job) => job.first !== null).sort((a, b) => (b.first ?? 0) - (a.first ?? 0));
   const turns = new Map<Name, Job[]>();
   for (const { asks: { project, typed_on } } of aged) {

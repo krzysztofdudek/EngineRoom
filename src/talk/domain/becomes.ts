@@ -78,6 +78,6 @@ export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>,
     case 'withdrawn': return none;
     case 'not-now': return { ...none, reasons: over.reasons ?? [] };
     case 'replaced': return { ...none, by: over.by };
-    case 'did-not-run': return { ...none, why: WHY[over.because], stays: over.stays, reasons: over.reasons };
+    case 'did-not-run': return { ...none, why: WHY[over.because], stays: over.stays, reasons: over.reasons, ...over.in_vain && { in_vain: over.in_vain }, ...over.shares && { shares: over.shares } };
   }
 }

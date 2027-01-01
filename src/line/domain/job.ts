@@ -156,9 +156,12 @@ export type Over =
   /** `by` is the number of the job that took its place. */
   | { readonly how: 'replaced'; readonly by: Name }
   /** `stays`: why its code goes nowhere. It says more than `because`, which an older version reads. `null`: nobody refused the code, or an older version has not said why. */
-  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null };
+  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null; /** It began so many times and never got further. An older version reads that no computer may run it. */ readonly in_vain?: InVain; /** A share of it did not run, and none was red. */ readonly shares?: RanShares };
 
-export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[] };
+/** `not_run`: those of `ks` that ended without a result. A job with one of them is never green. */
+export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[]; readonly not_run: readonly number[] };
+/** The last runs of a job all ended at once, for this reason. */
+export type InVain = { readonly how: 'no-code' | 'no-room'; readonly times: number };
 
 /** What a job waited for, from a moment on. */
 export type Waited = { readonly why: Why; readonly on: Name | null; readonly since: number };
@@ -198,6 +201,8 @@ export type Job = {
   readonly code_since: number;
   /** Nobody else may have its code, so only the computer where it was typed can run it. `asks.may_go` says so too, for an older version. */
   readonly refused: Refused | null;
+  /** When another part of the same work has last begun or ended. The next turn of its project counts from then, and its own waiting still from `since`. */
+  readonly turn?: number;
   /** When somebody put it in front. */
   readonly first: number | null;
   /** The job whose run this one waits for. */

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand } from '../../../sim/things/queued.ts';
+import { endedOf } from '../../../src/telling/offers.ts';
 import { DEFAULTS, sharesOf, type Facts, type Handed, type NoResult, type Result } from '../../../src/line/offers.ts';
 import type { CommandWord, CommitNumber } from '../../../src/shared/domain/texts.ts';
 
@@ -100,7 +101,7 @@ test('the job is green with its last share, and then it is remembered as a whole
   assert.equal(queue.job('same').with, 'check');
   queue.over('check', 3);
   const { over } = queue.job('check');
-  assert.deepEqual(over && 'exit' in over && [over.how, over.exit, over.run, over.shares], ['ran', 0, queue.job('check').split?.run, { n: 6, ks: [1, 2, 3, 4, 5, 6], red: [] }]);
+  assert.deepEqual(over && 'exit' in over && [over.how, over.exit, over.run, over.shares], ['ran', 0, queue.job('check').split?.run, { n: 6, ks: [1, 2, 3, 4, 5, 6], red: [], not_run: [] }]);
   assert.equal(queue.job('same').over?.how, 'ran');
   queue.hands('later', large({ exactly }));
   const later = queue.job('later').over;
@@ -169,7 +170,7 @@ test('only the red shares of an earlier job run once more, each with the number 
   assert.deepEqual(commandsOf(queue, 'check').map(([, , k, n]) => [k, n]), [[3, 8], [5, 8]]);
   queue.over('check', 3); queue.over('check', 5);
   const { over } = queue.job('check');
-  assert.deepEqual(over && 'exit' in over && over.shares, { n: 8, ks: [3, 5], red: [] });
+  assert.deepEqual(over && 'exit' in over && over.shares, { n: 8, ks: [3, 5], red: [], not_run: [] });
 });
 
 test('a landing, a project that keeps off and a pause hold for each share, and the first of its project comes first with all of them', () => {
@@ -208,4 +209,130 @@ test('a job that an older queue has held begins anew when one of its shares is m
   torn.move({ what: 'time' });
   const job = torn.job('check');
   assert.deepEqual([job.over, job.split?.run === queue.job('check').split?.run], [null, false]);
+});
+
+const { shares: _, ...WHOLE } = large();
+const reds = (n: number, ...ks: readonly number[]): Asks => ({ shares: { ...SHARES, only: { n, ks } } });
+/** The code of a job is given to nobody, and its own computer may run it. */
+const refuses = (queue: ReturnType<typeof yard>, mark: string) => queue.move({ what: 'code-refused', mark: queue.job(mark).asks.mark, because: 'card-keeps-it' });
+const alone = (queue: ReturnType<typeof yard>, mark: string) => { const { run, split, asks } = queue.job(mark); return [run?.on, split, asks.command]; };
+
+test('when its code goes nowhere, a job that was to repeat red shares runs as a whole where it was typed', () => {
+  const queue = yard({ Heron: { cores: 2 }, Anvil: { cores: 3 } });
+  queue.hands('again', large(reds(8, 3, 5)), false);
+  refuses(queue, 'again');
+  assert.deepEqual(alone(queue, 'again'), ['Heron', undefined, 'npm run check']);
+  assert.equal(queue.state.jobs.length, 1);
+  queue.starts('again'); queue.ends('again');
+  assert.equal(queue.job('again').over?.how, 'ran');
+});
+
+test('a job in shares whose code is lost and then refused begins anew as a whole where it was typed, and whoever waited with it elsewhere waits for itself', () => {
+  const queue = yard({ Heron: { cores: 2 }, Anvil: { cores: 3 } });
+  const exactly = 'check-on-this-code' as never;
+  queue.hands('check', large({ ...reds(8, 3, 5), exactly }));
+  queue.hands('other', large({ exactly, typed_on: 'Anvil' }));
+  assert.equal(queue.job('other').with, 'check');
+  const lost = queue.markOf('check', 3);
+  queue.ends(lost, { how: 'no-code' });
+  refuses(queue, 'check');
+  assert.deepEqual(alone(queue, 'check'), ['Heron', undefined, 'npm run check']);
+  assert.equal(queue.job(lost).over?.how, 'withdrawn');
+  assert.equal(queue.job('other').with, null);
+});
+
+test('a job whose runs end at once for the same reason, again and again, ends with that reason', () => {
+  for (const in_shares of [false, true]) {
+    const queue = yard({ Anvil: { cores: 3 } });
+    queue.hands('check', in_shares ? large(reds(8, 3)) : WHOLE);
+    let runs = 0;
+    for (; runs < 40 && !queue.job('check').over; runs += 1) {
+      queue.ends(in_shares ? queue.markOf('check', 3) : 'check', { how: 'no-code' });
+      queue.move({ what: 'code-here', mark: queue.job('check').asks.mark });
+      queue.pass(3); queue.says_all();
+    }
+    const { over } = queue.job('check');
+    assert.deepEqual(over?.how === 'did-not-run' && [over.because, over.in_vain, runs], ['nobody-can', { how: 'no-code', times: 5 }, 5]);
+  }
+});
+
+test('runs that end at once for different reasons, or after a while, do not end the job', () => {
+  const queue = yard({ Anvil: { cores: 3 } });
+  queue.hands('check', WHOLE);
+  for (let nth = 0; nth < 12; nth += 1) {
+    if (nth % 3 === 2) queue.waits(2);
+    queue.ends('check', { how: 'no-code' });
+    queue.move({ what: 'code-here', mark: queue.job('check').asks.mark });
+  }
+  assert.equal(queue.job('check').over, null);
+});
+
+test('a share that did not run is named beside the red ones, and alone it keeps the whole from being green', () => {
+  for (const red of [true, false]) {
+    const queue = yard({ Anvil: { cores: 3 } });
+    queue.hands('check', large({ ...reds(3, 1, 2, 3), area: called('Own work') }));
+    queue.over('check', 1, red ? RED : GREEN); queue.over('check', 3);
+    for (const _ of [1, 2]) { const share = queue.markOf('check', 2); if (!queue.job(share).run?.begun) queue.starts(share); queue.ends(share, { how: 'lost' }); queue.waits(1); }
+    const { over } = queue.job('check');
+    const { known } = endedOf(queue.job('check'), { now: 2_000_000_000, awake: queue.awake, key: 'k' as never }, null, queue.shares('check'));
+    assert.deepEqual(known?.shares, { of: 3, ran: [1, 3], red: red ? [1] : [], notRun: [2] });
+    const shares = over && 'shares' in over ? over.shares : undefined;
+    assert.deepEqual([over?.how, over && 'exit' in over && over.exit, shares], [red ? 'ran' : 'did-not-run', red && 1, { n: 3, ks: [1, 2, 3], red: red ? [1] : [], not_run: [2] }]);
+  }
+});
+
+test('commands that differ in a seed, a port or the name of a file are no parts, so a large one among them begins in its time', () => {
+  for (const command of [(nth: number) => `bench --seed ${nth}`, (nth: number) => `node test/port${nth}.ts`, (nth: number) => `bench 2027/01/${nth}`, (nth: number) => `bench ${nth}/${nth + 40}`]) {
+    const queue = yard({ Anvil: { cores: 8 } });
+    const ends: { readonly mark: string; readonly at: number }[] = [];
+    const began = new Set<string>();
+    let large_at: number | null = null;
+    queue.hands('small', { command: command(1), tree: TREE, ...needs(2, 600, 4_000) });
+    queue.hands('large', { command: command(2), tree: TREE, ...needs(2, 600, 22_000) });
+    for (let minute = 0; minute < 120 && large_at === null; minute += 1) {
+      if (minute % 5 === 0) queue.hands(`part ${minute}`, { command: command(3 + minute), tree: TREE, ...needs(2, 600, 4_000) });
+      if (minute % 5 === 2) queue.hands(`other ${minute}`, { project: 'brook/other', command: `other ${minute}`, ...needs(2, 900, 4_000) });
+      for (const { asks: { mark, measured }, run, over } of queue.state.jobs) if (run && !run.end && !over && !began.has(mark)) { began.add(mark); queue.starts(mark); ends.push({ mark, at: minute + (measured?.seconds ?? 0) / 60 }); if (mark === 'large') large_at = minute; }
+      for (const { mark, at } of ends) if (at === minute) queue.ends(mark);
+      queue.waits(1);
+    }
+    assert.ok(large_at !== null && large_at <= 50, `${command(1)}: ${large_at}`);
+  }
+});
+
+test('the parts of a check that was cut by hand wait since they were handed in, and only the turn between projects is a new one', () => {
+  const queue = yard({ Anvil: { cores: 1 } });
+  for (let k = 1; k <= 3; k += 1) queue.hands(`part ${k}`, { command: `npm run check -- --share=${k}/3`, tree: TREE, ...needs(1, 600) });
+  const { since } = queue.job('part 2');
+  queue.starts('part 1'); queue.waits(40);
+  queue.hands('other', { project: 'brook/other', command: 'other', ...needs(1, 60) });
+  queue.ends('part 1');
+  assert.equal(queue.on('part 2'), 'Anvil', 'the other one has only just come');
+  assert.equal(queue.job('part 3').since, since);
+  queue.starts('part 2'); queue.waits(40); queue.ends('part 2');
+  assert.equal(queue.on('other'), 'Anvil');
+  queue.starts('other'); queue.ends('other');
+  assert.equal(queue.on('part 3'), 'Anvil');
+});
+
+test('two landings of one project go one after the other, also when the first is in parts, and one of another project comes between them', () => {
+  for (const how of TYPED) for (const another of [false, true]) {
+    const queue = yard({ Anvil: { cores: 1 } });
+    const landing = { landing: true, ...needs(1, 60) };
+    if (how === 'in shares') queue.hands('first', large({ ...landing, ...reds(4, 1, 2, 3, 4) }));
+    else for (let k = 1; k <= 4; k += 1) queue.hands(`first ${k}`, { ...landing, command: `npm run check -- --share ${k}/4`, tree: TREE });
+    queue.waits(1);
+    queue.hands('second', { ...landing, command: 'npm run check', tree: 'b'.repeat(40) as CommitNumber });
+    queue.waits(1);
+    if (another) { queue.hands('another', { ...landing, project: 'brook/other', command: 'other' }); queue.waits(1); }
+    const order: string[] = [];
+    for (let nth = 0; nth < 8; nth += 1) {
+      const its = queue.state.jobs.find(({ run, over }) => run && !run.end && !over);
+      if (!its) break;
+      order.push(its.share ? `first ${its.share.k}` : its.asks.mark);
+      if (its.share) queue.over('first', its.share.k); else { queue.starts(its.asks.mark); queue.ends(its.asks.mark); }
+      queue.waits(1);
+    }
+    assert.deepEqual(order, another ? ['first 1', 'another', 'first 2', 'first 3', 'first 4', 'second'] : ['first 1', 'first 2', 'first 3', 'first 4', 'second'], how);
+  }
 });

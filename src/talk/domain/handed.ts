@@ -189,12 +189,14 @@ export function knownAs(as_job: Pick<HandIn, 'found' | 'picture'>, { title, what
 }
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
-  const { mark: its, typed: { resource: on, whole: _, session: __, words: ___, only: ____, ...typed }, found, picture, known_as } = job;
+  const { mark: its, typed: { resource: on, whole: _, session: __, words: ___, only, ...typed }, found, picture, known_as } = job;
   const { project, area, also, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
   const { to_rented } = saysOfRented(job);
   return {
     mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command: wordsOf(found), entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, ...also && { also }, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
-    runs: found.runs, system: found.system, needs, limits, rent, ...to_rented && { to_rented }, gap, same, exactly: remember && picture ? picture.exactly : null, measured, ...known_as && found.runs === 'asked' && { known_as },
+    runs: found.runs, system: found.system, needs, limits, rent, ...to_rented && { to_rented }, gap,
+    // What only some of its shares say is no result of the command, and takes the place of none.
+    same: only ? null : same, exactly: remember && picture && !only ? picture.exactly : null, measured, ...known_as && found.runs === 'asked' && { known_as },
   };
 }
 
@@ -245,7 +247,6 @@ export function forQueue(job: HandIn, asks: Handed): HandUp {
   if (staysHome(job) || !picture) return { asks: askedOfQueue(asks), work: null, in_repository: null };
   const { store, work, head, brought, branches, packages } = picture;
   const { shares } = found, { only } = job.typed;
-  // What only some of its shares say is no result of the command.
-  const inShares = shares && { shares: { ...shares, ...only && { only } }, ...only && { exactly: null } };
+  const inShares = shares && { shares: { ...shares, ...only && { only } } };
   return { asks: { ...askedOfQueue(asks), ...inShares }, work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client, ...found.made_there && { made_there: found.made_there } }, in_repository: found.in_repository };
 }

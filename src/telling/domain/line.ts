@@ -1,10 +1,10 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isRed, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isRed, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
-import type { Ended, HeldFor, Try, Waited } from './ended.ts';
+import type { Ended, HeldFor, RanInShares, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesComputer, type Sees } from './sees.ts';
 import type { Lately } from './today.ts';
@@ -135,7 +135,7 @@ function inShares(line: Line, job: Of): InShares | null {
   if (!job.split) return null;
   const all = sharesOf(line, job), here = all.filter(isHere);
   return {
-    of: job.split.n, done: all.filter((one) => one.over && !isHere(one)).length, red: all.filter((one) => one.over && isRed(one, one.over)).length, waits: all.filter((one) => !one.over && !one.run).length,
+    of: job.split.n, done: all.filter((one) => one.over && !isHere(one)).length, red: all.filter((one) => one.over && isRed(one, one.over)).length, notRun: all.filter((one) => one.over?.how === 'did-not-run').length, waits: all.filter((one) => !one.over && !one.run).length,
     running: here.flatMap(({ share, run }) => share && run ? [{ share: share.k, run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at }] : []),
   };
 }
@@ -273,6 +273,7 @@ function howOf({ how }: NonNullable<Of['over']>): How {
 }
 /** So many cores at the most were set aside for these at once. */
 const mostAtOnce = (runs: readonly Run[]): number => Math.max(0, ...runs.map(({ given }) => runs.filter((one) => one.given <= given && (one.ended ?? Infinity) > given).reduce((sum, { cores }) => sum + cores, 0)));
+const ranIn = ({ n, ks }: NonNullable<Of['split']>, shares: RanShares | undefined): RanInShares => ({ of: n, ran: ks.filter((k) => !shares?.not_run.includes(k)), red: shares?.red ?? [], notRun: shares?.not_run ?? [] });
 /** The line of the record for a job that is over. `usual` is what was expected of it before it ran. With `shares` its runs are theirs, and it is still one line. */
 export function endedOf(job: Of, now: Moment, usual: number | null, shares: readonly Of[] = []): Ended {
   const { over } = job, asks = toldOf(job.asks);
@@ -297,7 +298,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null, shares: read
       runs: all.map(({ run: one, k }): Try => ({ ...k !== undefined && { share: k }, run: one.run, on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
       coresTold: last?.told ?? null, coresUsed: cpu !== null && lasted > 0 ? Math.round(cpu / lasted * 10) / 10 : null, cpuSeconds: cpu, memoryMb: used.length ? used.reduce<number | null>((most, { memory_mb }) => memory_mb === null ? most : Math.max(most ?? 0, memory_mb), null) : null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
-      ...job.split && { shares: { of: job.split.n, ran: job.split.ks, red: 'shares' in over && over.shares ? over.shares.red : [] } },
+      ...job.split && { shares: ranIn(job.split, 'shares' in over ? over.shares : undefined) },
       ...'exit' in over && over.last_resort && { lastResort: over.last_resort },
       fromMemory: 'from_memory' in over && over.from_memory ? other : null, runsWith: 'from_memory' in over && !over.from_memory ? other : null,
       tree: asks.tree, commandSum: null,

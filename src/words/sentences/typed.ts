@@ -102,6 +102,7 @@ export function notDone({ why, number, kept, now }: Of<'not-done'>): string {
     case 'too-late': return `lease: ${job} has gone on meanwhile, so this cannot be done any more`;
     case 'not-over': return `lease: ${job} is not over, so nobody knows yet all that is red in it. Nothing ran`;
     case 'nothing-red': return `lease: nothing was red in ${job}. Nothing ran`;
+    case 'no-result': return `lease: ${job} did not run to its end, so nobody knows what is red in it. Type the command again. Nothing ran`;
     case 'words-not-kept': return `lease: the words of ${job} were not kept, because they looked as if they held a password, or because an older Engine Room took them. Type the command again. Nothing ran`;
     case 'too-far-apart': return number === null
       ? `lease: this command and the program that keeps the jobs are of versions that do not understand each other${whetherKept(kept ?? false)}`

@@ -14,8 +14,8 @@ export type HeldFor = {
   readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null; /** So many rows were made into this one. */ readonly joined?: number;
 };
 /** `run` is what its programs had in `LEASE_RUN`: null when an older queue wrote it down. `begunAt` is null for a run whose command never began. */
-/** A job was cut into so many shares, and ran these of them. Its `runs` are those of all. */
-export type RanInShares = { readonly of: number; readonly ran: readonly number[]; readonly red: readonly number[] };
+/** A job was cut into so many shares, and ran these of them. `notRun`: these ended without a result. Its `runs` are those of all. */
+export type RanInShares = { readonly of: number; readonly ran: readonly number[]; readonly red: readonly number[]; readonly notRun: readonly number[] };
 /** `share`: which one of a job in shares it was. */
 export type Try = { readonly share?: number; readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 

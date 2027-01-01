@@ -4,6 +4,7 @@ import { inGigabytes, listed, long, many } from './pieces.ts';
 import { reasons } from './because.ts';
 import { neverRuns } from './holds.ts';
 
+type Ran = Extract<Says, { say: 'did-not-run' }>['over'];
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 export const hadCompany = (): string =>
@@ -32,11 +33,13 @@ export const lastResort = ({ on, its: { memory_free_mb, disk_free_mb, held_mb } 
 export const notFound = ({ program, lone }: Of<'not-found'>): string =>
   `lease: ${program} was not found${lone ? '' : ' on any computer that this job may use'}: a typing mistake, a package that is not installed in the project, or a program to install`;
 
+/** `share 2 of 3`, `shares 2 and 3 of 3`. */
+const those = (ks: readonly number[], of?: number): string => `${ks.length === 1 ? 'share' : 'shares'} ${listed(ks.map(String))}${of === undefined ? '' : ` of ${of}`}`;
 /** The last line of a run that came to an end. */
 export function over({ over: { number, how, on, exit, result_of, shares }, red, in_order }: Of<'over'>): string {
   if (result_of !== null) return `lease: job ${number} took the result of job ${result_of}`;
-  if (shares && !shares.red.length) return `lease: job ${number} ran in ${many(shares.ks.length, 'share')}`;
-  if (shares) return `lease: job ${number} ${red ? `failed (exit ${exit})` : 'was ended'}. Red: ${shares.red.length === 1 ? 'share' : 'shares'} ${listed(shares.red.map(String))} of ${shares.n}. To run only what was red once more: lease --red ${number}`;
+  if (shares && !shares.red.length && !shares.not_run.length) return `lease: job ${number} ran in ${many(shares.ks.length, 'share')}`;
+  if (shares) return `lease: job ${number} ${red ? `failed (exit ${exit})` : 'was ended'}. Red: ${those(shares.red, shares.n)}. ${shares.not_run.length ? `Did not run: ${those(shares.not_run)}. To run only these` : 'To run only what was red'} once more: lease --red ${number}`;
   if (red) return `lease: job ${number} failed (exit ${exit})${in_order ? `. ${on ?? 'This computer'} was in order, so look for the cause in the job` : ` on ${on ?? 'this computer'}`}`;
   return `lease: job ${number} ${how === 'ran' ? 'ran' : 'was ended'} on ${on ?? 'this computer'}`;
 }
@@ -65,22 +68,31 @@ function neverLeaves({ number, why, stays, reasons: all }: Of<'did-not-run'>['ov
   const does = isSecret ? `If it is none, the project's lead names the file under "notSecret" in its settings` : 'To run it in your own folder all the same: lease --here cpu -- <command>';
   return `${staysAtHome(number, stays ?? (isSecret ? why : 'stays-home'))}${here}. The command did not run. ${does}`;
 }
+/** Why its runs never got further than their beginning. */
+const IN_VAIN: Readonly<Record<NonNullable<Ran['in_vain']>['how'], string>> = { 'no-code': 'its code did not get to the computer', 'no-room': 'there was no room for its copy' };
+/** Of a job in shares, what kept the first of those from running that did not. */
 export function didNotRun({ over, now }: Of<'did-not-run'>): string {
-  const { number, on, why, reasons: all } = over;
+  const { shares, number } = over, [first] = shares?.not_run ?? [];
+  if (!shares || first === undefined) return noResult(over, `job ${number}`, now, '. Withdrawn');
+  return `${noResult(over, `share ${first} of job ${number}`, now, '')}. Did not run: ${those(shares.not_run, shares.n)}. To run only what did not run once more: lease --red ${number}`;
+}
+function noResult(over: Ran, job: string, now: number, end: string): string {
+  const { on, why, in_vain, reasons: all } = over;
   const where = on === null ? '' : ` on ${on}`;
+  if (in_vain) return `lease: ${job} was started ${in_vain.times} times, and each time ${IN_VAIN[in_vain.how]}. It does not start again by itself. Type it again, or run it in your own folder: lease --here cpu -- <command>`;
   switch (why) {
-    case 'nowhere': return `lease: job ${number} can never run: ${neverRuns(all, now)}. Withdrawn`;
+    case 'nowhere': return `lease: ${job} can never run: ${neverRuns(all, now)}${end}`;
     case 'lost-twice': switch (over.no_worker) {
-      case 'gone': return `lease: job ${number} can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again`;
-      case 'silent': return `lease: job ${number} can never run: the program that waited in your folder for its place did not answer. The command did not run. Hand it in again`;
-      default: return `lease: job ${number} can never run: ${on ?? 'the computer'} has lost it twice, and no other computer can run it. Withdrawn`;
+      case 'gone': return `lease: ${job} can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again`;
+      case 'silent': return `lease: ${job} can never run: the program that waited in your folder for its place did not answer. The command did not run. Hand it in again`;
+      default: return `lease: ${job} can never run: ${on ?? 'the computer'} has lost it twice, and no other computer can run it${end}`;
     }
-    case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
-    case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
+    case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so ${job} ends without a result`;
+    case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of ${job} did not run`;
     case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';
     case 'stays-home': case 'looks-like-password': return neverLeaves(over, now);
-    case 'let-go': return `lease: the queue does not let this computer in any more, so no result of job ${number} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
-    default: return `lease: job ${number} ended${where} without a result`;
+    case 'let-go': return `lease: the queue does not let this computer in any more, so no result of ${job} comes, and nobody here can say whether its command ran. Hand it in again if you need it`;
+    default: return `lease: ${job} ended${where} without a result`;
   }
 }
 export const notStarted = ({ program }: Of<'not-started'>): string => `lease: ${program} could not be started. The command did not run`;

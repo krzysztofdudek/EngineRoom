@@ -1,7 +1,7 @@
 // What a receiver and the queue say in a `look`. The computer says all that it is and has, whole, and hears all that it has to know.
 import { isMark, isName, type Mark } from '../../shared/domain/texts.ts';
 import {
-  REFUSED, RESULTS, readFacts as readAllFacts, readLastResort, readMeanwhile, readNoResult, readNote, readRanShares, readResult, readThere, readUsed, readWhy,
+  REFUSED, RESULTS, readFacts as readAllFacts, readInVain, readLastResort, readMeanwhile, readNoResult, readNote, readRanShares, readResult, readThere, readUsed, readWhy,
   type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
@@ -43,7 +43,7 @@ const over: Read<Over> = either(
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
   withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
-  record<OverOf<'did-not-run'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }),
+  withLater(record<Omit<OverOf<'did-not-run'>, 'in_vain' | 'shares'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }), { in_vain: readInVain, shares: readRanShares }),
 );
 /** What the others with the processor of a computer run, and for how long at the most. */
 export type Beside = Extract<Happened, { what: 'told' }>['beside'];

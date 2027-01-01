@@ -6,7 +6,7 @@ import { computerIn } from '../../../sim/things/receiving.ts';
 import { types } from '../../../sim/things/typing.ts';
 import { given, type Script } from '../../../sim/worlds/one-job.ts';
 import { name } from '../../../sim/worlds/two-computers.ts';
-import { isCommandWord, type Mark } from '../../../src/shared/domain/texts.ts';
+import { isCommandWord, isMark, type Mark } from '../../../src/shared/domain/texts.ts';
 import type { HandIn, Over, Refusal, Unsure } from '../../../src/talk/offers.ts';
 import { COMPUTES, printedBy, SCRIPT, two, typed } from '../../driver/two.ts';
 
@@ -18,10 +18,10 @@ const large = (mark: string, more: Partial<HandIn['found']> = {}, typing: Partia
 const isOver = (over: Over | Refusal | Unsure | 'no answer'): Over => { assert.ok(typeof over === 'object' && 'what' in over, JSON.stringify(over)); return over; };
 
 /** Anvil and Gable with two cores each, so that four shares have a place. A share that runs on Gable ends with `exit`. */
-async function world({ exit = 0, vanishes }: { readonly exit?: number; readonly vanishes?: readonly number[] } = {}) {
-  const made = await two({ script: GREEN, anvil: { facts: { ...COMPUTES, cores: 4 } } });
+async function world({ exit = 0, vanishes, noRoom, notReady, heron }: { readonly exit?: number; readonly notReady?: 'no-room'; readonly vanishes?: readonly number[]; readonly noRoom?: true; readonly heron?: NonNullable<Parameters<typeof two>[0]>['heron'] } = {}) {
+  const made = await two({ script: GREEN, ...heron && { heron }, anvil: { facts: { ...COMPUTES, cores: 4 } } });
   made.place.lists(GABLE);
-  const gable = computerIn(made.place, made.clock, GABLE, { facts: { ...COMPUTES, cores: 4 }, script: { ...GREEN, exit }, ...vanishes && { vanishes } });
+  const gable = computerIn(made.place, made.clock, GABLE, { facts: { ...COMPUTES, cores: 4 }, script: { ...GREEN, exit, ...noRoom && { noRoom }, ...notReady && { notReady } }, ...vanishes && { vanishes } });
   await passes(made.clock, 65_000);
   return { ...made, gable };
 }
@@ -37,7 +37,7 @@ test('shares run on several computers, and whoever typed the job gets one number
   const over = isOver(await passing(clock, job.over));
   assert.deepEqual(words(ofJobs(anvil, gable)), ['--share 1/4', '--share 2/4', '--share 3/4', '--share 4/4']);
   assert.deepEqual(job.states(), ['waits', 'given', 'begun']);
-  assert.deepEqual([over.number, over.how, over.exit, over.shares, over.lacks], ['1', 'ran', 0, { n: 4, ks: [1, 2, 3, 4], red: [] }, null]);
+  assert.deepEqual([over.number, over.how, over.exit, over.shares, over.lacks], ['1', 'ran', 0, { n: 4, ks: [1, 2, 3, 4], red: [], not_run: [] }, null]);
   const parts = job.text(runIn(job)).split(/^(?=lease-notes )/m);
   assert.equal(parts.length, 4);
   for (const part of parts) {
@@ -116,11 +116,14 @@ test('the status shows one job with its shares, and the record keeps one line wi
   const form = JSON.parse(textOf(said.form));
   const shown = [];
   for (const more of [[], ['--all']]) shown.push((await types(['status', ...more], { form: JSON.stringify(form), typedHere: said.own })).screen.shown);
+  const [first] = form.groups[0].runs;
+  const lost = { ...form, groups: [{ ...form.groups[0], runs: [{ ...first, shares: { ...first.shares, done: 2, red: 1, did_not_run: 1 } }] }, ...form.groups.slice(1)] };
+  assert.match((await types(['status'], { form: JSON.stringify(lost), typedHere: said.own })).screen.shown, /: 1 runs, 2 of 4 shares over, 1 red, 1 did not run, 4 run now$/m);
   await passing(clock, job.over);
   const [anvil, gable] = form.groups;
   assert.deepEqual([anvil.runs.length, gable.runs.length, form.waiting.length, form.today.jobs], [1, 0, 0, 1]);
   const { number, cores, shares } = anvil.runs[0];
-  assert.deepEqual([number, cores, { ...shares, running: shares.running.map(({ share, on }: { readonly share: number; readonly on: string }) => [share, on]) }], [1, 8, { of: 4, done: 0, red: 0, waits: 0, running: [[1, 'Anvil'], [2, 'Gable'], [3, 'Anvil'], [4, 'Gable']] }]);
+  assert.deepEqual([number, cores, { ...shares, running: shares.running.map(({ share, on }: { readonly share: number; readonly on: string }) => [share, on]) }], [1, 8, { of: 4, done: 0, red: 0, did_not_run: 0, waits: 0, running: [[1, 'Anvil'], [2, 'Gable'], [3, 'Anvil'], [4, 'Gable']] }]);
   assert.match(shown[0] ?? '', /^brook\/tidebook: 1 runs, 0 of 4 shares over, 4 run now$/m);
   assert.match(shown[1] ?? '', /^Anvil cpu .*: runs, 4 cores: job 1 of Heron .*, 2 shares here, 0 of 4 shares over$/m);
   assert.match(shown[1] ?? '', /^Gable cpu .*: runs, 4 cores: 2 shares of job 1$/m);
@@ -128,4 +131,67 @@ test('the status shows one job with its shares, and the record keeps one line wi
   assert.equal(lines.length, 1);
   const [{ known, ...counted }] = lines as [(typeof lines)[number]];
   assert.deepEqual([counted.job, counted.coresSetAside, known?.exit, known?.shares?.of, known?.shares?.red.length, known?.runs.map((run) => run.share).toSorted()], [1, 8, 7, 4, 2, [1, 2, 3, 4]]);
+});
+
+/** Nobody gets code of the queue from now on. The invented store looks at no code that is only bytes, so here it asks for all. */
+function keepsCode({ place }: Awaited<ReturnType<typeof two>>) {
+  place.judges({ rented: [], letsRent: () => true, letsRentNow: async () => true, rules: given(isMark, 'none'), looks: async () => 'stays' });
+  const nothing = async function* () {};
+  place.store.take = async (_, __, ___, { looks }) => await looks('history', null, nothing(), { files: [], commits: [] }) ? 'taken' : 'refused';
+}
+
+test('code that is refused goes to nobody, so red shares that were to run once more run as a whole where they were typed', async () => {
+  const made = await world({ heron: { facts: { ...COMPUTES, cores: 4 } } });
+  keepsCode(made);
+  const { clock, heron, anvil, gable } = made;
+  const over = isOver(await passing(clock, heron.types(large('j1', {}, { only: { n: 8, ks: [3, 5] } })).over));
+  assert.deepEqual([over.how, over.exit, over.on, over.shares], ['ran', 0, name('Heron'), undefined]);
+  assert.deepEqual([ofJobs(heron).length, ofJobs(heron).some((one) => one?.command.includes(given(isCommandWord, '--share'))), ofJobs(anvil, gable).length], [1, false, 0]);
+});
+
+test('a whole check that waits goes on waiting when what was red is asked for once more in the same folder', async () => {
+  const { clock, heron } = await world({ exit: 7 });
+  const same = given(isMark, 'f01der');
+  const full = heron.types(large('j1'));
+  await passes(clock, 9_000);
+  const whole = heron.types(large('j2', { same }));
+  await passes(clock, 2_000);
+  const red = heron.types(large('j3', { same }, { only: { n: 4, ks: [2] } }));
+  const overs = (await passing(clock, Promise.all([full.over, whole.over, red.over]))).map(isOver);
+  assert.deepEqual(overs.map(({ how, shares }) => [how, shares?.ks.length]), [['ran', 4], ['ran', 4], ['ran', 1]]);
+});
+
+test('the files of the other shares come home when one has left its own behind', async () => {
+  const { clock, heron } = await world({ noRoom: true });
+  const { files } = isOver(await passing(clock, heron.types(large('j1')).over));
+  assert.deepEqual(files && 'count' in files && [files.count, files.behind], [4, 'no-room']);
+});
+
+test('the output of shares waits while the disk of the queue is almost full, and comes as soon as there is room', async () => {
+  const { clock, place, heron } = await world();
+  const job = heron.types(large('j1'));
+  // All have printed what they print, and none has said yet that it is over.
+  await passes(clock, 18_500);
+  let isHome = false;
+  void job.over.then(() => { isHome = true; });
+  place.shelf.leaves(1_000_000_000);
+  await passes(clock, 120_000);
+  assert.equal(isHome, false);
+  place.shelf.leaves(200_000_000_000);
+  assert.equal(isOver(await passing(clock, job.over)).shares?.ks.length, 4);
+});
+
+test('of a job that did not run nobody knows what is red, and of one in shares those run once more that did not', async () => {
+  const { clock, heron } = await world();
+  const asks = (number: string) => passing(clock, heron.command.red({ number: name(number) }));
+  const nowhere = heron.types(large('j1', { system: 'macos', shares: SHARES }, { words: TYPED }));
+  assert.equal(isOver(await passing(clock, nowhere.over)).how, 'did-not-run');
+  assert.deepEqual(await asks('1'), { refused: 'no-result' });
+  const full = await world({ notReady: 'no-room' });
+  const only_there = { computers: [name('Heron'), GABLE], rented: false } as const;
+  const handed = large('j1', { may_go: only_there }, { words: TYPED });
+  const over = isOver(await passing(full.clock, full.heron.types({ ...handed, picture: handed.picture && { ...handed.picture, may_go: only_there } }).over));
+  assert.deepEqual([over.how, over.why, over.shares?.red, over.shares?.not_run], ['did-not-run', 'lost-twice', [], over.shares?.ks]);
+  const again = await passing(full.clock, full.heron.command.red({ number: name('1') }));
+  assert.deepEqual(typeof again === 'object' && 'only' in again && again.only, { n: over.shares?.n, ks: over.shares?.ks });
 });

@@ -69,7 +69,9 @@ export function same({ state, now }: Of<'same'>): string {
 export const olderRuns = ({ of }: Of<'older-runs'>): string => `lease: job ${of}, the same command on older code, still runs; lease cancel ${of} ends it`;
 
 export const files = ({ folder }: Of<'files'>): string => `lease: the files it brought back are in ${folder}`;
-export const filesLeft = ({ number, why, on }: Of<'files-left'>): string => why === 'too-large'
+export const filesLeft = ({ number, why, on, some }: Of<'files-left'>): string => some
+  ? `lease: the files of some shares of job ${number} did not come back, because ${why === 'too-large' ? 'they are over 500 MB. Name fewer files under "bring" in lease.json' : 'the disk there is full. The result stands'}`
+  : why === 'too-large'
   ? `lease: the results of job ${number} are over 500 MB and will not come back. Name fewer files under "bring" in lease.json`
   : `lease: the results of job ${number} did not come back, because the disk of ${on ?? 'this computer'} is full. Its exit code stands`;
 export const lacks = ({ what, on }: Of<'lacks'>): string =>

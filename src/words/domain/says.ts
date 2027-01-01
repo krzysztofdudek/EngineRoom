@@ -85,7 +85,7 @@ export type Says =
   /** Its end. */
   | { readonly say: 'not-found'; readonly program: string; readonly lone: boolean }
   | { readonly say: 'files'; readonly folder: WholePath }
-  | { readonly say: 'files-left'; readonly number: Name; readonly why: 'too-large' | 'no-room'; readonly on: Name | null }
+  | { readonly say: 'files-left'; readonly number: Name; readonly why: 'too-large' | 'no-room'; readonly on: Name | null; /** Only those of some shares. */ readonly some?: true }
   /** The end of the output, or some of the files, is not here, and nothing else says so. */
   | { readonly say: 'lacks'; readonly what: 'output' | 'files'; readonly on: Name | null }
   /** Somebody had the system of `on` hold it still, or that of this computer when it is nothing. */

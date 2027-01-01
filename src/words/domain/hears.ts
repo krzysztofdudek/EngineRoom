@@ -175,7 +175,10 @@ export function ends(over: Over, asker: Asker, now: number, isLargeSaid = false)
   if (!asker.copies) shows.push({ ifHeld: 'no-door' });
   shows.push({ held: 'files' });
   if (files && 'left' in files) { if (!isLargeSaid || files.left !== 'too-large') shows.push({ say: 'files-left', number, why: files.left, on }); }
-  else if (files?.count) shows.push({ say: 'files', folder: files.folder });
+  else if (files?.count) {
+    shows.push({ say: 'files', folder: files.folder });
+    if (files.behind) shows.push({ say: 'files-left', number, why: files.behind, on: null, some: true });
+  }
   if (over.lacks) shows.push({ say: 'lacks', what: over.lacks, on });
   if (over.had_company) shows.push({ say: 'had-company' });
   if (over.still_seconds !== null && over.still_seconds >= STILL_LEAST && isRed(over, asker.gap)) shows.push({ say: 'stood-still', seconds: over.still_seconds, on: said });

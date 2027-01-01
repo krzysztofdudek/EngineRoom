@@ -222,7 +222,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     await disk.drop(coming);
     if (isThere) around.came();
     if (laid === 'no room' || folder === 'no room') return { left: 'no-room' };
-    return isThere && isWholePath(folder) ? { count: laid, folder } : null;
+    return isThere && isWholePath(folder) ? { count: laid, folder, ...files.behind && { behind: files.behind } } : null;
   }
   /** Says how many of them lie there now. Where two names are the same for the disk, only one does. */
   async function lays(run: Mark, came: readonly (Brought & { readonly nth: number })[], below: WholePath): Promise<number | 'no room'> {
@@ -367,8 +367,10 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
       if (!one) return leftOf(which) ? { refused: 'words-not-kept' } : { refused: 'unknown-job' };
       const { over: its, refused, job: { typed: { words, folder }, found: { gap } } } = one.row.now;
       if (!its && !refused) return { refused: 'not-over' };
-      if (!its || (!RAN.includes(its.how) && !its.shares) || (its.how === 'ran' && (its.exit === 0 || its.exit === gap))) return { refused: 'nothing-red' };
-      return words ? { words, folder, only: its.shares?.red.length ? { n: its.shares.n, ks: its.shares.red } : null } : { refused: 'words-not-kept' };
+      const ks = its?.shares ? [...its.shares.red, ...its.shares.not_run].sort((a, b) => a - b) : [];
+      if (its?.how === 'ran' && (its.exit === 0 || its.exit === gap)) return { refused: 'nothing-red' };
+      if (!its || (!RAN.includes(its.how) && !ks.length)) return { refused: 'no-result' };
+      return words ? { words, folder, only: its.shares && ks.length ? { n: its.shares.n, ks } : null } : { refused: 'words-not-kept' };
     },
     async order(order) {
       const one = 'which' in order ? find(order.which) : undefined;

@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -96,11 +96,14 @@ const readNotNow: Read<Over> = (some) => {
   return over && reasons ? { ...over, reasons } : over;
 };
 type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order' | 'shares'>;
-export const readRanShares = shape<RanShares>({ n: count, ks, red: ks });
+type NotRun = Omit<Extract<Over, { how: 'did-not-run' }>, 'in_vain' | 'shares'>;
+export const readRanShares = shape<RanShares>({ n: count, ks, red: ks, not_run: ks });
+export const readInVain = shape<InVain>({ how: one('no-code', 'no-room'), times: count });
 export const readOver: Read<Over> = either<Over>(
   withLater<OnePlain & Resort & { readonly in_order?: boolean }, { readonly shares: RanShares }>(withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag), 'shares', readRanShares),
   shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
-  shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }),
+  withLater<NotRun & { readonly in_vain?: InVain }, { readonly shares: RanShares }>(withLater<NotRun, { readonly in_vain: InVain }>(
+    shape<NotRun>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }), 'in_vain', readInVain), 'shares', readRanShares),
 );
 export const readWhy = one<Why>('no-free-cores', 'no-free-mac', 'no-free-memory', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-can', 'listens', 'code-on-its-way');
 const readWaited = shape<Waited>({ why: readWhy, on: orNull(name), since: whole });
@@ -116,13 +119,13 @@ const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(
 }), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
-type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share'>;
+type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn'>;
 const readPlain = withLater<Plain & Pick<Job, 'held'>, { readonly by_use: ByUse }>(withLater<Plain, { readonly held: readonly HeldBy[] }>(shape<Plain>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 }), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
-export const readJob: Read<Job> = withLater<Omit<Job, 'share'>, { readonly share: Share }>(
-  withLater<Omit<Job, 'split' | 'share'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count }));
+export const readJob: Read<Job> = withLater<Omit<Job, 'turn'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn'>, { readonly share: Share }>(
+  withLater<Omit<Job, 'split' | 'share' | 'turn'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole);
 
 const readAside = list(readReason);
 /** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */

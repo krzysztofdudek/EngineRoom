@@ -50,8 +50,8 @@ export type Job = Whose & {
   readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
   readonly typedAt: number;
 };
-/** A job in shares is one job. Where each share is that runs now, and how many of them are over, were red, or still wait. */
-export type InShares = { readonly of: number; readonly done: number; readonly red: number; readonly waits: number; readonly running: readonly OneShare[] };
+/** A job in shares is one job. Where each share is that runs now, and how many of them are over, were red, did not run, or still wait. */
+export type InShares = { readonly of: number; readonly done: number; readonly red: number; readonly notRun: number; readonly waits: number; readonly running: readonly OneShare[] };
 export type OneShare = { readonly share: number; readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null };
 /** With `shares`: `on`, `run` and `givenAt` are those of the first that runs, `beganAt` is when the first of all began, and `cores` are those of all. */
 export type Runs = Job & { readonly shares?: InShares; /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; /** It has fewer cores than it usually takes, and `expectedSeconds` reckons with that. */ readonly fewerCores: boolean; readonly expectedSeconds: number | null; readonly state: JobState };

@@ -15,9 +15,9 @@ type Common = {
   readonly gpu?: boolean;
   readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
 };
-/** A job in shares is one job. `of` is into how many it was cut, `done` how many are over, `red` how many of these were red, and `running` where each one is that runs. Older queues do not cut a job. */
+/** A job in shares is one job. `of` is into how many it was cut, `done` how many are over, `red` how many of these were red, `did_not_run` how many ended without a result, and `running` where each one is that runs. Older queues do not cut a job. */
 type SharesForm = {
-  readonly of: number; readonly done: number; readonly red: number; readonly waits: number;
+  readonly of: number; readonly done: number; readonly red: number; readonly did_not_run: number; readonly waits: number;
   readonly running: readonly { readonly share: number; /** `null` when the reader may not see that computer. */ readonly on: Name | null; readonly cores: number; readonly since: Instant; readonly run: Mark }[];
 };
 export type RunForm = Common & {
@@ -125,7 +125,7 @@ export function instant(at: number): Instant {
 export const orNull = (at: number | null): Instant | null => at === null ? null : instant(at);
 
 const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
-const inShares = (shares: SeenShares | undefined): { readonly shares?: SharesForm } => shares ? { shares: { of: shares.of, done: shares.done, red: shares.red, waits: shares.waits, running: shares.running.map(({ share, on, cores, givenAt, beganAt, run }) => ({ share, on, cores, since: instant(beganAt ?? givenAt), run })) } } : {};
+const inShares = (shares: SeenShares | undefined): { readonly shares?: SharesForm } => shares ? { shares: { of: shares.of, done: shares.done, red: shares.red, did_not_run: shares.notRun, waits: shares.waits, running: shares.running.map(({ share, on, cores, givenAt, beganAt, run }) => ({ share, on, cores, since: instant(beganAt ?? givenAt), run })) } } : {};
 export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((one) => ({
   number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
   cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one), ...inShares(one.shares),
