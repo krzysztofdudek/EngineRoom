@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (Unreleased)
+## 0.15.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.15.0 for shares, and so does each computer where such a job is typed. A computer that only runs jobs can have an older version.
 
