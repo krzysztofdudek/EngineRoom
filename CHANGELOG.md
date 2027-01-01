@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.0
+
+The computer that keeps the queue needs 0.14.0 for all of this. `--clean` needs it on every computer where the job may run.
+
+### Before you upgrade
+
+- Upgrade the computer that keeps the queue first.
+- `ahead` in `tuning.json` has no meaning any more. It may stay in the file, and `lease check` on the computer that keeps the queue names it. To put a project first, type `lease first --project`.
+
+### Added
+
+- `lease first --project "<project>"` puts the jobs of one project before those of all others. Landings still go before them, and so does a job that has waited for half an hour. It ends after 2 hours. `--until <hour or weekday>` gives it another end, 7 days away at most, and `--end` ends it at once. Only one project goes first at a time: a second one takes its place, and the answer says so.
+- `lease avoid "<computer>" --project "<project>" --until <hour or weekday> --because "<why>"` keeps one project off one computer until then, for 7 days at most. What runs there goes on to its end, and other projects still use that computer. `--end` in place of the hour and the reason ends it earlier. When no other computer could run the jobs of that project, the command says so and changes nothing. With `--anyway` it holds all the same.
+- The computer that keeps the queue can say both for every project. Each other computer can say them for the projects whose code lies on it.
+- A waiting command says when its project keeps off a computer, until when and why.
+- `lease status`, the record and `lease status --json` have both words, with when and on which computer somebody said them. In `--json` they are `first`, `avoids` and `avoids_hidden`, and a waiting job can have the reason `kept-off`. Whoever may not see a project reads no name of it.
+- A job says when it began on build products that an earlier job has left, and which job that was. These are the folders under `keep` in `lease.json`.
+- `lease cpu --clean -- <command>` runs a job without those products. It prepares the copy anew and never takes a result from memory. When an older version of Engine Room on the way does not know `--clean`, the command says that the job did not begin clean.
+- `lease status --json` says in `renews_at`, under `rented`, from when on the money of the month counts anew.
+
+### Changed
+
+- That the results of a job are too large to come back is said as soon as its command has ended. Until now it was said only after everything there was cleared up.
+
+### Fixed
+
+- A waiting command did not say it when somebody gave a pause another end. Now it does.
+- `lease status` said that the money for rented computers ends soon when it was used up already. Now `unusual` in `--json` has `money-ends` only while some is left.
+
 ## 0.13.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.13.0 for all of this. Each other computer needs it so that the queue knows whether somebody is there.
