@@ -120,7 +120,7 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
       const behind = isForGood(said) ? null : closed(view, job, computer, true);
       return behind && isForGood(behind) ? behind : said;
     }
-    if (guest && isForOthers(view.settings, name, asks.area ?? asks.known_as?.area ?? null)) return bar(computer, 'may-not-go');
+    if (guest && isForOthers(view.settings, name, [asks.area ?? asks.known_as?.area ?? null, ...asks.also ?? []])) return bar(computer, 'may-not-go');
     if (guest && (facts.of_others === 0 || of(view.settings, name).takes === 'own')) return bar(computer, 'takes-no-others');
   }
   if (asks.needs.arm && !facts.arm) return bar(computer, 'chip');

@@ -1,7 +1,8 @@
 // What `computers.json` says of a computer as a whole goes before what the computer says of itself: inside which other one it runs, and whether it is the last one.
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer, Facts, Group } from './computer.ts';
-import type { Settings } from './tuning.ts';
+import { isRentedName } from './rents.ts';
+import type { Places, Settings } from './tuning.ts';
 
 type Known = readonly Pick<Computer, 'name' | 'facts'>[];
 /** The group of all that run inside `head`, and of that one. As long as one of them itself still tells of one with it at its head, the name and the cores of that hold. */
@@ -27,6 +28,8 @@ export function placed<All extends { readonly computers: readonly Computer[] }>(
   return isNew ? { ...line, computers } : line;
 }
 /** Since when nothing may begin there, because what is said of it is wrong. */
-export const shutSince = ({ places }: Settings, name: Name): number | null => places?.all_shut ?? places?.shut.get(name) ?? null;
-/** It works for some areas alone, and this job is of none of them. */
-export const isForOthers = ({ places }: Settings, name: Name, area: Name | null): boolean => { const those = places?.only_for.get(name); return those !== undefined && (area === null || !those.includes(area)); };
+export const shutSince = ({ places }: Settings, name: Name): number | null => places?.all_shut ?? places?.shut.get(name) ?? (isRentedName(name) ? rentedShut(places) : null);
+/** The same of the rented ones, which have one entry together. */
+export const rentedShut = (places: Places | undefined): number | null => places?.all_shut ?? (places?.rented != null ? places.shut.get(places.rented) ?? null : null);
+/** It works for some areas alone, and code of this job is of another one. */
+export const isForOthers = ({ places }: Settings, name: Name, areas: readonly (Name | null)[]): boolean => { const those = places?.only_for.get(name); return those !== undefined && areas.some((area) => area === null || !those.includes(area)); };

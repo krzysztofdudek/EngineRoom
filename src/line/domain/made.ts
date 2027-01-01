@@ -9,8 +9,8 @@ type Value = Entry['value'];
 type Way = readonly (Name | CommandWord)[];
 /** One thing that was written, by its way in the new file, and where it was said before. */
 export type Wrote = { readonly path: Way; readonly from: 'tuning' | 'computer' | 'renting' };
-/** One thing that stood in `tuning.json` and was left behind. `gone`: it has no meaning any more. `default`: it says what holds without it. */
-export type Dropped = { readonly path: Way; readonly why: 'gone' | 'default' | 'wrong' };
+/** One thing that stood in `tuning.json` and was left behind. `gone`: it has no meaning any more. `default`: it says what holds without it. `later`: a command has set another number since. */
+export type Dropped = { readonly path: Way; readonly why: 'gone' | 'default' | 'wrong' | 'later' };
 export type Old = {
   readonly tuned: Tuned;
   /** The file itself, for the reasons that people wrote into it. */
@@ -47,6 +47,8 @@ function inOrder(all: Record<string, unknown>): Record<string, unknown> {
   const { computers } = all;
   return { ...sorted(all), ...isMany(all.all) && { all: sorted(all.all) }, ...isMany(computers) && { computers: Object.fromEntries(Object.entries(computers).map(([name, its]) => [name, isMany(its) ? sorted(its) : its])) } };
 }
+/** So many are rented at once while nobody says it. `TUNING` of `rent` has it too, which `line` does not know. */
+const RENT_MOST = 3;
 /** What fits into a line stands in one. */
 const LINE = 100;
 function laidOut(some: unknown, indent = ''): string {
@@ -151,11 +153,16 @@ export function made({ tuned, written, gone, wrong, computers, rent }: Old, now:
     const name = named.has('Rented' as Name) ? 'Rented ones' : 'Rented';
     put(['computers', name, 'rented', 'service'], 'boat', 'renting');
     for (const [field, value] of Object.entries({ most, day, month, empty_minutes })) if (value !== null) put(['computers', name, 'rented', field], value, 'renting');
-    kept.add('rent\nmost').add('rent\nemptyMinutes');
   }
+  const old = at(written, ['rent', 'most']);
+  const leftOfRent: readonly Dropped[] = [
+    ...typeof old === 'number' && old !== most ? [{ path: ['rent', 'most'] as readonly string[] as Way, why: most === null && old === RENT_MOST ? 'default' as const : 'later' as const }] : [],
+    ...at(written, ['rent', 'waitSeconds']) !== undefined && rent.wait_seconds === null ? [{ path: ['rent', 'waitSeconds'] as readonly string[] as Way, why: 'default' as const }] : [],
+  ].filter(({ path }) => !wrong.some((one) => one.join('\n') === path.join('\n')));
   const dropped: readonly Dropped[] = [
     ...gone.map(({ path }) => ({ path, why: 'gone' as const })), ...wrong.map((path) => ({ path, why: 'wrong' as const })),
     ...tuned.entries.flatMap(({ path }) => kept.has(path.join('\n')) ? [] : [{ path, why: 'default' as const }]),
+    ...leftOfRent,
   ];
   return { text: `${laidOut(inOrder(file))}\n` as SettingsText, wrote, dropped };
 }

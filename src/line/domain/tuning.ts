@@ -60,10 +60,12 @@ export type Places = {
   readonly only_for: ReadonlyMap<Name, readonly Name[]>;
   /** Nothing begins there, since this moment of the wall clock: what is said of it is wrong in a way that could send it what it must not get. */
   readonly shut: ReadonlyMap<Name, number>;
+  /** The name of the entry that stands for the rented ones. */
+  readonly rented: Name | null;
   /** The same for all of them, because nobody can read anything of the file. */
   readonly all_shut: number | null;
 };
-export const NO_PLACES: Places = { inside: new Map(), only_for: new Map(), shut: new Map(), all_shut: null };
+export const NO_PLACES: Places = { inside: new Map(), only_for: new Map(), shut: new Map(), rented: null, all_shut: null };
 /** What holds of these two when nothing is said. */
 export const [GIVES, PERSON_MINUTES] = [{ shared: 70, full: 100 }, 10] as const;
 /** What holds now. */
@@ -144,8 +146,12 @@ export type Entry = {
   readonly on: readonly Name[] | null;
 };
 type Later = Pick<Entry, 'until' | 'then' | 'later'>;
-/** `holds`: what holds instead. `null`: the default. `line`: where it stands in `computers.json`. `shuts`: until it is mended nothing begins on this computer, or on any when it has no name. */
-export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value'; readonly holds: Entry['value'] | null; readonly line?: number; readonly shuts?: { readonly on: Name | null } };
+/**
+ * `unknown-name`: the queue knows no computer that is called so. `more-than-set`: a lower number was set last, and holds. `not-there` and `not-written` are said of the file itself.
+ * `holds`: what holds instead. `null`: the default. `line`: where it stands in `computers.json`. `meant`: the field that it may be a misspelling of.
+ * `shuts`: until it is mended nothing begins on this computer, or on any when it has no name.
+ */
+export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value' | 'unknown-name' | 'more-than-set' | 'not-there' | 'not-written'; readonly holds: Entry['value'] | null; readonly meant?: Name; readonly line?: number; readonly shuts?: { readonly on: Name | null } };
 export type Tuned = { readonly entries: readonly Entry[]; readonly wrong: readonly Wrong[]; readonly places?: Places };
 export const UNTUNED: Tuned = { entries: [], wrong: [] };
 

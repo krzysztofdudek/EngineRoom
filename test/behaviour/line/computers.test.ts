@@ -14,7 +14,7 @@ const NOTHING_SAID = { most: null, day: null, month: null, empty_minutes: null, 
 const read = (some: unknown) => { const said = readComputers(typeof some === 'string' ? some : JSON.stringify(some, null, 2), NOW); assert.ok('tuned' in said, JSON.stringify(said)); return said; };
 const of = (computers: object, all?: object) => read({ form: 1, ...all && { all }, computers });
 const wrongs = ({ tuned }: ReturnType<typeof read>) => tuned.wrong.map(({ path, why, line, shuts }) => [path.join('.'), why, line, ...shuts ? [shuts.on] : []]);
-function madeOf(old: unknown, computers: readonly (readonly [string, Partial<Facts>])[] = [], rent: Partial<typeof NOTHING_SAID> = {}) {
+function madeOf(old: unknown, computers: readonly (readonly [string, Partial<Facts>])[] = [], rent: Partial<Record<keyof typeof NOTHING_SAID, number | null>> = {}) {
   const tuned = readTuning(old, UNTUNED);
   assert.ok(tuned);
   return { tuned, ...made({ tuned, written: old, gone: goneWays(old), wrong: tuned.wrong.map(({ path }) => path), computers: computers.map(([name, facts]) => ({ name: called(name), facts: { ...NOTHING_KNOWN, ...facts } })), rent: { ...NOTHING_SAID, ...rent } }, NOW) };
@@ -98,9 +98,20 @@ test('a computer that works for some areas alone gets nothing of another one, an
   queue.says('Anvil', { areas: [called('Osprey'), called('Own work')] });
   queue.hands('a', { may_go: ['Anvil'], area: called('Own work') });
   queue.hands('b', { may_go: ['Anvil'], area: called('Osprey') });
-  assert.deepEqual([queue.on('a'), queue.on('b')], [null, 'Anvil']);
+  queue.hands('c', { may_go: ['Anvil'], area: called('Osprey'), also: [called('Own work')] });
+  assert.deepEqual([queue.on('a'), queue.on('b'), queue.on('c')], [null, 'Anvil', null], 'nor one of its own that takes code of another one along');
 });
 
+test('a job for every computer goes only where its area is seen, and in the code of a client that word names nobody', () => {
+  const queue = hand(settingsAt(of({}).tuned, NOW));
+  queue.begins('Anvil', 'Gable');
+  queue.says('Anvil', { areas: [called('Own work'), called('Osprey')] });
+  queue.says('Gable', { areas: [called('Osprey')] });
+  queue.hands('a', { may_go: ['*'], area: called('Own work') });
+  queue.hands('b', { may_go: ['*'], area: called('Osprey'), client: true });
+  queue.hands('c', { may_go: ['*', 'Gable'], area: called('Own work') });
+  assert.deepEqual([queue.on('a'), queue.on('b'), ['Anvil', 'Gable'].includes(queue.on('c') ?? '')], ['Anvil', null, true]);
+});
 test('a mistake counts as if it was not there and is named by its line, and the rest of the file holds', () => {
   const said = read('{\n "form": 1,\n "all": { "rom": "by-use", "limits": { "leaveCores": -1, "guessCores": 3 } },\n "computers": {\n  "Anvil": { "gives": { "shared": 5 }, "person": "never", "colour": 1 },\n  "Gable": { "limits": { "jobs": "many" }, "takes": "own" },\n  "Heron": { "cores": 4 },\n  "Skiff": { "person": 9, "person": 12 }\n } }');
   assert.deepEqual(wrongs(said), [
@@ -109,10 +120,10 @@ test('a mistake counts as if it was not there and is named by its line, and the 
   ]);
   const settings = settingsAt(said.tuned, NOW);
   assert.deepEqual([settings.everywhere.guessCores, settings.everywhere.leaveCores], [3, DEFAULTS.everywhere.leaveCores]);
-  assert.deepEqual([settings.computers.get(ANVIL)?.person, settings.computers.get(GABLE)?.takes, settings.computers.get(HERON), settings.computers.get(SKIFF)], ['never', 'own', undefined, undefined]);
+  assert.deepEqual([settings.computers.get(ANVIL)?.person, settings.computers.get(GABLE)?.takes, settings.computers.get(HERON), settings.computers.get(SKIFF)], ['never', 'own', { cores: 0 }, undefined]);
 });
 test('with a mistake in what keeps something away from a computer it gets nothing, and the others go on', () => {
-  for (const [its, field] of [[{ only_for: 'Osprey' }, 'only_for'], [{ only_for: [] }, 'only_for'], [{ onlyfor: ['Osprey'] }, 'onlyfor'], [{ inside: 7 }, 'inside'], [{ inside: 'Anvil' }, 'inside'], [{ takes: 'mine' }, 'takes'], [{ take: 'own' }, 'take'], [{ older: { takes: 'some' } }, 'older.takes'], [7, '']] as const) {
+  for (const [its, field] of [[{ only_for: 'Osprey' }, 'only_for'], [{ only_for: [] }, 'only_for'], [{ onlyfor: ['Osprey'] }, 'onlyfor'], [{ inside: 7 }, 'inside'], [{ inside: 'Anvil' }, 'inside'], [{ takes: 'mine' }, 'takes'], [{ take: 'own' }, 'take'], [{ only: ['Osprey'] }, 'only'], [{ Only_For: ['Osprey'] }, 'Only_For'], [{ older: { takes: 'some' } }, 'older.takes'], [7, '']] as const) {
     const said = of({ Anvil: its, Gable: {} });
     assert.deepEqual(wrongs(said).map(([path, , , on]) => [path, on]), [[`computers.Anvil${field && `.${field}`}`, 'Anvil']], JSON.stringify(its));
     const queue = hand(settingsAt(said.tuned, NOW));
@@ -124,6 +135,14 @@ test('with a mistake in what keeps something away from a computer it gets nothin
   assert.deepEqual(wrongs(of({ Anvil: { inside: 'Heron' }, Heron: { inside: 'Gable' } })).map(([path, , , on]) => [path, on]), [['computers.Anvil.inside', 'Anvil']], 'and one inside another one that is inside a third');
   assert.deepEqual(wrongs(read({ form: 1, Anvil: { only_for: ['Osprey'] } })).map(([path, why, , on]) => [path, why, on]), [['Anvil', 'unknown-field', 'Anvil']], 'also beside the others');
   assert.deepEqual(wrongs(read({ form: 1, computers: [] })).map(([path, , , on]) => [path, on]), [['computers', null]], 'and none gets anything when nobody can tell of whom it speaks');
+  for (const block of ['computer', 'Computers', 'machines']) assert.deepEqual(wrongs(read({ form: 1, [block]: { Anvil: { only_for: ['Osprey'] } } })).map(([path, why, , on]) => [path, why, on]), [[block, 'unknown-field', null]]);
+  assert.deepEqual(wrongs(read({ form: 1, al: { room: 'by-use' } })).map(([path, why, , on]) => [path, why, on]), [['al', 'unknown-field', undefined]], 'what is said for all keeps nothing away');
+});
+test('a computer whose word on its cores is a mistake gives none', () => {
+  for (const [its, field] of [[{ cores: '0' }, 'cores'], [{ cores: false }, 'cores'], [{ cores: 4 }, 'cores'], [{ core: 0 }, 'core'], [{ cores: { value: 0, until: 'noon' } }, 'cores']] as const) {
+    const { tuned } = of({ Anvil: its });
+    assert.deepEqual([tuned.wrong.map(({ path, holds, shuts }) => [path.at(-1), holds, shuts]), settingsAt(tuned, NOW).computers.get(ANVIL)?.cores], [[[field, 0, undefined]], 0], JSON.stringify(its));
+  }
 });
 test('a file that nobody can read names the line', () => {
   for (const [text, line] of [['', 1], ['{\n "form": 1,\n "all": { "room": by-use }\n}', 3], ['{\n "form": 1\n "computers": {}\n}', 2], ['{\n "form": 1,\n "computers": {\n', 3], ['{ "form": 2 }', 1], ['{ "computers": {} }', 1], ['[]', 1], ['{\n "form": 1\n}\n}', 4]] as const) assert.deepEqual(readComputers(text, NOW), { line }, text);
@@ -152,6 +171,11 @@ test('the example says everything that can be said, without a mistake', () => {
   const moved = readMoved(JSON.parse(savedOf('line/moved', 1)));
   assert.ok(moved);
   assert.deepEqual(writtenMoved(moved), JSON.parse(savedOf('line/moved', 1)));
+});
+test('the number of rented ones that a later command has changed is named among what was left out', () => {
+  const droppedOf = (most: number | null) => madeOf({ form: 1, rent: { most: 7 } }, [], { most }).dropped.filter(({ path }) => path[0] === 'rent').map(({ path, why }) => [path.join('.'), why]);
+  assert.deepEqual([droppedOf(7), droppedOf(2), droppedOf(null)], [[], [['rent.most', 'later']], [['rent.most', 'later']]]);
+  assert.deepEqual(madeOf({ form: 1, rent: { most: 3 } }).dropped, [{ path: ['rent', 'most'], why: 'default' }]);
 });
 test('what has no meaning any more is left behind, and named', () => {
   const { dropped, text } = madeOf(tuningOf(1));

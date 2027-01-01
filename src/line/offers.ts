@@ -3,6 +3,7 @@ export { AVOID_MOST_MS, FIRST_MS, MODE_MS, MODES, processorOf, whoseIs, type Avo
 export type { Brake, Braking } from './domain/brake.ts';
 export type { FreeOn, Lacking, Shortage } from './domain/shortage.ts';
 export { nobodyAfter } from './domain/room.ts';
+export { rentedShut } from './domain/places.ts';
 export { resortedIn, type Resorted } from './domain/last-resort.ts';
 export type { Computer, Facts, Group, Out, There } from './domain/computer.ts';
 export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';

@@ -8,7 +8,7 @@ export const FORM = 1;
 export type Moved = Made & { readonly at: number };
 const shaped = shape<Moved & { readonly form: typeof FORM }>({
   form: one(FORM), at: whole, text: text(isSettingsText),
-  wrote: list(shape<Wrote>({ path: list(text(isCommandWord)), from: one('tuning', 'computer', 'renting') })), dropped: list(shape<Dropped>({ path: list(text(isCommandWord)), why: one('gone', 'default', 'wrong') })),
+  wrote: list(shape<Wrote>({ path: list(text(isCommandWord)), from: one('tuning', 'computer', 'renting') })), dropped: list(shape<Dropped>({ path: list(text(isCommandWord)), why: one('gone', 'default', 'wrong', 'later') })),
 });
 export const readMoved = (some: unknown): Moved | undefined => shaped(some);
 export const writtenMoved = ({ at, text: its, wrote, dropped }: Moved) => ({ form: FORM, at, wrote, dropped, text: its } as const);
