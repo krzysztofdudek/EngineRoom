@@ -75,7 +75,7 @@ export const CODES = {
     WHY_NOT_MORE: ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'],
     UNUSUAL: ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'],
     ENDS: ['by-itself', 'needs-a-person'],
-    REFUSED: ['connection-ended', 'may-not-steer', 'unknown-group'],
+    REFUSED: ['connection-ended', 'may-not-steer', 'unknown-group', 'no-other-computer'],
   },
 };
 
