@@ -8,7 +8,7 @@ import { instant, noMore, orNull, runs, type NoMore, type RunForm } from './stat
 export const FORM = 1;
 
 type EachForm = Standing & {
-  /** Only of one that stays empty because of `rent.emptyMinutes`. Older queues do not say it. */
+  /** Only of one that stays empty because of `empty_minutes` in `computers.json`. Older queues do not say it. */
   readonly empty?: { readonly project: Name; readonly since: Instant; readonly until: Instant | null; readonly minutes: number; readonly money_ends: boolean };
 };
 /** Money in whole units of the currency. */

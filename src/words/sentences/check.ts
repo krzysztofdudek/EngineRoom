@@ -2,6 +2,7 @@
 import type { Unusable, Wrong } from '../domain/check.ts';
 import type { Says } from '../domain/says.ts';
 import { wrongSetting } from './begin.ts';
+import { computersSaid } from './computers.ts';
 import { listed, many } from './pieces.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -46,8 +47,6 @@ export function check(said: Of<'check'>): string {
   const kept = computers?.length ? `. This computer keeps the queue, with keys for ${many(computers.length, 'computer')}: ${listed(computers.map(({ name }) => name))}` : '';
   const lines = whole ? [`the installation here is whole, version ${version}${kept}`] : wrong.map((one) => line(one, said));
   if (said.checked.unaddressed) lines.push('this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address');
-  const { gone } = said.checked;
-  if (gone.length > 0) lines.push(`tuning.json: ${listed(gone.map((one) => `"${one}"`))} ${gone.length === 1 ? 'has no meaning any more. It can be taken out' : 'have no meaning any more. They can be taken out'}`);
-  if (said.checked.idle.length > 0) lines.push(`tuning.json: ${listed(said.checked.idle.map((one) => `"${one}"`))} ${said.checked.idle.length === 1 ? 'has' : 'have'} no effect where "room" is "by-use"`);
+  if (said.checked.queue) lines.push(...computersSaid(said.checked.queue));
   return lines.map((one) => `lease: ${one}`).join('\n');
 }

@@ -146,8 +146,16 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
   if (other.length) return `: this computer ${joined(other.map((one) => barely(one, now)))}`;
   return running.length ? `, until ${joined(running.map(({ number }) => `job ${number}`))} ends` : '';
 }
-export const tuning = ({ path, why, holds }: Status['wrong_tuning'][number]): string =>
-  `tuning: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${holds === null ? 'the default holds' : `${holds} holds as before`}`;
+const [FILE, OLD_FILE] = ['computers.json', 'tuning.json'];
+/** One thing in `computers.json` that is none. A queue before 0.16 says no line, because it read another file. */
+export function tuning({ path, why, holds, line, shuts }: Status['wrong_tuning'][number]): string {
+  const where = line === undefined || line === null ? '' : ` line ${line}`;
+  if (path.length === 1 && (path[0] === FILE || path[0] === OLD_FILE)) {
+    return `${path[0]}${where}: ${where ? 'from here on ' : ''}nobody can read it, so ${shuts ? 'nothing begins on any computer until that is mended' : 'what it said before holds'}`;
+  }
+  const so = shuts ? `nothing begins on ${shuts.on ?? 'any computer'} until that is mended` : holds !== null ? `${holds} holds as before` : where ? 'it counts as if it were not there' : 'the default holds';
+  return `${where ? FILE : 'tuning'}${where}: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${so}`;
+}
 
 function lone(form: Status, own: OwnJobs, now: number): string[] {
   const { groups, waiting } = form;

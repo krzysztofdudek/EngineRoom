@@ -9,23 +9,25 @@ import { inventedClock } from '../../../sim/things/clock.ts';
 import { nameOf, types } from '../../../sim/things/typing.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
 import { isWholePath } from '../../../src/shared/domain/texts.ts';
-import { openHere, peeksAt, seesEnded, type KeyFiles, type Peeked, type ToOwnQueue } from '../../../src/talk/offers.ts';
+import { openHere, peeksAt, seesEnded, type KeyFiles, type Peeked, type SettingsFile, type ToOwnQueue } from '../../../src/talk/offers.ts';
 import { checked, type Checked } from '../../../src/words/offers.ts';
+import { savedOf } from '../../driver/saved.ts';
 import saved from '../../saved/words/check/1.json' with { type: 'json' };
 
 const HOME = given(isWholePath, '/home/alice');
 const KEY = { bytes: () => new Uint8Array(32) };
 const ASKS = '{"server":{"address":"kettle.example.com:4600","key_file":"~/.oma/engine-room/config/key"}}';
 type There = {
-  readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly tuning?: string | 'absent' | 'could not ask'; readonly key?: 'right' | 'absent' | 'open-to-others';
+  readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly tuning?: string | 'absent' | 'could not ask'; readonly computers?: string | 'absent' | 'could not ask'; readonly moved?: string | 'absent'; readonly key?: 'right' | 'absent' | 'open-to-others';
   readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent'; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>;
 };
+const unchanged = (lies: string): SettingsFile => ({ read: async () => lies === 'absent' || lies === 'could not ask' ? lies : { text: lies }, write: async () => assert.fail('a check changes nothing'), make: async () => assert.fail('a check changes nothing') });
 const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
-function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
+function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
   const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new Uint8Array() }, order: async () => 'nobody' };
   return checked({
-    home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: { read: async () => settings === 'absent' ? settings : { text: settings }, write: async () => assert.fail('a check changes nothing') },
-    tuning: { read: async () => tuning === 'absent' || tuning === 'could not ask' ? tuning : { text: tuning }, write: async () => assert.fail('a check changes nothing') },
+    home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: unchanged(settings),
+    tuning: unchanged(tuning), computers: unchanged(computers), moved: unchanged(moved),
     keys: { one: async () => key === 'right' ? KEY : key, all: async () => keys, drop: async () => assert.fail('a check changes nothing') }, now: () => Date.parse('2027-04-14T12:00:00Z'), receiver: async () => peeked, queue: own,
   });
 }
@@ -49,20 +51,53 @@ test('a server without an address is said in one more line, and changes neither 
   assert.equal(broken.exit, 1);
   assert.ok(broken.screen.shown.endsWith(LINE) && broken.screen.shown.split('\n').length === 3, broken.screen.shown);
 });
-test('the computer that keeps the queue names the settings that have no meaning any more in one more line, and is whole all the same', async () => {
-  const keeps = { ...WHOLE, queue: 'runs', keeps: true } as const;
-  const lines = async (tuning: string, laid: Partial<Laid> = keeps) => {
-    const there = () => look({ laid, tuning, keys: { keys: new Map(), wrong: [] } });
-    const [read, asked] = [await types(['check'], { checked: there }), await types(['check', '--json'], { checked: there })];
-    assert.deepEqual([read.exit, asked.exit, JSON.parse(asked.screen.out)], [0, 0, { form: 1, ...(await there()).form }]);
-    return read.screen.shown.trimEnd().split('\n').slice(1);
-  };
-  assert.deepEqual(await lines('{"form":1,"calmMinutes":5}'), ['lease: tuning.json: "calmMinutes" has no meaning any more. It can be taken out']);
-  assert.deepEqual(await lines('{"form":1,"calmMinutes":5,"computers":{"Anvil":{"leaveMemoryGb":2}}}'), ['lease: tuning.json: "leaveMemoryGb" and "calmMinutes" have no meaning any more. They can be taken out']);
-  assert.deepEqual(await lines('{"form":1,"room":"by-use","jobs":5,"leaveCores":2}'), ['lease: tuning.json: "leaveCores" has no effect where "room" is "by-use"']);
-  assert.deepEqual(await lines('{"form":1,"calmMinutes":5,"computers":{"Anvil":{"room":"by-use","jobs":2,"cores":6}}}'), ['lease: tuning.json: "calmMinutes" has no meaning any more. It can be taken out', 'lease: tuning.json: "cores" and "jobs" have no effect where "room" is "by-use"']);
-  for (const tuning of ['{"form":1,"agedMinutes":20}', '{"form"', 'null', 'absent', 'could not ask']) assert.deepEqual(await lines(tuning), [], tuning);
-  assert.deepEqual(await lines('{"form":1,"calmMinutes":5}', WHOLE), [], 'elsewhere nobody reads that file');
+const KEEPS = { ...WHOLE, queue: 'runs', keeps: true } as const;
+async function linesOf(there: There): Promise<readonly string[]> {
+  const does = () => look({ laid: KEEPS, keys: { keys: new Map([[nameOf('Anvil'), KEY], [nameOf('Heron'), KEY]]), wrong: [] }, ...there });
+  const [read, asked] = [await types(['check'], { checked: does }), await types(['check', '--json'], { checked: does })];
+  assert.deepEqual([read.exit, asked.exit, JSON.parse(asked.screen.out)], [0, 0, { form: 1, ...(await does()).form }]);
+  return read.screen.shown.trimEnd().split('\n').slice(1);
+}
+const DEFAULTS = 'lease: where nothing else is said, a computer takes the jobs of every area whose card lets it. Where "room" is "by-use", jobs get at most 70 of 100 of its cores while somebody is there, and nobody is after 10 minutes without a touch. Elsewhere the limits hold, also those in its own computer.json';
+test('the computer that keeps the queue says what holds for each computer and on which line it is said', async () => {
+  assert.deepEqual(await linesOf({ computers: savedOf('line/computers', 1) }), [
+    'lease: what computers.json says of each computer, and the line where its entry begins:',
+    'lease: every computer: gives cores by the limits that are set, never ends a job for its memory, "limits.leaveCores" is 2, "limits.outsideMinutes" is 5, "limits.guessCores" is 3, "limits.briefSeconds" is 20, "limits.briefCores" is 1, "limits.setAside.brook/harbour.make check" is 4, "limits.setAside.brook/harbour.make *" is 2, "older.minutes" is 40, "older.quietMinutes" is 8, "older.silentSeconds" is 90, "older.guestDiskGb" is 40, "older.fullDiskGb" is 3, "older.copies" is 4, "older.lastDiskGb" is 20, "older.agedMinutes" is 20, "older.unknownSeconds" is 90, and "older.fillSeconds" is 60',
+    'lease: Anvil, line 13: counts as one where nobody ever is, gives jobs at most 60 of 100 of its cores while somebody is there, gives jobs at most 90 of 100 of its cores while nobody is there, gives cores by what is really used, and keeps memory for modeller (24 GB) and /opt/tide/bin/tide (6 GB)',
+    'lease: Heron, line 14: has Skiff inside it, takes only jobs of Own work, takes only what is typed there, counts as left by its person after 30 minutes without a touch until 20:00 on 20 April, "limits.cores" is 6, and "limits.jobs" is 2',
+    'lease: Skiff, line 15: runs inside Heron and shares its cores, "older.told" is 2, takes only landings and what can run nowhere else, and "older.lastMemoryGb" is 1',
+    'lease: Gable, line 16: gives no cores to jobs until 08:00 on 17 April',
+    'lease: Kettle, line 17: takes a job only when no other computer could run it, and gives no cores to jobs',
+    'lease: Rented, line 18: stands for the rented ones: at most 2 at once, for at most $6 a day and $40 a month, and an empty one stays for 60 min', DEFAULTS,
+  ]);
+});
+test('a computer without an entry, a mistake, and a limit without any effect are said in the same place', async () => {
+  const computers = '{\n  "form": 1,\n  "all": { "room": "by-use", "limits": { "guessCores": 3 } },\n  "computers": {\n    "Heron": { "only_for": "Osprey", "person": "never" },\n    "Gable": { "person": "nobody" }\n  }\n}\n';
+  const lines = await linesOf({ computers, tuning: '{"form":1}' });
+  assert.deepEqual(lines.slice(1), [
+    'lease: every computer: gives cores by what is really used, and "limits.guessCores" is 3',
+    'lease: Heron, line 5: gets nothing until the mistake is mended. Apart from that it counts as one where nobody ever is', 'lease: Gable, line 6: the defaults hold', 'lease: Anvil has no entry: the defaults hold', DEFAULTS,
+    'lease: computers.json line 5: "computers.Heron.only_for" has a wrong value, so nothing begins on Heron until that is mended', 'lease: computers.json line 6: "computers.Gable.person" has a wrong value, so it counts as if it were not there',
+    'lease: computers.json: "limits.guessCores" has no effect where "room" is "by-use"', 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.16',
+  ]);
+  assert.deepEqual(await linesOf({ computers: '{\n "form": 1,,\n}' }), ['lease: computers.json line 2: from here on nobody can read it. What it said before holds. If it said nothing before, nothing begins on any computer until that is mended']);
+  assert.deepEqual(await linesOf({}), ['lease: computers.json is not there yet. The queue makes it when it starts']);
+  assert.deepEqual(await linesOf({ laid: WHOLE, computers }), [], 'elsewhere nobody reads that file');
+});
+test('for a day each line of the first start is said, and for good what was changed since', async () => {
+  const moved = savedOf('line/moved', 1), { text } = JSON.parse(moved) as { readonly text: string };
+  const since = async (computers: string, more: There = {}) => { const all = await linesOf({ computers, moved, tuning: '{"form":1}', ...more }); return all.slice(all.indexOf(DEFAULTS) + 1); };
+  const first = [
+    'lease: the first start made computers.json:', 'lease: wrote "all.older.agedMinutes", from tuning.json', 'lease: wrote "computers.Anvil.person", from tuning.json', 'lease: wrote "computers.Anvil.limits.jobs", from tuning.json',
+    'lease: wrote "computers.Skiff.inside", from the computer.json of that computer', 'lease: wrote "computers.Skiff.takes", from the computer.json of that computer',
+    ...['service', 'most', 'day', 'month'].map((one) => `lease: wrote "computers.Rented.rented.${one}", from what was set for rented computers`),
+    'lease: left out "ahead" of tuning.json: it has no meaning any more', 'lease: left out "computers.Gable.cores" of tuning.json: it was a mistake and had no effect', 'lease: left out "copies" of tuning.json: it says what holds without it',
+  ];
+  const stays = 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.16';
+  assert.deepEqual(await since(text), [...first, stays]);
+  const next = text.replace('"jobs": 3', '"jobs": 4').replace('"takes": "last"', '"person": 20').replace('"day": 6', '"day": 9');
+  const old = moved.replace(/"at": \d+/, '"at": 1000');
+  assert.deepEqual(await since(next, { moved: old }), [stays, 'lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.limits.jobs", "computers.Skiff.takes", and "computers.Skiff.person"']);
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);
@@ -87,7 +122,7 @@ test('a check prints one line for each thing with what to do, or the form, and e
   assert.equal(not.exit, 1);
   assert.equal(not.screen.shown, 'lease: what is installed is not all there. Type the first command of the installation again, with --from an older release if the newest does not mend it\n'
     + 'lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does\n');
-  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false, gone: [], idle: [] }) });
+  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false, queue: null }) });
   const SAY = ['the program that runs the jobs here is of 0.9.0, and 1.0.0 is installed. Restart this computer', 'the queue cannot use the key file of Anvil: it is open to others, so close it with chmod 600'];
   assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, { ...saved, wrong: saved.wrong.map((one, at) => ({ ...one, say: SAY[at] })) }]);
   const there = () => look({ settings: '{"cores":"many","colour":"red"}', peeked: 'silent', laid: { laid: 'incomplete' } });

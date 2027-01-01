@@ -224,13 +224,13 @@ test('design: part 13, one that stays empty because of the tuning says since whe
   const out = await told({ ...QUIET, wanted: 4, hours_month: 12.5, each, money_ends: at('14:58'), money_of: 'day' });
   assert.equal(out, `${front} \u00b7 as it goes now renting ends for today at about 14:58
 up to 4 \u00b7 there: 4 \u00b7 12.5 hours of rented computers used this month
-Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
-Rented 2 (brook/tidebook): empty since 22:20 on 13 April, stays (emptyMinutes 0)
-Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
+Rented 1 (brook/tidebook): empty since 12:20, stays (empty_minutes 0)
+Rented 2 (brook/tidebook): empty since 22:20 on 13 April, stays (empty_minutes 0)
+Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (empty_minutes 60)
 Rented 4: goes`);
   const last = { ...one(1, 0, at('12:20'), at('15:43')) };
   const short = await told({ ...QUIET, wanted: 4, hours_month: 12.5, each: [{ ...last, empty: { ...last.empty, money_ends: true } }] });
-  assert.equal(short.split('\n').at(-1), 'Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (emptyMinutes 0)');
+  assert.equal(short.split('\n').at(-1), 'Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (empty_minutes 0)');
 });
 test('with an empty one there nobody reads that one has to end first', async () => {
   const each = [{ name: 'Rented 1', state: 'free', leaves: false }];

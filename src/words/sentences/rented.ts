@@ -86,7 +86,7 @@ function computerLines({ wanted, hours_month, each, runs }: Rented, now: number)
       if (shown.length) return shown.map((line) => `${line}${after}`);
       if (empty && !leaves) {
         const [since, until] = [empty.since, empty.until].map((at) => at === null ? null : `${clock(Date.parse(at))}${dayAfter(at, now)}`);
-        return [`${name} (${empty.project}): empty since ${since}, stays${until === null ? '' : ` until ${until}${empty.money_ends ? ', then the money is used up' : ''}`} (emptyMinutes ${empty.minutes})`];
+        return [`${name} (${empty.project}): empty since ${since}, stays${until === null ? '' : ` until ${until}${empty.money_ends ? ', then the money is used up' : ''}`} (empty_minutes ${empty.minutes})`];
       }
       return [`${name}: ${state === 'runs' ? `runs: a job of another computer${after}` : leaves ? 'goes' : state === 'comes' ? 'is coming up' : 'free'}`];
     }),

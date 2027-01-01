@@ -56,9 +56,9 @@ function quietFor({ on, number, project, since }: Alone, here: string | null, no
   const there = on === here ? '' : `shares its processor with ${on ?? 'another computer'}, which `;
   return since === null ? `${there}is kept for ${which}, which wants nothing beside it` : `${there}runs ${which} alone${sinceTime(typeof since === 'string' ? Date.parse(since) : since, now)}`;
 }
-const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by the tuning`;
+const heldTo = ({ jobs, cores }: HeldTo) => `is held to ${[...jobs === null ? [] : [`${many(jobs, 'job')} at once`], ...cores === null ? [] : [`${many(cores, 'core')} for jobs`]].join(' and to ')} by computers.json`;
 /** Beside a job, whether it needs the processor or the graphics card. */
-const noCores = (until: string | number | null | undefined, now: number) => `gives no cores to jobs${untilTime(until, now)}, by tuning.json`;
+const noCores = (until: string | number | null | undefined, now: number) => `gives no cores to jobs${untilTime(until, now)}, by computers.json`;
 /** Only cores are missing there, and no limit that a person has set. */
 export const isFull = ({ why, tuned }: Pick<Bare, 'why' | 'tuned'>): boolean => why === 'cores' && !tuned;
 const lateThere = (until: number, now: number) => `begins nothing new${untilTime(until, now)} at the latest, because T3 answers late there`;

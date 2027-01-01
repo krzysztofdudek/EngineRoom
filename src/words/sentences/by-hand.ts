@@ -37,7 +37,7 @@ export function avoidLines({ avoids = [], avoids_hidden: hidden = 0 }: Status, n
 
 /** Its line stays though jobs get no cores there, or it would look as if it had left the queue. */
 export const noCoresLines = ({ computers }: Group, now: number): readonly string[] =>
-  computers.flatMap(({ name, no_cores: its }) => its ? [`${name} takes no processor jobs${untilTime(its.until, now)}, by tuning.json`] : []);
+  computers.flatMap(({ name, no_cores: its }) => its ? [`${name} takes no processor jobs${untilTime(its.until, now)}, by computers.json`] : []);
 
 export function isPaused({ until, because, form, now }: Of<'is-paused'>): string {
   const pause = form?.pause;

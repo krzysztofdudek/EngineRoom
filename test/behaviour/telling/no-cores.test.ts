@@ -36,7 +36,7 @@ function queueWith(cores: unknown, its: { readonly anvil?: Partial<Facts>; reado
 }
 const UNTIL = { value: 0, until: new Date(onDay('12:00')).toISOString(), then: null };
 
-const lineOf = (hour = '') => `Anvil takes no processor jobs${hour}, by tuning.json`;
+const lineOf = (hour = '') => `Anvil takes no processor jobs${hour}, by computers.json`;
 
 test('a computer to which the tuning gives no cores stays in all three forms, with its card and with the hour', async () => {
   const queue = queueWith(UNTIL);
@@ -88,10 +88,10 @@ test('a job that waits for such a computer says so, until when, and that it pass
   const its = form.waiting[0]?.reasons.find(({ on }) => on === 'Anvil');
   assert.deepEqual([its?.why, its?.tuned, its?.until], ['no-jobs', { jobs: null, cores: 0 }, `${UNTIL.until.slice(0, 19)}Z`]);
   assert.deepEqual([form, other].map(({ standing }) => standing?.map(({ why, on, ends_by }) => [why, on, ends_by])), [[['no-jobs', 'Anvil', 'by-itself']], [['no-jobs', 'Anvil', 'person']]]);
-  assert.match((await ends.shows('--all'))[0] ?? '', /\(Anvil gives no cores to jobs until 12:00, by tuning\.json/);
+  assert.match((await ends.shows('--all'))[0] ?? '', /\(Anvil gives no cores to jobs until 12:00, by computers\.json/);
   const own = { form: JSON.stringify(form), time: '10:00', typedHere: [{ number: called('1'), state: 'waits', whole: null, folder: '/home/alice/tidebook' as never, run: null, session: null, title: null }] } as const;
-  assert.match((await types(['status'], own)).screen.out, /^yours: 1 waits: Anvil gives no cores to jobs until 12:00, by tuning\.json/m);
-  assert.match((await stays.shows('--all'))[0] ?? '', /\(Anvil gives no cores to jobs, by tuning\.json/);
+  assert.match((await types(['status'], own)).screen.out, /^yours: 1 waits: Anvil gives no cores to jobs until 12:00, by computers\.json/m);
+  assert.match((await stays.shows('--all'))[0] ?? '', /\(Anvil gives no cores to jobs, by computers\.json/);
 });
 test('the reason goes with its hour to the command and through a restart, and an older one has none', () => {
   for (const one of [{ on: ANVIL, why: 'no-jobs', tuned: { until: 5 } }, { on: ANVIL, why: 'no-jobs', tuned: { until: null } }, { on: ANVIL, why: 'no-jobs' }] satisfies readonly Reason[]) assert.deepEqual([readReason(one), readTold(one)], [one, one]);

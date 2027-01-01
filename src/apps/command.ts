@@ -10,7 +10,7 @@ export type Ports = {
   readonly terminal: Terminal; readonly runs: Runs; readonly result: ResultFile; readonly clock: Clock; readonly chance: Chance; readonly folder: Around['folder'];
   /** The cards of this computer, for the files whose values are secret. */
   cards(secrets: readonly WholePath[]): Around['cards'];
-  readonly receiver: Here; /** The door of the queue, where this account keeps one here. */ readonly queue: Here; readonly settings: SettingsFile; readonly tuning: SettingsFile;
+  readonly receiver: Here; /** The door of the queue, where this account keeps one here. */ readonly queue: Here; readonly settings: SettingsFile; /** See `checked`. */ readonly computers: SettingsFile; readonly moved: SettingsFile; readonly tuning: SettingsFile;
   readonly installed: Installed; readonly keys: KeyFiles;
 };
 /** Where somebody types, and what the system says of itself. */
@@ -21,7 +21,7 @@ export type Place = {
   readonly memory: number;
 };
 
-export async function command(words: readonly string[], place: Place, { terminal, runs, result, clock, chance, folder, cards, receiver, queue, settings, tuning, installed, keys }: Ports): Promise<number> {
+export async function command(words: readonly string[], place: Place, { terminal, runs, result, clock, chance, folder, cards, receiver, queue, settings, computers, moved, tuning, installed, keys }: Ports): Promise<number> {
   const { home, temporary, system, memory } = place;
   const { settings: its, faults, unsure } = knownFrom(await settings.read(), home, memory);
   // Whoever cannot read which queue there is must not think that there is none.
@@ -38,7 +38,7 @@ export async function command(words: readonly string[], place: Place, { terminal
     mine: { name: several ? name : null, lone: !several, system, key: key_file && typedPath(key_file, home) }, faults,
     code: codeOf({ folder, cards: mine, clock, chance, here: { name, system, several, gives_cores, home, temporary } }),
     receiver: toReceiver(receiver, clock), seesEnded: seesEnded(receiver, clock), queue: toOwnQueue(queue, clock),
-    check: () => checked({ home, memory, installed, settings, tuning, keys, now: () => clock.now(), receiver: peeksAt(receiver, clock), queue: toOwnQueue(queue, clock) }),
+    check: () => checked({ home, memory, installed, settings, computers, moved, tuning, keys, now: () => clock.now(), receiver: peeksAt(receiver, clock), queue: toOwnQueue(queue, clock) }),
     async forgetsQueue() {
       const said = await settings.read();
       if (said === 'absent') return 'kept';

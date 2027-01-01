@@ -146,9 +146,9 @@ test('the status says how many cores a job needs and how many are free, of the c
   assert.equal(await says([full('Anvil', 1, 0)], { why: 'one-computer-only', on: 'Anvil' }), 'needs 1 free core on Anvil, and none is free');
   assert.equal(await says([row('Anvil', 'only-own-jobs'), row('Kettle', 'others-can')], { why: 'nobody-takes-work', system: 'any' }), 'waits for another computer (Anvil takes only its own jobs, and Kettle takes a job only when no other computer can)');
   const held = (on: string, jobs: number | null, cores: number | null = null) => ({ ...full(on, 2, 0), tuned: { jobs, cores } });
-  assert.equal(await says([held('Anvil', 1)], { why: 'no-free-cores', system: 'any' }), 'waits for a place (Anvil is held to 1 job at once by the tuning)');
-  assert.equal(await says([held('Anvil', null, 4), full('Heron', 6, 5)], { system: 'any' }), 'needs 6 free cores on Heron, and 5 are free (Anvil is held to 4 cores for jobs by the tuning)');
-  assert.equal(await says([held('Anvil', 3)], { why: 'one-computer-only', on: 'Anvil', system: 'any' }), 'waits for Anvil (Anvil is held to 3 jobs at once by the tuning)');
+  assert.equal(await says([held('Anvil', 1)], { why: 'no-free-cores', system: 'any' }), 'waits for a place (Anvil is held to 1 job at once by computers.json)');
+  assert.equal(await says([held('Anvil', null, 4), full('Heron', 6, 5)], { system: 'any' }), 'needs 6 free cores on Heron, and 5 are free (Anvil is held to 4 cores for jobs by computers.json)');
+  assert.equal(await says([held('Anvil', 3)], { why: 'one-computer-only', on: 'Anvil', system: 'any' }), 'waits for Anvil (Anvil is held to 3 jobs at once by computers.json)');
   assert.equal(await says([full('Anvil', 6, 5)], { why: 'after-other-work', system: 'any' }), 'waits for the jobs before it', 'free cores would not help it');
 });
 test('a job that waits for memory alone says so, and not which system it needs', async () => {

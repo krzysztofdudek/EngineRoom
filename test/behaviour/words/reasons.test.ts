@@ -163,8 +163,8 @@ test('the same wait is said once, whatever its numbers and computers, and anothe
 });
 test('a computer whose cores only the tuning keeps from jobs is said before one that is off, and again when its hour changes', async () => {
   const none = (hour: string | null): Reason => ({ on: ANVIL, why: 'no-jobs', tuned: { until: hour === null ? null : onDay(hour) } });
-  assert.equal(await saysAfter(61_000, reasonOf('silent'), none('23:30')), `waits: Anvil gives no cores to jobs until 23:30, by tuning.json. ${END}`);
-  assert.equal(await saysAfter(61_000, reasonOf('silent'), none(null)), `waits: Anvil gives no cores to jobs, by tuning.json. ${END}`);
+  assert.equal(await saysAfter(61_000, reasonOf('silent'), none('23:30')), `waits: Anvil gives no cores to jobs until 23:30, by computers.json. ${END}`);
+  assert.equal(await saysAfter(61_000, reasonOf('silent'), none(null)), `waits: Anvil gives no cores to jobs, by computers.json. ${END}`);
   assert.equal(await saysAfter(61_000, none(null), { ...FULL, on: HERON }), SAID.cores, 'one that will take it is what it waits for');
   const { screen } = await types(WORDS, { says: [...['23:30', '23:30', '23:45'].flatMap((hour) => [waits('418', { reasons: [none(hour)] }), { rest: 90_000 }]), over('418')] });
   assert.equal(screen.shown.match(/^lease: job 418 waits/gm)?.length, 2);
