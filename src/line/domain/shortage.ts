@@ -6,7 +6,7 @@ import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
 import { modeOn, type InMode } from './room.ts';
-import { besides, coresReckoned, isSilent, memoryReckoned, memoryTogether, togetherOn, type CoresReckoned, type View } from './view.ts';
+import { besides, coresReckoned, isSilent, memoryReckoned, memoryTogether, usualTogether, type CoresReckoned, type View } from './view.ts';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
@@ -70,7 +70,7 @@ function next(view: View, head: Computer, old: Shortage | undefined): Shortage |
   const { heard, facts: { memory_free_mb: free_mb, memory_mb } } = head;
   // A line that begins anew has not heard everybody yet, and that is no silence.
   if (heard === null && view.line.listens !== null) return old ?? null;
-  if (free_mb === null || heard === null || isSilent(view, head) || (togetherOn(view, head).usual === 0 && !hasCard(view, head))) return unknown(old);
+  if (free_mb === null || heard === null || isSilent(view, head) || (usualTogether(view, head) === 0 && !hasCard(view, head))) return unknown(old);
   // Only its own words move it on, so one low number that stands for long is not a shortage that lasts.
   if (old?.heard === heard) return old;
   const { now } = view.now;

@@ -6,7 +6,7 @@ import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
 import { isRentedName } from './rents.ts';
-import { besides, isSilent, isWaiting, togetherOn, type View } from './view.ts';
+import { besides, isSilent, isWaiting, togetherOn, usualTogether, type View } from './view.ts';
 
 /** One group whose load is high, or was high until a moment ago. Times are those of the line, but for `since`. */
 export type Brake = {
@@ -49,7 +49,7 @@ function next(view: View, head: Computer, old: Brake | undefined): Brake | null 
   const { heard, facts: { load, processors } } = head;
   // Only its own words move it on, so one high number that stands for long is not a load that lasts.
   if (load === null || heard === null || isSilent(view, head)) return null;
-  const { usual, given } = togetherOn(view, head);
+  const usual = usualTogether(view, head);
   if (usual === 0) return null;
   const each = load / processors;
   const high_from = each >= HIGH ? old?.high_from ?? heard : null;
@@ -60,7 +60,7 @@ function next(view: View, head: Computer, old: Brake | undefined): Brake | null 
   if (low_from === null) return so;
   const comes = so.cores === null ? heard - low_from >= LOW_MS : heard - Math.max(so.stepped, low_from) >= CORE_MS;
   if (!comes) return so;
-  const cores = (so.cores ?? given) + 1;
+  const cores = (so.cores ?? togetherOn(view, head).given) + 1;
   return cores >= usual ? null : { ...so, cores, stepped: heard };
 }
 

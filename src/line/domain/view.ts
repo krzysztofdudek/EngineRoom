@@ -296,7 +296,7 @@ export const ceilingOf = once((view, computer: Computer): Ceiling | null => {
   return own === null ? null : { idle, most: own, used, by: own < (computer.facts.cores ?? 0) ? 'tuning' : 'computer' };
 });
 /** Cores for all jobs on it and on those that share its processor, when nothing else is in the way. */
-const usualTogether = (view: View, computer: Computer) => Math.min(groupLimit(view, computer), present(view, computer).reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0));
+export const usualTogether = (view: View, computer: Computer) => Math.min(groupLimit(view, computer), present(view, computer).reduce((so, one) => so + (limitOf(view.settings, one) ?? 1), 0));
 /** The same by the name of one of them. What a member that is away said does not count, as long as another one is there. */
 export function coresTogether(line: Line, now: Moment, settings: Settings, name: Name): number {
   const view = viewOf(line, now, settings);
