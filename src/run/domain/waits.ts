@@ -14,6 +14,9 @@ export const jobsIn = (names: readonly string[]): readonly Mark[] =>
 
 /** The worker that waits at this door. It was started in a session of its own, with the door as the last of its words. */
 export const isWaitingAt = (door: string) => ({ words, number, session }: Pick<Told, 'words' | 'number' | 'session'>): boolean => words.at(-1) === door && number === session;
+/** The jobs for which such a worker is there, also before its door hangs. */
+export const jobsWaiting = (folder: string, all: readonly Pick<Told, 'words' | 'number' | 'session'>[]): readonly Mark[] =>
+  jobsIn(all.flatMap((one) => { const door = one.words.at(-1); return door?.startsWith(`${folder}/`) && isWaitingAt(door)(one) ? [door.slice(folder.length + 1)] : []; }));
 
 /** The system counts its programs anew each time the computer starts, so a note holds for one `boot`. */
 export type Note = { readonly boot: string; readonly worker: Worker; readonly leaders: readonly Program[] };

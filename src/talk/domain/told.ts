@@ -133,8 +133,8 @@ export type Over = {
   readonly lacks: 'output' | 'files' | null;
   /** Nothing was noted on that computer while the run was there. An older queue does not say it. */
   readonly in_order?: boolean;
-  /** With `lost-twice`: what waited in the person's folder for the place of the job was gone when that came. An older receiver does not say it. */
-  readonly no_worker?: boolean;
+  /** With `lost-twice`: what waited in the person's folder for the place of the job was gone when that came, or was there and did not answer. An older receiver does not say it. */
+  readonly no_worker?: 'gone' | 'silent';
 } & Resort;
 
 /** Why nothing came of a question. `other` is every code that this version does not know. */
@@ -276,7 +276,7 @@ export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
   by: orNull(name), result_of: orNull(name), files: orNull(either(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), left)), why,
   stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
-}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: yesOrNo });
+}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: oneOf('gone', 'silent') });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });
 export const readRefusal: Read<Refusal> = known<Refusal>('refused', {

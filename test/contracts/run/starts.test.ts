@@ -13,7 +13,9 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import type { End } from '../../../src/passage/offers.ts';
 import { startsOn } from '../../../src/run/adapters/starts/linux.ts';
 import { startsOnMac } from '../../../src/run/adapters/starts/macos.ts';
+import { ownOnMac, waitingOnMac } from '../../../src/run/adapters/starts/macos-own.ts';
 import { handsOn } from '../../../src/run/offers.ts';
+import { realClock } from '../../../src/shared/adapters/clock/node.ts';
 import type { Starts } from '../../../src/run/ports/starts.ts';
 import { isContainerNumber, isMark, type ContainerNumber } from '../../../src/shared/domain/texts.ts';
 import { asks, boxOf, NO_DOCKER, throwaway } from '../../driver/docks.ts';
@@ -22,7 +24,7 @@ import { coalitionOnMac, freezesWithin, limitOf, NOT_COUNTED, partOf, startsHere
 import { everybody, IS_MAC, NOT_ALONE, TRIAL } from '../../driver/system.ts';
 
 const [RUN, OTHER, NOBODY] = [given(isMark, 'm4k2x8s1'), given(isMark, 'm4k2x8s'), given(isMark, 'w7d3n5q2')];
-type Side = { /** For a program that has just started. */ again(): Starts; /** Starts the worker of a job as its command does. */ works(job: typeof RUN): Promise<void>; /** What starts programs for the person gives no answer. */ deaf(job: typeof RUN): Starts; /** Somebody has the system hold a run still, or lets it go on. */ freezes(run: typeof RUN, is: boolean): Promise<void> };
+type Side = { /** For a program that has just started. */ again(): Starts; /** Starts the worker of a job as its command does. */ works(job: typeof RUN): Promise<void>; /** The same with one that never hangs its door. */ late(job: typeof RUN): Promise<void>; /** What starts programs for the person gives no answer. */ deaf(job: typeof RUN): Starts; /** Somebody has the system hold a run still, or lets it go on. */ freezes(run: typeof RUN, is: boolean): Promise<void> };
 const say = (end: End, text: string) => end.write(new TextEncoder().encode(`${text}\n`));
 async function opened(starts: Starts, run: typeof RUN, cores: number | null = null): Promise<End> {
   const end = await starts.open(run, cores);
@@ -107,6 +109,17 @@ function contract(side: string, opens: (t: TestContext) => Promise<Side>, skip: 
     assert.equal(await heard(end), 'gone');
     await until(async () => await starts.runs(RUN) === 'no');
   });
+  test(`${side} run/starts: a worker that a command has started is there before it hangs its door, and can be ended`, { skip: side === 'real' ? NOT_REAL : skip }, async (t) => {
+    const { again, late } = await opens(t);
+    const starts = again();
+    assert.equal(await starts.runs(RUN), 'no');
+    await late(RUN);
+    await until(async () => await starts.runs(RUN) === 'yes');
+    assert.deepEqual([await starts.knock(RUN, null), await starts.waits(RUN), await starts.runs(OTHER)], ['nobody', false, 'no']);
+    assert.ok((await again().all()).includes(RUN), 'the next receiver finds it too');
+    assert.equal(await again().end(RUN), 'asked');
+    await until(async () => await starts.runs(RUN) === 'no');
+  });
   test(`${side} run/starts: a system that gives no answer has not said that nothing runs`, { skip }, async (t) => {
     const deaf = (await opens(t)).deaf(RUN);
     assert.deepEqual([await deaf.ready(), await deaf.runs(RUN), await deaf.all(), await deaf.end(RUN), await deaf.uses(RUN, []), await deaf.words(RUN), await deaf.knock(RUN, null)], Array(7).fill('could not ask'));
@@ -128,7 +141,9 @@ contract('simulated', async () => {
     }
     if (left) end.close(); else group.gone();
   };
-  const waiting: Waiting = async (_, hang, group) => {
+  const slow = new Set<string>();
+  const waiting: Waiting = async (job, hang, group) => {
+    if (slow.has(job)) return;
     const came: End[] = [];
     let wake = () => {};
     const shuts = hang((end) => { came.push(end); wake(); });
@@ -144,7 +159,7 @@ contract('simulated', async () => {
     }
   };
   const starts = startsOf(groups, behind, { frozen, waiting });
-  return { again: () => starts, works: async (job) => starts.starts(job), freezes: async (run, is) => { if (is) still.add(run); else still.delete(run); }, deaf: () => startsOf(groups, behind, { silent: () => true }) };
+  return { again: () => starts, works: async (job) => starts.starts(job), late: async (job) => { slow.add(job); starts.starts(job); }, freezes: async (run, is) => { if (is) still.add(run); else still.delete(run); }, deaf: () => startsOf(groups, behind, { silent: () => true }) };
 });
 const LEFT_OUT = NOT_REAL || NOT_ALONE;
 const here = IS_MAC ? startsOnMac : startsOn;
@@ -196,6 +211,40 @@ test('real run/starts: a worker that a command has started is no child of that c
   assert.ok(typeof end === 'object');
   await say(end, 'go');
   await until(async () => await starts.runs(RUN) === 'no');
+});
+
+test('real run/starts: nobody asks systemd for the cores of a worker whose door does not hang yet', { skip: NOT_REAL || (IS_MAC && 'a Mac holds nobody to a number of cores') }, async (t) => {
+  const { again, late } = await startsHere(t, startsOn);
+  const starts = again();
+  await late(RUN);
+  await until(async () => await starts.runs(RUN) === 'yes');
+  assert.deepEqual([await starts.knock(RUN, 0.5), await limitOf(RUN)], ['nobody', 'none']);
+  assert.equal(await starts.end(RUN), 'asked');
+  await until(async () => await starts.runs(RUN) === 'no');
+});
+
+test('real run/starts: what starts a worker apart on a Mac needs nothing but Node, and the worker leads a group of its own, in the same folder, with the same variables', async (t) => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'person-')));
+  t.after(() => rm(folder, { recursive: true }));
+  const says = 'const { pid } = process; process.kill(-pid, 0); require("node:fs").writeFileSync("said", JSON.stringify([process.cwd(), process.argv.at(-1), process.env.SECRET_OF_THE_PERSON, process.env.NOT_NAMED ?? null]))';
+  const { program, args, variables } = waitingOnMac({ own: { PATH: process.env.PATH ?? '', SECRET_OF_THE_PERSON: 'a = b' }, worker: [process.execPath, '-e', says], folder })(RUN);
+  assert.equal(program, process.execPath);
+  await promisify(execFile)(program, args, { cwd: folder, env: { ...variables, NOT_NAMED: 'added by the system' } });
+  await until(async () => (await readFile(join(folder, 'said'), 'utf8').catch(() => '')).endsWith(']'));
+  assert.deepEqual(JSON.parse(await readFile(join(folder, 'said'), 'utf8')), [folder, join(folder, `${RUN}.waits`), 'a = b', null]);
+});
+
+test('real run/starts: on a Mac a worker is found by the last of its words before its door hangs, and only by whoever asks whether it is there', async (t) => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'person-')));
+  t.after(() => rm(folder, { recursive: true }));
+  const one = (number: number, session: number, last: string) => ({ number, start: number, by: 1, parent: 1, coalition: 7, processes: session, session, words: ['node', last], file: '', folder: '', tmpdir: '' });
+  const own = [one(50, 50, join(folder, `${RUN}.waits`)), one(51, 9, join(folder, `${OTHER}.waits`)), one(52, 52, join(folder, 'notes.txt'))];
+  const look = JSON.stringify({ boot: 'b', own, everybody: own.map(({ number }) => [number, 1, number, 7]) });
+  const helper = `require("node:readline").createInterface({ input: process.stdin }).on("line", () => console.log(${JSON.stringify(look)}))`;
+  const owns = ownOnMac({ python: [process.execPath, '-e', helper, '--'], folder, spared: 'x', within: 10_000, clock: realClock });
+  assert.deepEqual(await owns.all(), []);
+  assert.deepEqual((await owns.all(true)).map(({ job, programs }) => [job, programs.map(({ number }) => number)]), [[RUN, [50]]]);
+  assert.deepEqual((await owns.all()).map(({ job }) => job), [RUN], 'and then it is known');
 });
 
 test('real run/starts: the kernel holds a worker to its cores, and one without a number to none', { skip: NOT_REAL || (IS_MAC && 'a Mac holds nobody to a number of cores') }, async (t) => {

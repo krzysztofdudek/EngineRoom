@@ -3,16 +3,16 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { isNoRoom, remove, write } from '../../../careful/files.ts';
-import { startAsking } from '../../../careful/programs.ts';
+import { isEmpty, startAsking } from '../../../careful/programs.ts';
 import type { Clock } from '../../../shared/ports/clock.ts';
 import type { Mark } from '../../../shared/domain/texts.ts';
 import type { Program, Seen } from '../../domain/group.ts';
 import { apartFrom, leadersOf, leftOf, type Line, type Told } from '../../domain/kin.ts';
-import { doorOf, isWaitingAt, jobsIn, noteOf, readNote, workedOn, type Note, type Worked } from '../../domain/waits.ts';
+import { doorOf, isWaitingAt, jobsIn, jobsWaiting, noteOf, readNote, workedOn, type Note, type Worked } from '../../domain/waits.ts';
 
 const LOOKS = fileURLToPath(new URL('../programs/macos.py', import.meta.url));
 /** It goes at once, so the worker is no child of the command: whoever ends a command with all its children, as an agent does at a limit, would end it too. */
-const APART = ['/usr/bin/python3', '-I', '-S', fileURLToPath(new URL('macos-apart.py', import.meta.url))] as const;
+const APART = fileURLToPath(new URL('macos-apart.ts', import.meta.url));
 const FORCE = 9;
 /** How often all of a job are looked for again while they are ended, and how long that rests. */
 const [ROUNDS, REST] = [100, 20];
@@ -39,13 +39,16 @@ export function ownOnMac({ python: [python, ...alone], folder, spared, within, c
     // On a full disk it stands only in memory, and the job goes on.
     try { await write(noteOf(folder, job), JSON.stringify(note), 0o600); } catch (error) { if (!isNoRoom(error)) throw error; }
   }
-  async function looks(): Promise<readonly Own[]> {
+  /** `early`: also the workers that have not hung their door yet, which only a look at every program shows. */
+  async function looks(early: boolean): Promise<readonly Own[]> {
     // First the doors and then the programs: a worker is there before its door.
     const names = new Set([...jobsIn(await unlessAbsent(() => readdir(folder)) ?? []), ...jobs.keys()]);
-    if (!names.size) return [];
+    // Without Apple's tools nobody can look, and no job has a place here.
+    if (!names.size && (!early || isEmpty(python))) return [];
     const { boot, own, everybody } = JSON.parse(await asked('look')) as Look;
     const all = own.map((one) => ({ ...one, words: one.words.map((word) => Buffer.from(word, 'latin1').toString()) }));
     const lines: readonly Line[] = everybody.map(([start, by]) => ({ start, by }));
+    if (early) for (const job of jobsWaiting(folder, all)) names.add(job);
     const out: Own[] = [];
     for (const job of names) {
       const old = jobs.get(job) ?? await noted(job, boot);
@@ -71,8 +74,9 @@ export function ownOnMac({ python: [python, ...alone], folder, spared, within, c
   }
   /** One look after the other, because each stands on what the last one knew. */
   let last: Promise<unknown> = Promise.resolve();
-  function all(): Promise<readonly Own[]> {
-    const next = last.then(looks, looks);
+  function all(early = false): Promise<readonly Own[]> {
+    const look = () => looks(early);
+    const next = last.then(look, look);
     last = next;
     return next;
   }
@@ -80,7 +84,7 @@ export function ownOnMac({ python: [python, ...alone], folder, spared, within, c
     all,
     async end(job: Mark): Promise<void> {
       for (let round = 0; round < ROUNDS; round += 1) {
-        const its = (await all()).find((one) => one.job === job);
+        const its = (await all(true)).find((one) => one.job === job);
         if (!its) break;
         for (const { start, number } of its.programs) await asked(`end ${start} ${number} ${FORCE}`);
         await new Promise<void>((resolve) => { clock.ring(REST, resolve); });
@@ -98,7 +102,5 @@ export function ownOnMac({ python: [python, ...alone], folder, spared, within, c
   };
 }
 /** What starts such a worker. It gets all of `own`, whatever stands there, and nothing of it is written anywhere. */
-export const waitingOnMac = ({ own, worker, folder }: { readonly own: Readonly<Record<string, string>>; readonly worker: readonly string[]; readonly folder: string }) => (job: Mark) => {
-  const [program, ...args] = APART;
-  return { program, args: [...args, ...worker, doorOf(folder, job), Object.keys(own).join('=')], variables: own };
-};
+export const waitingOnMac = ({ own, worker, folder }: { readonly own: Readonly<Record<string, string>>; readonly worker: readonly string[]; readonly folder: string }) => (job: Mark) =>
+  ({ program: process.execPath, args: [APART, ...worker, doorOf(folder, job), Object.keys(own).join('=')], variables: own });

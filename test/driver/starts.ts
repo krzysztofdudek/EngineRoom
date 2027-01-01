@@ -203,9 +203,9 @@ export async function startsHere(t: TestContext, side: typeof startsOn | typeof 
   const person = { above, number: process.getuid?.() ?? 0, own, folder, fresh, endOf, worker, clock: realClock, kind: TRIAL, log, ...spared !== undefined && { spared } };
   const again = (): Starts => { const starts = side(person); return { ...starts, open: (run, cores) => { mine.add(run); return starts.open(run, cores); } }; };
   /** What a command does for a job in the folder of this test. */
-  const works = async (job: Mark) => {
+  const works = async (job: Mark, its = worker) => {
     mine.add(job);
-    const { program, args, variables } = (IS_MAC ? waitingOnMac : waitingOn)(person)(job);
+    const { program, args, variables } = (IS_MAC ? waitingOnMac : waitingOn)({ ...person, worker: its })(job);
     await new Promise((resolve) => { spawn(program, args, { cwd: folder, env: variables, stdio: 'ignore', detached: true }).once('spawn', resolve); });
   };
   t.after(async () => {
@@ -220,6 +220,8 @@ export async function startsHere(t: TestContext, side: typeof startsOn | typeof 
   });
   return {
     again, works, log, folder,
+    /** The same with one that never hangs its door. */
+    late: (job: Mark) => works(job, ['/bin/sh', '-c', 'sleep 1015; :', 'sh']),
     /** On a Mac two programs answer: launchd for its services, and the helper for a job in the person's folder that has hung its door. */
     deaf(job: Mark): Starts {
       if (IS_MAC) writeFileSync(doorOf(folder, job), '');

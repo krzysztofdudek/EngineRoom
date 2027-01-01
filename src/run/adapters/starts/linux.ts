@@ -1,6 +1,7 @@
 // Workers in the person's account. The person's own systemd gives each a group below `engineroom.slice`, in a part for each receiver, named after its run, and the
 // kernel says who is in it. So a worker outlives whoever started it, and nobody stands in its group beside the job.
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { start, startOn } from '../../../careful/programs.ts';
 import { remove } from '../../../careful/files.ts';
@@ -106,9 +107,10 @@ export function startsOn({ number, own, worker, folder, fresh, endOf, groups = '
     },
     knock: (job, cores) => asked(async () => {
       const names = await of(job);
-      if (names.length) await lightens();
+      if (!names.length || !existsSync(doorOf(folder, job))) return 'nobody' as const;
+      await lightens();
       for (const name of names) if ((await start(TELL, ['--user', 'set-property', '--runtime', name, quotaOf(cores)], ORDER, variables)).code !== 0) return 'could not ask' as const;
-      const wire = names.length ? await wireTo(doorOf(folder, job)) : undefined;
+      const wire = await wireTo(doorOf(folder, job));
       return wire ? endOf(wire) : 'nobody' as const;
     }),
     async waits(job) {

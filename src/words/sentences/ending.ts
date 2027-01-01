@@ -68,7 +68,11 @@ export function didNotRun({ over, now }: Of<'did-not-run'>): string {
   const where = on === null ? '' : ` on ${on}`;
   switch (why) {
     case 'nowhere': return `lease: job ${number} can never run: ${neverRuns(all, now)}. Withdrawn`;
-    case 'lost-twice': return over.no_worker ? `lease: job ${number} can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again` : `lease: job ${number} can never run: ${on ?? 'the computer'} has lost it twice, and no other computer can run it. Withdrawn`;
+    case 'lost-twice': switch (over.no_worker) {
+      case 'gone': return `lease: job ${number} can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again`;
+      case 'silent': return `lease: job ${number} can never run: the program that waited in your folder for its place did not answer. The command did not run. Hand it in again`;
+      default: return `lease: job ${number} can never run: ${on ?? 'the computer'} has lost it twice, and no other computer can run it. Withdrawn`;
+    }
     case 'not-believed': return `lease: what came back from the run${where} cannot be believed, so job ${number} ends without a result`;
     case 'not-prepared': return `lease: the copy could not be prepared${where}, and what that printed stands above. The command of job ${number} did not run`;
     case 'own-folder': return 'lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again';

@@ -2,6 +2,7 @@
 // coalition that nobody leaves. So a worker outlives whoever started it, and nobody stands in its group beside the job. A job in the person's own folder is
 // another matter: see `macos-own.ts`.
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { remove, write } from '../../../careful/files.ts';
 import { isEmpty, start, startAsking } from '../../../careful/programs.ts';
@@ -98,8 +99,8 @@ export function startsOnMac({ number, own, worker, folder, log, fresh, endOf, cl
   const of = async (run: Mark) => (await all()).filter((one) => one.run === run);
   const owns = ownOnMac({ python: [PYTHON, ...ALONE], folder, spared, within: ORDER, clock });
   /** The programs of a job in the person's own folder, together. */
-  async function ownOf(job: Mark): Promise<readonly Pick<There, 'label' | 'group'>[]> {
-    const its = (await owns.all()).find((one) => one.job === job);
+  async function ownOf(job: Mark, early = false): Promise<readonly Pick<There, 'label' | 'group'>[]> {
+    const its = (await owns.all(early)).find((one) => one.job === job);
     if (!its) return [];
     const said = await ask(`used ${its.programs.map(({ number }) => number).join(' ')}`);
     if (said === undefined) throw new Error(ASKS);
@@ -139,6 +140,7 @@ export function startsOnMac({ number, own, worker, folder, log, fresh, endOf, cl
     }),
     // Nothing here holds a program to a number of cores.
     knock: (job) => asked(async () => {
+      if (!existsSync(doorOf(folder, job))) return 'nobody' as const;
       await services();
       const wire = (await owns.all()).some((one) => one.job === job) ? await wireTo(doorOf(folder, job)) : undefined;
       return wire ? endOf(wire) : 'nobody' as const;
@@ -149,10 +151,10 @@ export function startsOnMac({ number, own, worker, folder, log, fresh, endOf, cl
       return wire !== undefined;
     },
     runs: (run) => asked(async () => {
-      const mine = [...await of(run), ...await ownOf(run)];
+      const mine = [...await of(run), ...await ownOf(run, true)];
       return mine.some(({ group }) => group?.still) ? 'frozen' as const : mine.length ? 'yes' as const : 'no' as const;
     }),
-    all: () => asked(async () => [...new Set([...(await all()).map(({ run }) => run), ...(await owns.all()).map(({ job }) => job)])]),
+    all: () => asked(async () => [...new Set([...(await all()).map(({ run }) => run), ...(await owns.all(true)).map(({ job }) => job)])]),
     end: (run) => asked(async () => {
       const mine = (await of(run)).flatMap(({ coalition }) => coalition ?? []);
       if (mine.length && await ask(`end ${mine.join(' ')}`) === undefined) return 'could not ask';

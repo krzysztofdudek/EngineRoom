@@ -105,7 +105,10 @@ const TIDY = 6 * 3_600 * SECOND;
 const LEFT_STAYS = 90 * DAY;
 /** So long nobody may be there for a job in the own folder: its command may only just be starting the worker. One that is there may take longer to hang its door. */
 const COMES = 30 * SECOND;
-const KNOCKS_AGAIN = 200;
+/** So long at most a place is kept for a worker that is there and does not hang its door. The next run of the job waits for it once more. */
+const OPENS_WITHIN = 5 * MINUTE;
+/** How often it knocks, and how often once `COMES` is over, because then it also asks the system each time. */
+const [KNOCKS_AGAIN, KNOCKS_LATER] = [200, 2 * SECOND];
 /** So long somebody can mend the key of this computer before its jobs that only the queue knows of end without a result. */
 const MENDS_WITHIN = 30 * MINUTE;
 /** Over a shorter time the load says nothing. */
@@ -130,6 +133,8 @@ type Live = {
   used: { readonly before: number; readonly still: number; readonly most: number } | null;
   /** Why this program ended its command: it hung, that disk was too full for its output, or it held the most when hardly any memory and disk were left. */
   cut: 'hung' | 'full-disk' | 'full-queue' | 'last-resort' | null;
+  /** Its worker in the person's folder did not hang its door in time, and the system did not say that it is gone. */
+  isUnanswered: boolean;
   /** When its command last did something. */
   stirred: Stirred;
   readonly news: ReturnType<typeof newBell>;
@@ -343,7 +348,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const [owed, laid] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
-    const one = { run, watched, worked: new Map(), held: 0, heldAt: -Infinity, most: 0, isBlind: false, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
+    const one = { run, watched, worked: new Map(), held: 0, heldAt: -Infinity, most: 0, isBlind: false, still: null, used: null, cut: null, isUnanswered: false, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
     if (its.over) one.over.resolve({ files: its.over.files, brought: its.files });
     return one;
   };
@@ -426,7 +431,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
     drops: (picture) => code.drop(picture),
     frees() { void sweeps(); },
-    own: (run) => { const one = taken.get(run); return one && !going.has(run) && !isEmptied(one) ? { over: one.over.promise, noWorker: isInFolder(one) && !one.watched?.progress.given } : undefined; },
+    own: (run) => { const one = taken.get(run); return one && !going.has(run) && !isEmptied(one) ? { over: one.over.promise, noWorker: !isInFolder(one) || one.watched?.progress.given ? null : one.isUnanswered ? 'silent' : 'gone' } : undefined; },
     stir: () => news.ring(),
   });
 
@@ -606,13 +611,18 @@ export async function receiver(around: Around): Promise<Stopped> {
     const { run, row: { now: { start: { mark, minutes } } } } = one;
     // Two runs of one job never stand in one folder, and the end of the first would end the worker of the next.
     await Promise.all([...taken.values()].filter((other) => other.run !== run && other.row.now.start.mark === mark).map(({ over }) => over.promise));
-    const [until, last] = [clock.awake() + COMES, clock.awake() + minutes * MINUTE];
+    // Before the time of the job is over, or the job would seem to have run too long.
+    const [until, last] = [clock.awake() + COMES, clock.awake() + Math.max(COMES, Math.min(OPENS_WITHIN, minutes * MINUTE / 2))];
     for (;;) {
       const end = await starts.knock(mark, cores);
       if (end !== 'nobody' || isWithdrawn(one)) return end;
+      const isLate = clock.awake() >= until;
       // On a slow computer a program is there long before it opens its door.
-      if (clock.awake() >= until && (clock.awake() >= last || await starts.runs(mark) === 'no')) return end;
-      await rest(KNOCKS_AGAIN);
+      if (isLate) {
+        if (await starts.runs(mark) === 'no') return end;
+        if (clock.awake() >= last) { one.isUnanswered = true; return end; }
+      }
+      await rest(isLate ? KNOCKS_LATER : KNOCKS_AGAIN);
     }
   }
   /** Ends what runs here for nobody: runs that this receiver does not know, and workers whose job is over. */
