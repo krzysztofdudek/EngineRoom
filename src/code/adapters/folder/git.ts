@@ -19,7 +19,7 @@ import type { Lying } from '../../domain/whose.ts';
 import type { Along, Folder, NotTaken, Part, Repository, Taken, ToTake, Unseen, Where } from '../../ports/folder.ts';
 import { LOOK_MOST, looksApart, packsApart } from './asks.ts';
 import { filesBelow, repositoriesBelow, type Loose, type Named } from './lying.ts';
-import { halfOf, known, moves, outOf, packed } from './packages.ts';
+import { halfOf, known, looked, packed } from './packages.ts';
 
 const NOTHING = { around: [], outside: [] } as const;
 /** A large repository on a slow disk, or one that the store sees for the first time. */
@@ -420,14 +420,15 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     const { code, out, bad } = await asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
     return code === 0 ? await there(realpath(out.replace(/\n$/, ''))) === await there(realpath(about)) : !/not a git repository/.test(bad);
   }
-  /** Whether a link leads to the packages of a working copy of the same repository. Those of another one may be somebody else's. */
-  async function leadsToOwn(top: string, name: string): Promise<boolean> {
+  /** Whether a link leads to the packages of this working copy, or of another one of the same repository. Those of another repository may be somebody else's. */
+  async function leadsToOwn(top: string, name: string): Promise<'here' | 'beside' | false> {
     const real = await there(realpath(`${top}/${name}`));
     if (nameOf(real) !== 'node_modules') return false;
     const its = await there(readdir(real));
     if (typeof its === 'string' || !hasPackages(its)) return false;
-    const [own, theirs] = await Promise.all([top, real].map((folder) => asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir'])));
-    return own?.code === 0 && theirs?.code === 0 && own.out === theirs.out;
+    const [own, theirs] = await Promise.all([top, real].map(async (folder) => { const how = await asks(['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel']); return how.code === 0 ? linesOf(how.out) : []; }));
+    if (!own?.[0] || own[0] !== theirs?.[0]) return false;
+    return own[1] === theirs[1] ? 'here' : 'beside';
   }
   /** The files of a folder that are in no commit as they lie there. Where Git knows no files, as beside a repository without any or in a copy of which it has forgotten, all count. */
   async function changedIn(about: string, folder: string, places: ReadonlySet<string>): Promise<readonly string[]> {
@@ -616,11 +617,17 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     packages: ({ top }) => unlessAsked(async () => {
       const [names, others] = (await Promise.all([['-i', '--directory'], []].map((more) => git(['-C', top, 'ls-files', '-o', ...more, '--exclude-standard', '-z'])))).map(namesOf) as [string[], string[]];
       const all = names.filter((name) => /(^|\/)node_modules\/$/.test(name)).map((name) => name.slice(0, -1)).filter(isFileName);
-      const folders: FileName[] = [];
+      const [folders, behind]: [FileName[], string[]] = [[], []];
       for (const name of all) { const its = await there(readdir(`${top}/${name}`)); if (typeof its === 'string' || hasPackages(its)) folders.push(name); }
       // Git sees a link as a file, and a line of `.gitignore` that ends with `/` does not mean it.
-      for (const name of [...names, ...others]) if (/(^|\/)node_modules$/.test(name) && isFileName(name) && await leadsToOwn(top, name)) folders.push(name);
-      return { folders, moves: await moves(top, folders), out: shown(await outOf(top, folders)) };
+      for (const [seen, isIgnored] of [[names, true], [others, false]] as const) for (const name of seen) if (/(^|\/)node_modules$/.test(name) && isFileName(name)) {
+        const [own, leads] = [await leadsToOwn(top, name), await there(readlink(`${top}/${name}`))];
+        // One that Git sees and that stays inside is in the picture already. Packages of this working copy go once, and never as files for each link.
+        if (!own || (!isIgnored && staysInside(name, leads))) continue;
+        if (own === 'beside' || staysInside(name, leads)) folders.push(name); else behind.push(name);
+      }
+      const { moves, out } = await looked(top, folders);
+      return { folders, moves: moves && !behind.length, out: shown([...behind, ...out]) };
     }),
     known: (store, { top }, folders, rules, moment) => unlessAsked(() => known(at(store), top, folders, rules, moment)),
     pack: (store, { top }, folders, rules, values, now) => making(async () => {

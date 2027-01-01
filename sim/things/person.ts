@@ -69,9 +69,10 @@ const isIn = (path: string, folder: string) => path === folder || path.startsWit
 export const folderAt = (person: Person, path: string) => [...person.files.keys(), ...person.repositories.keys()].some((one) => one !== path && isIn(one, path)) || person.repositories.has(path);
 /** Follows links, also those of the folders on the way. */
 export function leadsTo(person: Person, path: string, deep = 0): string | null {
-  const parts = path.split('/').filter((name) => name !== '');
+  const parts = path.split('/').filter((name) => name !== '' && name !== '.');
   let at = '';
   for (const [place, part] of parts.entries()) {
+    if (part === '..') { at = at.slice(0, Math.max(0, at.lastIndexOf('/'))); continue; }
     at = `${at}/${part}`;
     const leads = person.files.get(at)?.leads;
     if (leads === undefined) continue;

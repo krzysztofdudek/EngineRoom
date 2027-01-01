@@ -29,20 +29,23 @@ async function within(top: string, folders: readonly string[]): Promise<readonly
       out.push({ name: path, kind: 'file', leads: '', mode: mode & 0o100 ? 0o755 : 0o644, said: `${size} ${mtimeMs} ${ctimeMs}` });
     }
   }
-  for (const folder of folders.toSorted()) await walks(folder);
+  for (const folder of folders.toSorted()) {
+    const leads = (await lstat(`${top}/${folder}`)).isSymbolicLink() ? await readlink(`${top}/${folder}`) : null;
+    // What it leads to goes along in its own place.
+    if (leads !== null && staysInside(folder, leads)) out.push({ name: folder, kind: 'link', leads, mode: 0o777, said: '' }); else await walks(folder);
+  }
   return out;
 }
 const leadsOut = ({ kind, name, leads }: ToPack) => kind === 'link' && !staysInside(name, leads);
 /** What of them can be packed: through a link that leads out a job could change what lies outside of its copy. */
 const carried = async (top: string, folders: readonly string[]) => (await within(top, folders)).filter((one) => !leadsOut(one));
-/** The links in them that stay behind. */
-export const outOf = async (top: string, folders: readonly string[]): Promise<readonly string[]> => (await within(top, folders)).filter(leadsOut).map(({ name }) => name);
-/** Whether nothing in them was made for this system alone, and nothing has to stay behind. */
-export async function moves(top: string, folders: readonly string[]): Promise<boolean> {
-  for (const one of await within(top, folders)) {
-    if (one.kind === 'link' ? leadsOut(one) : one.kind === 'file' && (isNamedLikeBuilt(one.name) || (one.mode === 0o755 && isBuilt(await beginningOf(`${top}/${one.name}`, 4))))) return false;
-  }
-  return true;
+/** `out`: the links in them that stay behind. `moves`: there is none, and nothing in them was made for this system alone. */
+export async function looked(top: string, folders: readonly string[]): Promise<{ readonly moves: boolean; readonly out: readonly string[] }> {
+  const all = await within(top, folders);
+  const out = all.filter(leadsOut).map(({ name }) => name);
+  if (out.length) return { moves: false, out };
+  for (const one of all) if (one.kind === 'file' && (isNamedLikeBuilt(one.name) || (one.mode === 0o755 && isBuilt(await beginningOf(`${top}/${one.name}`, 4))))) return { moves: false, out };
+  return { moves: true, out };
 }
 
 /** Where the sum of these files stands, as they lie there now. */

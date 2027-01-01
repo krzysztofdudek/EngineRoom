@@ -17,7 +17,8 @@ const key = (store: Mark, picture: Mark) => `${store} ${picture}`;
 
 export function folderOn(person: Person): Folder {
   const isOut = ([name, { leads }]: readonly [string, Thing]) => leads !== undefined && !staysInside(name, leads);
-  const allIn = (top: string, folders: readonly string[]) => folders.flatMap((name) => [...filesBelow(person, leadsTo(person, `${top}/${name}`) ?? '')].filter(([one]) => !one.startsWith('.cache/')).map(([one, thing]) => [`${name}/${one}`, thing] as const));
+  const isInside = (thing: Thing | undefined, name: string) => thing?.leads !== undefined && staysInside(name, thing.leads);
+  const allIn = (top: string, folders: readonly string[]) => folders.flatMap((name): readonly (readonly [string, Thing])[] => isInside(person.files.get(`${top}/${name}`), name) ? [[name, person.files.get(`${top}/${name}`) as Thing]] : [...filesBelow(person, leadsTo(person, `${top}/${name}`) ?? '')].filter(([one]) => !one.startsWith('.cache/')).map(([one, thing]) => [`${name}/${one}`, thing] as const));
   const packedIn = (top: string, folders: readonly string[]): Files => new Map(allIn(top, folders).filter((one) => !isOut(one)));
   /** What Git knows is code, also when it is a link. */
   const isNewOut = (top: string) => (one: readonly [string, Thing]) => { const its = person.repositories.get(top); return isOut(one) && !its?.staged.has(one[0]) && (!its?.head || person.commits.get(its.head)?.files.get(one[0])?.leads === undefined); };
@@ -188,10 +189,11 @@ export function folderOn(person: Person): Folder {
     },
     async packages({ top }) {
       const folders = [...new Set([...person.files.keys()].filter((file) => file.startsWith(`${top}/`)).map((file) => /^((?:[^/]+\/)*?node_modules)\//.exec(file.slice(top.length + 1))?.[1]).filter((name) => name !== undefined))].filter((name) => isIgnored(person, top, name) && hasPackages([...filesBelow(person, `${top}/${name}`).keys()])).filter(isFileName);
-      const own = (file: string) => { const real = leadsTo(person, file); const its = real && nameOf(real) === 'node_modules' && repositoryOf(person, real); return Boolean(its) && mainOf(person, its as string) === mainOf(person, top) && hasPackages([...filesBelow(person, real as string).keys()]); };
-      folders.push(...[...person.files].filter(([file, { leads }]) => leads !== undefined && file.startsWith(`${top}/`) && nameOf(file) === 'node_modules' && own(file)).map(([file]) => file.slice(top.length + 1)).filter(isFileName));
+      const own = (file: string) => { const real = leadsTo(person, file); const its = real && nameOf(real) === 'node_modules' && repositoryOf(person, real); return its && mainOf(person, its) === mainOf(person, top) && hasPackages([...filesBelow(person, real).keys()]) ? its === top ? 'here' : 'beside' : false; };
+      const links = [...person.files].filter(([file, { leads }]) => leads !== undefined && file.startsWith(`${top}/`) && nameOf(file) === 'node_modules' && own(file)).map(([file, thing]) => ({ name: given(isFileName, file.slice(top.length + 1)), isIn: isInside(thing, file.slice(top.length + 1)), own: own(file) }));
+      folders.push(...links.filter(({ name, isIn, own }) => isIn ? isIgnored(person, top, name) : own === 'beside').map(({ name }) => name));
       const all = allIn(top, folders);
-      const out = all.filter(isOut).map(([name]): string => name).filter(isFileName);
+      const out = [...links.filter(({ isIn, own }) => !isIn && own === 'here').map(({ name }): string => name), ...all.filter(isOut).map(([name]) => name)].filter(isFileName);
       return { folders, out, moves: !out.length && !all.some(([name, { text, runs }]) => name.endsWith('.node') || (runs && text.startsWith('\x7fELF'))) };
     },
     async known(store, { top }, folders, rules) {

@@ -89,6 +89,11 @@ async function leadsOut(root: string, name: string): Promise<boolean> {
   return false;
 }
 
+/** Whether what this link leads to lies in the folder. One that leads nowhere, or round in a circle, does not. */
+async function staysIn(root: string, link: string): Promise<boolean> {
+  try { return (await realpath(link)).startsWith(`${await realpath(root)}/`); } catch (error) { if (isMissing(error) || ['ELOOP', 'EACCES', 'EPERM'].includes(codeOf(error))) return false; throw error; }
+}
+
 /** Git numbers the commits of a repository in one of two forms, and a store and a copy have that of the commits that come. */
 const formOf = (commit: CommitNumber) => commit.length === 64 ? 'sha256' : 'sha1';
 /** What a store is, and nothing else: whatever else stood in its settings could change the files of every copy. */
@@ -207,6 +212,21 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     const listed = await git([...at, 'ls-tree', '-r', '-d', '-z', code.work], ours);
     if (listed.code !== 0) return 'no-code';
     const folders = new Map(listed.out.split('\0').filter(Boolean).map((line) => [line.slice(line.indexOf('\t') + 1), line.startsWith('160000 ')]));
+    // A job, or a version before this one, can have left a link in the place of a folder that stays, and a preparation would empty what it leads to.
+    // What the copy was prepared with is gone with it. A link of the commit is code.
+    for (const name of keep) {
+      const parts = name.split('/').filter((part) => part !== '');
+      for (let to = 1; to <= parts.length; to += 1) {
+        const link = parts.slice(0, to).join('/');
+        const found = await there(lstat(`${mine}/${link}`));
+        if (found === null) break;
+        if (!found.isSymbolicLink() || await staysIn(mine, `${mine}/${link}`)) continue;
+        const has = await git([...at, 'ls-tree', '-z', code.work, '--', link], { ...ours, GIT_LITERAL_PATHSPECS: '1' });
+        if (has.code !== 0) return 'no-code';
+        if (!has.out.startsWith('120000 ')) { await remove(`${mine}.prepared`); await remove(`${mine}/${link}`); }
+        break;
+      }
+    }
     /** What of the packages is laid in one piece. A folder in which the commit has files is none, however the archive names it. */
     const piecesOf = async (name: string): Promise<readonly string[]> => {
       if (!folders.has(name)) return [name];
@@ -501,9 +521,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       let how = await lays(last);
       if (isOver()) return how;
       // A job may have closed folders to itself, or left a Git that is none. The folders that stay are kept.
-      // A link in the place of one is none of them: without the index nobody knows whether a commit has brought it, and a preparation would empty what it leads to.
-      const unlinks = async (name: string) => { if ((await there(lstat(`${mine}/${name}`)))?.isSymbolicLink()) { await remove(`${mine}/${name}`); await remove(`${mine}.prepared`); } };
-      if (!await goes((async () => { await there(unlock(mine)); await removeLocked(`${mine}/.git`); await remove(`${mine}.index`); for (const name of what.keep) if (!await leadsOut(mine, name)) await unlinks(name.replace(/\/+$/, '')); })())) return how;
+      if (!await goes((async () => { await there(unlock(mine)); await removeLocked(`${mine}/.git`); await remove(`${mine}.index`); })())) return how;
       how = await lays(last && { ...last, packages: '' });
       if (isOver()) return how;
       // No copy can come from a store that lacks something. The next job is asked for all of it.

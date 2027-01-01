@@ -218,6 +218,30 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     assert.deepEqual((await packages()).got, { folders: ['node_modules'], moves: false, out: ['node_modules/lib'] });
     assert.equal(await packs(), sum);
   });
+  about('takes a link to packages of the same working copy as a link or not at all, never as files', async (computer) => {
+    const { path, folder } = computer;
+    await computer.repository('tidebook');
+    await computer.puts({ 'tidebook/.gitignore': 'node_modules\n', 'tidebook/a.ts': 'a', 'tidebook/node_modules/x/x.js': 'x' });
+    await computer.commits('tidebook');
+    await computer.links('tidebook/apps/one/node_modules', '../../node_modules');
+    const where = await from(folder, computer, 'tidebook');
+    assert.ok(where.kind === 'repository');
+    const packages = async () => { const got = await folder.packages(where); assert.ok(typeof got !== 'string'); return { ...got, folders: got.folders.toSorted() }; };
+    const got = await packages();
+    assert.deepEqual(got, { folders: ['apps/one/node_modules', 'node_modules'], moves: true, out: [] });
+    const packs = async (folders: typeof got.folders) => { const made = await folder.pack(STORE, where, folders, RULES, [], AT); assert.ok(typeof made === 'object' && 'sum' in made); return made.sum; };
+    const link = [file('apps/one/node_modules')];
+    const [all, alone] = [await packs(got.folders), await packs(link)];
+    await computer.puts({ 'tidebook/node_modules/x/x.js': 'another x' });
+    assert.notEqual(await packs(got.folders), all);
+    assert.equal(await packs(link), alone, 'no file behind it is packed in its place');
+    await computer.links('tidebook/apps/two/node_modules', path('tidebook/node_modules'));
+    assert.deepEqual(await packages(), { folders: ['apps/one/node_modules', 'node_modules'], moves: false, out: ['apps/two/node_modules'] });
+    // Git takes them by itself when no line means them.
+    await computer.puts({ 'tidebook/.gitignore': 'node_modules/\n' });
+    await computer.deletes('tidebook/apps/two/node_modules');
+    if (side === 'real') assert.deepEqual(await packages(), { folders: ['node_modules'], moves: true, out: [] });
+  });
   about('refuses a file that it cannot read', async (computer) => {
     await computer.repository('tidebook');
     await computer.puts({ 'tidebook/a.ts': 'a' });
@@ -725,6 +749,15 @@ real('packages with long names, large files, and programs of one system', async 
   await computer.deletes('laid/x');
   execFileSync('tar', ['-xzf', packed.file, '-C', computer.path('laid')]);
   assert.deepEqual(await computer.lies(computer.path('laid')), { [`node_modules/${long}`]: 'long', 'node_modules/far': `-> ./${long}`, 'node_modules/large.js': large, 'node_modules/Übung/Zażółć': '' });
+  await computer.links('tidebook/web/node_modules', '../node_modules');
+  const linked = await computer.folder.packages(where);
+  assert.ok(typeof linked !== 'string');
+  const both = await computer.folder.pack(STORE, where, linked.folders, RULES, [], AT);
+  assert.ok(typeof both === 'object' && 'sum' in both);
+  const archive = await computer.folder.packed(STORE, both.sum);
+  assert.ok(typeof archive !== 'string');
+  assert.deepEqual(execFileSync('tar', ['-tzf', archive.file], { encoding: 'utf8' }).split('\n').filter((name) => name.startsWith('web')), ['web/node_modules'], 'one link, and no file behind it');
+  await computer.deletes('tidebook/web/node_modules');
   const moves = async () => { const now = await computer.folder.packages(where); return typeof now !== 'string' && now.moves; };
   assert.equal(await moves(), true);
   for (const [name, put] of [['esbuild', () => computer.puts({ 'tidebook/node_modules/esbuild*': '\x7fELF' })], ['out', () => computer.links('tidebook/node_modules/out', '../../elsewhere')], ['whole', () => computer.links('tidebook/node_modules/whole', computer.path('tidebook/a.ts'))]] as const) {

@@ -100,7 +100,7 @@ export type Folder = {
   passed(store: Mark, rules: Mark, through: readonly CommitNumber[]): Promise<void>;
   /** What the other side lacks, as a file. No bytes when it lacks nothing. A commit that is not known here is passed over. */
   bundle(store: Mark, picture: Mark, has: readonly CommitNumber[]): Promise<{ readonly file: WholePath; readonly bytes: number } | 'gone' | 'no-room' | 'could not ask'>;
-  /** The folders of packages that Git ignores, `node_modules` wherever it lies, unless only something hidden lies in it. A link to those of another working copy of the same repository counts as the folder. `moves`: nothing in them was built for one system, and no link in them leads out. `out` are the links that do, and that are never packed. */
+  /** The folders of packages that Git ignores, `node_modules` wherever it lies, unless only something hidden lies in it. A link to those of another working copy of the same repository counts as the folder, and one to those of this copy goes as a link when it stays inside. `moves`: nothing in them was built for one system, and no link leads out. `out` are the links that do, and that are never packed. */
   packages(from: Repository): Promise<{ readonly folders: readonly FileName[]; readonly moves: boolean; readonly out: readonly FileName[] } | 'could not ask'>;
   /**
    * Packs them, in a program of its own that comes after all others. The same files have the same sum, wherever they lie. A file that holds one of

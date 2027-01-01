@@ -10,7 +10,9 @@
 
 - A job can no longer empty a folder of yours through a link. When `node_modules` was a link to that of another working copy, the copy could get that link, and `npm ci` in the copy then deleted your packages behind it. A line `node_modules/` in `.gitignore` did not prevent it, because it does not cover a link. This was so since 0.6.0.
 - A new link that leads out of the folder now stays behind, wherever it lies, and the command names it: `tools is a link that leads out of the copy, so it did not come along`. A link that leads to something in the folder itself still comes along when it is a relative one.
-- Linked packages still serve the job. The preparation makes them anew in the copy. Without one, those of another working copy of the same repository come along as files.
+- With a `prepare` in `lease.json`, linked packages are made anew in the copy. A project without a `lease.json` gets those of another working copy of the same repository as files. When something in them was built for one system and there is a lock file, they are made anew from that.
+- A job that stands in `lease.json` without a `prepare` no longer gets packages that are only linked. Where such a link served it until now, the command names the link. Give that job a `prepare`.
+- A copy in which an older version or a job has left such a link in place of a folder in `keep` loses the link, and is prepared anew before the next job.
 - A link that Git tracks still comes along as it is. When it leads to a folder outside by its whole path, a job on that computer can still change what lies there.
 
 ## 0.11.0 (2027-01-01)

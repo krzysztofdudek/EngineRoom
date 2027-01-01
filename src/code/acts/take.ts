@@ -56,7 +56,7 @@ export async function take(around: Around, found: Found, what: Takes, tells: Tel
   const { work, head, brought, branches, tree, commit, branch, changed, numbers } = taken;
   // What the job has as packages, or makes anew, is missing nowhere.
   const has = [...what.packages, ...found.job.prepare ? found.job.keep : []];
-  const out = [...taken.notes.flatMap((one) => one.what === 'link-out' ? one.names : []), ...what.out].filter((name) => !has.some((one) => name === one || (!what.out.includes(name) && name.startsWith(`${one}/`))));
+  const out = [...new Set([...taken.notes.flatMap((one) => one.what === 'link-out' ? one.names : []), ...what.out])].filter((name) => !has.some((one) => name === one || (!what.out.includes(name) && name.startsWith(`${one}/`))));
   const notes: readonly Note[] = [...taken.notes.filter((one) => one.what !== 'link-out'), ...out.length ? [{ what: 'link-out', names: out } as const] : []];
   return {
     mark, store, work, head, brought, branches, tree, packages, commit, branch, changed, at, along: numbers,

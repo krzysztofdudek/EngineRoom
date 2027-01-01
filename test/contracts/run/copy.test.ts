@@ -10,7 +10,7 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import { copiesIn, takenBy } from '../../../src/run/adapters/copy/git.ts';
 import type { Code } from '../../../src/passage/offers.ts';
 import type { LeftRun } from '../../../src/run/domain/boxes.ts';
-import { isFileName, isMark, isSum, type Bytes } from '../../../src/shared/domain/texts.ts';
+import { isCommitNumber, isFileName, isMark, isSum, type Bytes } from '../../../src/shared/domain/texts.ts';
 import { closes, invented, isWhole, lacks, onDisk, putAway, sets, shortens, type Computer, type Lies, type Worker as Copy } from '../../driver/copies.ts';
 import { NO_NAMESPACE, NOT_REAL } from '../../driver/real.ts';
 import { IS_MAC } from '../../driver/system.ts';
@@ -1008,6 +1008,46 @@ real('keeps no link in the place of a folder that stays when it lays a copy anew
   await writeFile(`${copy.where(COPY)}.index`, 'nonsense');
   assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY) });
   assert.deepEqual([(await readdir(copy.where(COPY))).includes('node_modules'), await copy.noted(COPY), await readdir(`${home}/theirs`)], [false, null, ['x.js']]);
+});
+
+real('a link in the place of a folder that stays goes at each lay when it leads out and is in no commit, and the copy is prepared anew', async (t) => {
+  const { one, bundle, worker, home } = await onDisk(t, copiesIn);
+  const copy = worker();
+  const { tmp } = await copy.begin(RUN) as { tmp: string };
+  await takes(copy, one, bundle(one));
+  const at = copy.where(COPY);
+  await mkdir(`${home}/theirs/node_modules`, { recursive: true });
+  await writeFile(`${home}/theirs/node_modules/x.js`, 'theirs');
+  const lay = (keep: readonly string[], code = one) => copy.lay(COPY, { code, packages: null, keep: keep.map(name), tmp, prepares: true });
+  const ways: readonly (readonly [keep: string, link: string, leads: string, stays: boolean])[] = [
+    ['node_modules', 'node_modules', `${home}/theirs/node_modules`, false], ['node_modules/', 'node_modules', '../../theirs/node_modules', false], ['node_modules', 'node_modules', `${home}/nowhere`, false], ['node_modules', 'node_modules', 'node_modules', false],
+    ['web/node_modules', 'web', `${home}/theirs`, false], ['node_modules', 'node_modules', 'src', true],
+  ];
+  for (const [keep, link, leads, stays] of ways) {
+    await lay([keep]);
+    await copy.back(COPY);
+    await copy.note(COPY, 'prepared');
+    await symlink(leads, `${at}/${link}`);
+    assert.deepEqual(await lay([keep]), { folder: at });
+    assert.deepEqual([(await readdir(at)).includes(link), await copy.noted(COPY)], stays ? [true, 'prepared'] : [false, null], `${link} -> ${leads}`);
+    await rm(`${at}/${link}`, { force: true });
+  }
+  assert.deepEqual(await readdir(`${home}/theirs/node_modules`), ['x.js']);
+
+  // As an older version has taken it into the picture, and as Git has it when the project tracks it.
+  const store = `${home}/stores/${one.store}`;
+  const git = (args: readonly string[], input = '') => execFileSync('git', ['-C', store, ...args], { input, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } }).toString();
+  const leads = git(['hash-object', '-w', '--stdin'], `${home}/theirs/node_modules`).trim();
+  const tree = git(['mktree'], `${git(['ls-tree', one.work])}120000 blob ${leads}\tnode_modules\n`).trim();
+  const linked = { ...one, work: given(isCommitNumber, git(['commit-tree', tree, '-p', one.head, '-m', 'linked']).trim()) };
+  for (const turn of [1, 2]) {
+    await lay(['node_modules'], linked);
+    await copy.back(COPY);
+    assert.ok((await readdir(at)).includes('node_modules'), `${turn}`);
+    if (turn === 1) await copy.note(COPY, 'prepared'); else assert.equal(await copy.noted(COPY), 'prepared', 'a link of the commit is code');
+  }
+  assert.deepEqual(await lay(['node_modules']), { folder: at });
+  assert.deepEqual([(await readdir(at)).includes('node_modules'), await copy.noted(COPY), await readdir(`${home}/theirs/node_modules`)], [false, null, ['x.js']]);
 });
 
 real('puts no packages through a link that leads out of the copy', async (t) => {
