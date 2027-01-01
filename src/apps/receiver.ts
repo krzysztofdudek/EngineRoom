@@ -103,7 +103,7 @@ const DOCKER_COMES = 3 * 60 * SECOND;
 /** So often it deletes what is too old. A receiver that a command has started lives for minutes, so the time of the last time is kept. */
 const TIDY = 6 * 3_600 * SECOND;
 const LEFT_STAYS = 90 * DAY;
-/** So long the worker of a job in the own folder may take to hang its door: its command may only just be starting it. */
+/** So long nobody may be there for a job in the own folder: its command may only just be starting the worker. One that is there may take longer to hang its door. */
 const COMES = 30 * SECOND;
 const KNOCKS_AGAIN = 200;
 /** So long somebody can mend the key of this computer before its jobs that only the queue knows of end without a result. */
@@ -426,7 +426,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     packages: async ({ packages, ...picture }) => packages === null ? NONE : bytesOf(await code.packages({ ...picture, packages }, 'away')),
     drops: (picture) => code.drop(picture),
     frees() { void sweeps(); },
-    own: (run) => { const one = taken.get(run); return one && !going.has(run) && !isEmptied(one) ? { over: one.over.promise } : undefined; },
+    own: (run) => { const one = taken.get(run); return one && !going.has(run) && !isEmptied(one) ? { over: one.over.promise, noWorker: isInFolder(one) && !one.watched?.progress.given } : undefined; },
     stir: () => news.ring(),
   });
 
@@ -603,12 +603,15 @@ export async function receiver(around: Around): Promise<Stopped> {
   async function endsAll(one: Live): Promise<void> { for (const name of await namesOf(one)) await starts.end(name); }
   /** The worker that waits in the person's folder. Its command may have started it only just now. */
   async function waiting(one: Live, cores: number | null): Promise<End | 'nobody' | 'could not ask'> {
-    const { run, row: { now: { start: { mark } } } } = one;
+    const { run, row: { now: { start: { mark, minutes } } } } = one;
     // Two runs of one job never stand in one folder, and the end of the first would end the worker of the next.
     await Promise.all([...taken.values()].filter((other) => other.run !== run && other.row.now.start.mark === mark).map(({ over }) => over.promise));
-    for (const until = clock.awake() + COMES; ;) {
+    const [until, last] = [clock.awake() + COMES, clock.awake() + minutes * MINUTE];
+    for (;;) {
       const end = await starts.knock(mark, cores);
-      if (end !== 'nobody' || isWithdrawn(one) || clock.awake() >= until) return end;
+      if (end !== 'nobody' || isWithdrawn(one)) return end;
+      // On a slow computer a program is there long before it opens its door.
+      if (clock.awake() >= until && (clock.awake() >= last || await starts.runs(mark) === 'no')) return end;
       await rest(KNOCKS_AGAIN);
     }
   }

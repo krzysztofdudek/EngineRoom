@@ -294,7 +294,8 @@ So `nice` changes the number that the system shows and nothing else, because eac
 
 - **While it waits,** it listens at a door in `doors/` whose name follows from the mark. The variables stand in no file, and not in the words that started it. When the receiver goes, the worker waits for the next one.
 - **When the place is free,** the receiver first sets the cores of the group, where the system can hold it to them, and then knocks. When it cannot set them, it does not knock. The worker asks for its job as any other does.
-- **When nobody opens** for 30 seconds, as after a restart of the computer, the run counts as lost (part 5).
+- **It is no child of the command.** The command starts a program that starts the worker and goes at once (`setsid` on Linux, `macos-apart.py` on a Mac). An agent that stops a command at a limit ends it with all its children, and a session or a group of its own does not save the worker from that.
+- **When the system shows no program of it** and nobody has opened for 30 seconds, as after a restart of the computer, the run counts as lost (part 5). While the system shows one, or cannot say, the computer is only slow: the receiver goes on knocking, for as long as the job may run. After the second loss the computer where it was typed says what it knows, `no_worker` beside `lost-twice`.
 - **When the job is withdrawn,** or a receiver that starts does not know it, the receiver ends that worker.
 
 **Before it starts anything, a worker looks who is in its group.** The `sh` that was put in front of it to start it belongs there. With anybody else in it the group is not its own but that of the agent or the shell that started it, and to end that group would end the agent. Then the worker ends only what it has started itself (`ends-only-its-own`).

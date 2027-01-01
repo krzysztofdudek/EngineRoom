@@ -28,6 +28,9 @@ The computer that keeps the queue needs 0.14.0 for all of this. `--clean` needs 
 
 - A waiting command did not say it when somebody gave a pause another end. Now it does.
 - `lease status` said that the money for rented computers ends soon when it was used up already. Now `unusual` in `--json` has `money-ends` only while some is left.
+- A job with `--here` that still waited for its place was lost when an agent stopped its command together with all programs that the command had started. Now the job keeps its place and runs.
+- On a slow computer a job with `--here` could be lost when its start took longer than 30 seconds. Now it waits.
+- When such a job can never run, the last line says why. Until now it only said that the computer has lost it twice.
 
 ## 0.13.0 (2027-01-01)
 

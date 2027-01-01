@@ -12,7 +12,7 @@ import { unitOf } from '../../domain/group.ts';
 import { doorOf } from '../../domain/waits.ts';
 import type { Starts, Uses } from '../../ports/starts.ts';
 
-const [RUN, TELL] = ['/usr/bin/systemd-run', '/usr/bin/systemctl'];
+const [RUN, TELL, APART] = ['/usr/bin/systemd-run', '/usr/bin/systemctl', '/usr/bin/setsid'];
 /** How long the system may take to hear an order, in milliseconds. */
 const ORDER = 10_000;
 const GROUP = /^engineroom-([0-9a-z]+)-[0-9a-z]+\.scope$/;
@@ -140,6 +140,9 @@ export function startsOn({ number, own, worker, folder, fresh, endOf, groups = '
   };
 }
 
-/** What starts a worker that waits for the place of a job. Its door comes last of its words. It gets all of `own`, whatever stands there. */
+/**
+ * What starts a worker that waits for the place of a job. Its door comes last of its words. It gets all of `own`, whatever stands there. `setsid` goes at once, so the
+ * worker is no child of the command: whoever ends a command with all its children, as an agent does at a limit, would end it too.
+ */
 export const waitingOn = ({ number, own, worker, folder, fresh, above = 'engineroom' }: Omit<Person, 'endOf' | 'groups'>) => (job: Mark): { readonly program: string; readonly args: readonly string[]; readonly variables: Readonly<Record<string, string>> } =>
-  ({ program: RUN, args: [...groupFor(folder, job, fresh(), above), ...worker, doorOf(folder, job)], variables: { XDG_RUNTIME_DIR: `/run/user/${number}`, ...own } });
+  ({ program: APART, args: ['--fork', RUN, ...groupFor(folder, job, fresh(), above), ...worker, doorOf(folder, job)], variables: { XDG_RUNTIME_DIR: `/run/user/${number}`, ...own } });

@@ -11,6 +11,8 @@ import { apartFrom, leadersOf, leftOf, type Line, type Told } from '../../domain
 import { doorOf, isWaitingAt, jobsIn, noteOf, readNote, workedOn, type Note, type Worked } from '../../domain/waits.ts';
 
 const LOOKS = fileURLToPath(new URL('../programs/macos.py', import.meta.url));
+/** It goes at once, so the worker is no child of the command: whoever ends a command with all its children, as an agent does at a limit, would end it too. */
+const APART = ['/usr/bin/python3', '-I', '-S', fileURLToPath(new URL('macos-apart.py', import.meta.url))] as const;
 const FORCE = 9;
 /** How often all of a job are looked for again while they are ended, and how long that rests. */
 const [ROUNDS, REST] = [100, 20];
@@ -96,4 +98,7 @@ export function ownOnMac({ python: [python, ...alone], folder, spared, within, c
   };
 }
 /** What starts such a worker. It gets all of `own`, whatever stands there, and nothing of it is written anywhere. */
-export const waitingOnMac = ({ own, worker: [program = '', ...args], folder }: { readonly own: Readonly<Record<string, string>>; readonly worker: readonly string[]; readonly folder: string }) => (job: Mark) => ({ program, args: [...args, doorOf(folder, job)], variables: own });
+export const waitingOnMac = ({ own, worker, folder }: { readonly own: Readonly<Record<string, string>>; readonly worker: readonly string[]; readonly folder: string }) => (job: Mark) => {
+  const [program, ...args] = APART;
+  return { program, args: [...args, ...worker, doorOf(folder, job), Object.keys(own).join('=')], variables: own };
+};

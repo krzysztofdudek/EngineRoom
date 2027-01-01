@@ -94,6 +94,8 @@ export type Computer = {
   readonly clearing?: () => Promise<void>;
   /** The step at which every worker vanishes that a command has started. */
   readonly worksFor?: number;
+  /** So long each of those takes until its door hangs. Its programs are there from the beginning. */
+  readonly hangsAfter?: number;
 };
 /** What the programs of a run have really done. */
 export type Really = { readonly printed: { readonly from: From; readonly bytes: Uint8Array }[]; began: number; /** What its worker heard of it. */ job?: Job };
@@ -109,7 +111,7 @@ function livedBy<T extends object>(life: Life, port: T): T {
 }
 const wireOf = (life: Life, wire: Wire): Wire => ({ ...wire, async knock() { const end = await life.step(() => wire.knock(), true); return typeof end === 'string' ? end : heldBy(life, end); } });
 
-export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { care, facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, folderTakes, ways, commands, vanishes = [], worksFor, stuck, clearing = async () => {} }: Computer) {
+export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name, { care, facts, lies, leaves: first = false, keeps = () => !first, alone = false, machine, measures = 0, keepsIn = 0, tells, programs, docker = () => ({ answers: false, starts: false }), uses, words, lacks, frozen, suffers, outputAfter = 0, oneByOne = false, refuses, only_here = [], heavy = inventedHeavy([]).heavy, cards = [], script, folderTakes, ways, commands, vanishes = [], worksFor, hangsAfter = 0, stuck, clearing = async () => {} }: Computer) {
   const [state, shelf, groups, doors] = [shelfForState(), inventedShelf(clock.now), new Map() as Groups, inventedDoors()];
   const disk = inventedDisk((bytes) => bytes.join(' '), clock.now);
   const record = inventedRecord();
@@ -156,7 +158,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
   };
   const starts = startsOf(groups, (run, end, group) => { const life = lives(group); void worker(life, heldBy(life, end), { ...around, hears: (job) => { (really.get(run) as Really).job = job; }, really: did(run) }); }, {
     ...uses && { uses }, ...words && { words }, ...lacks && { lacks }, frozen: () => frozen !== undefined && clock.now() >= frozen.from && clock.now() < frozen.until,
-    waiting: (_, hang, group) => { void waiting(lives(group, worksFor), hang, { ...around, hears: (job) => { did(job.run); (really.get(job.run) as Really).job = job; }, really: (run) => { taken.push(run); return did(run); } }); },
+    waiting: async (_, hang, group) => { const life = lives(group, worksFor); if (hangsAfter) await clock.until(clock.now() + hangsAfter); void waiting(life, hang, { ...around, hears: (job) => { did(job.run); (really.get(job.run) as Really).job = job; }, really: (run) => { taken.push(run); return did(run); } }); },
   });
 
   /** What a command does once the receiver has its job. */

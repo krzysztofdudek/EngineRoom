@@ -182,6 +182,22 @@ test('real run/starts: a worker that a command has started gets all variables, w
   await until(async () => await starts.runs(RUN) === 'no');
 });
 
+test('real run/starts: a worker that a command has started is no child of that command, so whoever ends the command with all its children leaves it', { skip: NOT_REAL }, async (t) => {
+  const { again, works, folder } = await startsHere(t, IS_MAC ? startsOnMac : startsOn);
+  const starts = again();
+  await works(RUN);
+  await until(() => starts.waits(RUN));
+  const { stdout } = await promisify(execFile)('/bin/ps', ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'args=']);
+  const all = stdout.split('\n').map((line) => line.trim().split(/\s+/));
+  const its = all.filter((words) => words.at(-1) === `${folder}/${RUN}.waits`);
+  assert.equal(its.length, 1, JSON.stringify(its));
+  for (let at = its[0]?.[1]; at && at !== '0'; at = all.find(([number]) => number === at)?.[1]) assert.notEqual(Number(at), process.pid);
+  const end = await starts.knock(RUN, null);
+  assert.ok(typeof end === 'object');
+  await say(end, 'go');
+  await until(async () => await starts.runs(RUN) === 'no');
+});
+
 test('real run/starts: the kernel holds a worker to its cores, and one without a number to none', { skip: NOT_REAL || (IS_MAC && 'a Mac holds nobody to a number of cores') }, async (t) => {
   const starts = (await startsHere(t, startsOn)).again();
   for (const [run, cores, limit] of [[RUN, 2, '200000 100000'], [OTHER, 0.5, '50000 100000'], [NOBODY, null, 'none']] as const) {

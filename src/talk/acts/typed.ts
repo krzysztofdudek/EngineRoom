@@ -28,7 +28,11 @@ const homeOf = (run: Mark, mark: Mark) => `runs/${run}/home/${mark}`;
 const NOTHING: Bytes = { size: 0, async *pieces() {} };
 
 /** A run of this very computer: its output grows on the shelf by itself, and `over` comes when nothing of it is left. */
-export type OwnRun = { readonly over: Promise<{ readonly files: Files | null; readonly brought: readonly Brought[] }> };
+export type OwnRun = {
+  readonly over: Promise<{ readonly files: Files | null; readonly brought: readonly Brought[] }>;
+  /** It is for the person's own folder, and the worker that its command has started never took it. */
+  readonly noWorker: boolean;
+};
 export type Around = {
   readonly name: Name; readonly queue: ToQueue; readonly shelf: Shelf; readonly disk: Disk; readonly clock: Clock;
   /** What came back lies in a folder below this one, named by the number of its job. */
@@ -275,7 +279,8 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
       if (pull.isShort || (its.how === 'ran' && !all)) lacks = 'output';
       else if (all && 'count' in all && !(files && 'left' in files) && (files?.count ?? 0) < all.count) lacks = 'files';
     }
-    const how = overOf(tell, name, files, lacks);
+    const came = overOf(tell, name, files, lacks);
+    const how = typeof came === 'object' && came.why === 'lost-twice' && run && around.own(run)?.noWorker ? { ...came, no_worker: true } : came;
     await over(one, one.full && its.how === 'withdrawn' && typeof how === 'object' ? { ...how, how: 'full-disk' } : how, run);
   }
 

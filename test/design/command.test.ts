@@ -179,6 +179,11 @@ for (const [stays, says] of [
   `lease: the queue gives the code of job 451 to no other computer${says}. So only the computer where it was typed may run it, and Heron runs macOS, and the job needs Linux. The command did not run. To run it in your own folder all the same: lease --here cpu -- <command>\n`, 76);
 const REFUSED_451 = `${handedIn('451')}lease: the queue gives the code of job 451 to no other computer, because a card on the queue's computer keeps it. So only the computer where it was typed may run it, and the job waits for that one
 `;
+for (const [no_worker, says] of [
+  [undefined, 'the computer has lost it twice, and no other computer can run it. Withdrawn'],
+  [true, 'the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again'],
+] as const) example(`part 17, lost twice, ${no_worker ? 'and it is known why' : 'and nobody knows why'}`, WORDS, { says: [over('451', { how: 'did-not-run', on: null, exit: null, why: 'lost-twice', ...no_worker && { no_worker } })] },
+  `lease: job 451 can never run: ${says}\n`, 76);
 example('part 12, a job whose code was refused says so while it waits, and once', WORDS, {
   says: [waits('451', { stays: 'card-keeps-it' }), { rest: 1_000 }, waits('451', { stays: 'card-keeps-it', place: 2 }), begun('451', { on: HERON }), over('451', { on: HERON, elsewhere: false })],
 }, `${REFUSED_451}${RUNS.replaceAll('412', '451')}lease: job 451 ran on Heron\n`, 0);

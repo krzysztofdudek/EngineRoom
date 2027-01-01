@@ -85,8 +85,24 @@ test('when its worker is gone it ends without a result, and does not run without
   const { clock, anvil } = alone({ worksFor: 1 });
   const over = await passing(clock, anvil.types(typed('a1')).over);
   assert.deepEqual(howOf(over), { how: 'did-not-run', exit: null, why: 'lost-twice' });
+  assert.equal((over as Over).no_worker, true, 'and it says what is known');
   assert.deepEqual([[...anvil.really.values()].some(({ began }) => began > 0), anvil.holds, anvil.groups.size], [false, [], 0]);
   assert.ok(clock.now() < 65_000, `it held its place for ${clock.now()} ms`);
+});
+
+test('a worker that is there and takes long to open its door is waited for, and its job is never lost', async () => {
+  const { clock, anvil } = alone({ hangsAfter: 100_000 });
+  assert.deepEqual(howOf(await passing(clock, anvil.types(typed('a1')).over)), RAN);
+  assert.ok(clock.now() >= 100_000);
+  once(anvil);
+});
+
+test('one whose door never opens does not keep its place for ever', async () => {
+  const { clock, anvil } = alone({ hangsAfter: 24 * 3_600_000 });
+  const job = typed('a1');
+  const over = howOf(await passing(clock, anvil.types({ ...job, found: { ...job.found, limits: { minutes: 3, quiet_minutes: null } } }).over)) as typeof RAN;
+  assert.notEqual(over.how, 'ran');
+  assert.ok(clock.now() < 15 * 60_000, `it held its place for ${clock.now()} ms`);
 });
 
 test('its worker may be ended at any step: the job begins once or not at all, and its place comes free', async () => {
