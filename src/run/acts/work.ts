@@ -219,8 +219,12 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
       if (typeof heard === 'string') return heard;
       await clears();
       if (heard !== 0) { await flush(); return { why: 'did-not-prepare', exit: heard }; }
-      // Without room for the note the copy is ready all the same, and is only prepared again the next time.
-      if (job.copy !== null) await copy.note(job.copy, await wants(job.copy));
+      if (job.copy !== null) {
+        const kept = await copy.made(job.copy, job.keep);
+        if (found?.note !== 'clean') found = kept && { note: 'kept', ...kept };
+        // Without room for the note the copy is ready all the same, and is only prepared again the next time.
+        await copy.note(job.copy, await wants(job.copy));
+      }
       isRight = true;
       return 'done';
     },

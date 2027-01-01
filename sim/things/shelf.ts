@@ -16,6 +16,8 @@ export type LyingCopy = {
   files: Folder; note: string | null; used: number;
   /** The last job that had it. */
   by?: number | null;
+  /** What a preparation has made directly in the folders that stay. */
+  made?: ReadonlySet<string>;
   /** What it takes on the disk, when a test says another number than its files have. */
   weight?: number;
   /** What it took when somebody measured it, and after which use that was. */

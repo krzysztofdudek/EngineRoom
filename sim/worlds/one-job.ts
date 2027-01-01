@@ -12,7 +12,7 @@ export type Script = {
   readonly job: Job;
   /** How many bytes of code and of packages the worker lacks. */
   readonly code: number; readonly packages: number;
-  readonly prepares: { readonly prints: string; readonly exit: number; readonly rest: number; readonly leaves?: string };
+  readonly prepares: { readonly prints: string; readonly exit: number; readonly rest: number; readonly leaves?: string; /** Files that it makes in the copy. */ readonly makes?: readonly string[] };
   readonly notReady?: 'no-code' | 'no-docker' | 'no-room';
   /** The disk has room for one copy of its folder, and whoever finds it in use says so. */
   readonly oneCopy?: boolean;

@@ -40,6 +40,15 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
   const takes = (copy: Mark) => { const one = shelf.held.get(copy); if (!one) shelf.held.set(copy, { by: program, free: Promise.withResolvers() }); return !one || one.by === program; };
   let come: Come | null = null;
   const had = new Set<Mark>();
+  /** What lay directly in the folders that stay when this worker laid the copy, and the job that had it before. */
+  let [lain, of]: [ReadonlyMap<string, readonly Lying[]>, number | null] = [new Map(), null];
+  /** By its path, each thing directly in this folder with the files of it. */
+  const lyingIn = ({ files }: LyingCopy, folder: string) => Map.groupBy([...files].filter(([file]) => isIn([folder], file)), ([file]) => file === folder ? folder : `${folder}/${file.slice(folder.length + 1).split('/')[0]}`);
+  const leftBy = (copy: LyingCopy, keep: readonly FileName[]) => {
+    const folders = keep.filter((name) => [...lyingIn(copy, name).keys()].some((one) => !copy.made?.has(one)));
+    return folders.length ? { of, folders } : null;
+  };
+  const allIn = (copy: LyingCopy, keep: readonly FileName[]) => new Map(keep.flatMap((name) => [...lyingIn(copy, name)].map(([one, files]) => [one, files.map(([, file]) => file)] as const)));
   const lies = (copy: Mark): LyingCopy => {
     const one = place.copies.get(copy) ?? emptyCopy(now());
     place.copies.set(copy, one);
@@ -132,11 +141,11 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       if (!work || (code.brought && !brought) || (packages && !fetched)) return 'no-code';
       const one = lies(copy);
       one.used = now();
-      if (clean) { one.note = null; for (const name of [...one.files.keys()]) if (isIn(keep, name)) one.files.delete(name); }
+      if (clean) { one.note = null; delete one.made; for (const name of [...one.files.keys()]) if (isIn(keep, name)) one.files.delete(name); }
       // Of a copy that a command did not give back nothing counts but what lies in its store.
       const last = one.laid;
       [one.laid, one.open] = [null, null];
-      if (last?.keep.join() !== keep.join()) one.note = null;
+      if (last?.keep.join() !== keep.join()) { one.note = null; delete one.made; }
       await step('forgets');
       one.git.clear();
       one.closed = false;
@@ -146,7 +155,9 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       const stands = same ? places.filter((place) => [...one.files.keys()].some((name) => isIn([place], name))) : [];
       const isTrusted = last !== null;
       const stay = isTrusted || prepares ? keep : [];
-      const folders = stay.filter((name) => [...one.files.keys()].some((file) => isIn([name], file)));
+      of = one.by ?? null;
+      lain = allIn(one, stay);
+      const kept = leftBy(one, stay);
       const stays = (name: string) => isIn(stands, name) || (isIn(stay, name) && !isIn(places, name));
       // Nobody but another container can delete what a container has left.
       if ([...one.files].some(([name, { kind }]) => kind === 'of a container' && !stays(name) && !work.files.has(name))) return 'no-code';
@@ -161,7 +172,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       if (brought) for (const [name, file] of brought.files) there.set(`brought/${name}`, file);
       await step('notes');
       one[prepares && !isTrusted ? 'open' : 'laid'] = { packages, places: places.join('\n'), keep };
-      return { folder: folderOf(copy), ...folders.length && { kept: { of: one.by ?? null, folders } } };
+      return { folder: folderOf(copy), ...kept && { kept } };
     },
     async hands(copy, job = null) { had.add(copy); const one = place.copies.get(copy); if (one) one.by = job; if (one?.laid) [one.laid, one.open] = [null, one.laid]; },
     async back(copy) { const one = place.copies.get(copy); if (one?.open) [one.laid, one.open] = [one.open, null]; },
@@ -171,6 +182,12 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
     sums: async (copy, names) => names.map((name) => { const file = place.copies.get(copy)?.files.get(name); return file ? `sum of ${file.text}` : null; }),
     noted: async (copy) => place.copies.get(copy)?.note ?? null,
     async note(copy, text) { if (text !== null && !room()) return 'no-room'; lies(copy).note = text; return 'kept'; },
+    async made(copy, keep) {
+      const one = lies(copy);
+      const now = allIn(one, keep);
+      one.made = new Set([...now].filter(([name, files]) => one.made?.has(name) || files.some((file) => !lain.get(name)?.includes(file))).map(([name]) => name));
+      return leftBy(one, keep);
+    },
     async pack(_run, { copy, tmp }, bring) {
       const all: (readonly [string, Lying])[] = [...copy === null ? [] : lies(copy).files, ...[...shelf.tmps.get(tmp) as Folder].map(([name, file]) => [`$TMPDIR/${name}`, file] as const)];
       const meant = all.filter(([name, { kind }]) => kind !== 'link' && brings(bring, name));

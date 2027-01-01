@@ -354,6 +354,7 @@ lease: job 418 began on Anvil with build products kept from job 397 (mac/.build)
 
 `--clean` runs the command without them: the folders under `keep` go before it begins, and what `prepare` names runs again. Packages that `lease` itself brings from your folder are no products of a job and stay. It is always a new run, as with `--again`. The next job finds what this one has built.
 
+- **What `prepare` has made there is no build product.** After `npm ci` nothing is said of `node_modules`. The line comes only when a command has left something directly in such a folder that no preparation made, and a `node_modules/.cache` is that too. What an earlier Engine Room prepared counts as left by a job until the preparation has run again.
 - **A job whose number is not known** or that came from the own line of a computer is called `an earlier job`.
 - **A job in your own folder has no copy,** so `--clean` is refused there, and nothing runs: `lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran`.
 - **A computer with an Engine Room before 0.14.0** does not know that word, nor does such a queue pass it on. The job runs there as before, and the command says so: `lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean`.
