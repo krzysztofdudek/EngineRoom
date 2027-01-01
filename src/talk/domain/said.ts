@@ -48,8 +48,8 @@ const over: Read<Over> = either(
 /** What the others with the processor of a computer run, and for how long at the most. */
 export type Beside = Extract<Happened, { what: 'told' }>['beside'];
 export const readBeside: Read<Beside> = listOf(record<Beside[number]>({ run: mark, cores: amount, gpu: orUnsaid(yesOrNo), alone: orUnsaid(yesOrNo), seconds: amount }));
-/** How often the jobs of the queue have changed, and the highest number that it has given. `null`: an earlier version does not say it. */
-export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'>;
+/** How often the jobs of the queue have changed, the highest number that it has given, and after how many minutes nobody is at this computer. `null`: an earlier version does not say it. */
+export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'> & { readonly nobody_after: number | null };
 /** What goes to a computer. That a job ended, what the brake would do, or what a person said by hand is for the keeper of the record alone. */
 export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
 export type Start = Extract<Tell, { tell: 'start' }>;

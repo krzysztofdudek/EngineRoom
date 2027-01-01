@@ -37,7 +37,7 @@ export const QUESTIONS = {
 } as const;
 /** What the queue says. */
 export const ANSWERS = {
-  look: record<{ readonly now: Place; readonly tells: readonly ToComputer[]; readonly beside: Beside } & HowFar>({ now: readPlace, tells: readTells, beside: readBeside, changes: orUnsaid(count), highest: orUnsaid(count) }),
+  look: record<{ readonly now: Place; readonly tells: readonly ToComputer[]; readonly beside: Beside } & HowFar>({ now: readPlace, tells: readTells, beside: readBeside, changes: orUnsaid(count), highest: orUnsaid(count), nobody_after: orUnsaid(count) }),
   kept: readKept,
   work: readWork,
   /** An order alone says `whom`, and only whoever could send several files at once hears that it may. */

@@ -24,6 +24,11 @@ export function personAt(looked: Looked, all: readonly Computer[]): Person {
   const { untouched_minutes: untouched } = head.facts;
   return head.heard === null || isSilent(looked, head) || untouched === null ? 'unknown' : untouched >= person ? 'no' : 'yes';
 }
+/** After so many minutes nobody is there, for the computer that says so itself: it then says no more than whether they have passed. 0: nobody ever asks. */
+export function nobodyAfter(settings: Settings, name: Name): number {
+  const { person = PERSON_MINUTES } = of(settings, name);
+  return person === 'never' ? 0 : person;
+}
 /** `said`: the word of a person or a program, which goes before what is seen. */
 export type InMode = { readonly is: Mode; readonly said: ModeOf | null; readonly person: Person };
 export function modeOn(looked: Looked, all: readonly Computer[]): InMode {
@@ -41,7 +46,7 @@ function roomOf(looked: Looked, all: readonly Computer[]): Room {
   const processors = Math.max(...all.map(({ facts }) => facts.processors));
   const mode = modeOn(looked, all);
   const { gives } = of(looked.settings, (headOf(all) ?? all[0])?.name ?? '' as Name);
-  return { of: processors, spare: Math.max(1, Math.round(processors / 10)), most: Math.max(1, Math.round(processors * (gives?.[mode.is] ?? GIVES[mode.is]) / 100)), mode };
+  return { of: processors, spare: Math.min(processors - 1, Math.max(1, Math.round(processors / 10))), most: Math.max(1, Math.round(processors * (gives?.[mode.is] ?? GIVES[mode.is]) / 100)), mode };
 }
 /** What is said for one of these alone goes before what holds everywhere. One processor has one rule, and the old one when they say both. */
 function isByUse({ some, everywhere }: Settings, all: readonly Computer[]): boolean {

@@ -1,7 +1,7 @@
 // The receiver: runs on every computer. It keeps the jobs that are typed there, talks with the queue, starts the workers of the runs
 // that this computer has taken, and brings home what became of them.
 import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code/offers.ts';
-import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, readLastResort, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type LastResort, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
+import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, PERSON_MINUTES, readLastResort, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type LastResort, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
 import { fitResults, handsOn, HELD_FOR, isForRoom, isHanging, isIdle, largestOf, lookedAt, missingIn, newRun, NOT_FOUND, readWatched, restAfter, ROOM_AGAIN, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
@@ -122,6 +122,8 @@ type Live = {
   heldAt: number;
   /** The most of any look of this receiver, for a run of which it does not know what was `used` since its command began. */
   most: number;
+  /** The system did not say at the last look what it uses. */
+  isBlind: boolean;
   /** The longest time for which one of its groups was held still. Nothing where nobody counts it. */
   still: number | null;
   /** Since its command began: the processor time and the standing still from before, and the most memory of any look. Not known of one that began under an earlier receiver. */
@@ -341,7 +343,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const [owed, laid] = [new Set<Mark>(), new Set<Mark>()];
   const live = (its: TakenRun, watched: Watched | null): Live => {
     const { run } = its.start;
-    const one = { run, watched, worked: new Map(), held: 0, heldAt: -Infinity, most: 0, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
+    const one = { run, watched, worked: new Map(), held: 0, heldAt: -Infinity, most: 0, isBlind: false, still: null, used: null, cut: null, stirred: { at: clock.awake(), worked: 0 }, row: rowOf(its, (next) => keeps({ [row('taken', run)]: writtenTaken(next) })), news: newBell(), over: Promise.withResolvers<Awaited<OwnRun['over']>>() };
     if (its.over) one.over.resolve({ files: its.over.files, brought: its.files });
     return one;
   };
@@ -443,7 +445,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     const from = clock.awake();
     const names = await namesOf(one);
     const all = await Promise.all(names.map((name, nth) => starts.uses(name, nth ? [] : one.row.now.containers)));
-    if (all.includes('could not ask')) return false;
+    one.isBlind = all.includes('could not ask');
+    if (one.isBlind) return false;
     const uses = all.flatMap((some) => some === 'could not ask' ? [] : some);
     for (const { of, processor } of uses) {
       const before = one.worked.get(of) ?? 0;
@@ -871,9 +874,11 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (one && !one.row.now.over && !one.row.now.ends) await one.row.change({ ends: true });
   }
 
+  /** The system does not say how this computer is, so nobody measures the runs either. */
+  let isBlind = false;
   const thereOf = (one: Live): There => {
     const [{ start }, used] = [one.row.now, usedBy(one)];
-    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: used?.core_seconds ?? null, memory_mb: heldBy(one) };
+    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: isBlind || one.isBlind ? null : used?.core_seconds ?? null, memory_mb: heldBy(one) };
   };
   /** A run is there until all of its result has gone up, so it cannot be taken for lost before that. */
   function said(): { readonly there: readonly There[]; readonly ended: readonly Ended[] } {
@@ -986,11 +991,13 @@ export async function receiver(around: Around): Promise<Stopped> {
     care = { at: clock.awake(), says: how === 'could not ask' ? null : careIn(how.said, care?.says ?? null, clock.now()) };
     return care.says;
   }
-  const wholeMinutes = (ms: number | null) => ms === null ? null : Math.floor(ms / MINUTE);
+  /** The queue says what it needs to know, and hears only whether so many minutes have passed. */
+  let nobodyAfter: number = PERSON_MINUTES;
+  const isLong = (ms: number | null) => ms === null ? null : ms >= nobodyAfter * MINUTE ? nobodyAfter : 0;
   /** Caretaker looks at the person itself, so its word goes before that of the system. On a Linux it never says any, and then the system does. */
   function untouched(says: Care | null, bySystem: number | null): number | null {
-    if (!says || (says.untouched_ms === 'unasked' && around.own().system !== 'macos')) return wholeMinutes(bySystem);
-    return says.untouched_ms === 'unasked' ? null : wholeMinutes(says.untouched_ms);
+    if (!says || (says.untouched_ms === 'unasked' && around.own().system !== 'macos')) return isLong(bySystem);
+    return says.untouched_ms === 'unasked' ? null : isLong(says.untouched_ms);
   }
   /** When the system does not answer, what it said last still holds, but not that nobody is there. */
   async function factsNow(): Promise<Facts> {
@@ -998,7 +1005,9 @@ export async function receiver(around: Around): Promise<Stopped> {
     const kept_memory = await keptNow();
     const [now, tools, says] = [await around.machine.now(), await toolsNow(), await careNow()];
     const own = { ...around.own(), tools, kept_memory, t3: says && says.t3.map(({ on, ms, late }) => ({ on, ms, late })), untouched_minutes: untouched(says, now === 'could not ask' ? null : now.untouched), ...!tools && { cores: 0 } };
-    if (now === 'could not ask') return { ...facts, ...own, programs: programsNow(), docker: docker.works };
+    isBlind = now === 'could not ask';
+    // Its last numbers would read as if all had gone on like that, and the runs as if they stood still.
+    if (now === 'could not ask') return facts = { ...facts, ...own, programs: programsNow(), docker: docker.works, load_percent: null, outside_cores: null, inside_cores: null, used_cores: null };
     const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
     facts = {
       ...facts, ...own, programs: programsNow(), docker: docker.works, processors, memory_short, memory_spent, battery, hot, ...gpu === 'could not ask' ? { gpu_unsure: true } : { gpu, gpu_unsure: false }, memory_mb: mb(now.memory), memory_free_mb: mb(now.memory_free),
@@ -1181,6 +1190,7 @@ export async function receiver(around: Around): Promise<Stopped> {
       }
       if (heard === 'no answer' || 'refused' in heard) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
       for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ told_at: clock.now() })) void letsGo(one); }
+      nobodyAfter = heard.nobody_after ?? PERSON_MINUTES;
       const wasLed = isLed();
       for (const tell of heard.tells) if (tell.tell === 'look-for') for (const one of tell.programs) askedFor.add(one);
       const { tells } = named(heard, unnamed);

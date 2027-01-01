@@ -143,7 +143,7 @@ export function rememberingQueue() {
     files: new Map<string, { readonly file: FileUp; readonly bytes: Uint8Array }>(), orders: [] as Order[], half: 0,
     /** What each computer has to know now. */
     standing: new Map<Name, readonly ToComputer[]>(), ended: new Map<Mark, number>(),
-    howFar: { changes: null, highest: null } as HowFar,
+    howFar: { changes: null, highest: null, nobody_after: null } as HowFar,
   };
   const NOT_THERE: Refusal = { refused: 'not-there' };
   const whole = async (bytes: Bytes) => { const all = await allOf(bytes); if (all === 'gone') kept.half += 1; return all; };

@@ -50,9 +50,9 @@ test('a computer says how long nobody was at it: by Caretaker when that answers,
   const { clock } = await two({ anvil: { care: () => care, machine: () => isDeaf ? 'could not ask' : { untouched: system }, tells: ({ untouched_minutes, t3 }) => { told.push([untouched_minutes, t3]); } } });
   const now = () => new Date(clock.now()).toISOString();
   const says = async () => { await passes(clock, 60_000); return told.at(-1); };
-  assert.deepEqual(await says(), [21, null]);
+  assert.deepEqual(await says(), [10, null], 'that the ten minutes have passed, and not how many there were');
   care = { form: 1, answers: [], person: null };
-  assert.deepEqual(await says(), [21, []], 'on a Linux it says nothing of a person');
+  assert.deepEqual(await says(), [10, []], 'on a Linux it says nothing of a person');
   isDeaf = true;
   assert.deepEqual(await says(), [null, []], 'that nobody is there does not go on by itself');
   isDeaf = false; system = null;
@@ -60,5 +60,17 @@ test('a computer says how long nobody was at it: by Caretaker when that answers,
   // It speaks at the moment in which it is asked.
   Object.defineProperty(care = {}, 'form', { value: 1, enumerable: true });
   Object.defineProperties(care, { person: { enumerable: true, get: () => ({ at: now(), idle_seconds: 130, locked: false, display_held: false }) }, answers: { enumerable: true, get: () => [{ what: 't3', on: null, at: now(), ms: null, why: 'late' }] } });
-  assert.deepEqual(await says(), [2, [{ on: null, ms: null, late: true }]]);
+  assert.deepEqual(await says(), [0, [{ on: null, ms: null, late: true }]]);
+});
+test('a computer says only whether the minutes have passed that the queue has for it, and nothing when nobody ever sits there', async () => {
+  let minutes = 12;
+  const told: unknown[] = [];
+  const { clock, place } = await two({ anvil: { machine: () => ({ untouched: minutes * 60_000 }), tells: ({ untouched_minutes }) => { told.push(untouched_minutes); } } });
+  const says = async (is: number) => { minutes = is; await passes(clock, 90_000); return told.at(-1); };
+  const tunes = (person: number | 'never') => place.tunes(JSON.stringify({ form: 1, computers: { Anvil: { person } } }));
+  assert.deepEqual([await says(9), await says(12), await says(700)], [0, 10, 10]);
+  tunes(15);
+  assert.deepEqual([await says(12), await says(16)], [0, 15]);
+  tunes('never');
+  assert.deepEqual([await says(3), await says(700)], [0, 0]);
 });

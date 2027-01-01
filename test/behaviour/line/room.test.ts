@@ -80,7 +80,7 @@ test('jobs count with what they really use, so many small ones find room where t
   assert.equal(day.free(), 11, 'twelve cores, and one of ten stays free');
   assert.equal(day.begins('a', 0.2), 2, 'a command that nobody has measured gets two');
   assert.equal(day.free(), 9, 'in its first minute it counts with what it was given');
-  assert.equal(day.pass(70).free(), 10, 'then with what it uses, and never with less than a half');
+  assert.equal(day.pass(70).free(), 10, 'then with what it uses, and never with less than one');
   assert.equal(day.begins('b', 6), 2);
   assert.equal(day.pass(70).free(), 4, 'one that takes more than it was given counts with that');
 });
@@ -190,4 +190,49 @@ test('T3 of a system inside another one is named only when that is a computer of
   assert.deepEqual(lateOn(), [['Heron', 'Mill'], ['Mill', 'Mill']]);
   says('Granary');
   assert.deepEqual(lateOn(), [['Heron', null], ['Mill', null]]);
+});
+
+const MEASURED = { cores: 3, memory_mb: 100, seconds: 60 };
+test('a job that stays at home counts with the usual number that its own computer has measured, and so does a known one', () => {
+  const home = { command: null as never, project: null, measured: MEASURED };
+  const day = room();
+  assert.equal(day.begins('a', 0, home), 3);
+  assert.equal(day.pass(70).free(), 8, 'also while it is quiet');
+  for (const mark of ['b', 'c']) assert.equal(day.begins(mark, 0, home), 3);
+  day.pass(600);
+  assert.equal(day.begins('d', 0, home), 2, 'on what is left');
+  assert.equal(day.begins('e', 0, home), null, 'a fifth would not fit when all of them work');
+  const guess = room();
+  guess.begins('a', 0, { ...home, measured: { ...MEASURED, guess: true } });
+  assert.equal(guess.pass(70).free(), 10, 'a guess is no measure');
+});
+test('while a computer cannot measure, a run counts with the larger of what it was given and its last known use, and other work with its last number and a quarter at the least', () => {
+  const blind = { load_percent: null, outside_cores: null, inside_cores: null, used_cores: null };
+  const day = room({ load_percent: 50 });
+  day.begins('a', 7);
+  assert.equal(day.pass(80).free(), 4);
+  day.queue.pass(10);
+  const says = (facts: Partial<Facts>, core_seconds: number | null) => day.queue.says('Anvil', { ...AWAY, ...facts }, [day.queue.there('a', { core_seconds })]);
+  for (let at = 0; at < 60; at += 1) { says(blind, null); day.queue.pass(10); }
+  assert.equal(day.free(), 1, 'twelve, less one, less the seven of the run and a quarter for the rest');
+  says({ load_percent: 50 }, 7 * 690);
+  assert.equal(day.free(), 4, 'the next word measures again, and the run keeps its number until there are two');
+  const other = room({ load_percent: 50, outside_cores: 6 });
+  other.pass(120).is(blind).pass(600);
+  assert.equal(other.free(), 5, 'the last number goes on');
+});
+test('the spare never takes the only core', () => {
+  assert.equal(room({ processors: 1, outside_cores: 0 }).begins('a', 1), 1);
+  assert.equal(room({ processors: 1, outside_cores: 0.1, untouched_minutes: 0 }).begins('a', 1), 1);
+  assert.equal(room({ processors: 1, outside_cores: 0.8 }).begins('a', 1), null, 'other work has it');
+  assert.equal(room({ processors: 2, outside_cores: 0 }).free(), 1);
+});
+test('a row of quiet jobs that nobody has measured takes a core for each, and one that was measured does not', () => {
+  const day = room({ memory_mb: 64_000, memory_free_mb: 60_000 }, { known: [ran('run known', [0.1, 0.1, 0.1])] });
+  for (const mark of ['a', 'b', 'c', 'd']) { assert.equal(day.begins(mark, 0, { project: `brook/${mark}` }), 2); day.pass(70); }
+  assert.equal(day.free(), 7);
+  assert.equal(day.begins('known', 0), 1);
+  assert.equal(day.pass(70).free(), 6, 'half a core, of eleven less four');
+  assert.equal(day.begins('card', 0, { command: 'run known' }), 1);
+  assert.equal(day.pass(70).free(), 6, 'and two of them one');
 });

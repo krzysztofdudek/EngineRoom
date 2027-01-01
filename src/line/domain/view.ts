@@ -167,12 +167,15 @@ export const takenByStranger = (computer: Computer, { run, cores }: Computer['th
 const roomAt = ({ settings }: View, { name }: Computer): Room | undefined => settings.rooms?.get(name);
 /** No run counts with less, because each of them has moments in which it needs more than it shows. */
 const LEAST_CORES = 0.5;
+/** The same of one that nobody has measured: many that are quiet now could all begin to work. */
+const UNMEASURED_CORES = 1;
 /** A rest that is so small comes from the reckoning. */
 const REST = 1e-6;
 /** Whole cores, where they are reckoned from what is used. */
 const fullOf = (view: View, computer: Computer, cores: number) => roomAt(view, computer) ? Math.floor(cores + REST) : cores;
-/** What a run used in the last minute. `null`: nobody can say it. */
-const usesNow = ({ minute }: Computer, name: Run['run']): number | null => minute?.runs.find(({ run }) => run === name)?.cores ?? null;
+const NO_RUN = { cores: null, last: null };
+/** What a run used in the last minute, and the last time that anybody could say it. `null`: nobody can. */
+const usesOfRun = ({ minute }: Computer, name: Run['run']): { readonly cores: number | null; readonly last: number | null } => minute?.runs.find(({ run }) => run === name) ?? NO_RUN;
 /**
  * With so many cores a run counts there. Where what is used decides that is the most of what it uses now, what its command usually uses and
  * a half. In its first minute, and when it has got fewer than it takes, what it was given stands in the place of the second.
@@ -180,13 +183,13 @@ const usesNow = ({ minute }: Computer, name: Run['run']): number | null => minut
 export function countOf(view: View, computer: Computer, held: Held): number {
   const { job: { asks }, run } = held;
   if (!roomAt(view, computer)) return takenBy(computer, held);
-  const now = usesNow(computer, run.run);
-  if (asks.gpu) return now ?? 0;
-  if (now === null || !hasShown(run, computer) || run.cores < run.wants) return Math.max(LEAST_CORES, run.cores, now ?? 0);
-  return Math.max(LEAST_CORES, now, shownOf(view, asks, true)?.middle ?? 0);
+  const { cores: now, last } = usesOfRun(computer, run.run);
+  if (asks.gpu) return last ?? 0;
+  if (now === null || !hasShown(run, computer) || run.cores < run.wants) return Math.max(LEAST_CORES, run.cores, last ?? 0);
+  return Math.max(LEAST_CORES, now, shownOf(view, asks, true)?.middle ?? saidOf(asks, true)?.cores ?? UNMEASURED_CORES);
 }
 const countOfStranger = (view: View, computer: Computer, its: Computer['there'][number]) =>
-  roomAt(view, computer) ? Math.max(its.gpu ? 0 : LEAST_CORES, its.cores, usesNow(computer, its.run) ?? 0) : takenByStranger(computer, its);
+  roomAt(view, computer) ? Math.max(its.gpu ? 0 : LEAST_CORES, its.cores, usesOfRun(computer, its.run).last ?? 0) : takenByStranger(computer, its);
 const usedOn = once((view, computer: Computer) => {
   let cores = 0;
   for (const held of stillOn(view, computer)) cores += countOf(view, computer, held);
@@ -220,7 +223,7 @@ const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => he
 }, 0);
 /** The same over one minute, where what is used decides. One that says nothing of it does what it did before, and no less than a quarter of its cores. */
 function otherOn(view: View, one: Computer, throughout = false): number {
-  if (one.facts.outside_cores === null) return Math.max(one.facts.processors / 4, one.minute?.outside ?? 0);
+  if (one.facts.outside_cores === null || one.blind) return Math.max(one.facts.processors / 4, one.blind ? besideNow(view, one) : one.minute?.outside ?? 0);
   const most = mostLately(view, one);
   return throughout ? most : Math.min(most, besideOn(view, one, (its, of) => its.minute?.[of] ?? its.facts[`${of}_cores`]));
 }
@@ -277,8 +280,8 @@ function unheld(view: View, computer: Computer, { own, group }: ReturnType<typeo
   const free = Math.max(0, fullOf(view, computer, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer))));
   return free === 0 && isOpenAlone(view, computer, Math.min(own, group + (roomAt(view, computer)?.spare ?? 0))) ? 1 : free;
 }
-/** One job may always begin on a processor where none runs, when a whole core is free there. */
-const isOpenAlone = (view: View, computer: Computer, free: number) => roomAt(view, computer) !== undefined && free + REST >= 1 && isEmpty(view, computer);
+/** One job may always begin on a processor where none runs, when a whole core is free there. Of a single core no work leaves all of it, so there a half is enough. */
+const isOpenAlone = (view: View, computer: Computer, free: number) => roomAt(view, computer) !== undefined && free + REST >= (computer.facts.processors === 1 ? LEAST_CORES : 1) && isEmpty(view, computer);
 /** Those of them that work beside the jobs has left free during all of the last words. What begins sooner than its turn would let it takes no others, or it would take those of a person in each pause. */
 export const freeThroughout = (view: View, computer: Computer): number => limitOf(view.settings, computer) === 0 ? 0 : unheld(view, computer, roomThroughout(view, computer));
 /** The ceiling that is reached first there: that of the computer, or that of its group for all of them. `null`: nobody has set one. */
@@ -310,10 +313,10 @@ export function coresTogether(line: Line, now: Moment, settings: Settings, name:
  */
 export function togetherOn(view: View, computer: Computer): { readonly usual: number; readonly given: number; readonly jobs: number | null; readonly others: number | null } {
   const all = besides(view.line, computer);
-  const its = heardOf(view, all).map(({ used, outside }) => used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
+  const its = heardOf(view, all).map(({ used, outside, blind }) => blind || used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
   return {
     usual: usualTogether(view, computer), given: usedTogether(view, computer),
-    jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null ? null : usedBeside(view, all, 'cores'),
+    jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null || computer.blind ? null : usedBeside(view, all, 'cores'),
   };
 }
 /** Memory that jobs hold now on all that share its processor, and that all other work holds, by what the computer itself sees free. */
@@ -493,8 +496,8 @@ export function memoryReckoned(view: View, computer: Computer): { readonly jobs_
 /** What a later look needs to judge a rule for cores: those that other work and jobs used in the last minute, and those that its jobs were given. `null`: nobody has said it. */
 export type CoresReckoned = { readonly processors: number; readonly others: number | null; readonly jobs: number | null; readonly given: number };
 export function coresReckoned(view: View, computer: Computer): CoresReckoned {
-  const { facts, minute, there } = computer;
-  const [all, outside] = [minute?.used ?? null, minute?.outside ?? null];
+  const { facts, minute, there, blind } = computer;
+  const [all, outside] = blind ? [null, null] : [minute?.used ?? null, minute?.outside ?? null];
   return {
     processors: facts.processors, given: there.reduce((so, { cores }) => so + cores, 0), jobs: all === null || outside === null ? null : Math.max(0, all - outside),
     others: outside === null || facts.outside_cores === null ? null : besideOn(view, computer, (one, of) => one.minute?.[of] ?? one.facts[`${of}_cores`]),

@@ -10,13 +10,13 @@ The computer that keeps the queue needs 0.13.0 for all of this. Each other compu
 
 ### Added
 
-- `"room": "by-use"` in `tuning.json` makes the queue count cores by what is really used, for all computers or for the ones that you name. One core in ten stays free, and at least one. While somebody is at the computer, all jobs together use at most 70 of 100 of its cores. While nobody is, they may use all but the spare. Without this setting every job gets its cores as before.
-- Somebody is there unless the screen is locked, or nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. `person` in `tuning.json` changes the ten minutes for one computer, or says `"never"` for one at which nobody sits. `gives` changes how many of 100 cores jobs may use.
+- `"room": "by-use"` in `tuning.json` makes the queue count cores by what is really used, for all computers or for the ones that you name. Naming one computer switches every computer that shares its processor. One core in ten stays free, and at least one. While somebody is at the computer, all jobs together use at most 70 of 100 of its cores. While nobody is, they may use all but the spare. Without this setting every job gets its cores as before.
+- Somebody is there unless the screen is locked, or nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. So does a Mac whose Caretaker is older than 0.9.0. `person` in `tuning.json` changes the ten minutes for one computer, or says `"never"` for one at which nobody sits. `gives` changes how many of 100 cores jobs may use.
 - Where `room` is `by-use`, no new job begins while T3 Code answers late on that computer, for half an hour at most. The waiting command says so. The queue hears of it from Caretaker, and without Caretaker it holds nothing.
 - `cores` in an entry of `lease.json` says how many cores a command gets, where `room` is `by-use`. It is for a command that takes all it is told and is no faster for it. An older version of Engine Room calls a `lease.json` with this field wrong, so upgrade every computer before you use it.
 - `lease check` on the computer that keeps the queue names the settings that have no effect because `room` is `by-use`.
 - `lease report --json` says in `by_use` when and where a job would have begun by the new rule, as long as the old one decides.
-- The line that the record gets each minute also has the cores that jobs and other work use, whether somebody was at the computer, and how fast T3 Code answered.
+- The line that the record gets each minute also has the cores that jobs and other work use, the mode (`full` or `shared`), and how fast T3 Code answered.
 
 ### Changed
 

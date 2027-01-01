@@ -133,8 +133,8 @@ export function toQueue(wire: Wire, of: Name, clock: Clock, chance: Chance): ToQ
       came.end.close();
       if (mine.away) return 'no answer';
       given = came.said.now;
-      const { tells, beside, changes, highest } = came.said;
-      return { tells, beside, changes, highest };
+      const { tells, beside, changes, highest, nobody_after } = came.said;
+      return { tells, beside, changes, highest, nobody_after };
     },
     handIn: (job) => plain('hand-in', { job: writeHandUp(job) }, ['kept'], ({ said }) => said),
     work: (mark) => plain('work', { mark }, ['work'], ({ said }) => said),

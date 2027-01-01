@@ -33,7 +33,7 @@ export type Facts = {
   readonly kept_memory: { readonly will_mb: number; readonly held_mb: number } | null;
   readonly disk_free_mb: number | null;
   readonly battery: boolean; readonly hot: boolean;
-  /** For so many whole minutes nobody has been at it, and 0 while somebody is. `null`: it cannot tell, or an earlier version does not. */
+  /** The minutes after which nobody is there, once nobody has been at it for as long, and 0 until then. It never says how long that really is. `null`: it cannot tell, or an earlier version does not. */
   readonly untouched_minutes: number | null;
   /** How T3 answers there and on the systems inside it, by their names: `on` is `null` for itself, and `ms` when no answer came. `null`: nobody has looked. */
   readonly t3: readonly { readonly on: Name | null; readonly ms: number | null; readonly late: boolean }[] | null;
@@ -112,13 +112,15 @@ export type Computer = {
   readonly outside: Use; readonly inside: Use; readonly used: Use;
   /** Cores that something else than jobs used there, by each of its words of the last two minutes. */
   readonly lately: readonly { readonly at: number; readonly cores: number }[];
+  /** It speaks and cannot measure at the moment. Its cores in `facts` are the last ones that it has said. */
+  readonly blind?: boolean;
   /**
    * What was used in the last minute, for the rule that goes by it: the first three as in `Facts`, and each run that is there. `words`: what a run had
-   * used at each of its last words. Nothing until it has spoken.
+   * used at each of its last words, and `last` the last `cores` that were known, also while nothing can be measured. Nothing until it has spoken.
    */
   readonly minute?: {
     readonly outside: number | null; readonly inside: number | null; readonly used: number | null;
-    readonly runs: readonly { readonly run: Mark; readonly cores: number | null; readonly words: readonly { readonly at: number; readonly core_seconds: number }[] }[];
+    readonly runs: readonly { readonly run: Mark; readonly cores: number | null; readonly last: number | null; readonly words: readonly { readonly at: number; readonly core_seconds: number }[] }[];
   };
   /** Which T3 there answers late, by the names in `Facts`, and since when each of its words has said so, in the time of the line. */
   readonly t3_late?: readonly { readonly on: Name | null; readonly since: number }[];

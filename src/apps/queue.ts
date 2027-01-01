@@ -1,6 +1,6 @@
 // The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
 // calls nobody. Every move is kept first and told after that.
-import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, processorOf, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
+import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, nobodyAfter, processorOf, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
 import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting, type ServiceKeyFile } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
@@ -411,7 +411,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       return refused ?? (isLate ? no('not-there') : 'kept');
     }),
     neighbours: (from) => holding.neighbours(from),
-    howFar: () => ({ changes: holding.state.changes, highest: holding.state.count }),
+    howFar: (from) => ({ changes: holding.state.changes, highest: holding.state.count, nobody_after: nobodyAfter(settings(), from) }),
     standing: async (from) => holding.standing(from).flatMap((tell) => tellFor(holding.state, seesOf(from), tell) ?? []),
     handIn: (from, { asks, work, in_repository }) => inTurn(`job ${asks.mark}`, async () => {
       if (isRentedName(from)) return no('may-not-steer');

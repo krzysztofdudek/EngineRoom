@@ -53,7 +53,7 @@ export type Computer = {
   /** So long it takes there to keep anything of its state. */
   readonly keepsIn?: number;
   /** Hears what it tells the queue of itself, as often as it does. */
-  readonly tells?: (facts: Facts) => void;
+  readonly tells?: (facts: Facts, there: Look['there']) => void;
   /** The programs that a person has there, each with its version. */
   readonly programs?: ReadonlyMap<string, string>;
   /** Whether Docker answers there at the moment, and whether a container starts in it. Without this there is none. */
@@ -135,7 +135,7 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
     const refused = await refuses(word);
     return refused ? { refused } : (of[word] as (...given: never[]) => unknown)(...given);
   } }) : queue;
-  const asks = (queue: ToQueue) => ({ ...queue, look(look: Look, isTaken?: boolean) { tells?.(look.facts); return queue.look(look, isTaken); }, ...oneByOne && { fileUp({ several: _, ...file }: FileUp, bytes: Bytes) { return queue.fileUp(file, bytes); }, fileDown({ several: _, ...file }: FileDown) { return queue.fileDown(file); } }, ...outputAfter && { async outputDown(asks: Parameters<typeof queue.outputDown>[0]) { const said = await queue.outputDown(asks); await clock.until(clock.now() + outputAfter); return said; } } });
+  const asks = (queue: ToQueue) => ({ ...queue, look(look: Look, isTaken?: boolean) { tells?.(look.facts, look.there); return queue.look(look, isTaken); }, ...oneByOne && { fileUp({ several: _, ...file }: FileUp, bytes: Bytes) { return queue.fileUp(file, bytes); }, fileDown({ several: _, ...file }: FileDown) { return queue.fileDown(file); } }, ...outputAfter && { async outputDown(asks: Parameters<typeof queue.outputDown>[0]) { const said = await queue.outputDown(asks); await clock.until(clock.now() + outputAfter); return said; } } });
   const port = clockOf(clock);
   const slow = (its: ReturnType<typeof inventedMachine>) => ({ ...its, ...measures && { async now() { await clock.until(clock.now() + measures); return its.now(); } } });
   const way = net.from(name, ways);

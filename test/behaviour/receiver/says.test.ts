@@ -284,3 +284,27 @@ test('the load that a computer says at each look comes to the queue, and what th
   await passes(later, 80_000);
   assert.deepEqual(noted(lone.record), wanted);
 });
+
+test('while the system does not say how a computer is, it says no number of cores, neither of other work nor of a run, and then measures again', async () => {
+  let [begun, isDeaf, isMute, now] = [0, false, false, () => 0];
+  const since = () => begun ? now() - begun : 0;
+  let last: unknown;
+  const { clock, heron, anvil } = await two({ script: { ...SCRIPT, steps: [{ rest: 300_000 }] }, anvil: {
+    facts: COMPUTES, uses: () => isMute ? 'could not ask' : [{ of: 'worker', processor: 2 * since(), memory: 2 ** 30, still: null }], machine: () => isDeaf ? 'could not ask' : { busy: 5 * since(), memory_held: 3 * 2 ** 30 },
+    tells: ({ load_percent, outside_cores, inside_cores, used_cores }, there) => { last = [load_percent === null, outside_cores, inside_cores, used_cores, there.map(({ core_seconds }) => core_seconds === null)]; },
+  } });
+  now = () => clock.now();
+  const typed = heron.types(typedJob('a1'));
+  await until(clock, () => { const is = [...anvil.really.values()].some((one) => one.began > 0); if (is) begun = clock.now(); return is; });
+  const says = async (seconds = 40) => { await passes(clock, seconds * 1_000); return last; };
+  assert.deepEqual(await says(), [false, 3, null, 5, [false]]);
+  isDeaf = true;
+  assert.deepEqual([await says(), await says()], Array(2).fill([true, null, null, null, [true]]));
+  isDeaf = false;
+  assert.deepEqual(await says(), [false, 3, null, 5, [false]]);
+  isMute = true;
+  assert.deepEqual((await says() as unknown[])[4], [true], 'of a run that the system does not show');
+  isMute = false;
+  assert.deepEqual(await says(), [false, 3, null, 5, [false]]);
+  await passing(clock, typed.over);
+});

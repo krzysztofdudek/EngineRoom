@@ -39,7 +39,7 @@ export const LOOK: Look = {
   there: [], open: [], highest: 0, knows: [], changes: null, had: null, meanwhile: [], ended: [],
 };
 /** The answer of a queue that has nothing to say. */
-export const NOTHING = { tells: [], beside: [], changes: null, highest: null };
+export const NOTHING = { tells: [], beside: [], changes: null, highest: null, nobody_after: null };
 const NUMBER = name('412');
 export const START: Tell = { tell: 'start', to: ANVIL, mark: JOB, run: RUN, number: NUMBER, cores: 4, told: 4, alone: false, gpu: false, minutes: 20, quiet_minutes: 5, given_at: 2_000 };
 
