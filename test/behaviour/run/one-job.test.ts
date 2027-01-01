@@ -6,7 +6,7 @@ import { emptyCopy, emptyShelf, lying } from '../../../sim/things/shelf.ts';
 import type { Does } from '../../../sim/things/system.ts';
 import { flat, type Trouble } from '../../../sim/world.ts';
 import { given, JOB, madeUp, PLAIN, type Script } from '../../../sim/worlds/one-job.ts';
-import { isCommandWord, isContainerNumber, isFolderName, isMark, isSum, isVariable, isVolumeName, type Mark } from '../../../src/shared/domain/texts.ts';
+import { isCommandWord, isContainerNumber, isFileName, isFolderName, isMark, isSum, isVariable, isVolumeName, type Mark } from '../../../src/shared/domain/texts.ts';
 import { withVolumes } from '../../../src/shared/domain/volumes.ts';
 import type { Job } from '../../../src/passage/offers.ts';
 import { behind, clean, endedAt, named, noted, twiceAtWork, whole } from '../../driver/at-work.ts';
@@ -87,6 +87,16 @@ test('a job says which folders an earlier one has left, and with clean it begins
   assert.deepEqual(await run({}), [[{ note: 'kept', of: null, folders: ['node_modules'] }], 0]);
   assert.deepEqual(await run({ number: 400, clean: true }), [[{ note: 'clean' }], 1]);
   assert.equal(files()?.has('node_modules/one.js'), false);
+});
+
+test('a job does not name a folder that its preparation has emptied', async () => {
+  const shelf = emptyShelf();
+  const keep = ['target', 'out'].map((one) => given(isFileName, one));
+  const run = async (number: number, text: string, empties?: string) => noted(await liveAtWork({ script: { ...PLAIN, prepares: { ...PLAIN.prepares, ...empties && { empties } }, job: { ...JOB, keep, number, prepare: { text: given(isCommandWord, text), again_for: [] } } }, shelf }));
+  const built = () => { for (const name of keep) shelf.copies.get(JOB.copy as Mark)?.files.set(`${name}/app.o`, lying('built')); };
+  await run(397, 'one'); built();
+  assert.deepEqual(await run(398, 'two', 'target'), [{ note: 'kept', of: 397, folders: ['out'] }]);
+  assert.deepEqual(await run(399, 'three', 'out'), []);
 });
 
 test('a preparation that fails leaves the copy unprepared, and says with which exit', async () => {

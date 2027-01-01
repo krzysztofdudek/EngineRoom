@@ -390,6 +390,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     assert.equal(await lay(), undefined, 'nobody was here');
     await works(397);
     assert.deepEqual(await lay(), { of: 397, folders: ['kept'] });
+    assert.deepEqual(await copy.holds(COPY, [name('never'), name('kept')]), ['kept'], 'asked again later');
     await works();
     assert.deepEqual(await lay(), { of: null, folders: ['kept'] }, 'a job without a number');
     for (const prepares of [false, true]) {

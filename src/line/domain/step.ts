@@ -248,9 +248,9 @@ function leavesNone(line: Line, project: Name, now: Moment, settings: Settings):
   if (jobs.length === 0) return line.computers.every((one) => line.avoids.some((its) => its.project === project && its.of === one.name) || one.outs.length > 0 || isSilent(view, one) || one.facts.cores === 0);
   return jobs.some((job) => line.computers.some((one) => isOff(job, one) && could(job, one)) && !line.computers.some((one) => !isOff(job, one) && could(job, one)) && !mayBeRented(view, job));
 }
-/** The places of its jobs there that have not begun. Each is told to go, and a word that it begins after all counts no more. */
+/** The places of its jobs there that have not begun. Each is told to go, and a word that it begins after all counts no more. One in the folder of the person could go nowhere else. */
 const withoutPlaces = (line: Line, project: Name): Line => line.listens !== null ? line : line.jobs.reduce((next, job) =>
-  isUnderWay(job) && !job.over && job.run && job.run.begun === null && !job.run.ends && projectOf(job.asks) === project && avoidOf(line, job.asks, job.run.on)
+  isUnderWay(job) && !isOwn(job) && !job.over && job.run && job.run.begun === null && !job.run.ends && projectOf(job.asks) === project && avoidOf(line, job.asks, job.run.on)
     ? withJob(next, { ...job, run: null, before: [...job.before, { ...job.run, ends: 'not-counting' }] }) : next, line);
 const isForGroup = ({ facts: { group } }: Computer, of: Whom) => group !== null && (typeof of === 'string' ? group.name === of : group.alone === of.itself);
 /** Whether such an order has begun a pause that still holds. */

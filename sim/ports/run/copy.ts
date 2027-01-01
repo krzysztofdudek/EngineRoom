@@ -45,6 +45,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
     place.copies.set(copy, one);
     return one;
   };
+  const heldIn = ({ files }: LyingCopy, folders: readonly FileName[]) => folders.filter((name) => [...files.keys()].some((file) => isIn([name], file)));
   /** Where this worker finds its stores, copies and packages. */
   let [place, own]: [Pick<Shelf, 'stores' | 'copies' | 'packages'>, string] = [shelf, HOME];
   const folderOf = (copy: Mark) => `${own}/copies/${copy}`;
@@ -146,7 +147,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       const stands = same ? places.filter((place) => [...one.files.keys()].some((name) => isIn([place], name))) : [];
       const isTrusted = last !== null;
       const stay = isTrusted || prepares ? keep : [];
-      const folders = stay.filter((name) => [...one.files.keys()].some((file) => isIn([name], file)));
+      const folders = heldIn(one, stay);
       const stays = (name: string) => isIn(stands, name) || (isIn(stay, name) && !isIn(places, name));
       // Nobody but another container can delete what a container has left.
       if ([...one.files].some(([name, { kind }]) => kind === 'of a container' && !stays(name) && !work.files.has(name))) return 'no-code';
@@ -169,6 +170,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
     async notesDoor(run, { copy, folder }) { const one = shelf.runs.get(run); if (!one || !room()) return 'no-room'; one.door = { began: now(), copy, at: copy && folderOf(copy), folder }; return 'kept'; },
     where: folderOf,
     sums: async (copy, names) => names.map((name) => { const file = place.copies.get(copy)?.files.get(name); return file ? `sum of ${file.text}` : null; }),
+    holds: async (copy, folders) => heldIn(lies(copy), folders),
     noted: async (copy) => place.copies.get(copy)?.note ?? null,
     async note(copy, text) { if (text !== null && !room()) return 'no-room'; lies(copy).note = text; return 'kept'; },
     async pack(_run, { copy, tmp }, bring) {

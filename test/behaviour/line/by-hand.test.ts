@@ -331,6 +331,18 @@ test('a job that has its place and has not begun goes back into the line, and on
     assert.equal(queue.on('placed'), on === 'Anvil' ? 'Gable' : 'Anvil');
   }
 });
+test('a job in the folder of the person that has its place keeps it, and begins', () => {
+  for (const runs of ['asked', 'card'] as const) {
+    const queue = three();
+    queue.hands('here', { project: 'brook/a', typed_on: 'Anvil', runs, no_job: true, may_go: 'home' });
+    const { run } = queue.runOf('here');
+    avoid(queue, 'Anvil', 'brook/a');
+    assert.equal(queue.runOf('here').run, run, runs);
+    assert.ok(!queue.stands('Anvil').some((tell) => tell.tell === 'end'));
+    queue.starts('here');
+    assert.notEqual(queue.runOf('here').begun, null);
+  }
+});
 test('a computer keeps only those projects off whose code lies on it, and ends only such a word', () => {
   const queue = three();
   const heron = { by: called('Heron'), typed_on: called('Heron') };

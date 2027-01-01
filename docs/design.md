@@ -354,7 +354,7 @@ lease: job 418 began on Anvil with build products kept from job 397 (mac/.build)
 
 `--clean` runs the command without them: the folders under `keep` go before it begins, and what `prepare` names runs again. Packages that `lease` itself brings from your folder are no products of a job and stay, and so do the Docker volumes that `volumes` names. It is always a new run, as with `--again`. The next job finds what this one has built.
 
-- **Folders of packages are never named:** `node_modules`, `.venv` and `.yarn/cache`, wherever they lie. Any other folder under `keep` is, when an earlier job has left something in it.
+- **Folders of packages are never named:** `node_modules`, `.venv` and `.yarn/cache`, wherever they lie. Any other folder under `keep` is, when an earlier job has left something in it that `prepare` has not emptied.
 - **A job whose number is not known** or that came from the own line of a computer is called `an earlier job`.
 - **A job in your own folder has no copy,** so `--clean` is refused there, and nothing runs: `lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran`.
 - **A computer with an Engine Room before 0.14.0** does not know that word, nor does such a queue pass it on. The job runs there as before, and the command says so: `lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean`.
@@ -1034,7 +1034,7 @@ brook/harbour does not keep off Heron any more
 [0]
 ```
 
-- **No job of that project begins there,** neither one with `--now` nor one with `--here`. Nothing that runs is ended. A job that has its place there and has not begun goes back into the line.
+- **No job of that project begins there,** neither one with `--now` nor one with `--here`. Nothing that runs is ended. A job that has its place there and has not begun goes back into the line, but one in your own folder keeps its place and begins.
 - **An end and a reason have to be said.** The longest is 7 days, and a later hour means 7 days. The same word once more gives it another end and another reason.
 - **The name of a computer means that one alone,** also when it is a virtual machine that shares its processor with others. The name of a group means all of its computers.
 - **When no computer would be left,** the answer says so before the word holds, with 1: `lease: jobs of brook/harbour would then wait until 08:00, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway`. The queue looks at the jobs of that project that wait and at those of the last day, and asks for each whether another computer that is there, or a rented one, could run it. The one that is to be kept off counts as one that could, also while it is out or silent. Jobs that run in their own folder do not count, because they could never go elsewhere. Of a project without any such job it only looks whether a computer is left that gives cores.

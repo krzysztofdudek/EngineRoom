@@ -575,6 +575,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     async notesDoor(run, { copy, folder }) { return await roomFor(writeFirm(inRun(atWork, run, 'asks-docker'), doorNote({ began: clock.now(), copy: copy && `${copies}/${copy}`, folder: copy === null ? folder : null }), 0o600)) === 'no-room' ? 'no-room' : 'kept'; },
     where: (copy) => `${copies}/${copy}`,
     sums: (copy, names) => Promise.all(names.map((name) => sumOf(`${copies}/${copy}/${name}`))),
+    holds: async (copy, folders) => (await keptIn(`${copies}/${copy}`, folders))?.folders ?? [],
     noted: (copy) => textIn(`${copies}/${copy}.prepared`),
     async note(copy, text) {
       if (text === null) { await remove(`${copies}/${copy}.prepared`); return 'kept'; }

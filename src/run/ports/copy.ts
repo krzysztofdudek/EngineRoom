@@ -74,6 +74,8 @@ export type Copy = {
   where(copy: Mark): string;
   /** The sum of each of these files of a copy, and nothing for one that is not there. */
   sums(copy: Mark, names: readonly FileName[]): Promise<readonly (string | null)[]>;
+  /** Those of these folders of a copy in which something lies. */
+  holds(copy: Mark, folders: readonly FileName[]): Promise<readonly FileName[]>;
   /** What the copy was prepared with, as it was noted. */
   noted(copy: Mark): Promise<string | null>;
   /** Without a text the copy counts as not prepared. */
