@@ -7,17 +7,18 @@ import type { ComesFirst, Job } from './job.ts';
 import type { Line, Tell } from './line.ts';
 import { inOrder } from './order.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
+import { sharesOf } from './shares.ts';
 import { startsAbout } from './starts.ts';
 import { on } from './tuning.ts';
-import { fewerOf, heldOn, isSilent, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
+import { fewerOf, heldOn, isSilent, isWaiting, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
 /** Another end or another reason is news for whoever waits. */
 const avoidsKey = ({ avoids }: Line, { asks }: Job) => avoids.length === 0 ? '' : avoids.filter(({ project }) => project === projectOf(asks)).map(({ of, until, because }) => ` off ${of} ${until} ${because}`).join('');
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
 
-/** `of`: the jobs of which it is said how they stand. */
-export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonly Job[] = view.line.jobs): readonly Saying[] {
+/** `of`: the jobs of which it is said how they stand. `looks`: for the status, which says of a job in shares why it waits while none of them runs. */
+export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonly Job[] = view.line.jobs, looks = false): readonly Saying[] {
   const { line, settings } = view;
   const all: Saying[] = [];
   const say = (key: string, tell: () => Tell) => { all.push({ key, tell }); };
@@ -52,12 +53,12 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
   const places = new Map<Mark, readonly [place: number, after: Name | null]>();
   let order: readonly Job[] = [];
   const placeOf = (job: Job) => {
-    if (places.size === 0) { let after: Name | null = null; order = inOrder(view); for (const [at, one] of order.entries()) { places.set(one.asks.mark, [at + 1, after]); after = one.number; } }
+    if (places.size === 0) { let after: Name | null = null; order = inOrder(view); const parts = new Set<Mark>(); for (const one of order) { places.set(one.asks.mark, [parts.size + 1, after]); parts.add(one.share?.of ?? one.asks.mark); after = one.number; } }
     return places.get(job.asks.mark) ?? [1, null] as const;
   };
   for (const job of of) {
     const { asks: { mark, typed_on }, number, run } = job;
-    if (typed_on !== to || job.missed >= 2) continue;
+    if (typed_on !== to || job.missed >= 2 || job.share) continue;
     for (const [nth, note] of job.notes.entries()) say(`note ${mark} ${nth}`, () => ({ tell: 'note', to, mark, number, nth, note }));
     const at = run?.on ?? to;
     if (job.over) {
@@ -78,21 +79,30 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       else say(`begun ${mark} ${run.run}`, () => ({ tell: 'begun', to, mark, number, on: run.on, run: run.run, again: job.before.some(({ begun }) => begun !== null), own_folder: job.asks.runs !== 'copy', fewer: fewerOf(settings, job.asks, run), smaller: smallerOf(settings, job.asks, run) }));
       continue;
     }
-    const last = job.waited.at(-1);
+    const all = sharesOf(line, job);
+    const waiting = all.find((one) => isWaiting(one));
+    if (job.split && !(looks && waiting && !all.some((one) => one.run && !one.over))) {
+      const { split: { run: its, on: where, ks } } = job;
+      if (!all.some((one) => one.run?.begun || [one.run, ...one.before].some((tried) => tried?.begun))) say(`given ${mark} ${its}`, () => ({ tell: 'given', to, mark, number, on: where, run: its, shares: ks.length }));
+      else say(`begun ${mark} ${its}`, () => ({ tell: 'begun', to, mark, number, on: where, run: its, again: false, own_folder: false, fewer: null, smaller: null, shares: ks.length }));
+      continue;
+    }
+    const stands = waiting ?? job;
+    const last = stands.waited.at(-1);
     say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}${pausedKey(line.pause)}${avoidsKey(line, job)}`, () => {
-      const [place, before] = placeOf(job);
+      const [place, before] = placeOf(stands);
       const lone = line.of !== null || line.computers.length === 1;
       // The version that typed it knows its own rule under this name.
-      const never = saysNever(view, job);
+      const never = saysNever(view, stands);
       const after = before ?? (lone && computer ? heldOn(view, to)[0]?.job.number ?? null : null);
-      const reasons = main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, job, kept), ...noneRented(view, job)];
-      const landing = main ? undefined : landingBefore(view, job);
+      const reasons = main || atQueue(line, mark).on !== null ? [] : [...reasonsOf(view, stands, kept), ...noneRented(view, stands)];
+      const landing = main ? undefined : landingBefore(view, stands);
       const comes_first: ComesFirst | null = landing ? { what: 'landing', number: landing.number } : atQueue(line, mark).on !== null ? { what: 'queue', number: null } : null;
-      const starts = main || led ? null : startsAbout(view, job, reasons, order.slice(0, place - 1));
+      const starts = main || led ? null : startsAbout(view, stands, reasons, order.slice(0, place - 1));
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
-        renting: main || line.computers.some((one) => waitsShortly(view, job, one, kept)) ? null : rentingFor(view, job, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true }, ...line.pause && !main && { paused: { since: line.pause.since, until: line.pause.until } },
+        renting: main || line.computers.some((one) => waitsShortly(view, stands, one, kept)) ? null : rentingFor(view, stands, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true }, ...line.pause && !main && { paused: { since: line.pause.since, until: line.pause.until } },
       };
     });
   }

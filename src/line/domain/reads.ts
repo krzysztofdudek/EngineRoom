@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -9,15 +9,17 @@ const [mark, name, command] = [text(isMark), text(isName), text(isCommandWord)];
 const names = list(name);
 const system = one('any', 'linux', 'macos');
 const programs = list(shape<Program>({ name, least: orNull(name) }));
-const readNumbers = shape<Required<Omit<Measured, 'guess'>>>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
+const readNumbers = shape<Required<Omit<Measured, 'guess' | 'reckoned'>>>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
 export const readMeasured: Read<Measured> = (some) => {
   const numbers = readNumbers(some);
-  return numbers && (some as Partial<Measured>).guess === true ? { ...numbers, guess: true } : numbers;
+  if (!numbers) return undefined;
+  const { guess, reckoned } = some as Partial<Measured>;
+  return guess === true ? { ...numbers, guess, ...reckoned === true && { reckoned } } : numbers;
 };
 
 /** What nobody here can read keeps the job from rented computers. */
 export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'packages', 'client-file', 'not-compared', 'default', 'large')(some) ?? 'unknown';
-const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | 'also' | 'known_as'>>({
+const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 'shares'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 'shares'>>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
@@ -27,7 +29,9 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as'>, 
   rent: one('no', 'default', 'large'), gap: orNull(count), same: orNull(mark), exactly: orNull(mark),
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
 }), 'to_rented', readToRented);
-const readNameless = withLater<Omit<Handed, 'also' | 'known_as'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names);
+const ks = list(count);
+export const readShares: Read<Shares> = withLater<Omit<Shares, 'only'>, Required<Pick<Shares, 'only'>>>(shape<Omit<Shares, 'only'>>({ words: command, most: count }), 'only', shape<NonNullable<Shares['only']>>({ n: count, ks }));
+const readNameless = withLater<Omit<Handed, 'known_as' | 'shares'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, 'also' | 'known_as' | 'shares'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares);
 export const readKnownAs = shape<KnownAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
 /** Names that nobody here can read are left out, and the job is read all the same. */
 export const readHanded: Read<Handed> = (some) => {
@@ -91,9 +95,10 @@ const readNotNow: Read<Over> = (some) => {
   const [over, reasons] = [shape<{ readonly how: 'not-now' }>({ how: one('not-now') })(some), readReasons((some as { readonly reasons?: unknown } | null)?.reasons)];
   return over && reasons ? { ...over, reasons } : over;
 };
-type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order'>;
+type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order' | 'shares'>;
+export const readRanShares = shape<RanShares>({ n: count, ks, red: ks });
 export const readOver: Read<Over> = either<Over>(
-  withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag),
+  withLater<OnePlain & Resort & { readonly in_order?: boolean }, { readonly shares: RanShares }>(withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag), 'shares', readRanShares),
   shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
   shape<Extract<Over, { how: 'did-not-run' }>>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }),
 );
@@ -111,10 +116,13 @@ const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(
 }), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
-export const readJob: Read<Job> = withLater<Omit<Job, 'by_use'>, { readonly by_use: ByUse }>(withLater<Omit<Job, 'held' | 'by_use'>, { readonly held: readonly HeldBy[] }>(shape<Omit<Job, 'held' | 'by_use'>>({
+type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share'>;
+const readPlain = withLater<Plain & Pick<Job, 'held'>, { readonly by_use: ByUse }>(withLater<Plain, { readonly held: readonly HeldBy[] }>(shape<Plain>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 }), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
+export const readJob: Read<Job> = withLater<Omit<Job, 'share'>, { readonly share: Share }>(
+  withLater<Omit<Job, 'split' | 'share'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count }));
 
 const readAside = list(readReason);
 /** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */

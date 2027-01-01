@@ -60,7 +60,7 @@ export function viewOf(line: Line, now: Moment, settings: Settings): View {
   return new View({ line, now, settings: settingsFor(line, now, settings), held });
 }
 export const heldOn = (view: View, name: Name): readonly Held[] => view.held.get(name) ?? [];
-export const isWaiting = (job: Job) => job.over === null && job.run === null && job.with === null;
+export const isWaiting = (job: Job) => job.over === null && job.run === null && job.with === null && !job.split;
 export const isTypedOn = (job: Job, computer: Computer) => job.asks.typed_on === computer.name;
 /** It works in the person's folder, so it is that computer or none. */
 export const isOwn = (job: Job) => job.asks.runs !== 'copy';
@@ -407,7 +407,7 @@ const saidOf = ({ measured }: Handed, sure: boolean) => sure && measured?.guess 
 const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? null;
 
 /** How long its runs mostly took, when somebody has measured it. */
-export const secondsKnown = (view: View, asks: Handed, sure = false): number | null => middle(shownOf(view, asks, sure)?.seconds ?? []) ?? saidOf(asks, sure)?.seconds ?? null;
+export const secondsKnown = (view: View, asks: Handed, sure = false): number | null => middle(shownOf(view, asks, sure)?.seconds ?? []) ?? saidOf(asks, sure && !asks.measured?.reckoned)?.seconds ?? null;
 /** How long it mostly runs, or nothing when nobody knows. */
 export function usualSeconds(view: View, asks: Handed, sure = false): number | null {
   const seconds = secondsKnown(view, asks, sure);
@@ -615,7 +615,7 @@ const setFor = ({ settings }: View, { project, command, limits }: Handed, name: 
 /** Cores that its runs show there: what they usually use, or the most of the last ones. */
 const shownCores = ({ settings }: View, shown: Shown | null, name: Name) => settings.rooms?.has(name) ? shown?.middle : shown?.cores;
 /** What it is reckoned with, a guess that it takes more included. */
-function measuredFor(view: View, asks: Handed, name: Name, sure = false): number | null {
+export function measuredFor(view: View, asks: Handed, name: Name, sure = false): number | null {
   const shown = shownOf(view, asks, sure);
   return shown?.grows?.to ?? shownCores(view, shown, name) ?? saidOf(asks, sure)?.cores ?? null;
 }

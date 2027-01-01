@@ -61,13 +61,17 @@ export type Handed = {
   readonly again: boolean; readonly now: boolean;
   /** What its last runs used, from the computer where they are known. For a job without names, which the queue cannot know again. */
   readonly measured: Measured | null;
+  /** How the command takes a share of its work. Only the queue hears it, and an older one passes over it and runs the whole. */
+  readonly shares?: Shares;
   /** Of a job that stays only because of `--here`. The line decides nothing by it, so all else of such a job is as nameless as of any other that stays. */
   readonly known_as?: KnownAs;
 };
+/** `words` go behind the command, with `{k}` and `{n}` in them. `only`: these shares of so many, and no others. */
+export type Shares = { readonly words: CommandWord; readonly most: number; readonly only?: { readonly n: number; readonly ks: readonly number[] } };
 /** What the status and the record say of a job that stays at home and need not be hidden: what the same command says without `--here`. */
 export type KnownAs = Pick<Handed, 'command' | 'title' | 'what' | 'seen_outside'> & { readonly project: Name; readonly area: Name; readonly programs: readonly Name[] };
-/** Whole cores that its last runs used, the most memory they held, and the longest they took. `guess`: these were runs of other words under its entry. */
-export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null; readonly guess?: true };
+/** Whole cores that its last runs used, the most memory they held, and the longest they took. `guess`: these were runs of other words under its entry. `reckoned`: but how long it takes was reckoned from runs of the same work in another number of shares. */
+export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null; readonly guess?: true; readonly reckoned?: true };
 
 /** What the system says a run has used until now. */
 export type Used = {
@@ -144,7 +148,7 @@ export type Over =
    * `of` is the job whose run it was, when it took the result of another one, and `from_memory` says that the run had ended before.
    * `missing`: a program that the command did not find, and that no computer has.
    */
-  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null ; /** Nothing was noted on that computer while the run was there: no lack of memory, no silence, no restart. An older version has not said it. */ readonly in_order?: boolean } & Pick<Used, 'still_seconds'>)
+  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null ; /** Nothing was noted on that computer while the run was there: no lack of memory, no silence, no restart. An older version has not said it. */ readonly in_order?: boolean; /** It ran in `n` shares, those of `ks`, and these of them were red. An older version has not said it. */ readonly shares?: RanShares } & Pick<Used, 'still_seconds'>)
   /** `not-for-here`: it asked for the person's folder, and neither repeats what went red as a job nor is something that cannot be one. */
   | { readonly how: 'withdrawn' | 'not-for-here' }
   /** `reasons`: the computers that lack only the memory which a job for the graphics card has to find. */
@@ -153,6 +157,8 @@ export type Over =
   | { readonly how: 'replaced'; readonly by: Name }
   /** `stays`: why its code goes nowhere. It says more than `because`, which an older version reads. `null`: nobody refused the code, or an older version has not said why. */
   | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null };
+
+export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[] };
 
 /** What a job waited for, from a moment on. */
 export type Waited = { readonly why: Why; readonly on: Name | null; readonly since: number };
@@ -177,6 +183,9 @@ export type Note =
   /** It runs on another computer than the job that it is to be compared with. */
   | { readonly note: 'without-its-pair'; readonly number: Name; readonly on: Name };
 
+/** `run` is the name under which the output of all shares stands together, and `got` are those whose output is there, in its order. `on`: where the first one began. */
+export type Split = { readonly n: number; readonly ks: readonly number[]; readonly run: Mark; readonly on: Name; readonly at: number; readonly got: readonly number[] };
+export type Share = { readonly of: Mark; readonly k: number; readonly n: number };
 export type Job = {
   /** `412`, or `Heron-1` in the line of a computer whose queue is silent. */
   readonly number: Name;
@@ -206,6 +215,10 @@ export type Job = {
   readonly held?: readonly HeldBy[];
   /** What the rule by use would have done with it, while the limits of the settings decide. */
   readonly by_use?: ByUse;
+  /** It was cut into shares, which stand in the line for it. An older version passes over it and runs the whole. */
+  readonly split?: Split;
+  /** It is one of the shares of another job. */
+  readonly share?: Share;
   readonly notes: readonly Note[];
   readonly over: Over | null;
   readonly over_at: number | null;

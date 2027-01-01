@@ -145,6 +145,8 @@ export type Happened =
   | { readonly what: 'over'; readonly computer: Name; readonly run: Mark; readonly end: Result | NoResult; readonly used: Used | null }
   /** The system shows nothing of it, so its place is free. Without `over` before it the run is lost. */
   | { readonly what: 'gone'; readonly computer: Name; readonly run: Mark }
+  /** The output of the share `k` stands with that of the others, so whoever follows the whole has it. */
+  | { readonly what: 'gathered'; readonly mark: Mark; readonly k: number }
   /** `by`: the computer that asks, when it may decide only about itself. */
   | { readonly what: 'cancel'; readonly mark: Mark; readonly by: Name | null }
   | { readonly what: 'first'; readonly mark: Mark; readonly by: Name | null }
@@ -223,13 +225,13 @@ export type Tell =
       /** A person has paused all work. */
       readonly paused?: Omit<Pause, 'because'>;
     }
-  | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark }
+  | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly shares?: number }
   /** `again`: a run of it had begun before. */
-  | { readonly tell: 'begun'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly again: boolean; readonly own_folder: boolean; /** `null`: it has its usual cores. */ readonly fewer: Fewer | null; readonly smaller: Smaller | null }
+  | { readonly tell: 'begun'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly again: boolean; readonly own_folder: boolean; /** `null`: it has its usual cores. */ readonly fewer: Fewer | null; readonly smaller: Smaller | null; /** It runs in so many shares, and `on` is where the first one began. */ readonly shares?: number }
   | { readonly tell: 'note'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly nth: number; readonly note: Note }
   | { readonly tell: 'over'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly over: NonNullable<Job['over']>; readonly minutes: number; readonly quiet_minutes: number }
   /** For the keeper of the record, once for each job, with all of it: when it was typed, got its places, began and ended, what it waited for, and what it used. */
-  | { readonly tell: 'ended'; readonly to: null; readonly job: Job }
+  | { readonly tell: 'ended'; readonly to: null; readonly job: Job; /** Those into which it was cut. */ readonly shares?: readonly Job[] }
   /** For the keeper of the record too, once for each time that the brake would hold or let go. */
   | { readonly tell: 'brake'; readonly to: null; readonly change: Braking }
   /** The same of the brake for memory, and once for each hour the least that was free. */

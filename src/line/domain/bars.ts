@@ -365,7 +365,7 @@ export function openWithin(view: View, job: Job, computer: Computer): number {
 /** What runs in the person's folder keeps its run while its computer is silent, and nobody knows for how long. It is waited for until its time is over. */
 const isWaitedFor = (view: View, job: Job, run: Run) => view.line.computers.every((one) => one.name !== run.on || isInItsTime(view, one, { job, run }));
 /** The checks that finished work waits for go one after the other in each project, but the parts of one check go together. */
-const isLandingToo = (view: View, { asks }: Job, one: Job) => one.asks.mark !== asks.mark && one.over === null && one.asks.project === asks.project && isLanding(view, one) && (asks.tree === null || one.asks.tree !== asks.tree);
+const isLandingToo = (view: View, { asks, share }: Job, one: Job) => one.asks.mark !== asks.mark && one.over === null && one.asks.project === asks.project && isLanding(view, one) && !(share && (one.share?.of === share.of || one.asks.mark === share.of)) && (asks.tree === null || one.asks.tree !== asks.tree);
 /** The landing of its project that runs, and has to be over before this one begins. */
 export const landingBefore = (view: View, job: Job): Job | undefined => !isLanding(view, job) ? undefined
   : view.line.jobs.find((one) => one.run !== null && isWaitedFor(view, one, one.run) && isLandingToo(view, job, one));
@@ -380,7 +380,7 @@ function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly J
   return !isOwn(job) && project !== null && all.filter((one) => !isOwn(one) && one.asks.project === project).length >= on(view.settings, computer.name).copies ? 'enough-copies' : null;
 }
 /** Beyond the limit for one project only a job begins that is over within so many seconds. Longer ones would keep another project waiting that comes later. */
-const BEYOND_SECONDS = 600;
+export const BEYOND_SECONDS = 600;
 /** So much room a copy takes with its packages, and so long it may still grow after its run has begun. */
 const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
 /**

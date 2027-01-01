@@ -12,3 +12,11 @@ export function isMeant(command: string, words: readonly string[]): boolean {
   if (open) wanted.pop();
   return (open || words.length === wanted.length) && wanted.every((one, at) => [one, unquoted(one)].some((word) => at === 0 ? program(word) === program(words[0] ?? '') : word === words[at]));
 }
+
+/** Whether the command as it was typed names a share already. */
+export function namesShare(words: string, command: readonly string[]): boolean {
+  const wanted = words.split(/\s+/).filter((one) => one !== '' && one !== '--');
+  const signs = /[\\^$.*+?()[\]{}|]/g;
+  const fits = wanted.map((one) => new RegExp(`^${one.split(/\{[kn]\}/).map((part) => part.replace(signs, '\\$&')).join('\\d+')}$`));
+  return command.some((_, at) => fits.every((fit, nth) => fit.test(command[at + nth] ?? '')));
+}
