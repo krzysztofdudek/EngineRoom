@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmod, cp, link, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, link, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1048,6 +1048,48 @@ real('a link in the place of a folder that stays goes at each lay when it leads 
   }
   assert.deepEqual(await lay(['node_modules']), { folder: at });
   assert.deepEqual([(await readdir(at)).includes('node_modules'), await copy.noted(COPY), await readdir(`${home}/theirs/node_modules`)], [false, null, ['x.js']]);
+});
+
+real('a link in the place of a folder that stays goes at once when what it leads to goes with the rest that a job has made', async (t) => {
+  const { one, bundle, worker } = await onDisk(t, copiesIn);
+  const copy = worker();
+  const { tmp } = await copy.begin(RUN) as { tmp: string };
+  await takes(copy, one, bundle(one));
+  const at = copy.where(COPY);
+  for (const keep of [['node_modules'], ['node_modules', 'dist']]) {
+    const lay = () => copy.lay(COPY, { code: one, packages: null, keep: keep.map(name), tmp, prepares: true });
+    await lay();
+    await copy.back(COPY);
+    await copy.note(COPY, 'prepared');
+    await mkdir(`${at}/dist/node_modules`, { recursive: true });
+    await writeFile(`${at}/dist/node_modules/x.js`, 'x');
+    await symlink('dist/node_modules', `${at}/node_modules`);
+    assert.deepEqual(await lay(), { folder: at });
+    const stays = keep.includes('dist');
+    assert.deepEqual([(await readdir(at)).includes('node_modules'), await copy.noted(COPY)], stays ? [true, 'prepared'] : [false, null], keep.join());
+  }
+});
+
+real('lays packages again in whose place a job has put a link that leads out or to nothing', async (t) => {
+  const { one, bundle, worker, archive, home } = await onDisk(t, copiesIn);
+  const copy = worker();
+  const { tmp } = await copy.begin(RUN) as { tmp: string };
+  await takes(copy, one, bundle(one));
+  await fetches(copy, SUM, await archive({ 'node_modules/a.js': 'a', 'web/node_modules/b.js': 'b' }));
+  await mkdir(`${home}/theirs`);
+  await writeFile(`${home}/theirs/x.js`, 'theirs');
+  const at = copy.where(COPY);
+  const lay = () => copy.lay(COPY, { code: one, packages: SUM, keep: [], tmp });
+  await lay();
+  for (const leads of [`${home}/theirs`, `${home}/nowhere`, 'dist/node_modules']) {
+    await writeFile(`${at}/web/node_modules/mark`, 'left by a job');
+    await mkdir(`${at}/dist/node_modules`, { recursive: true });
+    await rm(`${at}/node_modules`, { recursive: true });
+    await symlink(leads, `${at}/node_modules`);
+    assert.deepEqual(await lay(), { folder: at });
+    assert.deepEqual([(await lstat(`${at}/node_modules`)).isDirectory(), await readdir(`${at}/node_modules`), (await readdir(`${at}/web/node_modules`)).toSorted()], [true, ['a.js'], ['b.js', 'mark']], leads);
+  }
+  assert.deepEqual(await readdir(`${home}/theirs`), ['x.js']);
 });
 
 real('puts no packages through a link that leads out of the copy', async (t) => {

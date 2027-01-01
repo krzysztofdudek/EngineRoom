@@ -30,6 +30,8 @@ The computer that keeps the queue needs 0.12.0 for all of this.
 ### Fixed
 
 - On a busy computer an agent now hears at the start of its session that heavy commands take turns. Until now it heard nothing when `lease` needed more than two seconds to start, or was told that `lease` does not answer. The plugin has the number 1.1.1 for this. In Codex type `codex plugin add engine-room@engine-room-marketplace`, and trust its hooks once more.
+- A job could fail once with `Cannot find module` after the job before it had put a link to an ignored folder, such as `dist/node_modules`, in the place of `node_modules`. Now the copy is prepared anew before that job.
+- In a project without a `prepare`, a link that a job had put in the place of `node_modules` stayed for the next job, and `npm ci` there could delete your files behind it. Now such a link goes, and the packages are laid again.
 
 ## 0.11.1 (2027-01-01)
 

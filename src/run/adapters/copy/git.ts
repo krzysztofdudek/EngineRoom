@@ -212,21 +212,27 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     const listed = await git([...at, 'ls-tree', '-r', '-d', '-z', code.work], ours);
     if (listed.code !== 0) return 'no-code';
     const folders = new Map(listed.out.split('\0').filter(Boolean).map((line) => [line.slice(line.indexOf('\t') + 1), line.startsWith('160000 ')]));
-    // A job, or a version before this one, can have left a link in the place of a folder that stays, and a preparation would empty what it leads to.
-    // What the copy was prepared with is gone with it. A link of the commit is code.
-    for (const name of keep) {
-      const parts = name.split('/').filter((part) => part !== '');
-      for (let to = 1; to <= parts.length; to += 1) {
-        const link = parts.slice(0, to).join('/');
-        const found = await there(lstat(`${mine}/${link}`));
-        if (found === null) break;
-        if (!found.isSymbolicLink() || await staysIn(mine, `${mine}/${link}`)) continue;
-        const has = await git([...at, 'ls-tree', '-z', code.work, '--', link], { ...ours, GIT_LITERAL_PATHSPECS: '1' });
-        if (has.code !== 0) return 'no-code';
-        if (!has.out.startsWith('120000 ')) { await remove(`${mine}.prepared`); await remove(`${mine}/${link}`); }
-        break;
+    /**
+     * A job, or a version before this one, can have left a link in the place of a folder that stays or of packages, and a preparation or a job would
+     * empty what it leads to. What the copy was prepared with is gone with it. A link of the commit is code.
+     */
+    const linksGo = async (names: readonly string[]): Promise<'done' | NotLaid> => {
+      for (const name of names) {
+        const parts = name.split('/').filter((part) => part !== '');
+        for (let to = 1; to <= parts.length; to += 1) {
+          const link = parts.slice(0, to).join('/');
+          const found = await there(lstat(`${mine}/${link}`));
+          if (found === null) break;
+          if (!found.isSymbolicLink() || await staysIn(mine, `${mine}/${link}`)) continue;
+          const has = await git([...at, 'ls-tree', '-z', code.work, '--', link], { ...ours, GIT_LITERAL_PATHSPECS: '1' });
+          if (has.code !== 0) return 'no-code';
+          if (!has.out.startsWith('120000 ')) { await remove(`${mine}.prepared`); await remove(`${mine}/${link}`); }
+          break;
+        }
       }
-    }
+      return 'done';
+    };
+    if (await linksGo(keep) !== 'done') return 'no-code';
     /** What of the packages is laid in one piece. A folder in which the commit has files is none, however the archive names it. */
     const piecesOf = async (name: string): Promise<readonly string[]> => {
       if (!folders.has(name)) return [name];
@@ -250,6 +256,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       if (isBelow(stay, name)) continue;
       if (isAnother) { await removeLocked(`${mine}/${name}`); await folder(`${mine}/${name}`); } else { await removeLocked(`${mine}/${name}/.git`); await openFolder(`${mine}/${name}`); }
     }
+    // Only now it is seen which of them led to something that the last job had made.
+    if (await linksGo([...keep, ...pieces]) !== 'done') return 'no-code';
     const stands = await each([() => git([...at, 'update-ref', '--no-deref', 'HEAD', code.head]), () => git([...at, 'read-tree', code.head])]);
     if (stands !== 'done') return stands;
     // It says "needs update" with an error when the job has changes that are in no commit, and those are meant.
