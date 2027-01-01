@@ -98,12 +98,12 @@ test('real shared/machine: a Mac has a graphics card for jobs when its own list 
   const [first, listed, second] = [await machine.now(), await printed('/usr/sbin/ioreg', '-r', '-d', '1', '-c', 'IOAccelerator'), await machine.now()];
   assert.deepEqual([first, second].map((now) => now !== 'could not ask' && now.gpu), Array(2).fill(listed.includes('+-o ')));
 });
-test('real shared/machine: a Mac says since when nobody has touched it as its own list of devices does, and a day while its screen is locked', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async (t) => {
+test('real shared/machine: a Mac says since when nobody has touched it as its own list of devices does, and a day while its screen is locked', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
   const machine = machineOnMac(tmpdir(), own, realClock);
   const idle = async () => Number(/"HIDIdleTime" = (\d+)/.exec(await printed('/usr/sbin/ioreg', '-r', '-d', '1', '-c', 'IOHIDSystem'))?.[1]) / 1e6;
   const [before, now, after, root] = [await idle(), await machine.now(), await idle(), await printed('/usr/sbin/ioreg', '-l', '-d', '1', '-w', '0')];
   assert.ok(typeof now === 'object');
-  t.diagnostic(`untouched ${now.untouched}, by the list ${before} to ${after}, locked ${/"IOConsoleLocked" = (\w+)/.exec(root)?.[1]}`);
+  console.log(`untouched ${now.untouched}, by the list ${before} to ${after}, locked ${/"IOConsoleLocked" = (\w+)/.exec(root)?.[1]}`);
   if (now.untouched === null || now.untouched === 0) return;
   if (/"IOConsoleLocked" = Yes/.test(root)) assert.equal(now.untouched, 86_400_000);
   else assert.ok(after < before || (before - 1_000 <= now.untouched && now.untouched <= after + 1_000), JSON.stringify([before, now.untouched, after]));
