@@ -46,8 +46,10 @@ export type Wrong = {
 /** What a field takes, for the sentence about it. */
 export type Wants =
   | 'text' | 'short-text' | 'texts' | 'object' | 'system' | 'needs' | 'files-inside' | 'folders-inside' | 'files-that-come' | 'branches' | 'variables'
-  | 'volumes' | 'minutes' | 'cores' | 'yes-or-no' | 'exit-code' | 'rent' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside';
+  | 'volumes' | 'minutes' | 'cores' | 'yes-or-no' | 'exit-code' | 'rent' | 'shares' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside';
 
+/** The words that a share has behind the command, with `{k}` and `{n}` for its number and how many there are. */
+export type InShares = { readonly words: CommandWord; readonly most: number };
 /** A program and the least version of it, `node>=24`. */
 export type Program = { readonly name: Name; readonly least: Name | null };
 /** A word that names a file which was taken along is `brought`, as in the passage. */
@@ -95,6 +97,8 @@ export type Found = {
   readonly to_rented: ToRented;
   /** On a rented computer the packages are made by this, and those of the folder stay behind. Only there when the job takes these along. */
   readonly made_there?: MadeThere;
+  /** It may be cut into shares. Not when the command as it was typed names one. */
+  readonly shares?: InShares;
   /** The same command from the same folder has the same one, whatever the code is. */
   readonly same: Mark;
   /** The copy that such a job may use again. */

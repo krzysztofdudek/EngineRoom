@@ -67,6 +67,19 @@ test('the volumes that a project names go with its job, as something that older 
   assert.deepEqual(await jobOf({ volumes: ['store'] }, ['npm', 'run', 'lint']), [[], false, []], 'and only for its own command');
 });
 
+test('the shares that a project names go with its job, unless somebody typed a share, or it stays in the folder', async () => {
+  const computer = alice();
+  await tidebook(computer);
+  const shares = { words: '--share {k}/{n}', most: 10 };
+  await computer.puts({ 'tidebook/lease.json': JSON.stringify({ form: 1, jobs: [{ command: 'npm test *', shares }, { command: 'make', system: 'any' }] }) });
+  const sharesOf = async (text: string, asked: Parameters<typeof finds>[4] = {}) => (await finds(typing(computer), computer, words(text), 'tidebook', asked)).shares;
+  assert.deepEqual(await sharesOf('npm test'), shares);
+  assert.deepEqual(await sharesOf('npm test -- --quick'), shares);
+  assert.equal(await sharesOf('npm test -- --share 3/10'), undefined);
+  assert.equal(await sharesOf('make'), undefined);
+  assert.equal(await sharesOf('npm test', { here: true }), undefined);
+});
+
 test('a job says whether its code is a client\'s, and code of which nobody knows whose it is counts as that', async () => {
   for (const [card, client] of [[OWN, false], [{ ...OWN, kind: 'client' }, true], [{ ...OWN, kind: undefined }, true], [{ ...OWN, recognise: { repositories: ['example.com/other/*'] } }, true]] as const) {
     const computer = alice();

@@ -21,7 +21,7 @@ test('a saved card and saved settings read as they always did', () => {
   assert.ok('settings' in read);
   const { not_secret, history, jobs } = read.settings as Settings;
   assert.deepEqual([not_secret, history, jobs.length], [['test/keys/*'], [], 3]);
-  const none = { variables: [], volumes: [], quiet_minutes: null, cores: null, remember: true, gap: null, needs: [] };
+  const none = { variables: [], volumes: [], quiet_minutes: null, cores: null, remember: true, gap: null, needs: [], shares: null };
   const npm = { prepare: { text: 'npm ci', again_for: ['package-lock.json'] }, keep: ['node_modules'] };
   assert.deepEqual(jobs, [
     { ...none, ...npm, command: 'npm test *', name: 'Unit tests', system: 'any', programs: [{ name: 'node', least: '24' }], bring: [], minutes: null, rent: null },
@@ -185,6 +185,7 @@ test('each field of the settings is judged by itself, and all that is wrong come
     [{ programs: ['node>24'] }, 'wrong-value programs 1 texts'], [{ programs: ['node>=24', '/opt/tides/bin/tides>=3'] }, 'version-of-path programs 1'], [{ keep: ['*'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['.'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['.git'] }, 'wrong-value keep 1 folders-inside'], [{ keep: ['../x'] }, 'wrong-value keep 1 folders-inside'],
     [{ bring: ['/etc/passwd'] }, 'wrong-value bring 1 files-that-come'], [{ env: { 'A B': 'x' } }, 'wrong-value env 1 variables'], [{ env: { A: 1 } }, 'wrong-value env 1 variables'], [{ minutes: 601 }, 'wrong-value minutes 1 minutes'], [{ quietMinutes: 1.5 }, 'wrong-value quietMinutes 1 minutes'], [{ cores: 0 }, 'wrong-value cores 1 cores'], [{ cores: 65 }, 'wrong-value cores 1 cores'],
     [{ remember: 'no' }, 'wrong-value remember 1 yes-or-no'], [{ gap: 0 }, 'wrong-value gap 1 exit-code'], [{ gap: 124 }, 'wrong-value gap 1 exit-code'], [{ rent: 'huge' }, 'wrong-value rent 1 rent'], [{ rent: 'default' }, 'wrong-value rent 1 rent'], [{ rentSize: 'large' }, 'no-such-field rentSize 1'], [{ name: 'x'.repeat(61) }, 'wrong-value name 1 short-text'],
+    ...[{ words: '--share {k}' }, { words: '--share {k}/{n}', most: 1 }, { words: '--share {k}/{n}', most: 65 }, { words: '--share {k}/{n}', most: 2.5 }, { words: '--share "{k}/{n}"', most: 4 }, { words: '--share {n}', most: 4 }, { words: '--share {k}/{n}', most: 4, least: 2 }, '{k}/{n}'].map((shares) => [{ shares }, 'wrong-value shares 1 shares'] as const),
     [{ programs: ['docker'], system: 'macos' }, 'wrong-value system 1 system'], [{ env: { A: `gh${'p_'}${'Ab3'.repeat(12)}` } }, 'looks-like-password env 1'],
   ];
   for (const [more, expected] of table) assert.deepEqual(of(more), [expected], JSON.stringify(more));
@@ -192,6 +193,7 @@ test('each field of the settings is judged by itself, and all that is wrong come
   for (const volumes of [['/srv/store'], ['./store'], ['~/store'], ['a/b'], ['store:/s'], ['a'], ['-a'], ['.a'], [''], ['a b'], ['\u0142a'], ['a'.repeat(201)], [1], 'store', { store: {} }]) assert.deepEqual(of({ ...docker, volumes }), ['wrong-value volumes 1 volumes'], JSON.stringify(volumes));
   assert.deepEqual([of({ volumes: ['store'] }), of({ ...docker, volumes: ['store', 'Ab_9.x-y'] }), of({ volumes: [] })], [['without-docker volumes 1'], [], []]);
   assert.deepEqual(of({ volumes: ['store'], programs: ['docker>2'] }), ['wrong-value programs 1 texts'], 'nobody says that Docker is missing when the programs cannot be read');
+  assert.deepEqual(of({ shares: { words: '--share {k}/{n}', most: 64 } }), []);
   assert.deepEqual(of({ programs: ['/opt/tides/bin/tides', 'tides>=3'] }), []);
   assert.deepEqual(of({ programs: ['docker'], system: undefined, gap: 123, minutes: 600 }), []);
 });
