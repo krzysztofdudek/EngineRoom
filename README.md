@@ -116,6 +116,8 @@ And a card, `~/.oma/areas/Own work.json`. It says which code is yours and which 
   "heavy_on": ["Anvil", "Heron"] }
 ```
 
+Without `heavy_on` a card of your own work means every computer on which that card lies. A client's card has to name each one.
+
 **4. Still on Anvil, type the install line** from the part about one laptop, also when Engine Room is there already. Then do steps 3 and 4 on Heron, with its own key and name, and the same card.
 
 From now on a command says its system, unless `lease.json` does:
@@ -147,7 +149,24 @@ $ lease first --project "brook/harbour" --until 18:00
 $ lease avoid "Heron" --project "brook/harbour" --until 8:00 --because "harbour release"
 ```
 
-**To let the queue see for itself when a computer is free,** write `{ "form": 1, "room": "by-use" }` into `~/.oma/engine-room/config/tuning.json` on the computer that keeps the queue. Jobs then get the cores that nothing uses, and more of them while nobody is at the computer. `"room": { "value": "by-use", "on": ["Anvil"] }` does it for Anvil alone, and for every other computer in the queue that shares its processor. On a Mac with Caretaker, Caretaker has to be 0.9.0 or newer. With an older one that Mac counts as one where somebody always is.
+**To say something of a computer,** write one entry into `~/.oma/engine-room/config/computers.json` on the computer that keeps the queue. Most computers need none. The queue makes the file at its first start, and a change counts after a few seconds:
+
+```json
+{
+  "form": 1,
+  "all": { "room": "by-use" },
+  "computers": {
+    "Anvil": { "person": "never" },
+    "Mill": { "inside": "Heron" },
+    "Gable": { "only_for": ["Osprey Ferries"] },
+    "Kettle": { "takes": "last" }
+  }
+}
+```
+
+Nobody ever sits at Anvil. Mill is a virtual machine on Heron. Gable gets jobs of one area alone, and Kettle only what no other computer could run. `lease check` there says what holds for each computer, and names the line of a mistake. A mistake counts as if the field was not there. In `inside`, `only_for` or `takes` it stops new jobs on that one computer until somebody has mended it. [The design](docs/design.md#what-is-said-of-each-computer) has all fields.
+
+**To let the queue see for itself when a computer is free,** write `"room": "by-use"` under `all` in `~/.oma/engine-room/config/computers.json` on the computer that keeps the queue. Jobs then get the cores that nothing uses, and more of them while nobody is at the computer. The same in the entry of Anvil does it for Anvil alone, and for every other computer in the queue that shares its processor. On a Mac with Caretaker, Caretaker has to be 0.9.0 or newer. With an older one that Mac counts as one where somebody always is.
 
 ## What leaves a computer
 
@@ -180,7 +199,7 @@ It asks for the key of your account there the first time.
 - **The limit is counted before a job starts.** The queue sets aside the most that the job may cost, and rents nothing when that no longer fits. So no job is cut because the money ends.
 - **You allow it on the card of an area,** with `"kind": "own"` and `"rented": true`. Then the commands of its projects may go there. The card has to lie on the computer that keeps the queue too. A client's code never goes there. Before your own code goes, `lease` looks through your computer for the same file in a client's repository. When it finds one, or cannot read a client's folder, the code stays on your own computers.
 - **A command that cannot work there,** because it needs your own network, for example, gets `"rent": false` in `lease.json`.
-- **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `emptyMinutes` in the tuning lets an empty one stay longer.
+- **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `empty_minutes` in `computers.json` lets an empty one stay longer.
 - **`lease rent`** shows what is spent. Up to 3 are there at once, and `lease rent size <n>` changes that. `lease rent off --now` ends them all.
 
 ## What it does not protect from

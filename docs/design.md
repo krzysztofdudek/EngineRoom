@@ -105,7 +105,7 @@ The sum of what arrives is checked as always. The installer ends with 3 when it 
 
 ### Is it whole?
 
-`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not when it holds no field that nobody knows, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole. Such a `server` is said in one more line, `lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address`, which changes neither the exit code nor the form of `--json`. The same goes for fields of `tuning.json` that have no meaning any more (part 14), on the computer that keeps the queue: `lease: tuning.json: "calmMinutes" and "memoryBrake" have no meaning any more. They can be taken out`.
+`lease check` looks at what is installed and starts, restarts and changes nothing. It says which version is laid, whether all its files and the command `~/.local/bin/lease` are there (another program of that name is nobody's fault), and whether the receiver that runs has the same one, whether the services that belong here are there and run (the receiver where `computer.json` names a queue, which a `server` without an address does not when it holds no field that nobody knows, and the queue where one is kept), whether `computer.json` and the key file are in order, and whether the receiver answers, and through it the queue. One laptop alone without services is whole. Such a `server` is said in one more line, `lease: this computer asks no queue: "server" in ~/.oma/engine-room/config/computer.json has no address`, which changes neither the exit code nor the form of `--json`. On the computer that keeps the queue it also says what holds for each computer, and on which line of `computers.json` that is said (part 14).
 
 ```
 $ lease check
@@ -369,18 +369,18 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 
 **Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project of which somebody said that it goes first (part 9). Then the one that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. When a part of one large work begins or ends, its next part comes behind the other jobs that wait by then and came at most half an hour after it (part 9). While cores come free for it, a job that is over before then may still start.
 
-**One project does not fill a computer that others wait for.** Three of its jobs may run there at once (`copies` in the tuning). More of them start while nobody else waits who could run there, so no core stands empty for a project that has nothing to do. That holds only for jobs that are known to be over within ten minutes, and only on cores that your own work has left free during all of the last two minutes. So when a job of another project comes, it gets the next cores that come free, and those come soon. Jobs that wait for quiet, for another system, or for memory that your own work holds do not count. With less than 30 GB of the disk free (`guestDiskGb`) the limit of three always holds, because each job may have a copy of the code with its own packages. 5 GB are reckoned for each copy that is new or may still grow.
+**One project does not fill a computer that others wait for.** Three of its jobs may run there at once (`copies` in `computers.json`). More of them start while nobody else waits who could run there, so no core stands empty for a project that has nothing to do. That holds only for jobs that are known to be over within ten minutes, and only on cores that your own work has left free during all of the last two minutes. So when a job of another project comes, it gets the next cores that come free, and those come soon. Jobs that wait for quiet, for another system, or for memory that your own work holds do not count. With less than 30 GB of the disk free (`guestDiskGb`) the limit of three always holds, because each job may have a copy of the code with its own packages. 5 GB are reckoned for each copy that is new or may still grow.
 
 **Your own work comes first.** `lease` sees how many cores and how much memory everything outside its jobs uses, on average over a few minutes. Jobs get what that leaves of the whole computer, less one core, and never more than their number. A short peak changes nothing, and a job that runs goes on. When your work has used fewer cores for two whole minutes, those are free for jobs at once, also after a computer was switched on and all its programs started. A shorter pause frees no more than the average does, and when your work goes on after a longer one, its cores count again at once. The cores also come back two minutes after your work has ended when it begins again a moment later: nobody can know that, and a job that began meanwhile goes on beside it. A job on the graphics card waits for no cores, but those that it uses, on the same average, are not given to other jobs while it runs.
 
-**Cores by what is really used** is another rule for the same, and the tuning switches it on for one computer or for all: `"room": "by-use"`. Without that all limits hold as above. Where it is on:
+**Cores by what is really used** is another rule for the same, and `computers.json` switches it on for one computer or for all: `"room": "by-use"`. Without that all limits hold as above. Where it is on:
 
-- **The switch holds for a whole processor.** With `"on": ["Anvil"]` it holds also for every computer that shares the processor of Anvil, unless the tuning says `by-limits` for one of them.
+- **The switch holds for a whole processor.** In the entry of Anvil it holds also for every computer that shares the processor of Anvil, unless the entry of one of them says `by-limits`.
 - **What is free** is all cores, less one for every ten and at least one, less what your own work used in the last minute, less what each job uses. The only core of a computer is never kept free. A job counts with what its command usually uses when that is more, and never with less than half a core. One whose command was never measured counts with two cores in its first minute.
 - **While a computer cannot measure,** its jobs count with what they were given or with what they last used, whichever is more. Your own work counts with its last number, and with a quarter of the cores at least.
-- **While somebody is there, all jobs together use at most 70 of 100 of the cores,** and all but the spare while nobody is. Nobody is there when the screen is locked, or when nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. So does a Mac whose Caretaker is older than 0.9.0, for as long as it is. How long nobody was there never leaves the computer: it says only whether the minutes have passed. When somebody comes, the lower number holds within about 20 seconds. No job that runs is ended or slowed for it. `gives` and `person` in the tuning change the three numbers for one computer.
+- **While somebody is there, all jobs together use at most 70 of 100 of the cores,** and all but the spare while nobody is. Nobody is there when the screen is locked, or when nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. So does a Mac whose Caretaker is older than 0.9.0, for as long as it is. How long nobody was there never leaves the computer: it says only whether the minutes have passed. When somebody comes, the lower number holds within about 20 seconds. No job that runs is ended or slowed for it. `gives` and `person` in `computers.json` change the three numbers for one computer.
 - **One job may always begin** where none runs, on what is left there, when that is a whole core, or half of the only one.
-- **No number of jobs is a limit,** and neither are `cores` in `computer.json` and the cores of the group. `"cores": 0` in the tuning still means that no job for the processor begins there, until its hour when it names one. The graphics card goes on taking jobs meanwhile.
+- **No number of jobs is a limit,** and neither are `cores` in `computer.json` and the cores of the group. `"cores": 0` in `computers.json` still means that no job for the processor begins there, until its hour when it names one. The graphics card goes on taking jobs meanwhile.
 - **While T3 Code answers late on that processor, nothing new begins there,** for half an hour at most: `T3 on Anvil answers late, so nothing new begins there until 17:20 at the latest.` Late means no answer in time, or two answers in a row that took two seconds or more. Only Caretaker knows it, so without Caretaker nothing is held. A job that has waited for an hour begins all the same.
 
 **A job that runs steps back behind your programs,** on Linux and on a Mac, with all that it starts and also with `--here`: when both want the processor, yours get most of it. That does not reach into or out of a virtual machine, because the system outside does not see who is more important inside. On a Mac a virtual machine often runs in the same class as the jobs, so it shares the processor with them and does not go first. A long job on a Mac can take longer for stepping back, also when nothing else runs, on a Mac with 4 fast and 6 slow cores about a quarter longer with all cores and up to 60 % longer with one. So a command with `--alone` does not step back there, because it measures time. Its preparation does.
@@ -394,7 +394,7 @@ lease: job 614 waits: other programs use 8 of the 10 cores of Heron. When it beg
 The job starts by itself when there is room. That may be on fewer cores than it usually uses:
 
 - **Half of them are enough,** when your own work leaves no more than that.
-- **Beside other jobs too, when it is over sooner so.** The queue knows how long the job and those that run there usually take. A job that takes 90 seconds on 5 cores takes 150 on 3. It begins on the 3 that are free unless the other two come free within a minute, or another computer lets it end sooner. A job that takes longer than usual counts for as long again as it is late, and for two minutes at most. When one takes much longer than it usually does, the one that waits for it may wait for nothing. Only cores count that your own work has left free during all of the last two minutes, so no job begins so in a pause of your work. When nobody has ever measured one of these times, it begins so after five minutes. A job with `--alone`, one whose cores stand under `setAside` in the tuning, and a command that was never measured wait for all of theirs. The queue learns nothing from a run on fewer cores, so of a command that keeps beginning so it goes on knowing only what the earlier runs showed.
+- **Beside other jobs too, when it is over sooner so.** The queue knows how long the job and those that run there usually take. A job that takes 90 seconds on 5 cores takes 150 on 3. It begins on the 3 that are free unless the other two come free within a minute, or another computer lets it end sooner. A job that takes longer than usual counts for as long again as it is late, and for two minutes at most. When one takes much longer than it usually does, the one that waits for it may wait for nothing. Only cores count that your own work has left free during all of the last two minutes, so no job begins so in a pause of your work. When nobody has ever measured one of these times, it begins so after five minutes. A job with `--alone`, one whose cores stand under `setAside` in `computers.json`, and a command that was never measured wait for all of theirs. The queue learns nothing from a run on fewer cores, so of a command that keeps beginning so it goes on knowing only what the earlier runs showed.
 - **After half an hour the job has the next turn** on that computer. The cores that come free are kept for it, and it starts as soon as half of its cores are free, also one with a number under `setAside`. When your own work leaves less than half of them even without any other job there, the computer is not kept empty for it: the others go on until the hour is over. **After an hour any number is enough,** even one, and one also when your own work leaves none. So it does not wait for ever, however long the film takes.
 
 The command says so when the job begins:
@@ -450,6 +450,8 @@ It is not ended by itself, because only its number is known, and what was measur
 ```
 
 Each word in `with` has to be one whole argument of the program, in any order. An argument that is a path also fits by the name of its file, so `main.py` fits `/srv/studio/main.py`, but neither `main.pyc` nor `--log=/srv/main.py`. So `python3.12 -B main.py --port 3941` counts, and `python3.12 lib/cli.py serve` beside it does not. A program whose arguments the system does not show never fits an entry with `with`. When a program fits two entries, the one with more memory counts. Engine Room 0.7.0 passes over `with` without a word and counts every program with that file, so update a computer before you write it there.
+
+The same list can stand in the entry of that computer in `computers.json` of the queue (part 14), and then it holds in place of the one here. `~/` means nothing there: a whole path begins with `/`.
 
 On a Mac a program that shows its variables to nobody, and that has outlived the job which started it, counts as one of yours too.
 
@@ -678,7 +680,7 @@ lease: job 618 was ended on Anvil
 - **How:** its programs are asked to end, and after 10 seconds the system ends whatever is left, also when somebody cancels the job meanwhile. Most of what it would still have tidied up is tidied by Engine Room. From the moment at which both are short that takes about 15 seconds, and up to half a minute when the computer hardly answers.
 - **After it:** the job does not run again by itself, and whoever waited for the same run hears the same. The next one of the same words waits until as much is free as this one held, but for no more than a third of the memory of the computer where it ran. So it can start again, also when somebody has made it smaller, and then shows a new number. Other commands under the same entry learn nothing from it.
 
-The computer itself decides this and asks nobody, so it holds also while the queue does not answer. The two numbers are `lastMemoryGb` and `lastDiskGb` in the tuning (part 14), and 0 in either switches it off. A computer that decides alone uses 3 and 15.
+The computer itself decides this and asks nobody, so it holds also while the queue does not answer. The two numbers are `lastMemoryGb` and `lastDiskGb` in `computers.json` (part 14), and 0 in either switches it off. A computer that decides alone uses 3 and 15.
 
 **What a job holds** is what the system counts for its programs. On a Mac that includes what is compressed, swapped out or held for the graphics card. It does not include files that a program only maps into its memory, what a job's containers hold in the virtual machine of Docker, or work that it hands to a service of the person. On Linux it includes the job's containers, and neither swap nor the memory that a graphics card has of its own, which is not the computer's.
 
@@ -958,7 +960,7 @@ lease: job 498 waits: job 495 on Anvil measures time, and nothing may run beside
 - **With the usual limit of 30 minutes the job begins an hour after it is first in line at the latest,** when nothing outside the queue is in its way and what runs there has all of its cores. A run with fewer cores has a longer limit (part 3), and the job may wait for so much longer. No later job can put that off. Landings, and whatever has waited longer, go before it. Then it has the computer for itself for as long as it runs.
 - **Work outside the queue, and memory that no job holds, keep no computer empty.** Nobody knows when they end, so the others go on. What counts is their average over a few minutes, or the most of the last two minutes where that is less, not one look. The job waits and says what for: `Anvil has 2 of the 4 free cores that this job needs, because work outside the queue uses 6 of its 10`. After an hour any number of cores is enough for it, as for every job (part 3). Without the memory it does not begin.
 
-The two minutes are `fillSeconds` in the tuning, and the half hour is `agedMinutes`. Two halves of a pair (`--pair`) still run on the same computer. When both have waited for so long, the second follows the first at once.
+The two minutes are `fillSeconds` in `computers.json`, and the half hour is `agedMinutes`. Two halves of a pair (`--pair`) still run on the same computer. When both have waited for so long, the second follows the first at once.
 
 When the computer is only kept for that job, because it has waited for long, the line says `Anvil is kept for job 495 of brook/harbour, which wants nothing beside it`. A computer that shares its processor with the one of that job says where it is: `Anvil shares its processor with Skiff, which runs job 495 of brook/harbour alone since 14:03`, or `with another computer` when the reader may not see that one. Of a job that the reader may not see it says `a job of another computer`, and since when it runs.
 
@@ -979,7 +981,7 @@ work goes on
 - **No new job begins,** for any area, neither one with `--now` nor one with `--here`. What waits, and what is handed in meanwhile, keeps its place. Nothing that runs is ended.
 - **It ends at its hour by itself,** also when the queue was restarted or its computer slept meanwhile. An hour that is over today means tomorrow. Without `--until` it lasts until `lease go on`. Another `lease pause` changes only what it says: `--until` gives the pause another end, and `--because` another reason. Without `--until` an end that was said stays, and the answer is `all work is paused already, until 18:00 ("lunch"). To change the end: lease pause --until <hour>`.
 - **It ends alone.** A computer that is out by a word of its own stays out, and the answer says so: `work goes on. Still out of the queue, by a word of its own: Anvil`.
-- **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once. With `emptyMinutes` in the tuning (part 13) both stay for as long as that says, and with 0 they never go for being empty.
+- **Nothing is rented meanwhile.** A rented computer that works finishes its job and then goes. An empty one goes at once. With `empty_minutes` in `computers.json` (part 13) both stay for as long as that says, and with 0 they never go for being empty.
 - **It is the queue that pauses.** A computer for which the queue is silent goes on with its own line (part 11) and does not know of the pause.
 - **A computer alone** pauses its own line with the same words. There the answer is `all work is paused: no new job begins. It ends with: lease go on`.
 
@@ -995,7 +997,7 @@ Anvil is as the settings say again: jobs may use up to 8 of its 12 cores
 [0]
 ```
 
-- **`full`** gives jobs every core of the processor but those that `leaveCores` of the tuning keeps free (one). The numbers of cores in `computer.json`, of the group and of the tuning do not hold meanwhile, but it never gives fewer cores than they do. A limit of jobs in the tuning does, and so do memory, disk, heat and the brake for memory. What the person's own work uses is still taken off.
+- **`full`** gives jobs every core of the processor but those that `leaveCores` of `computers.json` keeps free (one). The numbers of cores in `computer.json`, of the group and of `computers.json` do not hold meanwhile, but it never gives fewer cores than they do. A limit of jobs in `computers.json` does, and so do memory, disk, heat and the brake for memory. What the person's own work uses is still taken off.
 - **`shared`** means what the settings say. That holds anyhow while nobody has said a word, so it only takes the place of a `full`.
 - **Where jobs get their cores by what is really used** (part 3) `full` means as if nobody were there, and `shared` as if somebody were. Without a word the queue sees that for itself.
 - **It holds for the whole processor.** The name of any computer of a group means all of them: `Heron and Mill are full until 22:00: jobs may use up to 9 of the 10 cores of the processor that they share`.
@@ -1072,7 +1074,7 @@ Whoever may not say a pause or a mode gets a refusal with 1: `lease: only somebo
 lease: job 486 waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 486
 ```
 
-**The card of an area says which computers run its jobs,** under `heavy_on` (part 12), and nothing else says it. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
+**The card of an area says which computers run its jobs,** under `heavy_on` (part 12). A card of the kind `own` without that field means every computer on which a card of this area lies, so a new computer of your own needs no change on any card. A client's card names each one. `only_for` in `computers.json` (part 14) can take areas away from a computer, and never gives it one. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
 
 **A computer changes its name only when nothing of it waits.** The queue knows a job under the name of the computer where it was typed, and gives it to no other name.
 
@@ -1240,7 +1242,7 @@ lease: the queue does not answer. Job 706 goes on without it, and its output com
 lease: the queue answers again
 ```
 
-**Computers that share one processor,** such as a Mac and a virtual machine on it, say so in `~/.oma/engine-room/config/computer.json`: `"group": { "name": "Desk", "cores": 8, "alone": "Heron" }`. All their jobs together get at most these 8 cores. Work outside the queue counts for all of them, whichever it runs on. While the queue is silent, only Heron runs jobs, and the others keep asking:
+**A computer that runs inside another one,** such as a virtual machine on a Mac, has `"inside": "Heron"` in its entry in `computers.json` (part 14). The two share one processor, and all their jobs together get at most its cores. A computer can also say it itself, as all did before 0.16, in its `computer.json`: `"group": { "name": "Desk", "cores": 8, "alone": "Heron" }`. That counts where `computers.json` says nothing, and its name and its 8 cores hold as long as one of them says them. Work outside the queue counts for all of them, whichever it runs on. While the queue is silent, only Heron runs jobs, and the others keep asking:
 
 ```
 lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs of this processor meanwhile. This command keeps asking
@@ -1323,7 +1325,7 @@ An area is work that belongs together, such as your own or that of one client. I
 |---|---|---|
 | `kind` | whether the area is your own (`own`) or a client's | a client's |
 | `recognise` | which code is of this area: `repositories` by their address, `folders` for what has none | none of its code leaves |
-| `heavy_on` | the computers that run its heavy work | only the one where it was typed |
+| `heavy_on` | the computers that run its heavy work | on a card of the kind `own` every computer on which that card lies, and on any other only the one where it was typed |
 | `rented` | whether its code may go to a rented computer (part 13). It counts only with `"kind": "own"` | no |
 | `stays` | repositories that never leave the computer where the command was typed | none |
 | `as_you` | repositories whose heavy commands always run in your own folder, because they cannot be jobs | none |
@@ -1581,10 +1583,10 @@ They then run there one after the other. Another computer comes for them only wh
 
 **An empty one stays for 15 minutes.** A minute of it costs little, but the renting service allows a number of starts within a minute, an hour and 24 hours, and no more. So a rented computer without a job waits for the next one of its project, and for 30 minutes when the service says that fewer than 50 starts of the last 24 hours are left. One whose job was withdrawn while it was coming up stays as well. What this costs is set aside and counted like every other minute, and when the money of the day or the month does not do for it, the computer goes when the time that is paid ends.
 
-**You can say how long an empty one stays,** with `emptyMinutes` in `~/.oma/engine-room/config/tuning.json`: a whole number of minutes, up to 43200, in place of the 15 and the 30. With 0 an empty one never goes for being empty:
+**You can say how long an empty one stays,** with `empty_minutes` in the entry of the rented ones in `~/.oma/engine-room/config/computers.json`: a whole number of minutes, up to 43200, in place of the 15 and the 30. With 0 an empty one never goes for being empty:
 
 ```json
-{ "form": 1, "rent": { "emptyMinutes": 0 } }
+{ "form": 1, "computers": { "Rented": { "rented": { "service": "boat", "day": 6, "month": 40, "empty_minutes": 0 } } } }
 ```
 
 It counts within moments, also for computers that are there already. It begins and ends nothing by itself: the computers that came for jobs stay, up to the number that may be there. When one has ended, because of a fault, the renting service or the money, the next one comes when a job waits for it.
@@ -1623,24 +1625,24 @@ Rented 3 (brook/harbour): runs: job 475 of Anvil "Harbour waves" since 14:04
 
 The second line says how many there may be at most, how many are there, and for how long rented computers have been there in the month of the bill, each counted by itself. Each that is there has a line: the job that it runs, or `is coming up`, `free` or `goes`. A new one is coming up until its home lies on its own disk, because the renting service first shows a kept picture from afar and swaps the disk under what runs there; after five minutes without that it runs nothing, and is given back as one that never came. `lease rent off` rents nothing new and lets them finish. With `--now` their jobs go back into the queue.
 
-With `emptyMinutes` in the tuning the line of an empty one says since when it is empty, that it stays, and by which number:
+With `empty_minutes` in `computers.json` the line of an empty one says since when it is empty, that it stays, and by which number:
 
 ```
-Rented 1 (brook/tidebook): empty since 12:20, stays (emptyMinutes 0)
-Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (emptyMinutes 60)
+Rented 1 (brook/tidebook): empty since 12:20, stays (empty_minutes 0)
+Rented 3 (brook/tidebook): empty since 13:40, stays until 14:40 (empty_minutes 60)
 ```
 
 When the money does for no more than what is paid already, the line says so:
 
 ```
-Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (emptyMinutes 0)
+Rented 1 (brook/tidebook): empty since 12:20, stays until 15:43, then the money is used up (empty_minutes 0)
 ```
 
 With an empty one there, no line says that nothing more is rented until one has ended, because the empty one gives way. The first line then says `no more are rented at once, and an empty one goes for a job that needs its place`, or `$0.90 more is set aside for what is there, and an empty one goes for a job that needs its money`.
 
-With `emptyMinutes` 0 and an empty one there, the end of the money is reckoned with all that are there at their price from now on, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
+With `empty_minutes` 0 and an empty one there, the end of the money is reckoned with all that are there at their price from now on, also when they came only a moment ago: `as it goes now renting ends for today at about 14:58`.
 
-While all work is paused (part 9) nothing is rented. An empty one goes at once, unless `emptyMinutes` keeps it. When work goes on, a new one comes as soon as a job needs it.
+While all work is paused (part 9) nothing is rented. An empty one goes at once, unless `empty_minutes` keeps it. When work goes on, a new one comes as soon as a job needs it.
 
 **How many there may be** is said while the queue runs, from 0 to 100, on the computer that keeps the queue:
 
@@ -1650,7 +1652,7 @@ Up to 1 rented computer from now on, when jobs wait and the money lasts. 2 of th
 [0]
 ```
 
-The number is kept with the limits of money, and from then on it holds in place of `rent.most` of the tuning, which holds while nobody has said a number (3 by default). A higher one brings more when jobs wait, never beyond the limits. With a lower one, there or in the tuning, those above it take no new job, first those on their way and the empty ones; no job is cut off. One that is about to go stays on its way out when the number rises again. With 0 all go and nothing new is rented, while renting stays on. Money under one cent is shown as `under $0.01`.
+The number is written into `computers.json` as `most`, beside the limits of money. While nobody has said a number, 3 holds. A higher one brings more when jobs wait, never beyond the limits. With a lower one those above it take no new job, first those on their way and the empty ones; no job is cut off. One that is about to go stays on its way out when the number rises again. With 0 all go and nothing new is rented, while renting stays on. Money under one cent is shown as `under $0.01`.
 
 **Until an hour that you name:**
 
@@ -1774,14 +1776,14 @@ unusual: the money for rented computers ends for today at about 14:58
 
 A job that was typed on this computer stands there with its title, its folder and its command, also when the queue hears only numbers of it (part 12). Of one that was typed elsewhere the line shows the title and the project, when this computer may see that area by name (part 12). Where several computers share a processor, the line begins with the name of their group, and names the computer too when that has another one and may be seen here: `Heron cpu (6 of 8 cores given): runs on Mill, 2 cores: job 474 of Heron …`.
 
-**A computer never leaves the status because of the tuning.** With `cores` 0 there it keeps its place in the short text, with `--all` and in `--json`, also when it shares its processor and the others are away:
+**A computer never leaves the status because of `computers.json`.** With `cores` 0 there it keeps its place in the short text, with `--all` and in `--json`, also when it shares its processor and the others are away:
 
 ```
-Anvil takes no processor jobs until 12:00, by tuning.json
+Anvil takes no processor jobs until 12:00, by computers.json
 Anvil gpu: free
 ```
 
-Without an end the line has no hour. The second line comes with `--all`, as always. A job that waits for this computer says so too: `waits: Anvil gives no cores to jobs until 12:00, by tuning.json.` It does not matter whether others that could run the job are off. Such a job begins by itself after that hour, also when no other computer could ever run it. When the tuning names no hour, or the job could not run there afterwards either, a job that no other computer can ever run ends at once and `did not run`. A computer that gives no cores by its own settings, like Kettle, is still left out, unless it has a graphics card for jobs. Then `--all` says `Kettle cpu: takes no processor jobs`.
+Without an end the line has no hour. The second line comes with `--all`, as always. A job that waits for this computer says so too: `waits: Anvil gives no cores to jobs until 12:00, by computers.json.` It does not matter whether others that could run the job are off. Such a job begins by itself after that hour, also when no other computer could ever run it. When `computers.json` names no hour, or the job could not run there afterwards either, a job that no other computer can ever run ends at once and `did not run`. A computer that gives no cores by its own settings, like Kettle, is still left out, unless it has a graphics card for jobs. Then `--all` says `Kettle cpu: takes no processor jobs`.
 
 While renting is on and a job waits that a rented computer would take, the line `rented` says why no other one comes and until when, in the words of `lease rent` (part 13): `rented: on · today $5.46 of $6.00, this month $22.21 of $40.00 · nothing more is rented today: $0.54 is left, and the next job may cost $0.63 · renting goes on at 00:00`. Here no job waits for one. When renting has stopped, a line with `unusual` says that.
 
@@ -1869,15 +1871,94 @@ lease: no computer takes this job now, and --now does not wait: Heron has 4 GB o
 Anvil: a job was ended at 14:05 as a last resort, because only 2 GB of memory and 11 GB of the disk were free. It held 52 GB of memory
 ```
 
-This is no trial. Its numbers are `lastMemoryGb` (3) and `lastDiskGb` (15) in the tuning, for all computers or for one. The computer gets them with each job.
+This is no trial. Its numbers are `lastMemoryGb` (3) and `lastDiskGb` (15) in `computers.json`, for all computers or for one. The computer gets them with each job.
 
-How the queue decides can be changed on its computer, in `~/.oma/engine-room/config/tuning.json`. When a value there is wrong, `lease status` says so and what holds instead: `tuning: "agedMinutes" has to be a whole number, so 30 holds as before`. Some fields of earlier versions have no meaning any more: `leaveMemoryGb`, `cardSpareGb`, `guessMemoryGb`, `guessCardMemoryGb`, `calmMinutes`, `memoryBrake`, `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb`, `easeMemorySeconds`, `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes`, `easeCoreSeconds` and `ahead`. They may stay in the file and change nothing, and `lease check` names those that it finds (part 1). It also names the limits that say nothing because `"room": "by-use"` holds wherever they stand (part 3): `cores` above 0, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds`, `briefCores` and `setAside`. A computer that has room, and gets no more only because the tuning gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by the tuning)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by the tuning`. The command that waits says it too:
+### What is said of each computer
+
+All that is said of computers stands in one file where the queue is kept, `~/.oma/engine-room/config/computers.json`. It counts a few seconds after it was written, and nothing restarts. A new computer needs one entry, and most need none. This is the file for six:
+
+```json
+{
+  "form": 1,
+  "all": { "room": "by-use", "last_resort": false },
+  "computers": {
+    "Anvil": { "person": "never" },
+    "Heron": { "gives": { "shared": 50 }, "own_programs": [{ "program": "image-model", "memory_gb": 27 }] },
+    "Skiff": { "inside": "Heron" },
+    "Gable": { "only_for": ["Osprey Ferries"], "cores": { "value": 0, "until": "2027-04-16T18:00:00Z" } },
+    "Kettle": { "takes": "last" },
+    "Rented": { "rented": { "service": "boat", "most": 2, "day": 6, "month": 40 } }
+  }
+}
+```
+
+| Field of an entry | What it says | Without it |
+|---|---|---|
+| `inside` | it runs inside this other computer and shares its processor | it stands alone, or in the group that it names itself |
+| `takes` | `all`; `own`: only what is typed there; `last`: a job only when no other computer could run it | `all`, or `last` when it says so itself |
+| `only_for` | the areas whose jobs it gets, beside what their cards say | every area whose card lets it |
+| `gives` | `shared` and `full`: how many of 100 cores jobs may use while somebody is there, and while nobody is, where `room` is `by-use` | 70 and 100 |
+| `person` | after so many minutes without a touch nobody is there; `never`: nobody ever sits there | 10 |
+| `cores` | only 0: it gives no cores to jobs, for good or until an hour | it gives them |
+| `own_programs` | programs of a person for which it keeps memory (part 3) | the list in its own `computer.json` |
+| `rented` | the entry stands for all rented ones: `service`, `most`, `day` and `month` in dollars, `empty_minutes` (part 13) | nothing is rented |
+| `room`, `last_resort` | what `all` says, for this one alone | what `all` says |
+
+- **A value can end at an hour:** `{ "value": 0, "until": "2027-04-16T18:00:00Z", "then": 10, "because": "it renders a film" }`. `then` can be such a value again. For `cores` nobody has to write `then`.
+- **`limits` and `older`** hold the numbers of before 0.16, in `all` and in an entry, and a new computer needs neither. `limits` has `cores`, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds` and `briefCores`, and in `all` also `setAside`. They count only where `room` is `by-limits`, which holds while nobody says otherwise. `older` has `minutes`, `quietMinutes`, `silentSeconds`, `guestDiskGb`, `fullDiskGb`, `copies`, `lastMemoryGb`, `lastDiskGb`, `told` and `takes`, and in `all` `agedMinutes`, `unknownSeconds`, `fillSeconds` and `waitSeconds`.
+- **`lease rent limit` and `lease rent size` write their numbers into this file,** and change nothing else in it. Whoever writes them there by hand gets the same. Without an entry with `rented`, renting is switched off.
+
+**A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. `lease status` and `lease check` name its line:
+
+```
+computers.json line 9: "computers.Kettle.person" has a wrong value, so it counts as if it were not there
+```
+
+With a mistake in `inside`, `only_for` or `takes`, or in the name of one of them, the computer could get what it must not get. So nothing begins there until somebody has mended it. What runs goes on, and so do all other computers:
+
+```
+computers.json line 8: "computers.Gable.only_for" has a wrong value, so nothing begins on Gable until that is mended
+```
+
+When nobody can read the file, such as after a comma too many, what it said before holds, also after a new start of the queue. If it never said anything, nothing begins anywhere.
+
+**`lease check` says what holds for each computer,** where the queue is kept:
+
+```
+lease: what computers.json says of each computer, and the line where its entry begins:
+lease: every computer: gives cores by what is really used, and never ends a job for its memory
+lease: Anvil, line 5: counts as one where nobody ever is
+lease: Skiff, line 7: runs inside Heron and shares its cores
+lease: Mill has no entry: the defaults hold
+```
+
+Limits that say nothing, because `"room": "by-use"` holds wherever they stand, are named in one more line.
+
+**The first start of 0.16 makes this file** of what was said before: of `tuning.json`, of the `group` and `last` in the `computer.json` of each computer that the queue knows, and of what was set for renting. Every job is decided as before. Only what differs from the defaults is written. The old files stay as they are and count no more. Nothing is made of a `tuning.json` that nobody can read. `lease status` names it, the defaults hold as in 0.15, and the new file is made once somebody has mended it. For a day `lease check` says each line that was written and each that was left out:
+
+```
+lease: the first start made computers.json:
+lease: wrote "computers.Skiff.inside", from the computer.json of that computer
+lease: left out "ahead" of tuning.json: it has no meaning any more
+```
+
+These fields have no meaning any more and are left out: `leaveMemoryGb`, `cardSpareGb`, `guessMemoryGb`, `guessCardMemoryGb`, `calmMinutes`, `memoryBrake`, `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb`, `easeMemorySeconds`, `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes`, `easeCoreSeconds` and `ahead`.
+
+**The way back** to 0.15 needs nothing: it reads the old files. It knows nothing of what was changed in `computers.json` since, apart from the limits of money and the number of rented ones, which the queue also keeps itself. `lease check` names those changes, so ask it before you go back:
+
+```
+lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.person"
+```
+
+When 0.16 comes back later, `computers.json` counts as it lies there, without what was said in the old files meanwhile. To have it made anew, move it and `computers.made.json` away before that start.
+
+A computer that has room, and gets no more only because `computers.json` gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by computers.json)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by computers.json`. The command that waits says it too:
 
 ```
 lease: job 485 waits: Anvil may run no more than 1 job at once, and it does now. When it begins is not known. Go on with other work; this command ends with the result
 ```
 
-When cores are idle and jobs may still not have them, because of `computer.json`, the tuning or your own work, the command says so: `waits: Anvil has 5 free cores, but jobs may use no more than 6 there, and they do now.`
+When cores are idle and jobs may still not have them, because of `computer.json`, `computers.json` or your own work, the command says so: `waits: Anvil has 5 free cores, but jobs may use no more than 6 there, and they do now.`
 
 ---
 
@@ -1964,7 +2045,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `processors` | the cores of the processor |
 | `used_cores` | how many of them everything there uses, jobs included, with one decimal |
 | `used_by_jobs` | how many of those jobs use, also jobs of areas that the reader may not see. A job on the graphics card counts with what it uses of the processor |
-| `ceiling` | the cores that jobs may have there when nothing else is in the way: the lowest of what the computers, their group, the tuning and the processor allow |
+| `ceiling` | the cores that jobs may have there when nothing else is in the way: the lowest of what the computers, their group, `computers.json` and the processor allow |
 | `used_at` | when it was measured |
 
 `used_cores` is what was in use since the computer spoke last, mostly for 5 to 20 seconds, and no average over minutes. Of computers that share a processor it is what the one around the virtual machines measures, because their work is in its numbers already. `load_percent` of a computer is something else: only the work beside the jobs. `used_cores`, `used_by_jobs` and `used_at` are `null` together when nobody can say it for the whole: the computer that measures it is silent, or a machine that has jobs is silent or does not say what they use. They never say a part. They are `null` too when the reader may not see the computer that measured it. An older queue does not have these five fields.
@@ -1982,7 +2063,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores by its own settings and has no graphics card for jobs is not counted |
 | `first` | the project that goes first (part 9), since 0.14.0: `{ "project": "brook/harbour", "by": "person", "typed_on": "Heron", "since": "2027-04-14T08:12:00Z", "until": "2027-04-14T16:00:00Z" }`, and `null` while none does. `project` and `typed_on` are `null` when the reader may not see them |
 | `avoids` | the projects that keep off a computer (part 9), since 0.14.0: `[{ "project": "brook/harbour", "on": "Heron", "by": "person", "typed_on": "Anvil", "since": "2027-04-14T08:12:00Z", "until": "2027-04-15T06:00:00Z", "why": "harbour release" }]`. `avoids_hidden` counts those of which the reader may not see the project or the computer |
-| `no_cores`, of a computer | only while the tuning gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
+| `no_cores`, of a computer | only while `computers.json` gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
 | `shares`, of a run or a job that waits | only for a job in shares, since 0.15.0: how they stand. The job has one entry, under the computer of the first share that runs, or among those that wait while none runs. See below |
@@ -2029,7 +2110,7 @@ These are all codes of this form:
 | `is`, in `mode` | `full`, `shared` |
 | `by`, in `mode` | `seen`, `person`, `program` |
 
-**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where the tuning alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For a job on the graphics card, `memory` says beside it what it needs, such as `{ "needs_mb": 12288, "free_mb": 10240, "spare_mb": 8192, "guess": true }`: `spare_mb` has to stay free as well, and `guess` says that nobody has measured the job. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
+**Why a job waits, computer by computer,** stands in its `reasons`: one entry for each computer that the reader may see and that does not take it now. An empty list means that this is not known, or not for this reader. For `cores` and `busy-beside`, `needs_cores` and `free_cores` say how many it needs there and how many are free; elsewhere they are `null`. Where `computers.json` alone keeps the job waiting, `tuned` says to what it holds that computer, such as `{ "jobs": 1, "cores": null }`. Both numbers stand there when both limits are in the way, and raising one alone would not help. Elsewhere there is no `tuned`. For `short-memory`, `kept_mb` says how much memory is kept for the person's own work there, when the job would have room without that; elsewhere it is not there. For a job on the graphics card, `memory` says beside it what it needs, such as `{ "needs_mb": 12288, "free_mb": 10240, "spare_mb": 8192, "guess": true }`: `spare_mb` has to stay free as well, and `guess` says that nobody has measured the job. For `needs-quiet` and `kept-for-another`, `alone` names the job that wants nothing beside it, such as `{ "on": "Anvil", "number": 495, "project": "brook/harbour", "since": "2027-04-14T12:03:00Z" }`. `on` is the computer where it runs or that is kept for it: this one, or another one that shares its processor, and `null` when the reader may not see that one. `since` is `null` while it is only kept, and `number` and `project` are `null` when this reader may not see the job. When no such job is in the way, or an older queue does not say it, there is no `alone`. The codes of `why` there come in three groups.
 
 **Why no rented computer takes the work** stands in `standing` only when none of the own computers that are on could ever take the job, so that a rented one would be the only way. That goes for `card-says-no` (`ends_by` is `person`), for `project-says-no` and the other codes of `never_rented` (`project`), and for `money-used-up` (`person`). When own computers are only full, the reason is theirs. While renting is off, and for a job that needs a Mac, none of these codes comes. A job that a rented computer will take has `cores` and `by-itself`, also while that one is still coming up.
 
@@ -2041,7 +2122,7 @@ For this job it stays so:
 - `memory`: too little memory, however little runs there
 - `gpu`: no graphics card for jobs
 - `may-not-go`: the card of this job's area does not name it, or this code may not leave
-- `no-jobs`: it gives no cores to jobs. When only the tuning says so, `tuned` is `{ "jobs": null, "cores": 0 }` and `until` says when that ends, or `null`. In `standing` it ends `by-itself` when there is an hour, and by a `person` otherwise
+- `no-jobs`: it gives no cores to jobs. When only `computers.json` says so, `tuned` is `{ "jobs": null, "cores": 0 }` and `until` says when that ends, or `null`. In `standing` it ends `by-itself` when there is an hour, and by a `person` otherwise
 - `takes-no-others`: it runs only what was typed on it
 - `lost-twice`: it has lost this job twice, by a restart or a crash, because the code did not get there, or because its disk had no room for the copy
 - `rented-in-vain`: it was the second rented computer that came for this job and could not run it
@@ -2163,7 +2244,7 @@ These are numbers of one moment and no averages, and `null` when nobody has said
 { "form": 1, "what": "setting", "setting": "computers.Anvil.cores", "from": 6, "to": null, "by": null, "at": "2027-04-14T18:10:00Z", "until": null }
 ```
 
-`to` holds from `at` on, until `until`. A word that ends at its hour has a line of its own, with `program` as `by`. For `out` a line says what is different for the computer: when it was out already and stays out for longer, `from` and `to` are both `out`, and when nothing is different there is no line. `of` is `null` for all computers, and with `first` it is the project. When a second project takes the place of the first one, both have a line. `typed_on` is there only for `first` and `avoid`, and `null` when it ends. A `setting` is a number of the tuning, a limit or the number of rented computers (`rent.limit.day`, in dollars, `rent.size`), or how many cores a computer or a group gives (`gives.Anvil`). `null` means that nobody has set it. Its `by` is always `null`, because a file does not say who has changed it. The queue compares them every few seconds with what it saw last, so a change that was made while it was off is written down when it is back. Other fields of `computer.json`, such as those for memory, leave no line. Only the queue writes settings; a computer that decides alone does not.
+`to` holds from `at` on, until `until`. A word that ends at its hour has a line of its own, with `program` as `by`. For `out` a line says what is different for the computer: when it was out already and stays out for longer, `from` and `to` are both `out`, and when nothing is different there is no line. `of` is `null` for all computers, and with `first` it is the project. When a second project takes the place of the first one, both have a line. `typed_on` is there only for `first` and `avoid`, and `null` when it ends. A `setting` is a number of `computers.json`, a limit or the number of rented computers (`rent.limit.day`, in dollars, `rent.size`), or how many cores a computer or a group gives (`gives.Anvil`). `null` means that nobody has set it. Its `by` is always `null`, because a file does not say who has changed it. The queue compares them every few seconds with what it saw last, so a change that was made while it was off is written down when it is back. Other fields of `computer.json`, such as those for memory, leave no line. Only the queue writes settings; a computer that decides alone does not.
 
 **A job that starts several processes** finds in `LEASE_CORES` how many. A test runner that asks the system instead hears all the cores of the computer, and its processes then wait for each other. Without a queue the variable is not there, and the system is asked.
 
@@ -2223,7 +2304,7 @@ What stays there
 
 - Code goes only where a card allows it (part 12). What is about to leave is searched for passwords, and the search can miss one.
 - On another computer a client's code goes as soon as the job is over, and what the job printed and brought soon after your computer has it (part 12).
-- A rented computer holds none of your keys. It works for one project. When no job of that project has come for 15 minutes, or 30 when few starts are left, it goes with its disk. With `emptyMinutes` in the tuning it stays for longer, or until the money ends, and its disk with the code of that project stays as long.
+- A rented computer holds none of your keys. It works for one project. When no job of that project has come for 15 minutes, or 30 when few starts are left, it goes with its disk. With `empty_minutes` in `computers.json` it stays for longer, or until the money ends, and its disk with the code of that project stays as long.
 - When a job ends, what it started ends too (part 6). Your own programs and containers stay.
 - The exit code and the output come from the run, and not from the agent that wrote the code.
 

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.16.0
+
+All that is said of computers now stands in one file, and a new computer needs one entry or none. The computer that keeps the queue needs 0.16.0 for it. The others can follow later.
+
+### Before you upgrade
+
+- `tuning.json` counts no more. The queue makes `~/.oma/engine-room/config/computers.json` of it at the first start, with the same effect, and leaves the old file where it is. Whatever writes into `tuning.json` has to write into `computers.json` from then on.
+- A card of the kind `own` without `heavy_on` now lets its jobs go to every computer on which a card of that area lies. Until now they stayed where they were typed. To keep them there, write that one computer under `heavy_on` before you upgrade.
+- Read `lease check` on the computer that keeps the queue after the upgrade. For a day it says each line that was written into the new file and each that was left out. It is also the place to look before you go back to 0.15.0: it names what was changed in `computers.json` since, because 0.15.0 reads only the old files.
+- A computer whose group or own programs stand only in `computers.json` needs 0.16.0 itself. An older one does not know them while the queue is silent. Leave `group` and `own_programs` in its `computer.json` until then.
+
+### Added
+
+- `computers.json` has one entry for a computer: `inside` for a virtual machine, `takes`, `only_for`, `gives`, `person`, `cores`, `own_programs`, and `rented` for the rented ones. Most computers need no entry.
+- `only_for` lets a computer work for some areas alone, such as `"only_for": ["Osprey Ferries"]`, whatever the cards allow.
+- `lease check` on the computer that keeps the queue says in plain words what holds for each computer, and on which line of the file that is said.
+- A value that ends at an hour can be followed by another one that ends too.
+
+### Changed
+
+- A mistake in the file harms its own field, and `lease status` names its line. With a mistake in `inside`, `only_for` or `takes` nothing begins on that one computer until it is mended. All other computers go on.
+- When nobody can read the file, what it said last holds, also after a new start of the queue.
+- `lease rent limit` and `lease rent size` write their numbers into `computers.json`. Whoever writes them there by hand gets the same.
+- Renting needs an entry with `rented` in `computers.json`. The first start makes one when renting was set up. Whoever takes it out switches renting off.
+- `emptyMinutes` is now `empty_minutes`, and a line about an empty rented computer says it so.
+- A job that waits for a limit somebody has set says `by computers.json`. Until now it said `by the tuning` or `by tuning.json`.
+- In `lease status --json` an entry of `wrong_tuning` has `line`, and `shuts` with the name of the computer on which nothing begins because of it.
+
+### Removed
+
+- `ahead`, and the numbers for the former brakes for memory and load, are not taken along into the new file. They had no effect any more.
+
 ## 0.15.1 (2027-01-02)
 
 The computer that keeps the queue needs 0.15.1 for this, and so does each computer where such a job is typed. With an older one on either side the job has no name on the other computers, as before.
