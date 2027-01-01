@@ -7,10 +7,10 @@ import { atTime, clock, listed, many, short } from './pieces.ts';
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 const MODE = (is: string) => `lease ${is} "<computer>" [--until <18:00 or saturday>|--end]`;
-const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'leave' | 'status' | 'check' | 'help', string>> = {
+const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'leave' | 'status' | 'check' | 'help', string>> = {
   status: 'lease status [--all|--json]', check: 'lease check [--json]', help: 'lease help, lease help agents, lease help trust or lease help fault', report: 'lease report [--days 7] [--project "<name>"]', project: 'lease project try -- <command>, or lease project format',
   guard: 'lease guard [on [--only-says]|off]', out: 'lease out ["<computer>"] [--for 30m --because "<why>"] [--as "<name>"]', in: 'lease in ["<computer>"] [--as "<name>"]', rent: 'lease rent [on [--until 18:00]|off [--now]|size <0 to 100>], or lease rent limit <day> <month>, both in dollars',
-  pause: 'lease pause [--until 18:00] [--because "<why>"]', go: 'lease go on', full: MODE('full'), shared: MODE('shared'),
+  pause: 'lease pause [--until 18:00] [--because "<why>"]', go: 'lease go on', first: 'lease first --project "<project>" [--until <18:00 or saturday>|--end]', full: MODE('full'), shared: MODE('shared'),
   key: 'lease key "<program>"', share: 'lease share [--cores <n>] [--last]', join: 'lease join <address> <word>', leave: 'lease leave ["<computer>"]',
 };
 function wrong(words: WrongWords): string {
@@ -27,7 +27,7 @@ function wrong(words: WrongWords): string {
     case 'since': case 'days': return `--${words.why} does not take "${words.said}"`;
     case 'option': return `there is no option ${words.option}; lease help shows them all`;
     case 'without-value': return `${words.option} needs a value behind it`;
-    case 'number': return `lease ${words.of} <number of the job>`;
+    case 'number': return `lease ${words.of} <number of the job>${words.of === 'first' ? ' or lease first --project "<project>"' : ''}`;
     case 'usage': return USAGE[words.of];
   }
 }
@@ -39,6 +39,7 @@ export const isFirst = ({ number }: Of<'is-first'>): string => `job ${number} is
 export const onlyItself = ({ here, of }: Of<'only-itself'>): string => here !== null && of === here ? `lease: ${here} is also the name of its group, and only the computer that the group names as "alone" decides about all of it. For this one alone type the command without a name. Nothing changed`
   : `lease: ${here ?? 'this computer'} decides only about itself. Type this ${of === null ? '' : `on ${of}, or `}on the computer that keeps the queue. Nothing changed`;
 export const onlyQueueSteers = (): string => 'lease: only somebody at the computer that keeps the queue can say this. Type it there. Nothing changed';
+export const onlyOwnProjects = ({ project }: Of<'only-own-projects'>): string => `lease: a computer says this only for a project whose code lies on it. Type it in the folder of ${project}, or on the computer that keeps the queue. Nothing changed`;
 export const resultNotPut = ({ file }: Of<'result-not-put'>): string => `lease: how it ended could not be written to ${short(file)}, the file that LEASE_RESULT names`;
 type Names = Of<'is-in'>['of'];
 /** A hidden one has no name. A computer that is in no queue has none either, and is the only one. */

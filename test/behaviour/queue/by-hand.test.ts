@@ -132,6 +132,25 @@ test('a full computer says its mode with its end and a higher ceiling, and what 
   await queue.asks.order(KETTLE, mode(null));
   assert.deepEqual([(await anvilIn(queue))?.mode, (await anvilIn(queue))?.ceiling], [before?.mode, 4]);
 });
+const first = (project: string, more: Partial<Extract<Order, { do: 'project-first' }>> = {}): Order => ({ do: 'project-first', project: name(project), until: null, ends: false, lies_here: false, ...more });
+test('a project goes first at the word of the computer that keeps the queue, and of one on which its code lies, and a second one takes its place', async () => {
+  const queue = await queueOn();
+  assert.deepEqual(await queue.asks.order(HERON, first('brook/harbour')), { refused: 'may-not-steer' });
+  assert.equal(await queue.asks.order(HERON, first('brook/harbour', { lies_here: true })), 'done');
+  const { first: said } = await queue.status(KETTLE);
+  assert.deepEqual([said?.project, said?.by, said?.typed_on, Date.parse(said?.until ?? '') - Date.parse(said?.since ?? '')], ['brook/harbour', 'person', HERON, 2 * HOUR]);
+  assert.deepEqual(await queue.asks.order(KETTLE, first('brook/tidebook')), { whom: [], instead: 'brook/harbour' });
+  assert.equal(await queue.asks.order(KETTLE, first('brook/tidebook', { until: queue.clock.now() + HOUR })), 'done', 'the same one takes no place');
+  await queue.again();
+  await queue.later(HOUR);
+  assert.equal((await queue.status(KETTLE)).first, null);
+  assert.deepEqual(queue.place.record.words.map(({ of, to, by }) => [of, to, by]), [['brook/harbour', 'first', 'person'], ['brook/harbour', null, 'person'], ['brook/tidebook', 'first', 'person'], ['brook/tidebook', 'first', 'person'], ['brook/tidebook', null, 'program']]);
+});
+test('whoever may not see the project whose place is taken hears that it was another one', async () => {
+  const queue = await queueOn();
+  await queue.asks.order(KETTLE, first('brook/harbour'));
+  assert.deepEqual(await queue.asks.order(HERON, first('brook/tidebook', { lies_here: true })), { whom: [], instead: null });
+});
 test('a computer that the queue does not know has no mode', async () => {
   const queue = await queueOn();
   assert.deepEqual(await queue.asks.order(KETTLE, { do: 'mode', of: GABLE, is: 'full', until: null }), { refused: 'unknown-computer' });

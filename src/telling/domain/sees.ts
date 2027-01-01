@@ -1,6 +1,6 @@
 // Who may see what. Everything that is told goes through here, so that a new field cannot get round it.
 import type { Name } from '../../shared/domain/texts.ts';
-import type { Computer, Group, Money, Stands, Whose } from './stands.ts';
+import type { Computer, Group, Money, OfProject, Stands, Whose } from './stands.ts';
 
 /** What a key says of whoever holds it. `self` is the computer itself, and nobody for a program. */
 export type Sees = { readonly self: Name | null; readonly areas: 'all' | readonly Name[]; readonly steers: boolean };
@@ -18,6 +18,9 @@ export function seen(sees: Sees, { area, outside }: Whose): Seen {
 
 /** What was typed on a computer is no secret there, whatever a card says. Only for the status: a line of the record also names computers of the area. */
 export const seenJob = (sees: Sees, job: Whose & { readonly typedOn: Name | null }): Seen => job.typedOn !== null && job.typedOn === sees.self ? 'whole' : seen(sees, job);
+
+/** The name of a project that somebody has said a word about. Whoever has said it knows the name. */
+export const seesProject = (sees: Sees, one: Pick<OfProject, 'area' | 'outside' | 'typedOn'>): boolean => sees.steers || seenJob(sees, one) === 'whole';
 
 /** One that works for several areas is named to whoever may see one of them. */
 export const seesComputer = (sees: Sees, { name, areas }: Pick<Computer, 'name' | 'areas'>): boolean => name === sees.self || areas.some((area) => seesArea(sees, area));

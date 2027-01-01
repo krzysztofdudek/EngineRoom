@@ -60,8 +60,6 @@ export type Settings = {
   readonly unknownSeconds: number;
   /** A job that is over within so many seconds may use the cores that a wider one waits for, when nobody knows how long that one waits. */
   readonly fillSeconds: number;
-  /** A project whose use of the last hour counts for less, or for more. 1 is as it is. */
-  readonly ahead: ReadonlyMap<Name, number>;
   /** So many cores for a command, whatever was measured, both set aside and told. A star at its end means whatever follows, and the first that fits counts. */
   readonly setAside: readonly { readonly project: Name; readonly command: CommandWord; readonly cores: number; readonly on: readonly Name[] | null }[];
   readonly everywhere: OnComputer;
@@ -76,7 +74,7 @@ export type Settings = {
   readonly rooms?: ReadonlyMap<Name, Room>;
 };
 export const DEFAULTS: Settings = {
-  agedMinutes: 30, unknownSeconds: 120, fillSeconds: 120, ahead: new Map(), setAside: [], some: new Map(), computers: new Map(), rents: null,
+  agedMinutes: 30, unknownSeconds: 120, fillSeconds: 120, setAside: [], some: new Map(), computers: new Map(), rents: null,
   everywhere: {
     minutes: 30, quietMinutes: 5, silentSeconds: 60, outsideMinutes: 3, leaveCores: 1, guestDiskGb: 30, fullDiskGb: 2, guessCores: 2, copies: 3,
     briefSeconds: 30, briefCores: 2,
@@ -90,7 +88,6 @@ export const isAlmostFull = (settings: Settings, name: Name | null, free: number
   free !== null && free < (name === null ? settings.everywhere : on(settings, name)).fullDiskGb * 1_073_741_824;
 
 const within = (least: number, most: number): Read<number> => (some) => typeof some === 'number' && Number.isInteger(some) && some >= least && some <= most ? some : undefined;
-const share: Read<number> = (some) => typeof some === 'number' && some >= 0.05 && some <= 20 ? some : undefined;
 /** Each field with its bounds. Whoever adds one adds its default above and its line in the test of the tuning. */
 export const FIELDS = {
   whole: { agedMinutes: within(1, 1440), unknownSeconds: within(1, 86_400), fillSeconds: within(0, 86_400) },
@@ -101,14 +98,15 @@ export const FIELDS = {
   },
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound'), person: either<number | 'never'>(within(1, 1440), one('never')) },
   gives: { shared: within(10, 100), full: within(10, 100) },
-  ahead: share, setAside: within(1, 1024),
-} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil' | 'gives'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly gives: { readonly [K in keyof typeof GIVES]: Read<number> }; readonly ahead: Read<number>; readonly setAside: Read<number> };
+  setAside: within(1, 1024),
+} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil' | 'gives'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly gives: { readonly [K in keyof typeof GIVES]: Read<number> }; readonly setAside: Read<number> };
 
-/** Fields for a computer that had a meaning in an earlier version. They are passed over, so that a person can go back to it, and `lease check` names them. */
+/** Fields that had a meaning in an earlier version. They are passed over, so that a person can go back to it, and `lease check` names them. */
 export const GONE = [
   'leaveMemoryGb', 'cardSpareGb', 'guessMemoryGb', 'guessCardMemoryGb', 'calmMinutes',
   'memoryBrake', 'brakeMemoryOnceGb', 'brakeMemoryGb', 'brakeMemoryMinutes', 'brakeMemoryMostMinutes', 'easeMemoryGb', 'easeMemorySeconds',
   'brakeLoad', 'brakeSeconds', 'easeLoad', 'easeMinutes', 'easeCoreSeconds',
+  'ahead',
 ] as const;
 export type Gone = (typeof GONE)[number];
 /** Fields that say nothing of a computer where what is really used decides. A `cores` of 0 does. */
@@ -133,7 +131,7 @@ export const UNTUNED: Tuned = { entries: [], wrong: [] };
 export function settingsAt({ entries }: Tuned, now: number): Settings {
   const whole: Partial<Record<string, number>> = {};
   const everywhere: Partial<Record<string, Entry['value']>> = {};
-  const [some, computers, ahead] = [new Map<Name, Partial<OnComputer>>(), new Map<Name, OfComputer>(), new Map<Name, number>()];
+  const [some, computers] = [new Map<Name, Partial<OnComputer>>(), new Map<Name, OfComputer>()];
   const setAside: Settings['setAside'][number][] = [];
   const put = <T extends object>(where: Map<Name, T>, name: Name, field: string, value: Entry['value']) => { where.set(name, { ...where.get(name), [field]: value } as T); };
   for (const { path: [first = '', second = '', third = '', fourth = ''], value: its, until, then, on: those } of entries) {
@@ -142,16 +140,15 @@ export function settingsAt({ entries }: Tuned, now: number): Settings {
     if (first === 'computers' && third === 'cores' && value === 0 && until !== null && now < until && then !== 0) put(computers, second as Name, 'noCoresUntil', until);
     if (first === 'computers' && third === 'gives') computers.set(second as Name, { ...computers.get(second as Name), gives: { ...computers.get(second as Name)?.gives, [fourth]: value } });
     else if (first === 'computers') put<OnComputer | OfComputer>(third in FIELDS.only ? computers as Map<Name, OfComputer> : some as Map<Name, OnComputer>, second as Name, third, value);
-    else if (first === 'ahead' || first === 'setAside' || first in FIELDS.whole) {
+    else if (first === 'setAside' || first in FIELDS.whole) {
       if (typeof value !== 'number') continue;
-      if (first === 'ahead') ahead.set(second as Name, value);
-      else if (first === 'setAside') setAside.push({ project: second as Name, command: third as CommandWord, cores: value, on: those });
+      if (first === 'setAside') setAside.push({ project: second as Name, command: third as CommandWord, cores: value, on: those });
       else whole[first] = value;
     } else if (those === null) everywhere[first] = value;
     // What stands under the name of a computer itself goes before a value for several of them.
     else for (const name of those) if (some.get(name)?.[first as keyof OnComputer] === undefined || !entries.some(({ path }) => path[0] === 'computers' && path[1] === name && path[2] === first)) put(some, name, first, value);
   }
-  return { ...DEFAULTS, ...whole, everywhere: { ...DEFAULTS.everywhere, ...everywhere }, some, computers, ahead, setAside };
+  return { ...DEFAULTS, ...whole, everywhere: { ...DEFAULTS.everywhere, ...everywhere }, some, computers, setAside };
 }
 /** Which limits of the file say nothing now, each once: every computer for which they stand has its room by what is really used. */
 export function idleIn(tuned: Tuned, now: number): readonly Limit[] {

@@ -4,7 +4,7 @@ import type { OwnJob } from '../../talk/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
-import { heldAlone, isAllPaused, PAUSED, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
+import { heldAlone, isAllPaused, PAUSED, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
@@ -156,7 +156,7 @@ function lone(form: Status, own: OwnJobs, now: number): string[] {
     return [`job ${one.number}`, what.filter((its) => its !== null).join(' '), how] as const;
   });
   const wide = (nth: 0 | 1) => Math.max(...rows.map((row) => row[nth].length));
-  return [...pauseLine(form, now), ...groups.flatMap((one) => modeOf(one, now).map((says) => `this computer is ${says}`)), ...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap((one) => brakeLines(one, now))];
+  return [...pauseLine(form, now), ...firstLine(form, now, true), ...groups.flatMap((one) => modeOf(one, now).map((says) => `this computer is ${says}`)), ...rows.map(([number, name, how]) => `${number.padEnd(wide(0))}  ${name.padEnd(wide(1))}  ${how}`), ...groups.flatMap((one) => brakeLines(one, now))];
 }
 /** How the computers stand, as a person reads it. */
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {
@@ -168,6 +168,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...wrong,
     ...pauseLine(form, now),
+    ...firstLine(form, now, true),
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
     ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${isAllPaused(form) ? `, ${PAUSED}` : `${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`}`),
     ...groups.flatMap((one) => groupLines(form, one, own, now)),

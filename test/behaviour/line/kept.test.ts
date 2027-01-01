@@ -79,6 +79,14 @@ test('what others run beside a line, and for whom a job waits, are read whole fr
   assert.deepEqual([readReason(waits), readReason({ ...waits, head: 'Heron' })], [{ ...waits, head: null }, { ...waits, head: 'Heron' }]);
 });
 
+test('which project goes first is kept, and a line in which nobody has said it or whose word cannot be read is read whole', () => {
+  const queue = hand();
+  queue.move({ what: 'project-first', project: called('brook/a'), until: null, ends: false, by: null, typed_on: called('Kettle'), lies_here: false });
+  const [line] = changed(null, queue.state).puts.filter(({ kind }) => kind === 'line');
+  const held = JSON.parse(JSON.stringify(line?.holds));
+  const firstOf = (first: unknown) => { const found = of({ line: { ...held, first } }); assert.ok(found && found !== 'newer' && found.wrong === 0); return found.line.first; };
+  assert.deepEqual([firstOf(held.first), firstOf({ ...held.first, later: 1 }), firstOf(undefined), firstOf({ project: 3 })], [queue.state.first, queue.state.first, null, null]);
+});
 test('a row that is wrong is left out, and the others stay', () => {
   const rows = stateOf(1);
   const jobs = Object.keys(rows).filter((name) => name.startsWith('job '));

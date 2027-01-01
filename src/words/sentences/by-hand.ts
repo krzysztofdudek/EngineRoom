@@ -1,9 +1,9 @@
-// What a person says by hand for a while: a pause of all work, and how much of a processor jobs may use.
-import { MODE_MS } from '../../line/offers.ts';
+// What a person says by hand for a while: a pause of all work, how much of a processor jobs may use, and which project goes first.
+import { FIRST_MS, MODE_MS } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Status } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
-import { listed, many, untilTime } from './pieces.ts';
+import { atTime, listed, many, untilTime } from './pieces.ts';
 import { are, there } from './typed.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
@@ -20,6 +20,14 @@ export function pauseLine(form: Status, now: number): readonly string[] {
   return [`paused: no new job begins on any computer${untilTime(form.state?.paused?.until, now)}${said?.why == null ? '' : ` ("${said.why}")`}${form.pause ? '. It ends with: lease go on' : ''}`];
 }
 export const modeOf = ({ mode }: Group, now: number): readonly string[] => mode && mode.by !== 'seen' ? [`${mode.is}${untilTime(mode.until, now)}`] : [];
+
+type Word = NonNullable<Status['first']>;
+/** The usual end is no end that somebody has said. */
+const hasSaidEnd = ({ since, until }: Word, usual: number) => Date.parse(until) - Date.parse(since) !== usual;
+const saidOn = ({ typed_on, since }: Word, now: number) => `, said${typed_on === null ? '' : ` on ${typed_on}`} ${atTime(Date.parse(since), now)}`;
+/** `whole`: with who has said it and when. */
+export const firstLine = ({ first }: Status, now: number, whole: boolean): readonly string[] =>
+  first ? [`first: ${first.project ?? 'another project'}${untilTime(first.until, now)}${whole ? saidOn(first, now) : ''}`] : [];
 
 /** Its line stays though jobs get no cores there, or it would look as if it had left the queue. */
 export const noCoresLines = ({ computers }: Group, now: number): readonly string[] =>
@@ -52,4 +60,13 @@ export function hasMode({ of, is, until, form, now }: Of<'has-mode'>): string {
   // The usual twelve hours are no end that somebody has said.
   if (until === null && first && mode?.until && mode.since && Date.parse(mode.until) - Date.parse(mode.since) !== MODE_MS.usual) return `${there(of)} ${are(of)} ${is} already,${untilTime(mode.until, now)}${cores}. To change the end: lease ${is} "${first}" --until <hour>`;
   return `${there(of)} ${are(of)} ${is}${untilTime(mode?.until, now)}${cores}`;
+}
+export function goesFirst({ project, ends, until, instead, form, now }: Of<'goes-first'>): string {
+  if (ends) return `${project} does not go first any more`;
+  const first = form?.first ?? null;
+  const command = `lease first --project "${project}"`;
+  if (until === null && first && hasSaidEnd(first, FIRST_MS.usual)) return `${project} goes first already,${untilTime(first.until, now)}. To change the end: ${command} --until <hour>`;
+  const place = instead === undefined ? '' : `. It takes the place of ${instead ?? 'another project'}`;
+  const isIdle = form !== null && form.may_steer && form.waiting_hidden === 0 && !form.waiting.some((one) => one.project === project);
+  return `${project} goes first${untilTime(first?.until ?? until, now)}: its jobs have their turn before those of all other projects, and only after landings and jobs that have waited for long${place}.${isIdle ? ' None of its jobs waits now.' : ''} It ends earlier with: ${command} --end`;
 }

@@ -4,7 +4,7 @@ import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type 
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
-import type { SeenRuns, SeenStands } from '../domain/status.ts';
+import type { SeenRuns, SeenStands, SeenWord } from '../domain/status.ts';
 
 export const FORM = 1;
 
@@ -91,7 +91,11 @@ export type Status = {
   readonly today?: { readonly since: Instant; readonly jobs: number; readonly by_project: readonly { readonly project: Name; readonly jobs: number }[]; readonly hidden: number; readonly usual_by_now: number | null };
   /** Only for whoever may pause. */
   readonly pause?: PauseForm;
+  /** The project whose jobs go before those of all others, and `null` while none does. Its name is `null` for whoever may not see it. */
+  readonly first?: WordForm | null;
 };
+/** What a person has said about a project. `typed_on`: where, and `null` when the reader may not see that computer. */
+type WordForm = { readonly project: Name | null; readonly by: HeldBy; readonly typed_on: Name | null; readonly since: Instant; readonly until: Instant };
 type StandingForm = { readonly project: Name | null; readonly count: number; readonly why: StandsStill | null; readonly since: Instant; readonly ends_by: EndsBy | null; readonly on: Name | null; readonly needs_cores: number | null; readonly free_cores: number | null; readonly ceiling: number | null };
 type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null; /** All work is paused until then. Whoever may not pause reads it here alone. */ readonly paused?: { readonly until: Instant | null } };
 type Reaches = { readonly reaches: { readonly computers: number; readonly hidden: number } };
@@ -114,7 +118,8 @@ export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((o
 export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>
   ({ why_not: whyNot, aside, next_cost: nextCost, must_go: mustGo, goes_on_at: orNull(goesOnAt), stopped, stopped_at: orNull(stoppedAt) });
 
-export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause }: SeenStands): Status {
+const word = ({ project, typedOn, since, until }: SeenWord): WordForm => ({ project, by: 'person', typed_on: typedOn, since: instant(since), until: instant(until) });
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause, first }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
@@ -145,6 +150,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince), ...state.paused && { paused: { until: orNull(state.paused.until) } } },
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
     ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },
+    first: first && word(first),
   };
 }
 

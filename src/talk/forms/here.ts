@@ -1,4 +1,4 @@
-import { amount, count, oneOf, orNull, orUnsaid, record, text, yesOrNo } from '../domain/fields.ts';
+import { amount, count, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { isName, type Name } from '../../shared/domain/texts.ts';
 import { readGuardOrder, readOrder, readRentOrder, type GuardOrder, type Order, type RentOrder } from '../domain/asked.ts';
 import { readHandIn, type HandIn } from '../domain/handed.ts';
@@ -31,8 +31,8 @@ export const ANSWERS = {
   state: readState,
   printed: readPiece,
   over: readOver,
-  /** An order alone says `whom` and `later`. */
-  done: record<{ readonly whom: readonly (Name | null)[] | null; readonly later: boolean | null }>({ whom: readWhom, later: orUnsaid(yesOrNo) }),
+  /** An order alone says `whom`, `later` and `instead`. */
+  done: withLater(record<{ readonly whom: readonly (Name | null)[] | null; readonly later: boolean | null }>({ whom: readWhom, later: orUnsaid(yesOrNo) }), { instead: orNull(text(isName)) }),
   status: record<{ readonly own: readonly OwnJob[]; readonly trouble: Trouble | null; readonly waits_to_change: boolean; readonly kept_for?: readonly KeptFor[] }>({ own: readOwn, kept_for: readKeptFor, trouble: orNull(readTrouble), waits_to_change: (some) => some === undefined ? false : yesOrNo(some) }),
   form: record<{ readonly form: number }>({ form: count }),
   refused: readRefusal,

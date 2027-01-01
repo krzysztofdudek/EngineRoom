@@ -4,7 +4,7 @@ import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shadowed } from './shadow.ts';
 import { shortened } from './shortage.ts';
-import { endOfMode, givesCores, goesOn, hasSaidEnd, pausedAgain, processorOf, saidBetween, stillSaid } from './by-hand.ts';
+import { endOf, FIRST_MS, givesCores, goesOn, hasSaidEnd, MODE_MS, pausedAgain, processorOf, projectOf, saidBetween, stillSaid, whoseIs } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -33,7 +33,7 @@ const countOf = (number: Name) => Number(number.slice(number.lastIndexOf('-') + 
 
 /** A line that nobody has held yet. `of` stands before its numbers: that of a computer whose queue is silent. `null`: plain numbers. */
 export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
-  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [], pauses: [] });
+  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [], pauses: [], first: null });
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
@@ -218,6 +218,9 @@ export function mayNotLeave(line: Line, name: Name, asked: 'there' | 'at-queue',
   return jobsWith(line, name, asked).length ? 'has-jobs' : null;
 }
 
+/** A computer speaks for the projects whose code lies on it: it says so itself, or a job of them was typed there. */
+const mayOrder = ({ jobs }: Line, { by, project, lies_here }: { readonly by: Name | null; readonly project: Name; readonly lies_here: boolean }) =>
+  by === null || lies_here || jobs.some(({ asks }) => asks.typed_on === by && projectOf(asks) === project);
 const maySteer = (by: Name | null, of: Name) => by === null || by === of;
 /** Whom an order means. The one that its group names as `alone` stands for all of them that say the same. */
 export function meant({ computers }: Line, of: Whom): readonly Computer[] {
@@ -310,8 +313,17 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       if (happened.is === null) return { ...line, modes: others };
       const seen = settingsFor(line, now, settings);
       if (happened.is === 'full' && !all.some((one) => givesCores(seen, one))) return 'gives-no-cores';
-      if (happened.until === null && its?.is === happened.is && now.now < its.until && hasSaidEnd(its)) return line;
-      return { ...line, modes: [...others, { of, is: happened.is, since: now.now, until: endOfMode(happened.until, now.now) }] };
+      if (happened.until === null && its?.is === happened.is && now.now < its.until && hasSaidEnd(MODE_MS, its)) return line;
+      return { ...line, modes: [...others, { of, is: happened.is, since: now.now, until: endOf(MODE_MS, happened.until, now.now) }] };
+    }
+    case 'project-first': {
+      const { project, until, typed_on } = happened;
+      if (!mayOrder(line, happened)) return 'may-not-steer';
+      const its = line.first?.project === project && now.now < line.first.until ? line.first : null;
+      if (happened.ends) return its ? { ...line, first: null } : line;
+      if (until === null && its && hasSaidEnd(FIRST_MS, its)) return line;
+      const whose = whoseIs(line.jobs, project) ?? { area: its?.area ?? null, seen_outside: its?.seen_outside ?? 'nothing' };
+      return { ...line, first: { project, since: now.now, until: endOf(FIRST_MS, until, now.now), typed_on, ...whose } };
     }
     case 'leaves': {
       const { computer: name, asked } = happened;

@@ -15,10 +15,10 @@ test('every field has a line in the example, and does what it says', () => {
   assert.ok(all);
   assert.deepEqual(all.wrong, []);
   const said = new Set(all.entries.flatMap(({ path }) => path));
-  for (const field of [...Object.keys(FIELDS.whole), ...Object.keys(FIELDS.computer), ...Object.keys(FIELDS.only), 'gives', ...Object.keys(FIELDS.gives), 'ahead', 'setAside']) assert.ok(said.has(called(field)), field);
+  for (const field of [...Object.keys(FIELDS.whole), ...Object.keys(FIELDS.computer), ...Object.keys(FIELDS.only), 'gives', ...Object.keys(FIELDS.gives), 'setAside']) assert.ok(said.has(called(field)), field);
   const settings = settingsAt(all, at);
   assert.deepEqual(settings, {
-    agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, ahead: new Map([['brook/tidebook', 0.5]]), rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
+    agedMinutes: 20, unknownSeconds: 90, fillSeconds: 60, rents: null, setAside: [{ project: 'brook/harbour', command: 'npm run waves', cores: 6, on: ['Anvil'] }],
     everywhere: { minutes: 45, quietMinutes: 5, silentSeconds: 90, outsideMinutes: 6, leaveCores: 2, guestDiskGb: 40, fullDiskGb: 3, guessCores: 3, copies: 4, briefSeconds: 20, briefCores: 1, lastMemoryGb: 2, lastDiskGb: 25, room: 'by-limits' },
     some: new Map([[ANVIL, { quietMinutes: 9 }], [GABLE, { quietMinutes: 7, room: 'by-use' }]]),
     computers: new Map([[ANVIL, { cores: 7, told: 4, jobs: 3, takes: 'bound', gives: { shared: 60, full: 90 }, person: 15 }], [GABLE, { takes: 'own', person: 'never' }]]),
@@ -52,9 +52,9 @@ test('after its time a value goes back to the one that was to stay, and never to
 });
 
 test('what nobody knows is named, and what is no tuning changes nothing', () => {
-  assert.deepEqual(tuned({ agedMinuts: 4, computers: { Anvil: { speed: 3 } }, ahead: 3, setAside: { 'brook/tidebook': 4 }, rent: 'whatever' }).wrong, [
+  assert.deepEqual(tuned({ agedMinuts: 4, computers: { Anvil: { speed: 3 } }, setAside: { 'brook/tidebook': 4 }, rent: 'whatever' }).wrong, [
     { path: ['agedMinuts'], why: 'unknown-field', holds: null }, { path: ['computers', 'Anvil', 'speed'], why: 'unknown-field', holds: null },
-    { path: ['ahead'], why: 'wrong-value', holds: null }, { path: ['setAside', 'brook/tidebook'], why: 'wrong-value', holds: null },
+    { path: ['setAside', 'brook/tidebook'], why: 'wrong-value', holds: null },
   ]);
   for (const some of [undefined, null, 3, 'text', [], {}, { form: 2 }, { form: '1', agedMinutes: 4 }]) assert.equal(readTuning(some, UNTUNED), undefined);
 });
@@ -94,7 +94,7 @@ test('a field of an earlier version that has no meaning any more is no fault, ch
   assert.deepEqual(goneIn(file), ['leaveMemoryGb', 'calmMinutes', 'memoryBrake'], 'each once');
   const { form, ...all } = file;
   assert.deepEqual([form, tuned(all)], [1, tuned({ agedMinutes: 20, computers: { Anvil: { cores: 4 } } })]);
-  for (const some of [undefined, 'text', [], { form: 1 }, { computers: ['calmMinutes'] }, { ahead: { calmMinutes: 1 } }]) assert.deepEqual(goneIn(some), [], JSON.stringify(some));
+  for (const some of [undefined, 'text', [], { form: 1 }, { computers: ['calmMinutes'] }, { setAside: { calmMinutes: 1 } }]) assert.deepEqual(goneIn(some), [], JSON.stringify(some));
 });
 test('a limit that says nothing any more, because what is really used decides wherever it stands, is named, and no cores until an hour is none of them', () => {
   const ANVIL_BY_USE = { room: 'by-use' };

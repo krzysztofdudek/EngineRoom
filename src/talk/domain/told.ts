@@ -251,10 +251,10 @@ export const readState: Read<State> = either(
   record<Of<'output'>>({ what: oneOf('output'), number: name, comes: yesOrNo }),
 );
 
-/** An order is done. `whom`: all for which it holds, when they are several. One that whoever asks may not see has no name. */
-export type Done = 'done' | { readonly whom: readonly (Name | null)[] };
+/** An order is done. `whom`: all for which it holds, when they are several. One that whoever asks may not see has no name. `instead`: the project whose place another one has taken. */
+export type Done = 'done' | { readonly whom: readonly (Name | null)[]; readonly instead?: Name | null };
 /** `later`: it holds on this computer, and its queue hears it as soon as it answers. */
-export type DoneHere = Done | 'later' | { readonly whom: readonly (Name | null)[]; readonly later: true };
+export type DoneHere = Done | 'later' | { readonly whom: readonly (Name | null)[]; readonly later: true; readonly instead?: Name | null };
 export const readWhom: Read<readonly (Name | null)[] | null> = orUnsaid(listOf(orNull(name)));
 export const isDone = (came: object | string): came is DoneHere => typeof came === 'string' ? came === 'done' || came === 'later' : 'whom' in came;
 export const readSource = oneOf('out', 'err', 'prepare', 'programs', 'files');

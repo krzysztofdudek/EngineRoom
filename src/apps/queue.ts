@@ -10,7 +10,7 @@ import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/roo
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
 import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
-import { changedIn, endedOf, expectedOf, latelyIn, settingsSet, rented, report, standsOf, status, tellFor, writeDown, type Lately, type Record as Ends, type Sees, type Setting, type Stands } from '../telling/offers.ts';
+import { changedIn, endedOf, expectedOf, firstIn, latelyIn, settingsSet, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Lately, type Record as Ends, type Sees, type Setting, type Stands } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
   /** `tuning.json`. It counts from the next tick on. */
@@ -548,10 +548,12 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));
       const happened = happens(from, order);
       if ('refused' in happened) return happened;
+      const had = firstIn(holding.state);
       const refused = await move(happened);
       if (refused?.refused === 'of-group' && 'of' in happened) return { ...refused, group: meant(holding.state, happened.of)[0]?.facts.group?.name ?? null };
       if (refused) return refused;
       if (happened.what === 'out' && !holdsFor(holding.state, happened.of, happened.out.as)) return no('is-back');
+      if (happened.what === 'project-first') return !happened.ends && had && had.project !== happened.project ? { whom: [], instead: seesProject(seesOf(from), had) ? had.project : null } : 'done';
       const named = 'of' in happened ? meant(holding.state, happened.of) : [];
       const [first] = named;
       const whom = happened.what === 'mode' && first ? holding.state.computers.filter((one) => processorOf(one) === processorOf(first)) : named;
@@ -631,6 +633,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     }
     if (order.do === 'pause') return { what: 'pause', until: order.until, because: order.because, by };
     if (order.do === 'go-on') return { what: 'go-on', by };
+    if (order.do === 'project-first') return { what: 'project-first', project: order.project, until: order.until, ends: order.ends, by, typed_on: from, lies_here: order.lies_here };
     const of = order.of ?? { itself: from };
     if (!meant(holding.state, of).some((one) => isSeen(from, one))) return no('unknown-computer');
     if (order.do === 'mode') return { what: 'mode', of: order.of, is: order.is, until: order.until, by };

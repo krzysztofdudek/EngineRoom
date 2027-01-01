@@ -47,7 +47,7 @@ export const STANDS: Stands = {
     },
   },
   unusual: [{ what: 'money-ends', computer: null, since: at('12:09:00') }],
-  pause: null, pauses: [], typed: [], lately: null, wrongTuning: [],
+  pause: null, pauses: [], first: null, typed: [], lately: null, wrongTuning: [],
 };
 
 /** Front Desk, with the key of part 15. */

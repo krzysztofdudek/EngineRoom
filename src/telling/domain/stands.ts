@@ -13,6 +13,8 @@ export type SeenOutside = typeof OUTSIDE[number];
 /** Whose something is. Nothing for work that never leaves its computer: the queue does not know its name. */
 export type Whose = { readonly area: Name | null; readonly outside: SeenOutside };
 
+/** A word that somebody has said about a project, for as long as it holds. `typedOn`: the computer where it was typed. */
+export type OfProject = Whose & { readonly project: Name; readonly since: number; readonly until: number; readonly typedOn: Name };
 /** `on`: these of the group are out, each by a pause of its own or by what is left of one. `null`: one and the same pause holds all of it. */
 export type Held = { readonly by: HeldBy; readonly why: Name | null; readonly until: number | null; readonly on: readonly Name[] | null };
 export type Computer = {
@@ -95,6 +97,8 @@ export type Stands = {
   readonly pause: Pause | null;
   /** Those that are over. */
   readonly pauses: readonly Span[];
+  /** Its jobs go before those of all other projects. */
+  readonly first: OfProject | null;
   /** All that were typed within a day and more, and what the record says of the days before. Nothing when nobody has asked it. */
   readonly typed: readonly Typed[]; readonly lately: Lately | null;
   /** Values of the tuning that are none, with what holds in their place. */

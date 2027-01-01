@@ -3,7 +3,7 @@ import test from 'node:test';
 import { inventedClock } from '../../../sim/things/clock.ts';
 import { passes, passing } from '../../../sim/things/passing.ts';
 import { computerIn, type Computer } from '../../../sim/things/receiving.ts';
-import { ANVIL, HANDED } from '../../../sim/worlds/two-computers.ts';
+import { ANVIL, HANDED, name } from '../../../sim/worlds/two-computers.ts';
 import type { Over, Refusal, Unsure } from '../../../src/talk/offers.ts';
 import { isMark } from '../../../src/shared/domain/texts.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
@@ -231,4 +231,9 @@ test('a computer without a queue pauses its own line, and the job begins when th
   await passes(clock, 590_000);
   assert.equal(typed.states().includes('begun'), false);
   isWhole(anvil, typed, await passing(clock, typed.over), '1');
+});
+test('a computer without a queue lets a project go first in its own line, and says whose place it takes', async () => {
+  const { clock, anvil } = alone();
+  const first = (project: string, ends = false) => passing(clock, anvil.command.order({ do: 'project-first', project: name(project), until: null, ends, lies_here: false }));
+  assert.deepEqual([await first('brook/harbour'), await first('brook/tidebook'), await first('brook/tidebook', true)], ['done', { whom: [], instead: 'brook/harbour' }, 'done']);
 });

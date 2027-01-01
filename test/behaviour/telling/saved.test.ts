@@ -23,16 +23,16 @@ import status from '../../saved/telling/status/1.json' with { type: 'json' };
 const runsOf = (all: readonly Record<string, unknown>[]) => all.map(({ expected_seconds, fewer_cores, ...one }) => one);
 test('the status is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(statusForm(statusFor(DESK, STANDS))));
-  const { rented, standing, standing_hidden, state, today, pause, ...rest } = written;
+  const { rented, standing, standing_hidden, state, today, pause, first: goesFirst, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
   const { wanted, computers, hours_month, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
   const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
-/** The brake for memory was on trial when the examples were written, and since 0.12.0 it is nowhere. */
-const since0_12_0 = (example: unknown) => JSON.parse(JSON.stringify(example), (field, its) => field === 'memory_brake' ? { ...its, trial: false } : its);
+/** When the examples were written the brake for memory was on trial, which it is nowhere since 0.12.0, and no project could go first. */
+const asOfToday = (example: unknown) => ({ ...JSON.parse(JSON.stringify(example), (field, its) => field === 'memory_brake' ? { ...its, trial: false } : its), first: null });
 for (const [example, stands, reader] of MINUTES) test(`the status is written as its example says: ${example}`, () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), since0_12_0(statusOf(example)));
+  assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), asOfToday(statusOf(example)));
 });
 test('how renting stands is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(rentForm(statusFor(DESK, STANDS))));
@@ -93,6 +93,19 @@ test('a line about a word by hand is written as its first number wrote it', () =
     saidForm({ what: 'out', of: name('Heron'), from: 'in', to: 'out', by: 'program', at: at('18:05:00'), until: at('18:35:00') }),
     changedForm({ name: name('computers.Anvil.cores'), from: 6, to: null, at: at('18:10:00'), until: null }),
   ], said);
+});
+test('the project that goes first stands in the status with who has said it, and whoever may not see its name hears that another one does', () => {
+  const first = { project: name('brook/harbour'), area: name('Own work'), outside: 'nothing', since: at('10:12:00'), until: at('12:12:00'), typedOn: name('Anvil') } as const;
+  const of = (sees: Partial<typeof DESK>, more: object = {}) => statusForm(statusFor({ ...DESK, ...sees }, { ...STANDS, first: { ...first, ...more } })).first;
+  const whole = { project: 'brook/harbour', by: 'person', typed_on: 'Anvil', since: '2027-04-14T10:12:00Z', until: '2027-04-14T12:12:00Z' };
+  assert.deepEqual(of({}), whole);
+  const blind = { areas: [], steers: false, self: name('Skiff') };
+  assert.deepEqual(of(blind), { ...whole, project: null, typed_on: null });
+  assert.deepEqual(of({ ...blind, self: name('Anvil') }), whole, 'who has said it knows it');
+  assert.deepEqual(of({ ...blind, areas: [name('Own work')] })?.project, 'brook/harbour');
+  assert.deepEqual(of({ ...blind, areas: [name('Own work')] }, { area: null })?.project, null, 'of one that nobody knows nothing is said');
+  assert.deepEqual(saidForm({ what: 'first', of: first.project, from: null, to: 'first', by: 'person', at: first.since, until: first.until, typed_on: first.typedOn }),
+    { form: 1, what: 'first', of: 'brook/harbour', from: null, to: 'first', by: 'person', at: whole.since, until: whole.until, typed_on: 'Anvil' });
 });
 test('a line about a last resort is written as its first number wrote it', () => {
   assert.deepEqual(lastResortForm({ group: name('Anvil'), at: at('12:05:00'), memory_free_mb: 2_209.6, disk_free_mb: 11_400, held_mb: 53_700.2 }), resort);

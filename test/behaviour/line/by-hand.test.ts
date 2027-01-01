@@ -168,6 +168,53 @@ test('a limit of jobs holds on a full computer too', () => {
   queue.speaks();
   assert.deepEqual([queue.on('a'), queue.on('b')], ['Anvil', null]);
 });
+type Leads = Extract<Happened, { what: 'project-first' }>;
+const first = (queue: Queue, project: string, seconds: number | null = null, more: Partial<Leads> = {}) =>
+  queue.move({ what: 'project-first', project: called(project), until: seconds === null ? null : nowOf(queue) + seconds * 1_000, ends: false, by: null, typed_on: called('Kettle'), lies_here: false, ...more });
+test('a project goes first for two hours when no end is said, never for more than seven days, and once more keeps an end that was said', () => {
+  const queue = anvil();
+  const lasts = () => ((queue.state.first?.until ?? 0) - nowOf(queue)) / 1_000 / HOUR;
+  first(queue, 'brook/a');
+  assert.equal(lasts(), 2);
+  queue.pass(60); first(queue, 'brook/a');
+  assert.equal(lasts(), 2, 'the usual end begins anew');
+  first(queue, 'brook/a', 30 * 24 * HOUR);
+  assert.equal(lasts(), 7 * 24);
+  first(queue, 'brook/a', 5 * HOUR);
+  assert.deepEqual([saidIn(first(queue, 'brook/a')), lasts()], [[], 5]);
+});
+test('a second project takes the place of the first one, and the record says both', () => {
+  const queue = anvil();
+  const told = (done: Step) => saidIn(done).map((one) => [one.what, one.of, one.from, one.to, one.by, one.what === 'first' && one.typed_on, one.until === null ? null : (one.until - nowOf(queue)) / 1_000]);
+  assert.deepEqual(told(first(queue, 'brook/a')), [['first', 'brook/a', null, 'first', 'person', 'Kettle', 2 * HOUR]]);
+  assert.deepEqual(told(first(queue, 'brook/b', HOUR)), [['first', 'brook/a', 'first', null, 'person', null, null], ['first', 'brook/b', null, 'first', 'person', 'Kettle', HOUR]]);
+  assert.deepEqual(told(first(queue, 'brook/a', null, { ends: true })), [], 'it went first no more, so nothing ends');
+  assert.equal(queue.state.first?.project, 'brook/b');
+  assert.deepEqual(told(first(queue, 'brook/b', null, { ends: true })), [['first', 'brook/b', 'first', null, 'person', null, null]]);
+  assert.equal(queue.state.first, null);
+});
+test('a project goes first until its hour and no longer, also when the computer slept or the queue began anew', () => {
+  for (const anew of [false, true]) {
+    let queue: Queue = anvil();
+    first(queue, 'brook/a', HOUR);
+    if (anew) { queue = hand(undefined, queue.state); queue.begins('Anvil'); }
+    queue.pass(HOUR - 1); queue.says('Anvil');
+    assert.equal(queue.state.first?.project, 'brook/a');
+    queue.pass(1);
+    assert.deepEqual(saidIn(queue.says('Anvil')).map(({ what, to, by }) => [what, to, by]), [['first', null, 'program']]);
+    assert.equal(queue.state.first, null);
+  }
+});
+test('a computer says it only for a project whose code lies on it, or of which it typed a job', () => {
+  const queue = anvil();
+  const heron = { by: called('Heron'), typed_on: called('Heron') };
+  assert.equal(first(queue, 'brook/a', null, heron).refused, 'may-not-steer');
+  assert.equal(queue.state.first, null);
+  assert.equal(first(queue, 'brook/a', null, { ...heron, lies_here: true }).refused, null);
+  queue.hands('b', { ...FOUR, project: 'brook/b' });
+  assert.equal(first(queue, 'brook/b', null, heron).refused, null);
+  assert.equal(first(queue, 'brook/b', null, { by: called('Anvil'), typed_on: called('Anvil'), ends: true }).refused, 'may-not-steer', 'another computer does not end it');
+});
 test('while nobody says anything the line writes nothing about it', () => {
   const queue = anvil();
   const moves: readonly Happened[] = [{ what: 'go-on', by: null }, { what: 'mode', of: called('Anvil'), is: null, until: null, by: null }];

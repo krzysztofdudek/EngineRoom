@@ -22,7 +22,7 @@ export { isUnnamed, named, namedForm, newUnnamed, type Unnamed } from './domain/
 export { readUnnamed, writtenUnnamed } from './forms/unnamed.ts';
 export { newTaken, readTaken, writtenTaken, type Brought, type Taken as TakenRun } from './forms/taken.ts';
 // What they say.
-export type { AllPrinted, CodeDown, CodeUp, FileDown, FileUp, GuardOrder, Kept, Leave, Order, OutOrIn, OutputDown, OutputUp, Parcel, RentOrder } from './domain/asked.ts';
+export type { AllPrinted, ByHand, CodeDown, CodeUp, FileDown, FileUp, GuardOrder, Kept, Leave, Order, OutOrIn, OutputDown, OutputUp, Parcel, RentOrder } from './domain/asked.ts';
 export { askedOfQueue, asksOf, forQueue, knownAs, staysHome, workThere, type Code, type Found, type HandIn, type HandUp, type JobPart, type MayGo, type Picture, type Typed, type Was, type Word, type Work } from './domain/handed.ts';
 export type { Ended, HowFar, Look, Start, ToComputer } from './domain/said.ts';
 export { isDone } from './domain/told.ts';
@@ -32,4 +32,4 @@ export type { Key, Keys, NoKey, Trouble } from './domain/key.ts';
 export type { KeyFiles } from './ports/keys.ts';
 export type { SettingsFile } from './ports/settings.ts';
 export { DEFAULTS as COMPUTER_DEFAULTS, knownFrom, lacksAddress, readComputer, withoutQueue, type Asks, type Computer, type Fault, type OwnProgram, type Server, type Settings as ComputerSettings, type Wrong } from './domain/computer.ts';
-export { SIZE_MOST } from './domain/asked.ts';
+export { isByHand, SIZE_MOST } from './domain/asked.ts';

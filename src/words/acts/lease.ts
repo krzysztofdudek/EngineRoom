@@ -5,7 +5,7 @@ import { readKept } from '../../guard/offers.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { isDone, knownAs, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
+import { isDone, knownAs, type Asks as Who, type ByHand, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, refusalForm, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { asksAgainIn, ASKS_FOR, ends, hears, NOTHING, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
@@ -91,7 +91,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       return DONE;
     }
     case 'out': case 'in': return outOrIn(what, shown, parts);
-    case 'pause': case 'go-on': case 'mode': return byHand(what, shown, parts);
+    case 'pause': case 'go-on': case 'mode': case 'project-first': return byHand(what, shown, parts);
     case 'leave': return leave(what, shown, parts);
     case 'status': {
       const came = await receiver.status();
@@ -205,15 +205,26 @@ async function outOrIn(what: Extract<Typed, { do: 'out' | 'in' }>, shown: Show, 
 }
 /** A program knows only the codes of `lease status --json`. All others say that nothing was done, as when the queue cannot be asked. */
 const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group' };
-async function byHand(what: ByHandTyped, shown: Show, { receiver, clock, mine }: Parts): Promise<number> {
+/** What the queue is asked for. It hears whether the folder is that of the project, because a computer speaks for the projects whose code lies on it. */
+async function orderOf(what: ByHandTyped, until: number | null, parts: Parts): Promise<ByHand> {
+  switch (what.do) {
+    case 'pause': return { do: what.do, until, because: what.because };
+    case 'go-on': return { do: what.do };
+    case 'mode': return { do: what.do, of: what.of, is: what.ends ? null : what.is, until };
+    case 'project-first': return { do: what.do, project: what.project, until, ends: what.ends, lies_here: !parts.mine.lone && await projectHere(parts) === what.project };
+  }
+}
+async function byHand(what: ByHandTyped, shown: Show, parts: Parts): Promise<number> {
+  const { receiver, clock, mine } = parts;
   const at = 'until' in what && what.until !== null ? nextOf(what.until, clock.now()) : null;
+  const order = await orderOf(what, at, parts);
   const late = lateFrom(clock);
-  const came = await Promise.race([late, receiver.order(what.do === 'pause' ? { do: what.do, until: at, because: what.because } : what.do === 'go-on' ? { do: what.do } : { do: what.do, of: what.of, is: what.ends ? null : what.is, until: at })]);
+  const came = await Promise.race([late, receiver.order(order)]);
   if (!isDone(came)) {
     const silent = came === 'late' || came === 'no answer' || 'unsure' in came;
     if (what.json) await shown.form(new TextEncoder().encode(JSON.stringify(refusalForm(silent ? 'connection-ended' : REFUSAL[came.refused] ?? 'connection-ended'))));
     else if (came === 'late') await shown.lines([{ say: 'out-or-in-unsure' }]);
-    else if (!silent && came.refused === 'may-not-steer') await shown.lines([{ say: 'only-queue-steers' }]);
+    else if (!silent && came.refused === 'may-not-steer') await shown.lines([what.do === 'project-first' ? { say: 'only-own-projects', project: what.project } : { say: 'only-queue-steers' }]);
     else await notDone(shown, came, null, clock, 'status');
     return NOT_DONE;
   }
@@ -226,6 +237,7 @@ async function byHand(what: ByHandTyped, shown: Show, { receiver, clock, mine }:
   }
   if (what.do === 'pause') await shown.answer({ say: 'is-paused', until: at, because: what.because, form, now: clock.now() });
   else if (what.do === 'go-on') await shown.answer({ say: 'goes-on', form });
+  else if (what.do === 'project-first') await shown.answer({ say: 'goes-first', project: what.project, ends: what.ends, until: at, instead: typeof came === 'object' ? came.instead : undefined, form, now: clock.now() });
   else await shown.answer({ say: 'has-mode', of: typeof came === 'object' ? came.whom : [mine.name === null ? null : what.of], is: what.ends ? null : what.is, until: at, form, now: clock.now() });
   return DONE;
 }

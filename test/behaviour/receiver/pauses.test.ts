@@ -235,11 +235,11 @@ test('a receiver that ends in the silence has forgotten no order, and says each 
   assert.ok(steps.length > 20, `only ${steps.length} steps`);
 });
 
-test('while the queue is silent nobody pauses all work or says a mode, and no such word is kept for later', async () => {
+test('while the queue is silent nobody pauses all work, says a mode or lets a project go first, and no such word is kept for later', async () => {
   const desk = await shared();
   await desk.falls();
   await passes(desk.clock, 40_000);
-  for (const order of [{ do: 'pause', until: null, because: null }, { do: 'go-on' }, { do: 'mode', of: HERON, is: 'full', until: null }] as const) assert.deepEqual(await desk.orders(desk.heron, order), { refused: 'connection-ended' }, order.do);
+  for (const order of [{ do: 'pause', until: null, because: null }, { do: 'go-on' }, { do: 'mode', of: HERON, is: 'full', until: null }, { do: 'project-first', project: name('brook/harbour'), until: null, ends: false, lies_here: true }] as const) assert.deepEqual(await desk.orders(desk.heron, order), { refused: 'connection-ended' }, order.do);
   await desk.rises();
   await passes(desk.clock, 60_000);
   assert.equal(await desk.begins(), true);

@@ -152,7 +152,7 @@ export function toQueue(wire: Wire, of: Name, clock: Clock, chance: Chance): ToQ
       return isNo(came) ? came : { file: came.said, bytes: until(came) };
     },
     order(order) {
-      const mine = orders.then(() => plain('order', { place: next('order'), order: clean(QUESTIONS.order, { place: { series, at: 0 }, order }).order }, ['done'], ({ said: { whom } }): Done => whom ? { whom } : 'done'));
+      const mine = orders.then(() => plain('order', { place: next('order'), order: clean(QUESTIONS.order, { place: { series, at: 0 }, order }).order }, ['done'], ({ said: { whom, instead } }): Done => whom ? { whom, ...instead !== undefined && { instead } } : 'done'));
       orders = mine;
       return mine;
     },

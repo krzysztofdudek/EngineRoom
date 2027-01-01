@@ -9,8 +9,8 @@ import { instant, orNull } from './status.ts';
 export const FORM = 1;
 
 /** `of`: a computer or a group, and `null` for all of them. `to` holds from `at` until `until`. */
-export type SaidForm = { readonly form: number; readonly what: SaidWhat; readonly of: Name | null; readonly from: SaidFrom; readonly to: SaidFrom; readonly by: SaidBy; readonly at: Instant; readonly until: Instant | null };
-export const saidForm = ({ what, of, from, to, by, at, until }: Said): SaidForm => ({ form: FORM, what, of, from, to, by, at: instant(at), until: orNull(until) });
+export type SaidForm = { readonly form: number; readonly what: SaidWhat; readonly of: Name | null; readonly from: SaidFrom; readonly to: SaidFrom; readonly by: SaidBy; readonly at: Instant; readonly until: Instant | null; /** The computer where it was typed, when the line keeps that. */ readonly typed_on?: Name | null };
+export const saidForm = ({ what, of, from, to, by, at, until, ...more }: Said): SaidForm => ({ form: FORM, what, of, from, to, by, at: instant(at), until: orNull(until), ...'typed_on' in more && { typed_on: more.typed_on } });
 /** `setting`: the way to it. `from` and `to` are `null` when nobody has set it. `by` is always `null`, because a file does not say who has changed it. */
 export type ChangedForm = { readonly form: number; readonly what: ChangedWhat; readonly setting: Name; readonly from: Value | null; readonly to: Value | null; readonly by: null; readonly at: Instant; readonly until: Instant | null };
 export const changedForm = ({ name, from, to, at, until }: Changed): ChangedForm => ({ form: FORM, what: CHANGED, setting: name, from, to, by: null, at: instant(at), until: orNull(until) });

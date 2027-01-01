@@ -20,7 +20,7 @@ import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
+import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
 import { endedOf, expectedOf, latelyIn, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
@@ -1263,10 +1263,11 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (here) { const mine = turn.then(here); turn = mine; return mine; }
     if (isLed()) { const how = await asksQueue(asked); return how === 'no answer' ? { refused: 'connection-ended' } : how; }
     // They are the queue's to decide, and nobody keeps such a word for it.
-    if (queue && (asked.do === 'pause' || asked.do === 'go-on' || asked.do === 'mode')) return { refused: 'connection-ended' };
+    if (queue && isByHand(asked)) return { refused: 'connection-ended' };
     const happened = asked.do === 'leave' ? null : happens(asked, line.state);
+    const had = line.state.first;
     const refused = happened ? await moves(happened) : 'unknown-job';
-    if (refused === null) return 'done';
+    if (refused === null) return asked.do === 'project-first' && !asked.ends && had && had.project !== asked.project ? { whom: [], instead: had.project } : 'done';
     if (queue && (refused === 'unknown-job' || refused === 'unknown-computer')) return { refused: 'connection-ended' };
     return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' || refused === 'gives-no-cores' ? refused : 'not-kept' };
   }
@@ -1295,6 +1296,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (asked.do === 'pause') return { what: 'pause', until: asked.until, because: asked.because, by: null };
     if (asked.do === 'go-on') return { what: 'go-on', by: null };
     if (asked.do === 'mode') return { what: 'mode', of: asked.of, is: asked.is, until: asked.until, by: null };
+    if (asked.do === 'project-first') return { what: 'project-first', project: asked.project, until: asked.until, ends: asked.ends, by: null, typed_on: name, lies_here: asked.lies_here };
     if ('which' in asked) {
       const { which } = asked;
       const mark = 'mark' in which ? which.mark : jobs.find(({ number }) => number === which.number)?.asks.mark;

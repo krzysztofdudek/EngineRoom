@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isTunedOut, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isTunedOut, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -8,7 +8,7 @@ import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesComputer, type Sees } from './sees.ts';
 import type { Lately } from './today.ts';
-import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
+import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type OfProject, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
 type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
@@ -188,12 +188,19 @@ function heldWithoutNeed(line: Line, now: Moment): readonly Unusual[] {
 const couldGo = (line: Line, { may_go, system }: Handed, not: Name) => may_go !== 'home'
   && line.computers.some(({ name, facts }) => name !== not && may_go.computers.includes(name) && facts.cores !== 0 && (system === 'any' || facts.system === system));
 
+/** Its jobs of the last day say best whose a project is. Without one it is what was known when the word was said. */
+function ofProject({ jobs }: Line, one: First): OfProject {
+  const { area, seen_outside } = whoseIs(jobs, one.project) ?? one;
+  return { project: one.project, area, outside: seen_outside, since: one.since, until: one.until, typedOn: one.typed_on };
+}
+export const firstIn = (line: Line): OfProject | null => line.first && ofProject(line, line.first);
+
 /** `told` is what `standing` of the line says to every computer. */
 export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null, lately: Lately | null = null): Stands {
   const groups = groupsOf(line, now, settings);
   return {
     at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
-    pause: line.pause, pauses: line.pauses, lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
+    pause: line.pause, pauses: line.pauses, first: firstIn(line), lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }

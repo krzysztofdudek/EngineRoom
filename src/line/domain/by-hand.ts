@@ -1,6 +1,7 @@
-// What a person says by hand for a while: a pause of all work, and how much of a processor jobs may use. It ends at its hour by itself.
+// What a person says by hand for a while: a pause of all work, how much of a processor jobs may use, and which project goes first. It ends at its hour by itself.
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Computer, Out } from './computer.ts';
+import type { Handed } from './job.ts';
 import { of, on, type Settings } from './tuning.ts';
 
 /** No new job begins on any computer. `since` and `until` are moments of the wall clock. */
@@ -10,15 +11,22 @@ export const MODES = ['full', 'shared'] as const;
 export type Mode = typeof MODES[number];
 /** `of`: the name of a group, or of a computer that is in none. */
 export type ModeOf = { readonly of: Name; readonly is: Mode; readonly since: number; readonly until: number };
+/** Who has said a word about a project, and whose that project is. `typed_on`: the computer where it was typed. `area`: what was known of it then. `null`: nobody knew it. */
+type OfProject = { readonly project: Name; readonly since: number; readonly until: number; readonly typed_on: Name; readonly area: Name | null; readonly seen_outside: Handed['seen_outside'] };
+/** Its jobs go before those of all other projects. */
+export type First = OfProject;
 /** `pauses`: those that are over, for whoever reckons how long something waited. */
-export type ByHand = { readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[] };
+export type ByHand = { readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[]; readonly first: First | null };
 /** Moments of the wall clock. */
 export type Span = { readonly from: number; readonly to: number };
 
 const [HOUR, DAY] = [3_600_000, 86_400_000];
 /** So long a mode holds when nobody says an end, and so long at the most. */
 export const MODE_MS = { usual: 12 * HOUR, most: 14 * DAY } as const;
-export const endOfMode = (until: number | null, now: number): number => Math.min(until ?? now + MODE_MS.usual, now + MODE_MS.most);
+/** The same for the project that goes first. */
+export const FIRST_MS = { usual: 2 * HOUR, most: 7 * DAY } as const;
+type Lasts = { readonly usual: number; readonly most: number };
+export const endOf = ({ usual, most }: Lasts, until: number | null, now: number): number => Math.min(until ?? now + usual, now + most);
 /** The record is asked for seven days, and a job of the first one may have waited since the day before. */
 const PAUSES_STAY = 9 * DAY;
 /** No person comes near it, but a program could pause all day long. */
@@ -33,22 +41,30 @@ export function pausedAgain<Its extends ByHand>(line: Its, { until, because }: P
   return pause && pause.until === next.until && pause.because === next.because ? its : { ...its, pause: next };
 }
 /** The usual end was said by nobody, so the same word once more begins it anew. */
-export const hasSaidEnd = ({ since, until }: Pick<ModeOf, 'since' | 'until'>): boolean => until !== since + MODE_MS.usual;
+export const hasSaidEnd = ({ usual }: Lasts, { since, until }: Pick<ModeOf, 'since' | 'until'>): boolean => until !== since + usual;
+/** The project of a job, also when its code stays at home and only its name may be known. */
+export const projectOf = ({ project, known_as }: Pick<Handed, 'project' | 'known_as'>): Name | null => project ?? known_as?.project ?? null;
+/** Whose a project is, as its last job says. */
+export function whoseIs(jobs: readonly { readonly asks: Handed }[], project: Name): Pick<OfProject, 'area' | 'seen_outside'> | undefined {
+  const asks = jobs.findLast((one) => projectOf(one.asks) === project)?.asks;
+  return asks && { area: asks.area ?? asks.known_as?.area ?? null, seen_outside: asks.known_as?.seen_outside ?? asks.seen_outside };
+}
 /** All that share a processor go by one name. */
 export const processorOf = ({ name, facts }: Pick<Computer, 'name' | 'facts'>): Name => facts.group?.name ?? name;
 
 /** The same when nothing has ended, so that whoever compares two moments sees that they are equal. */
 export function stillSaid<Its extends ByHand>(its: Its, now: number): Its {
-  const { pause, modes } = its;
+  const { pause, modes, first } = its;
   const isOver = pause !== null && pause.until !== null && now >= pause.until;
-  const next = isOver ? goesOn(its, now) : its;
+  const going = isOver ? goesOn(its, now) : its;
+  const next = first !== null && now >= first.until ? { ...going, first: null } : going;
   return modes.some(({ until }) => now >= until) ? { ...next, modes: modes.filter(({ until }) => now < until) } : next;
 }
 
 /** Whether a computer gives cores of which there can be more. One of which nobody said how many it gives runs one job at a time. */
 export const givesCores = (settings: Settings, { name, facts }: Computer): boolean => (settings.rooms?.has(name) ? facts.cores !== 0 : Boolean(facts.cores)) && of(settings, name).cores !== 0;
 /** The settings with the ceilings of each processor that is full. Whoever looks at a line looks with these. */
-export function withModes({ computers, modes }: ByHand & { readonly computers: readonly Computer[] }, settings: Settings): Settings {
+export function withModes({ computers, modes }: Pick<ByHand, 'modes'> & { readonly computers: readonly Computer[] }, settings: Settings): Settings {
   const full = modes.filter(({ is }) => is === 'full');
   if (full.length === 0) {
     if (!settings.raised) return settings;
@@ -73,10 +89,12 @@ export function withModes({ computers, modes }: ByHand & { readonly computers: r
 export type Said = { readonly at: number; readonly by: 'person' | 'program'; readonly until: number | null } & (
   | { readonly what: 'pause'; readonly of: null; readonly from: 'works' | 'paused'; readonly to: 'works' | 'paused' }
   | { readonly what: 'mode'; readonly of: Name; readonly from: Mode | null; readonly to: Mode | null }
-  | { readonly what: 'out'; readonly of: Name; readonly from: 'in' | 'out'; readonly to: 'in' | 'out' });
+  | { readonly what: 'out'; readonly of: Name; readonly from: 'in' | 'out'; readonly to: 'in' | 'out' }
+  /** `of`: the project. */
+  | { readonly what: 'first'; readonly of: Name; readonly from: 'first' | null; readonly to: 'first' | null; readonly typed_on: Name | null });
 type Has = ByHand & { readonly computers: readonly Computer[] };
 /** Until when it is out by all of its words together. Nothing: until somebody ends it. */
-const endOf = (outs: readonly Out[]): number | null | 'in' => outs.length === 0 ? 'in' : outs.some(({ until }) => until === null) ? null : Math.max(...outs.map(({ until }) => until ?? 0));
+const endOfAll = (outs: readonly Out[]): number | null | 'in' => outs.length === 0 ? 'in' : outs.some(({ until }) => until === null) ? null : Math.max(...outs.map(({ until }) => until ?? 0));
 /** What was said between two moments. A word that ended at its hour ends by a program. */
 export function saidBetween(before: Has, after: Has, now: number): readonly Said[] {
   const all: Said[] = [];
@@ -87,10 +105,13 @@ export function saidBetween(before: Has, after: Has, now: number): readonly Said
     const [old, next] = [before.modes, after.modes].map((some) => some.find((one) => one.of === name));
     if (old !== next) all.push({ what: 'mode', of: name, from: old?.is ?? null, to: next?.is ?? null, at: now, by: !next && hasPassed(old?.until ?? null) ? 'program' : 'person', until: next?.until ?? null });
   }
+  const [led, leads] = [before.first, after.first];
+  if (led && led !== leads && led.project !== leads?.project) all.push({ what: 'first', of: led.project, from: 'first', to: null, at: now, by: !leads && hasPassed(led.until) ? 'program' : 'person', until: null, typed_on: null });
+  if (leads && led !== leads) all.push({ what: 'first', of: leads.project, from: led?.project === leads.project ? 'first' : null, to: 'first', at: now, by: 'person', until: leads.until, typed_on: leads.typed_on });
   for (const one of after.computers) {
     const outs = before.computers.find(({ name }) => name === one.name)?.outs ?? [];
     if (outs === one.outs) continue;
-    const [old, next] = [endOf(outs), endOf(one.outs)];
+    const [old, next] = [endOfAll(outs), endOfAll(one.outs)];
     // Another word may hold it for as long, and then nothing is different for that computer.
     if (old === next) continue;
     const [came, went] = [one.outs.filter((out) => !outs.includes(out)), outs.filter((out) => !one.outs.includes(out))];

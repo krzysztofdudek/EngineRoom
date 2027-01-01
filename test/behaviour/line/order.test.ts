@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
-import { DEFAULTS, type Facts } from '../../../src/line/offers.ts';
+import { DEFAULTS, type Facts, type Happened } from '../../../src/line/offers.ts';
 
 type Asks = Parameters<ReturnType<typeof hand>['hands']>[1];
 /** One computer whose cores are all taken by the job `now`, so that everybody else waits. */
@@ -53,11 +53,37 @@ test('projects take turns by what they have used in the last hour', () => {
   heavy.hands('n', takes(100, { project: 'brook/other' }));
   heavy.hands('a2', takes(10, { project: 'brook/a' })); heavy.hands('b2', takes(10, { project: 'brook/b' }));
   assert.equal(heavy.order(), 'a2 b2', 'after an hour nobody remembers');
+});
 
-  const ahead = full(setting({ ahead: new Map([[called('brook/b'), 0.25]]) }));
-  for (const mark of ['a1', 'a2', 'a3']) ahead.hands(mark, takes(100, { project: 'brook/a' }));
-  for (const mark of ['b1', 'b2', 'b3']) ahead.hands(mark, takes(100, { project: 'brook/b' }));
-  assert.equal(ahead.order(), 'a1 b1 b2 b3 a2 a3');
+/** From the computer that keeps the queue: `project` goes first, for two hours when no end is said. */
+const leads = (queue: ReturnType<typeof hand>, project: string, more: Partial<Extract<Happened, { what: 'project-first' }>> = {}) =>
+  queue.move({ what: 'project-first', project: called(project), until: null, ends: false, by: null, typed_on: called('Kettle'), lies_here: false, ...more });
+test('the jobs of the project that goes first have their turn before those of all others, behind the landings and whoever has waited for half an hour', () => {
+  const queue = full();
+  queue.hands('old', takes(900, { project: 'brook/b' }));
+  queue.waits(30);
+  for (const mark of ['a1', 'a2']) queue.hands(mark, takes(500, { project: 'brook/a', command: mark }));
+  queue.hands('a3', takes(50, { project: 'brook/a', command: 'a3' }));
+  for (const mark of ['b1', 'b2']) queue.hands(mark, takes(10, { project: 'brook/b', command: mark }));
+  queue.hands('landing', takes(900, { project: 'brook/other', command: 'landing', landing: true }));
+  leads(queue, 'brook/a');
+  assert.equal(queue.order(), 'landing old a3 a1 a2 b1 b2');
+});
+test('a job whose code stays at home goes first by the name that may be known of it', () => {
+  const queue = full();
+  queue.hands('b', takes(10, { project: 'brook/b' }));
+  queue.hands('a', takes(500, { project: null, typed_on: 'Anvil', may_go: 'home', known_as: { project: called('brook/a'), command: null, area: null, seen_outside: 'nothing' } } as never), false);
+  leads(queue, 'brook/a');
+  assert.equal(queue.order(), 'a b');
+});
+test('what goes first ends nothing, and a job of another project begins on cores that are free', () => {
+  const queue = full(DEFAULTS, 4);
+  const free = (mark: string, cores: number, project: string) => queue.hands(mark, { project, command: mark, measured: { cores, memory_mb: null, seconds: 60 } });
+  queue.ends('now');
+  free('b1', 2, 'brook/b'); queue.starts('b1');
+  leads(queue, 'brook/a');
+  free('b2', 1, 'brook/b'); queue.said();
+  assert.deepEqual([queue.runOf('b1').ends, queue.on('b2')], [null, 'Anvil']);
 });
 
 test('whoever has waited for half an hour goes before all but the landings', () => {

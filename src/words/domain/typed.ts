@@ -18,7 +18,7 @@ export type WrongWords =
   | { readonly why: 'option'; readonly option: string }
   | { readonly why: 'without-value'; readonly option: string }
   | { readonly why: 'number'; readonly of: 'wait' | 'cancel' | 'first' }
-  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'leave' | 'status' | 'check' | 'help' };
+  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'leave' | 'status' | 'check' | 'help' };
 /** Commands of the design that this program does not have yet. */
 export const LATER = ['key', 'share', 'join'] as const;
 export type Later = (typeof LATER)[number];
@@ -60,6 +60,8 @@ export type Typed =
 export type ByHandTyped =
   | { readonly do: 'pause'; readonly until: When | null; readonly because: Name | null; readonly json: boolean }
   | { readonly do: 'go-on'; readonly json: boolean }
+  /** `ends`: it goes first no more. */
+  | { readonly do: 'project-first'; readonly project: Name; readonly until: When | null; readonly ends: boolean; readonly json: boolean }
   /** `of` is a computer or a group. `ends`: the word is over now. */
   | { readonly do: 'mode'; readonly is: 'full' | 'shared'; readonly of: Name; readonly until: When | null; readonly ends: boolean; readonly json: boolean };
 
@@ -130,17 +132,17 @@ function outOrIn(does: 'out' | 'in', words: readonly string[]): Typed {
   return (lasts === null) !== (because === null) || (as !== null && lasts === null) ? wrong({ why: 'for-and-because' }) : { do: does, of, lasts, because, as };
 }
 
-function byHand(first: 'pause' | 'go' | 'full' | 'shared', words: readonly string[]): Typed {
+function byHand(first: 'pause' | 'go' | 'full' | 'shared' | 'first', words: readonly string[]): Typed {
   const usage = wrong({ why: 'usage', of: first });
   if (first === 'go') return words[0] !== 'on' || words.length > 2 || (words.length === 2 && words[1] !== '--json') ? usage : { do: 'go-on', json: words.length === 2 };
   const left = [...words];
   let [json, ends, until]: [boolean, boolean, When | null] = [false, false, null];
-  const said: { of?: Name; because?: Name } = {};
+  const said: { of?: Name; because?: Name; project?: Name } = {};
   for (let word = left.shift(); word !== undefined; word = left.shift()) {
     if (word === '--json') { json = true; continue; }
     if (word === '--end' && first !== 'pause') { ends = true; continue; }
     const [name = '', beside] = word.startsWith('--') ? word.slice(2).split(/=(.*)/s) : ['of', word];
-    if (!isOf(name, first === 'pause' ? ['until', 'because'] : ['of', 'until']) || (name === 'of' && (word.startsWith('--') || said.of !== undefined))) return usage;
+    if (!isOf(name, first === 'pause' ? ['until', 'because'] : first === 'first' ? ['project', 'until'] : ['of', 'until']) || (name === 'of' && (word.startsWith('--') || said.of !== undefined))) return usage;
     const value = beside ?? left.shift();
     if (value === undefined || !isName(value)) return name === 'of' ? usage : wrong({ why: 'without-value', option: `--${name}` });
     if (name !== 'until') { said[name] = value; continue; }
@@ -149,6 +151,7 @@ function byHand(first: 'pause' | 'go' | 'full' | 'shared', words: readonly strin
     until = when;
   }
   if (first === 'pause') return { do: first, until, because: said.because ?? null, json };
+  if (first === 'first') return said.project === undefined || (ends && until !== null) ? usage : { do: 'project-first', project: said.project, until, ends, json };
   return said.of === undefined || (ends && until !== null) ? usage : { do: 'mode', is: first, of: said.of, until, ends, json };
 }
 
@@ -188,6 +191,7 @@ export function typed(words: readonly string[]): Typed {
   if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) && !(more[0] === 'codex' && second === 'failed') ? { name: more[0], moment: second } : null };
   if (first === 'check') return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
   if (first === 'status') return second === undefined ? { do: first, as: 'short' } : isOf(second, ['--all', '--json']) && !more.length ? { do: first, as: second === '--all' ? 'all' : 'json' } : wrong({ why: 'usage', of: first });
+  if (first === 'first' && second?.startsWith('--')) return byHand(first, words.slice(1));
   if (isOf(first, ['wait', 'cancel', 'first'])) {
     if (!isNumber(second)) return wrong({ why: 'number', of: first });
     if (first !== 'wait') return more.length ? wrong({ why: 'number', of: first }) : { do: first, number: second };

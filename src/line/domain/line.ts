@@ -4,7 +4,7 @@ import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.t
 import type { Brake, Braking } from './brake.ts';
 import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
-import type { Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
+import type { First, Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
@@ -101,7 +101,7 @@ export type Line = {
   readonly shadow_looked?: number;
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
-  readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[];
+  readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[]; readonly first: First | null;
 };
 
 /** A run that the line of a computer began while its queue was silent. */
@@ -156,6 +156,11 @@ export type Happened =
   | { readonly what: 'go-on'; readonly by: Name | null }
   /** For all that share the processor of the one that is named. `is`: `null` ends what was said. */
   | { readonly what: 'mode'; readonly of: Name; readonly is: Mode | null; readonly until: number | null; readonly by: Name | null }
+  /**
+   * The jobs of this project go before those of all others, or do so no more when it `ends`. `by`: as above. `typed_on`: where it was typed.
+   * `lies_here`: that computer has the code of the project.
+   */
+  | { readonly what: 'project-first'; readonly project: Name; readonly until: number | null; readonly ends: boolean; readonly by: Name | null; readonly typed_on: Name; readonly lies_here: boolean }
   /**
    * A computer has left the queue for good. `asked`: by a person there, and only with no job left; or by one at the queue, and only when it
    * is silent too. `null`: it is gone already.

@@ -175,7 +175,7 @@ export function toReceiver(here: Here, clock: Clock): ToReceiver {
   return {
     handIn: (job, hears) => { const its = clean(QUESTIONS['hand-in'], { job }).job; return through(its, { mark: its.mark }, null, hears); },
     follow: async (which, from, hears) => sure(await through(undefined, clean(QUESTIONS.follow, { which, from }).which, from, hears)),
-    order: (order) => once('order', clean(QUESTIONS.order, { order }), async ({ word, json }): Promise<DoneHere | undefined> => { const said = word === 'done' ? ANSWERS.done(json) : undefined; return said && (said.whom ? { whom: said.whom, ...said.later && { later: true as const } } : said.later ? 'later' : 'done'); }),
+    order: (order) => once('order', clean(QUESTIONS.order, { order }), async ({ word, json }): Promise<DoneHere | undefined> => { const said = word === 'done' ? ANSWERS.done(json) : undefined; return said && (said.whom ? { whom: said.whom, ...said.later && { later: true as const }, ...said.instead !== undefined && { instead: said.instead } } : said.later ? 'later' : 'done'); }),
     rent: async (order) => { const came = await once('rent', clean(QUESTIONS.rent, { order }), form); return order ? came : sure(came); },
     guard: async (how) => { const came = await once('guard', clean(QUESTIONS.guard, { how }), form); return how ? came : sure(came); },
     status: async () => sure(await once('status', {}, async (heard) => {

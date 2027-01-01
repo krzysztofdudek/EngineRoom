@@ -4,7 +4,7 @@ import type { Name } from '../../shared/domain/texts.ts';
 import type { OwnJob } from '../../talk/offers.ts';
 import type { Status } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
-import { heldAlone, isAllPaused, PAUSED, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
+import { heldAlone, isAllPaused, PAUSED, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, listed, long } from './pieces.ts';
@@ -82,6 +82,7 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
   return [
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
     ...pauseLine(form, now),
+    ...firstLine(form, now, false),
     `yours: ${its.length ? few(its, 'of yours').join(DOT) : 'nothing runs or waits'}`,
     ...projects.flatMap((name) => ofProject(name, running.filter((one) => one.project === name && !isMine(one)), form.waiting.filter((one) => one.project === name && !isMine(one)), now) ?? []),
     `all: ${running.length + hidden} run, ${form.waiting.length + form.waiting_hidden} wait`,

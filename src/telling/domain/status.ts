@@ -1,12 +1,14 @@
 // How the computers stand, as one reader may see it.
 import type { Name } from '../../shared/domain/texts.ts';
-import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, type Sees } from './sees.ts';
-import type { Alone, Braked, Computer, Group, Held, MemoryBraked, Money, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
+import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, seesProject, type Sees } from './sees.ts';
+import type { Alone, Braked, Computer, Group, Held, MemoryBraked, Money, OfProject, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 import { takesPart } from './line.ts';
 import { standingOf, stateOf, whyOf, type Standing, type State } from './standing.ts';
 import { todayFor, type Today } from './today.ts';
 
+/** Without the names that the reader may not see. */
+export type SeenWord = Pick<OfProject, 'since' | 'until'> & { readonly project: Name | null; readonly typedOn: Name | null };
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
 export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly cores: number; readonly computers: number };
 /** `on` is nothing when the reader may see the job and not the computer. */
@@ -20,6 +22,7 @@ export type SeenStands = {
   readonly rented: (Money & { readonly runs: readonly Runs[]; readonly hidden: number }) | null;
   readonly unusual: readonly Unusual[]; readonly wrongTuning: Stands['wrongTuning'];
   readonly standing: readonly Standing[]; readonly state: State; readonly today: Today;
+  readonly first: SeenWord | null;
   /** Only for whoever may use it. `reaches`: how many computers it stops, and how many of them the reader may not see. */
   readonly pause: { readonly now: Stands['pause']; readonly running: number; readonly reaches: { readonly computers: number; readonly hidden: number } } | null;
 };
@@ -49,6 +52,8 @@ function aloneSeen(sees: Sees, stands: Stands, alone: Alone): Alone {
   const on = alone.on !== null && calls(sees, stands, alone.on) ? alone.on : null;
   return seenJob(sees, alone) === 'whole' ? { ...alone, on } : { ...alone, on, number: null, project: null };
 }
+const wordSeen = (sees: Sees, stands: Stands, one: OfProject): SeenWord =>
+  ({ project: seesProject(sees, one) ? one.project : null, typedOn: one.typedOn === sees.self || calls(sees, stands, one.typedOn) ? one.typedOn : null, since: one.since, until: one.until });
 export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const { at, groups, runs, waits, rented, unusual, wrongTuning, pause, pauses, typed, lately } = stands;
   const onRented = runs.filter(({ on }) => !groups.some(({ computers }) => computers.some(({ name }) => name === on)));
@@ -64,6 +69,7 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
     standing: standingOf(told.filter(({ job }) => seenJob(sees, job) === 'whole')), today: todayFor(sees, typed, lately, at),
     state: stateOf(told, beside, unusualSeen, lately, at),
     pause: sees.steers ? { now: pause, running: runs.length, reaches: { computers: there.length, hidden: there.filter((one) => !seesComputer(sees, one)).length } } : null,
+    first: stands.first && wordSeen(sees, stands, stands.first),
     at, maySteer: sees.steers,
     groups: shown,
     waits: waitsSeen,

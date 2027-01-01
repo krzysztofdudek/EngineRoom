@@ -113,12 +113,15 @@ export type Says =
   | { readonly say: 'goes-on'; readonly form: Status | null }
   /** `of`: all that share the processor. `is`: nothing when the word is over. */
   | { readonly say: 'has-mode'; readonly of: readonly (Name | null)[]; readonly is: 'full' | 'shared' | null; /** The end that was typed. */ readonly until: number | null; readonly form: Status | null; readonly now: number }
+  /** `instead`: the project whose place it has taken, without a name when whoever asks may not see it. */
+  | { readonly say: 'goes-first'; readonly project: Name; readonly ends: boolean; /** The end that was typed. */ readonly until: number | null; readonly instead?: Name | null | undefined; readonly form: Status | null; readonly now: number }
   /** `here`: this computer has left itself. `later`: its queue did not answer. `whom`: the computers whose pause has ended with that. */
   | { readonly say: 'has-left'; readonly of: Name | null; readonly here: boolean; readonly later: boolean; readonly whom: readonly (Name | null)[] }
   /** `no-queue`: this computer is in none. `keeps-none`: none is kept here. `file`: the queue has let go of it, and `computer.json` still names the queue. */
   | { readonly say: 'has-not-left'; readonly of: Name | null; readonly here: boolean; readonly why: LeaveWhy; readonly jobs: number }
   | { readonly say: 'only-itself'; readonly here: Name | null; readonly of: Name | null }
   | { readonly say: 'only-queue-steers' }
+  | { readonly say: 'only-own-projects'; readonly project: Name }
   /** `kept`: whether a receiver has the job that this command handed in. `perhaps`: it was said and no answer came. Nothing when it was no job. */
   | { readonly say: 'not-done'; readonly why: Refusal; readonly number: Name | null; readonly kept: boolean | 'perhaps' | null; readonly now: number }
   /** `order`: something else than a job was asked, and nobody has heard it. */
