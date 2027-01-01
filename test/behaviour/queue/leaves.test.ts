@@ -32,6 +32,9 @@ test('a computer leaves by itself once no job of it waits or runs, and stands in
   await queue.says(ANVIL);
   assert.equal(await queue.asks.order(ANVIL, leave(ANVIL)), 'done');
   assert.deepEqual(await shown(queue), [HERON].filter(() => LAPTOP.cores !== 0));
+  const word = { project: name('brook/harbour'), lies_here: true, until: queue.clock.now() + MINUTE };
+  for (const order of [{ do: 'project-first', ...word, ends: false }, { do: 'avoid', ...word, of: HERON, because: name('films'), anyway: true }] as const) assert.deepEqual(await queue.asks.order(ANVIL, order), { refused: 'may-not-steer' }, 'who has left gives no such order');
+  assert.equal((await queue.status(KETTLE)).first, null);
   await queue.again();
   await queue.asks.order(HERON, leave());
   assert.deepEqual((await queue.status(KETTLE)).unusual, []);

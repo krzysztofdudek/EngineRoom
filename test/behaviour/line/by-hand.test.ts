@@ -280,7 +280,7 @@ test('a virtual machine is meant alone, and the name of its group means all of i
 test('a word that leaves a job without any computer is not kept until whoever says it says so', () => {
   const none = 'no-other-computer';
   const busy = three({ Heron: { system: 'macos' } });
-  busy.hands('mac', { project: 'brook/a', system: 'macos' });
+  busy.hands('mac', { project: 'brook/a', system: 'macos' }); busy.starts('mac');
   assert.deepEqual([avoid(busy, 'Heron', 'brook/a').refused, busy.state.avoids], [none, []]);
   assert.equal(avoid(busy, 'Anvil', 'brook/a').refused, null, 'its job never ran there');
   assert.equal(avoid(busy, 'Heron', 'brook/a', { anyway: true }).refused, null);
@@ -298,6 +298,38 @@ test('a word that leaves a job without any computer is not kept until whoever sa
   assert.equal(avoid(own, 'Anvil', 'brook/a').refused, null, 'what runs in its own folder could never go elsewhere');
   for (const name of ['Anvil', 'Heron']) assert.equal(avoid(own, name, 'brook/b').refused, null);
   assert.equal(avoid(own, 'Gable', 'brook/b').refused, none, 'of a project without jobs the computers alone are counted');
+});
+test('the computer that is to be kept off counts as one that could run the jobs, also while it is out or silent', () => {
+  for (const how of ['out', 'silent'] as const) {
+    const queue = three({ Heron: { system: 'macos' } });
+    queue.hands('mac', { project: 'brook/a', system: 'macos', typed_on: 'Anvil' });
+    if (how === 'out') queue.move({ what: 'out', of: called('Heron'), by: null, out: { until: nowOf(queue) + 600_000, because: null, as: null } });
+    else { queue.pass(HOUR / 2); queue.says('Anvil'); queue.says('Gable'); }
+    assert.equal(avoid(queue, 'Heron', 'brook/a').refused, 'no-other-computer', how);
+    assert.equal(avoid(queue, 'Anvil', 'brook/a').refused, null, `${how}: its job never ran there`);
+  }
+});
+test('a job that has its place and has not begun goes back into the line, and one that has begun goes on', () => {
+  for (const isHeard of [false, true]) {
+    const queue = three();
+    for (const mark of ['begun', 'placed', 'other']) queue.hands(mark, { ...FOUR, may_go: ['Anvil', 'Gable'], project: mark === 'other' ? 'brook/b' : 'brook/a' });
+    const on = queue.runOf('placed').on, { run } = queue.runOf('placed');
+    const begins = queue.runOf('begun');
+    queue.starts('begun');
+    if (isHeard) queue.move({ what: 'heard', computer: on, run });
+    const its = queue.on('other');
+    avoid(queue, on, 'brook/a', { anyway: true });
+    assert.equal(queue.runOf('begun').run, begins.run, 'nothing that runs is ended');
+    assert.equal(queue.on('other'), its);
+    assert.notEqual(queue.on('placed'), on);
+    assert.ok(queue.stands(on).some((tell) => tell.tell === 'end' && tell.run === run), 'its computer hears so');
+    queue.move({ what: 'heard', computer: on, run });
+    assert.notEqual(queue.on('placed'), on, 'and that it has heard of it changes nothing');
+    queue.move({ what: 'over', computer: on, run, end: { how: 'withdrawn' }, used: null }); queue.move({ what: 'gone', computer: on, run });
+    queue.ends('other'); if (queue.runOf('begun').on !== on) queue.ends('begun');
+    queue.speaks();
+    assert.equal(queue.on('placed'), on === 'Anvil' ? 'Gable' : 'Anvil');
+  }
 });
 test('a computer keeps only those projects off whose code lies on it, and ends only such a word', () => {
   const queue = three();

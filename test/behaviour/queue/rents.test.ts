@@ -79,6 +79,36 @@ test('a job that no other computer takes goes to a rented one, which leaves a qu
   assert.ok(now && 'computers' in now && now.computers === 0 && now.spent_today > 0);
 });
 
+test('a rented computer lets no project go first or keep off a computer, ends no such word and hears of none', async () => {
+  const queue = await full();
+  const project = name('brook/harbour');
+  await queue.types(HERON, job('j1', { ...may, project }));
+  await queue.later(5_000);
+  await comes(queue);
+  const word = { project, lies_here: true }, until = queue.clock.now() + 3_600_000;
+  const avoid = { do: 'avoid', ...word, until, because: name('films'), anyway: true } as const;
+  await queue.asks.order(KETTLE, { do: 'project-first', ...word, until: null, ends: false });
+  await queue.asks.order(KETTLE, { ...avoid, of: ANVIL });
+  const words = async () => { const { first, avoids, pause, groups } = await queue.status(KETTLE); return { first, avoids, pause, modes: groups.map((one) => one.mode) }; };
+  const before = await words();
+  assert.deepEqual([before.first?.project, before.avoids?.length], [project, 1]);
+  for (const order of [
+    { do: 'project-first', ...word, project: name('brook/tidebook'), until, ends: false }, { do: 'project-first', ...word, until: null, ends: true },
+    { ...avoid, of: ANVIL }, { ...avoid, of: FIRST }, { do: 'avoid-ends', ...word, of: ANVIL },
+    { do: 'pause', until: null, because: null }, { do: 'go-on' }, { do: 'mode', of: FIRST, is: 'full', until: null },
+  ] as const) assert.deepEqual(await queue.asks.order(FIRST, order), { refused: 'may-not-steer' }, order.do);
+  assert.deepEqual(await words(), before);
+});
+test('a job whose project keeps off a rented computer says so of that one too', async () => {
+  const queue = await full();
+  const project = name('brook/harbour');
+  await queue.types(HERON, job('j1', { ...may, project }));
+  await queue.later(5_000);
+  await comes(queue);
+  assert.equal(await queue.asks.order(KETTLE, { do: 'avoid', of: FIRST, project, until: queue.clock.now() + 3_600_000, because: name('films'), anyway: true, lies_here: false }), 'done');
+  assert.deepEqual((await queue.tells(HERON)).flatMap((tell) => tell.tell === 'waits' ? tell.reasons.flatMap(({ on, why }) => why === 'kept-off' ? [on] : []) : []), [FIRST]);
+});
+
 test('after off --now, and at the hour that was named, a job is back in the queue', async () => {
   for (const ends of ['off', 'hour'] as const) {
     const queue = await full();

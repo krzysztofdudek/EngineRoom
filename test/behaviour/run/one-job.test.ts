@@ -89,17 +89,6 @@ test('a job says which folders an earlier one has left, and with clean it begins
   assert.equal(files()?.has('node_modules/one.js'), false);
 });
 
-test('a job says nothing of folders in which only a preparation has made something', async () => {
-  const shelf = emptyShelf();
-  const again = given(isCommandWord, 'npm ci --offline');
-  const run = async (number: number, text = JOB.prepare?.text) => noted(await liveAtWork({ script: { ...PLAIN, prepares: { ...PLAIN.prepares, makes: ['node_modules/one.js'] }, job: { ...JOB, number, prepare: { ...JOB.prepare, text } as Job['prepare'] } }, shelf }));
-  const built = () => shelf.copies.get(JOB.copy as Mark)?.files.set('node_modules/.cache/x', lying('built'));
-  assert.deepEqual([await run(397), await run(398), await run(399, again)], [[], [], []]);
-  built();
-  assert.deepEqual(await run(400, again), [{ note: 'kept', of: 399, folders: ['node_modules'] }]);
-  assert.deepEqual(await run(401), [{ note: 'kept', of: 400, folders: ['node_modules'] }], 'the preparation ran anew and left it there');
-});
-
 test('a preparation that fails leaves the copy unprepared, and says with which exit', async () => {
   const shelf = emptyShelf();
   const fails: Script = { ...PLAIN, prepares: { prints: 'no such package\n', exit: 7, rest: 100 } };

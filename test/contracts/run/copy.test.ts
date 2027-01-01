@@ -401,33 +401,6 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     assert.equal(await lay({ keep: [name('src')], clean: true }), undefined, 'what the commit brings is of no earlier job');
   });
 
-  about('counts nothing that a preparation has made as left by an earlier job', async ({ one, bundle, puts }, copy, tmp) => {
-    await takes(copy, one, bundle(one));
-    const keep = [name('kept'), name('node_modules')];
-    const lay = async (prepares = true) => { const laid = await copy.lay(COPY, { code: one, packages: null, keep, tmp, prepares }); return typeof laid === 'string' ? laid : laid.kept; };
-    const works = async (job: number, files: Lies) => { await copy.hands(COPY, job); await puts(copy.where(COPY), files); };
-    await lay();
-    await works(397, { 'node_modules/a/index.js': 'a', 'node_modules/b/index.js': 'b' });
-    assert.equal(await copy.made(COPY, keep), null);
-    await copy.back(COPY);
-    assert.equal(await lay(), undefined, 'only the preparation made something');
-    await works(397, { 'kept/x': 'built' });
-    await copy.back(COPY);
-    assert.deepEqual(await lay(false), { of: 397, folders: ['kept'] }, 'a job without a preparation is told the same');
-    assert.deepEqual(await lay(), { of: 397, folders: ['kept'] });
-    await works(398, { 'node_modules/c/index.js': 'c' });
-    assert.deepEqual(await copy.made(COPY, keep), { of: 397, folders: ['kept'] }, 'it ran anew and passed over what the command had built');
-    await copy.back(COPY);
-    await works(398, { 'node_modules/.cache/x': 'built' });
-    await copy.back(COPY);
-    assert.deepEqual(await lay(), { of: 398, folders: ['kept', 'node_modules'] }, 'a command left something beside what was prepared');
-    await copy.hands(COPY, 399);
-    await puts(copy.where(COPY), { 'kept/x': 'made anew' });
-    await copy.made(COPY, keep);
-    await copy.back(COPY);
-    assert.deepEqual(await lay(), { of: 399, folders: ['node_modules'] }, 'what a preparation makes anew is its own');
-  });
-
   about('keeps no folder that may be half changed, unless a preparation follows that makes it right', async ({ one, bundle, puts, lies }, copy, tmp) => {
     await takes(copy, one, bundle(one));
     const lay = (prepares: boolean) => copy.lay(COPY, { code: one, packages: null, keep: [name('kept')], tmp, prepares });

@@ -16,7 +16,7 @@ The computer that keeps the queue needs 0.14.0 for all of this. `--clean` needs 
 - The computer that keeps the queue can say both for every project. Each other computer can say them for the projects whose code lies on it.
 - A waiting command says when its project keeps off a computer, until when and why.
 - `lease status`, the record and `lease status --json` have both words, with when and on which computer somebody said them. In `--json` they are `first`, `avoids` and `avoids_hidden`, and a waiting job can have the reason `kept-off`. Whoever may not see a project reads no name of it.
-- A job says when it began on build products that an earlier job has left, and which job that was. These are the folders under `keep` in `lease.json`. It says nothing of a folder that holds only what `prepare` has made there, such as `node_modules` after `npm ci`.
+- A job says when it began on build products that an earlier job has left, and which job that was. These are the folders under `keep` in `lease.json`. It says nothing of folders of packages such as `node_modules`.
 - `lease cpu --clean -- <command>` runs a job without those products. It prepares the copy anew and never takes a result from memory. When an older version of Engine Room on the way does not know `--clean`, the command says that the job did not begin clean.
 - `lease status --json` says in `renews_at`, under `rented`, from when on the money of the month counts anew.
 

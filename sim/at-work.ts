@@ -168,7 +168,7 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
     const does = (what: Command, folder: string, variables: Variables): Does => {
       if (isOpen) throw new Error('its door still hangs, so its receiver would think that it waits');
       given.push({ what, folder, variables, measures: isMeasured });
-      if ('text' in what) return { steps: [...script.prepares.leaves ? [{ starts: { stays: true }, called: script.prepares.leaves, letsGo: true }] : [], { prints: 'out', text: script.prepares.prints }, { rests: script.prepares.rest }, { calls: () => { for (const name of script.prepares.makes ?? []) liesIn()?.files.set(name, lying('prepared')); } }], exit: script.prepares.exit, ...ask.asked };
+      if ('text' in what) return { steps: [...script.prepares.leaves ? [{ starts: { stays: true }, called: script.prepares.leaves, letsGo: true }] : [], { prints: 'out', text: script.prepares.prints }, { rests: script.prepares.rest }], exit: script.prepares.exit, ...ask.asked };
       isRight();
       around.really('began');
       return {

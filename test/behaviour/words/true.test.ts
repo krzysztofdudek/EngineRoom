@@ -93,7 +93,7 @@ function untrue({ uncut, state: { reasons, renting, left_out } }: Case, says: st
     if (used === undefined ? its.ceiling.used < Number(most) : Number(used) + Number(needs) <= Number(most)) return `what jobs use on ${name}`;
   }
   if (reasons.length === 0 && left_out) return /^lease: job 418 waits for its turn, and it is next\. When/.test(says) ? null : 'more than its place';
-  for (const [, name] of says.matchAll(/keeps off (\w+)/g)) if (!uncut.some((one) => one.on === name && one.why === 'kept-off')) return `nobody keeps it off ${name}`;
+  for (const [, name] of says.matchAll(/keeps off (Rented \d+|\w+)/g)) if (!uncut.some((one) => one.on === name && one.why === 'kept-off')) return `nobody keeps it off ${name}`;
   if (/none is on/.test(says) && !uncut.every(({ why }) => why === 'silent' || why === 'system')) return 'one is on';
   for (const [, name] of says.matchAll(/waits for (\w+), which (?:shares its processor with \w+ and )?is not on/g)) if (!uncut.some((one) => (one.on === name && one.why === 'silent') || (one.why === 'group-waits' && one.head === name))) return `${name} is on`;
   for (const [, name] of says.matchAll(/only (\w+) can run it/g)) if (renting !== null || least(others(name)) < NEVER) return 'another one can run it too';

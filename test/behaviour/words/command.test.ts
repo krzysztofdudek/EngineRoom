@@ -395,6 +395,13 @@ test('a job says that it began on what an earlier one has left, whichever of the
   const lost = { what: 'back', number: nameOf('418'), on: ANVIL, why: 'silent' } as const;
   assert.equal((await err(kept(397), lost, begun('418', { run: SECOND }))).filter((line) => line.includes('kept from')).length, 0, 'the run that had it is lost');
 });
+test('the line about what was kept names no folder of packages', async () => {
+  const says = async (...folders: readonly string[]) => linesOf((await types(WORDS, { says: [{ prints: text({ note: 'kept', of: 397, folders: folders.map((one) => given(isFileName, one)) }), from: 'programs' as const }, begun('418'), { prints: 'ok\n' }, over('418')] })).screen.err).filter((line) => line.includes('kept from'));
+  assert.deepEqual(await says('node_modules', 'web/node_modules', '.venv', '.yarn/cache'), []);
+  const LINE = (of: string) => [`lease: job 418 began on Anvil with build products kept from job 397 (${of}). A clean run: --clean`];
+  assert.deepEqual(await says('node_modules', 'target'), LINE('target'));
+  assert.deepEqual(await says('node_modules/.cache'), LINE('node_modules/.cache'), 'what a build keeps among them is a product');
+});
 test('--clean asks for a new run without what was kept, and says so when nobody there knows that word', async () => {
   const CLEAN = ['cpu', '--clean', '--', 'npm', 'test'];
   const MISSED = 'lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean';

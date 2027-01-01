@@ -68,7 +68,7 @@ type RentedForm = {
   /** How many at once are wanted, how many are there, and their hours in the month of the bill. Older queues do not say it. */
   readonly wanted?: number; readonly computers?: number; readonly hours_month?: number;
   /** What those that are there cost in an hour, and who switched renting on or off last. `null`: an older queue has not kept it. Older queues do not say either. */
-  /** From when on the money of the month counts anew. `null`: the renting service has not said what was spent, and so not for which month. Older queues do not say it. */
+  /** From when on the money of the month counts anew. `null`: the renting service has not named the end of its month. Older queues do not say it. */
   readonly renews_at?: Instant | null;
   readonly price_hour?: number; readonly switched?: { readonly on: boolean; readonly by: HeldBy; readonly since: Instant } | null;
   /** Why no other one comes for a job that waits, for the sentence of `lease status` alone: `--json` leaves it out. Older queues do not say it. */
@@ -148,7 +148,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       on: rented.on, works: rented.works, spent_today: rented.spentToday, limit_day: rented.limitDay, spent_month: rented.spentMonth, limit_month: rented.limitMonth, currency: rented.currency,
       ends_at: orNull(rented.endsAt), why_not_more: rented.whyNotMore, runs: runs(rented.runs), hidden: { jobs: rented.hidden },
       wanted: rented.more.wanted, computers: rented.more.there.length, hours_month: rented.more.hoursMonth,
-      renews_at: rented.more.whyNot === 'unknown-money' ? null : instant(rented.more.monthEnds),
+      renews_at: rented.more.isBilled ? instant(rented.more.monthEnds) : null,
       price_hour: rented.priceHour, switched: rented.switched && { ...rented.switched, since: instant(rented.switched.since) },
       ...rented.on && rented.more.isAwaited && rented.more.whyNot && { no_more: noMore(rented.more) },
     },

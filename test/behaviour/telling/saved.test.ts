@@ -41,10 +41,11 @@ test('how renting stands is written as its first number wrote it', () => {
   const { wanted, hours_month, each, ...first } = { ...rented, runs: runsOf(rented.runs) };
   assert.deepEqual({ ...rest, rented: first }, JSON.parse(savedOf('telling/rented', 1)), 'and what came later stands beside the old fields');
 });
-test('when the money of the month counts anew is not known before the renting service has said what was spent', () => {
+test('when the money of the month counts anew is known only when the renting service names the end of its month, whatever renting does', () => {
   const { rented } = STANDS;
   assert.ok(rented);
-  assert.equal(statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, more: { ...rented.more, whyNot: 'unknown-money' } } })).rented?.renews_at, null);
+  for (const whyNot of ['off', 'most-at-once', 'stopped', 'unknown-money', null] as const) assert.equal(statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, more: { ...rented.more, whyNot, isBilled: false } } })).rented?.renews_at, null);
+  assert.equal(statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, on: false, more: { ...rented.more, whyNot: 'off' } } })).rented?.renews_at, '2027-04-27T09:00:00Z');
 });
 test('why no other computer comes goes along only while a job waits for one, and renting is on', () => {
   const { rented } = STANDS;

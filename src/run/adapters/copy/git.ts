@@ -121,14 +121,6 @@ function lastOf(text: string): Last {
   return { packages, has: has.split(' ').filter(isCommitNumber), keep: keep.join('\n') };
 }
 
-/** What lies directly in each of some folders, by its path in the copy, with what tells it from another one of that name. */
-type Lying = ReadonlyMap<FileName, ReadonlyMap<string, string>>;
-/** The folders with something that no preparation has made. */
-function leftBy(of: number | null, lying: Lying, made: ReadonlySet<string>): KeptFrom | null {
-  const folders = [...lying].filter(([, all]) => [...all.keys()].some((one) => !made.has(one))).map(([name]) => name);
-  return folders.length ? { of, folders } : null;
-}
-
 const freeAt = async (path: string) => { const { bavail, bsize } = await statfs(path); return bavail * bsize; };
 
 /** The room that a folder takes on the disk. A file with several names in it counts once, and one that is linked from outside counts whole. What is closed to this account is left out. */
@@ -186,9 +178,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
   const linesOf = ({ out }: Ended) => out.split('\n').filter(Boolean);
   const wantsOf = ({ work, head, brought, branches }: Parameters<Copy['take']>[1]) => [...new Set([work, head, ...brought ? [brought] : [], ...branches.map(({ commit }) => commit)])];
 
-  /** What the last lay has found in the folders that stay: what a build left there, and each thing directly in them as it lay there. */
+  /** What the last lay has found in the folders that stay. */
   let stays: KeptFrom | null = null;
-  let lain: Lying = new Map();
   async function laid(mine: string, { code, packages: sum, keep, tmp, prepares = false }: Parameters<Copy['lay']>[1], last: Last | null): Promise<'done' | NotLaid> {
     const [own, store, at] = [`${mine}/.git`, `${stores}/${code.store}`, ['-C', mine]];
     const outermost = sum === null ? '[]' : await textIn(`${packages}/${sum}/folders`);
@@ -199,11 +190,10 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     const isTrusted = typeof last?.keep === 'string';
     const stay = isTrusted || prepares ? keep : [];
     // Before anything of this job lies there, or its own files would count as those of an earlier one.
-    lain = await lyingIn(mine, stay);
-    stays = leftBy(numbered(await textIn(`${mine}.job`)), lain, await madeIn(mine));
+    stays = await keptIn(mine, stay);
     // From here on until the end nobody trusts this copy.
     await remove(`${mine}.laid`);
-    if (last?.keep !== keeps) await unprepares(mine);
+    if (last?.keep !== keeps) await remove(`${mine}.prepared`);
     await remove(`${mine}.open`);
 
     // A job may have set something in its Git, and none of it holds for another one. Only the objects are worth keeping.
@@ -293,31 +283,23 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     await write(`${mine}.${prepares && !isTrusted ? 'open' : 'laid'}`, noteOf({ packages: lies, has: wantsOf({ ...code, brought: null }), keep: keeps }), 0o600);
     return 'done';
   }
-  const unprepares = async (mine: string) => { for (const note of ['prepared', 'made']) await remove(`${mine}.${note}`); };
   /** Nothing of the folders that stay is left for the next lay, so the copy is prepared anew. */
   async function cleans(mine: string, keep: readonly FileName[]): Promise<void> {
-    await unprepares(mine);
+    await remove(`${mine}.prepared`);
     if (await there(lstat(mine))) for (const name of keep) if (!await leadsOut(mine, name)) await removeLocked(`${mine}/${name}`);
   }
-  /** An empty folder is nothing, and a file in the place of one is all that lies there. */
-  async function lyingIn(mine: string, keep: readonly FileName[]): Promise<Lying> {
-    /** Whoever replaces or changes it gives it another one. */
-    const stateOf = async (path: string) => { const lies = await unlessShut(there(lstat(path, { bigint: true }))); return lies === null || lies === 'could not ask' ? lies : `${lies.ino} ${lies.ctimeNs}`; };
-    const all = new Map<FileName, ReadonlyMap<string, string>>();
+  /** What an earlier job has left in the folders that stay. An empty one is nothing. */
+  async function keptIn(mine: string, keep: readonly FileName[]): Promise<KeptFrom | null> {
+    const folders: FileName[] = [];
     for (const name of keep) {
-      const folder = `${mine}/${name}`;
-      const is = await unlessShut(there(lstat(folder)));
-      if (is === null) continue;
-      const paths = is !== 'could not ask' && is.isDirectory() ? (await opened(folder)).map((one) => `${name}/${one}`) : [name];
-      const found = new Map<string, string>();
-      for (const one of paths) { const state = await stateOf(`${mine}/${one}`); if (state !== null) found.set(one, state); }
-      if (found.size) all.set(name, found);
+      const lies = await unlessShut(there(lstat(`${mine}/${name}`)));
+      if (lies === null || (lies !== 'could not ask' && lies.isDirectory() && !(await opened(`${mine}/${name}`)).length)) continue;
+      folders.push(name);
     }
-    return all;
+    return folders.length ? { of: numbered(await textIn(`${mine}.job`)), folders } : null;
   }
-  const madeIn = async (mine: string): Promise<ReadonlySet<string>> => new Set((await textIn(`${mine}.made`))?.split('\0'));
   /** Takes away all that says what a copy is. */
-  const forgets = async (mine: string) => { for (const note of ['laid', 'open', 'prepared', 'made', 'job', 'index', 'index.lock']) await remove(`${mine}.${note}`); };
+  const forgets = async (mine: string) => { for (const note of ['laid', 'open', 'prepared', 'job', 'index', 'index.lock']) await remove(`${mine}.${note}`); };
 
   /** The files below a folder that `bring` means, with the name under which each goes out, and those that cannot. */
   async function meant(root: string, before: '' | typeof IN_TMPDIR, bring: readonly FileName[]): Promise<{ readonly found: readonly Found[]; readonly behind: readonly string[] }> {
@@ -595,15 +577,6 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     async note(copy, text) {
       if (text === null) { await remove(`${copies}/${copy}.prepared`); return 'kept'; }
       return await roomFor(write(`${copies}/${copy}.prepared`, text, 0o600)) === 'no-room' ? 'no-room' : 'kept';
-    },
-    async made(copy, keep) {
-      const mine = `${copies}/${copy}`;
-      const [before, now] = [lain, await lyingIn(mine, keep)];
-      const known = await madeIn(mine);
-      const made = new Set([...now].flatMap(([name, all]) => [...all].filter(([one, state]) => known.has(one) || before.get(name)?.get(one) !== state).map(([one]) => one)));
-      // Without room for it the next job says more than it has to, and that is all.
-      if (await roomFor(write(`${mine}.made`, [...made].join('\0'), 0o600)) === 'no-room') await remove(`${mine}.made`);
-      return leftBy(stays?.of ?? null, now, made);
     },
     async pack(run, { copy, tmp }, bring) {
       const all = [...copy === null ? [] : [await meant(`${copies}/${copy}`, '', bring)], await meant(tmp, IN_TMPDIR, bring)];

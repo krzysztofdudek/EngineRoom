@@ -79,7 +79,7 @@ export function goesFirst({ project, ends, until, instead, form, now }: Of<'goes
 export function keepsOff({ of, named, project, until, because, form, now }: Of<'keeps-off'>): string {
   const where = there(of);
   if (until === null) return `${project} does not keep off ${where} any more`;
-  const runs = (form?.groups ?? []).flatMap((group) => group.runs).filter((one) => one.project === project && of.includes(one.on)).length;
+  const runs = (form?.groups ?? []).flatMap((group) => group.runs).filter((one) => one.project === project && of.includes(one.on) && one.state !== 'starts').length;
   const goes = runs === 0 ? '' : `, and ${runs === 1 ? 'the one that runs there goes on to its end' : `the ${runs} that run there go on to their end`}`;
   const end = form?.avoids?.find((one) => one.project === project && of.includes(one.on))?.until ?? until;
   return `${project} keeps off ${where}${untilTime(end, now)} ("${because}"): no job of it begins there${goes}. It ends earlier with: lease avoid "${named}" --project "${project}" --end`;

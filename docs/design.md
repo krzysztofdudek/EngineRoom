@@ -352,9 +352,9 @@ lease: job 418 runs, on commit b27e04f1 of main with nothing uncommitted, as the
 lease: job 418 began on Anvil with build products kept from job 397 (mac/.build). A clean run: --clean
 ```
 
-`--clean` runs the command without them: the folders under `keep` go before it begins, and what `prepare` names runs again. Packages that `lease` itself brings from your folder are no products of a job and stay. It is always a new run, as with `--again`. The next job finds what this one has built.
+`--clean` runs the command without them: the folders under `keep` go before it begins, and what `prepare` names runs again. Packages that `lease` itself brings from your folder are no products of a job and stay, and so do the Docker volumes that `volumes` names. It is always a new run, as with `--again`. The next job finds what this one has built.
 
-- **What `prepare` has made there is no build product.** After `npm ci` nothing is said of `node_modules`. The line comes only when a command has left something directly in such a folder that no preparation made, and a `node_modules/.cache` is that too. What an earlier Engine Room prepared counts as left by a job until the preparation has run again.
+- **Folders of packages are never named:** `node_modules`, `.venv` and `.yarn/cache`, wherever they lie. Any other folder under `keep` is, when an earlier job has left something in it.
 - **A job whose number is not known** or that came from the own line of a computer is called `an earlier job`.
 - **A job in your own folder has no copy,** so `--clean` is refused there, and nothing runs: `lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran`.
 - **A computer with an Engine Room before 0.14.0** does not know that word, nor does such a queue pass it on. The job runs there as before, and the command says so: `lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean`.
@@ -1034,10 +1034,10 @@ brook/harbour does not keep off Heron any more
 [0]
 ```
 
-- **No job of that project begins there,** neither one with `--now` nor one with `--here`. Nothing that runs is ended.
+- **No job of that project begins there,** neither one with `--now` nor one with `--here`. Nothing that runs is ended. A job that has its place there and has not begun goes back into the line.
 - **An end and a reason have to be said.** The longest is 7 days, and a later hour means 7 days. The same word once more gives it another end and another reason.
 - **The name of a computer means that one alone,** also when it is a virtual machine that shares its processor with others. The name of a group means all of its computers.
-- **When no computer would be left,** the answer says so before the word holds, with 1: `lease: jobs of brook/harbour would then wait until 08:00, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway`. The queue looks at the jobs of that project that wait and at those of the last day, and asks for each whether another computer that is there, or a rented one, could run it. Jobs that run in their own folder do not count, because they could never go elsewhere. Of a project without any such job it only looks whether a computer is left that gives cores.
+- **When no computer would be left,** the answer says so before the word holds, with 1: `lease: jobs of brook/harbour would then wait until 08:00, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway`. The queue looks at the jobs of that project that wait and at those of the last day, and asks for each whether another computer that is there, or a rented one, could run it. The one that is to be kept off counts as one that could, also while it is out or silent. Jobs that run in their own folder do not count, because they could never go elsewhere. Of a project without any such job it only looks whether a computer is left that gives cores.
 - **The job goes on to another computer** when one can take it, also to one that is `last`. A computer that is out until an hour is waited for; one that a project keeps off is not.
 - **The same computers may say it** as may let a project go first.
 
@@ -1893,7 +1893,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `no_cores`, of a computer | only while the tuning gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
-| `renews_at`, in `rented` | the moment from which the money of the month counts anew, as `lease rent` says it in words, since 0.14.0. It is the end of the month that the renting service bills, or of the calendar month when the service names none. `null` while the service has not said what was spent |
+| `renews_at`, in `rented` | the moment from which the money of the month counts anew, as `lease rent` says it in words, since 0.14.0. It is the end of the month that the renting service bills. `null` while the service has not said what was spent, and when it names no end: nobody knows it then, whether renting is on or off |
 | `price_hour`, in `rented` | what all rented computers that are there cost in an hour together, 0 without any |
 | `switched`, in `rented` | who switched renting on or off last, and when; `null` when that was before 0.11.0 |
 

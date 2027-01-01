@@ -243,10 +243,15 @@ function leavesNone(line: Line, project: Name, now: Moment, settings: Settings):
   const isOff = (job: Job, { name }: Computer) => avoidOf(line, job.asks, name) !== undefined;
   const isGone = ({ why }: Reason) => why === 'out' || why === 'silent';
   const before = viewOf({ ...line, pause: null, avoids: [] }, now, settings);
-  const could = (job: Job, one: Computer) => { const reason = closed(before, job, one); return !reason || !(isForGood(reason) || isGone(reason)); };
+  /** One that is not there now comes back, and would then be kept off. As another one it is no help. */
+  const could = (job: Job, one: Computer) => { const reason = closed(before, job, one); return !reason || !(isForGood(reason) || (isGone(reason) && !isOff(job, one))); };
   if (jobs.length === 0) return line.computers.every((one) => line.avoids.some((its) => its.project === project && its.of === one.name) || one.outs.length > 0 || isSilent(view, one) || one.facts.cores === 0);
   return jobs.some((job) => line.computers.some((one) => isOff(job, one) && could(job, one)) && !line.computers.some((one) => !isOff(job, one) && could(job, one)) && !mayBeRented(view, job));
 }
+/** The places of its jobs there that have not begun. Each is told to go, and a word that it begins after all counts no more. */
+const withoutPlaces = (line: Line, project: Name): Line => line.listens !== null ? line : line.jobs.reduce((next, job) =>
+  isUnderWay(job) && !job.over && job.run && job.run.begun === null && !job.run.ends && projectOf(job.asks) === project && avoidOf(line, job.asks, job.run.on)
+    ? withJob(next, { ...job, run: null, before: [...job.before, { ...job.run, ends: 'not-counting' }] }) : next, line);
 const isForGroup = ({ facts: { group } }: Computer, of: Whom) => group !== null && (typeof of === 'string' ? group.name === of : group.alone === of.itself);
 /** Whether such an order has begun a pause that still holds. */
 export const holdsFor = (line: Line, of: Whom, as: Name | null) => meant(line, of).some((one) => one.outs.some((out) => out.as === as && out.of_group === isForGroup(one, of)));
@@ -355,7 +360,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       const until = Math.min(happened.until, now.now + AVOID_MOST_MS);
       const whose = whoseIs(line.jobs, project) ?? { area: null, seen_outside: 'nothing' as const };
       const next = { ...line, avoids: [...others, ...those.map(({ name }) => ({ of: name, project, since: line.avoids.find((one) => isIts(one) && one.of === name)?.since ?? now.now, until, because, typed_on, ...whose }))] };
-      return !anyway && leavesNone(next, project, now, settings) ? 'no-other-computer' : next;
+      return !anyway && leavesNone(next, project, now, settings) ? 'no-other-computer' : withoutPlaces(next, project);
     }
     case 'leaves': {
       const { computer: name, asked } = happened;

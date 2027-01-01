@@ -1,6 +1,7 @@
 // Which lines somebody reads who follows a job, and with which code the command ends. It holds no sentence and no output.
 import type { KeptFrom, Noted } from '../../shared/domain/noted.ts';
 import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { packagesOf } from '../../code/offers.ts';
 import type { Over, State, Trouble } from '../../talk/offers.ts';
 import { isRentedName } from '../../line/offers.ts';
 import { isLate, PASSED_MS, waitsOn, type On } from './holds.ts';
@@ -140,7 +141,8 @@ export function notes(told: Told, noted: Noted, asker: Asker): Next {
   const { last, number } = told;
   if (noted.note === 'clean') return { told: { ...told, clean: true }, shows: [] };
   if (noted.note === 'too-large') return number === null ? { told, shows: [] } : { told: { ...told, large: true }, shows: told.large ? [] : [{ say: 'files-left', number, why: 'too-large', on: null }] };
-  const { note: _, ...kept } = noted;
+  const kept = { of: noted.of, folders: noted.folders.filter((one) => packagesOf(one) !== one) };
+  if (!kept.folders.length) return { told, shows: [] };
   return last?.what === 'begun' ? { told, shows: [{ say: 'began-on-kept', number: last.number, on: asker.here && last.on, kept }] } : { told: { ...told, kept }, shows: [] };
 }
 /** The command prints, or is over, and its worker has not said that it began clean. */

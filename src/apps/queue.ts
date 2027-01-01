@@ -9,7 +9,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
 import { changedIn, endedOf, expectedOf, firstIn, latelyIn, settingsSet, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Lately, type Record as Ends, type Sees, type Setting, type Stands } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
@@ -546,6 +546,8 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     },
     async order(from, order) {
       if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));
+      // What runs on a rented computer has its key too. Whose jobs are not taken speaks for no project either.
+      if (isByHand(order) && (isRentedName(from) || hasLeft(from))) return no('may-not-steer');
       const happened = happens(from, order);
       if ('refused' in happened) return happened;
       const had = firstIn(holding.state);

@@ -272,7 +272,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
 }
 export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, job.asks);
 
-const OF_RENTED: readonly Reason['why'][] = ['lacks', 'rented-in-vain', 'over-the-limit'];
+const OF_RENTED: readonly Reason['why'][] = ['lacks', 'rented-in-vain', 'over-the-limit', 'kept-off'];
 /** Without what this reader may not see: computers and jobs of other areas. Nothing when nothing of it is left. */
 export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
   const jobOfNumber = (number: Name | null) => line.jobs.find((one) => one.number === number);

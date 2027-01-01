@@ -78,6 +78,7 @@ test('a project that keeps off a computer says until when, what still runs there
   const ends = 'It ends earlier with: lease avoid "Anvil" --project "brook/harbour" --end\n';
   assert.deepEqual(await says(WORDS, { form: formOf([{ name: 'Anvil', runs: [] } as never], { avoids: [OFF] }) }), [0, [avoids()], `brook/harbour keeps off Anvil until 18:00 ("harbour release"): no job of it begins there. ${ends}`]);
   assert.equal((await says(WORDS, { form: formOf([{ name: 'Anvil', runs: [run, run, { ...run, project: 'brook/other' }] } as never], { avoids: [OFF] }) }))[2], `brook/harbour keeps off Anvil until 18:00 ("harbour release"): no job of it begins there, and the 2 that run there go on to their end. ${ends}`);
+  assert.match((await says(WORDS, { form: formOf([{ name: 'Anvil', runs: [{ ...run, state: 'starts' }, { ...run, state: 'runs' }] } as never], { avoids: [OFF] }) }))[2], /, and the one that runs there goes on to its end\./, 'one that has not begun does not run');
   assert.deepEqual(await says([...AVOID, '--end'], { form: formOf([]) }), [0, [{ do: 'avoid-ends', of: 'Anvil', project: 'brook/harbour', lies_here: false }], 'brook/harbour does not keep off Anvil any more\n']);
   assert.deepEqual((await says([...WORDS, '--anyway'], { form: formOf([]) }))[1], [avoids({ anyway: true })]);
 });

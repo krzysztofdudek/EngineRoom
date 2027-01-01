@@ -13,7 +13,7 @@ export type ToLay = { readonly code: Code; readonly packages: Sum | null; readon
   readonly clean?: boolean;
 };
 
-/** `kept`: folders of `keep` in which something lies that the command of an earlier job has left. What a preparation made there does not count. */
+/** `kept`: folders of `keep` that an earlier job has left and that are still there. */
 export type Laid = { readonly folder: string; readonly kept?: KeptFrom };
 
 export type Packed = { readonly files: readonly Files[]; readonly behind: readonly string[] };
@@ -78,11 +78,6 @@ export type Copy = {
   noted(copy: Mark): Promise<string | null>;
   /** Without a text the copy counts as not prepared. */
   note(copy: Mark, text: string | null): Promise<'kept' | 'no-room'>;
-  /**
-   * A preparation has ended without a fault, and the copy is not given back yet. What is new or another one directly in the folders
-   * that stay, since this worker laid the copy, is from now on of a preparation. Gives what is still there of earlier commands.
-   */
-  made(copy: Mark, keep: readonly FileName[]): Promise<KeptFrom | null>;
   /**
    * Packs the files that `bring` means, each by itself. Ordinary files only: a link leads elsewhere on another computer. A copy
    * is missing for a job in the person's own folder. `behind` names what `bring` means and what cannot go out.

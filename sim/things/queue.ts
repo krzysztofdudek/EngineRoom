@@ -49,7 +49,9 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
     const { offer, ...its } = service.renting;
     return { offer, begins_from: its.begins_from, rent: (one) => lets(() => its.rent(one)), list: () => lets(its.list), end: (called) => lets(() => its.end(called)), spent: () => lets(its.spent) };
   };
-  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: () => true, drops: async () => 'gone' } });
+  /** Those that have lost their key with their place. */
+  const dropped = new Set<Name>();
+  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
