@@ -1,6 +1,6 @@
 import type { Says } from '../domain/says.ts';
 import { isRentedName, type Refused } from '../../line/offers.ts';
-import { inGigabytes, long, many } from './pieces.ts';
+import { inGigabytes, listed, long, many } from './pieces.ts';
 import { reasons } from './because.ts';
 import { neverRuns } from './holds.ts';
 
@@ -33,8 +33,10 @@ export const notFound = ({ program, lone }: Of<'not-found'>): string =>
   `lease: ${program} was not found${lone ? '' : ' on any computer that this job may use'}: a typing mistake, a package that is not installed in the project, or a program to install`;
 
 /** The last line of a run that came to an end. */
-export function over({ over: { number, how, on, exit, result_of }, red, in_order }: Of<'over'>): string {
+export function over({ over: { number, how, on, exit, result_of, shares }, red, in_order }: Of<'over'>): string {
   if (result_of !== null) return `lease: job ${number} took the result of job ${result_of}`;
+  if (shares && !shares.red.length) return `lease: job ${number} ran in ${many(shares.ks.length, 'share')}`;
+  if (shares) return `lease: job ${number} ${red ? `failed (exit ${exit})` : 'was ended'}. Red: ${shares.red.length === 1 ? 'share' : 'shares'} ${listed(shares.red.map(String))} of ${shares.n}. To run only what was red once more: lease --red ${number}`;
   if (red) return `lease: job ${number} failed (exit ${exit})${in_order ? `. ${on ?? 'This computer'} was in order, so look for the cause in the job` : ` on ${on ?? 'this computer'}`}`;
   return `lease: job ${number} ${how === 'ran' ? 'ran' : 'was ended'} on ${on ?? 'this computer'}`;
 }

@@ -19,6 +19,8 @@ export function long(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   return minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
+/** `3 of 8 shares over, 1 red`. */
+export const sharesOver = ({ of, done, red }: { readonly of: number; readonly done: number; readonly red: number }): string => `${done} of ${of} shares over${red ? `, ${red} red` : ''}`;
 const two = (count: number) => String(count).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthOf = (at: number): string => MONTHS[new Date(at).getMonth()] ?? '';

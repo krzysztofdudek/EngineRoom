@@ -2,7 +2,7 @@
 import type { Found, MayGo, Note, Picture, Refused, Stays, Step, System } from '../../code/offers.ts';
 import type { Gone, LastResort, Limit } from '../../line/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
-import type { KeptFrom } from '../../shared/domain/noted.ts';
+import type { KeptFrom, OfShare } from '../../shared/domain/noted.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
 import type { RentForm, Status } from '../../telling/offers.ts';
@@ -64,7 +64,9 @@ export type Says =
   | { readonly say: 'cut-early' | 'cut-between' | 'cut-tied' }
   /** The run. */
   /** `own`: in the line of this computer, because the queue does not answer. */
-  | { readonly say: 'runs'; readonly number: Name; readonly code: Was | null; readonly now: number; readonly own: boolean }
+  | { readonly say: 'runs'; readonly number: Name; readonly code: Was | null; readonly now: number; readonly own: boolean; /** So many of them run, each for itself. */ readonly shares?: number }
+  /** What one share has printed follows. */
+  | { readonly say: 'share' } & OfShare
   | { readonly say: 'runs-in-folder'; readonly number: Name; readonly card: { readonly area: Name | null; readonly project: Name } | null }
   | { readonly say: 'fewer-cores'; readonly number: Name; readonly fewer: NonNullable<Of<'begun'>['fewer']>; readonly on: Name | null }
   /** It began on folders that an earlier job has left in its copy. */

@@ -6,7 +6,7 @@ import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
 import { heldAlone, isAllPaused, PAUSED, avoidLines, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sinceTime } from './pieces.ts';
+import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sharesOver, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
 import { whyNotIn } from './waiting.ts';
 
@@ -108,8 +108,13 @@ function groupLines(form: Status, group: Group, own: OwnJobs, now: number): stri
   const notes = [...away, ...kept, ...modeOf(group, now), ...onlyOwn(group), ...(limits ?? []).map((one) => LIMITED[one])];
   const isNamed = (on: Name | null) => on !== group.name && computers.some((one) => one.name === on);
   const front = `${name} cpu${given ? ` (${given} of ${many(cores, 'core')} given)` : ''}: `;
+  const isHere = (on: Name | null) => computers.some((one) => one.name === on);
+  /** The shares of a job that run on computers of this group. Their job stands where its first one runs. */
+  const sharesHere = ({ shares }: Runs) => { const those = shares?.running.filter(({ on }) => isHere(on)) ?? []; return { count: those.length, cores: those.reduce((sum, one) => sum + one.cores, 0) }; };
+  const beside = form.groups.flatMap((one) => one === group ? [] : one.runs).flatMap((one) => { const its = sharesHere(one); return its.count ? [`${front}runs, ${many(its.cores, 'core')}: ${many(its.count, 'share')} of job ${one.number}`] : []; });
   const lines = [
-    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.cores, 'core')}: ${job(one, own, now)}`),
+    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.shares ? sharesHere(one).cores : one.cores, 'core')}: ${job(one, own, now)}${one.shares ? `, ${many(sharesHere(one).count, 'share')} here, ${sharesOver(one.shares)}` : ''}`),
+    ...beside,
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];
   const cards = [...cardLines(group, own, now), ...brakeLines(group, now)];
@@ -170,7 +175,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...pauseLine(form, now),
     ...firstLine(form, now, true), ...avoidLines(form, now, true),
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
-    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${isAllPaused(form) ? `, ${PAUSED}` : `${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`}`),
+    ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${one.shares ? `, ${sharesOver(one.shares)}` : ''}${isAllPaused(form) ? `, ${PAUSED}` : `${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`}`),
     ...groups.flatMap((one) => groupLines(form, one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),

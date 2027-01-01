@@ -28,6 +28,7 @@ function wrong(words: WrongWords): string {
     case 'option': return `there is no option ${words.option}; lease help shows them all`;
     case 'without-value': return `${words.option} needs a value behind it`;
     case 'number': return `lease ${words.of} <number of the job>${words.of === 'first' ? ' or lease first --project "<project>"' : ''}`;
+    case 'red': return 'lease --red <number of the job>';
     case 'usage': return USAGE[words.of];
   }
 }
@@ -99,6 +100,9 @@ export function notDone({ why, number, kept, now }: Of<'not-done'>): string {
     case 'not-for-here': return 'lease: --here is for repeating what has just failed as a job, and for what cannot be a job; this is neither. Without --here it runs on a copy of your code. Nothing ran';
     case 'unknown-job': return `lease: nobody here knows ${job}`;
     case 'too-late': return `lease: ${job} has gone on meanwhile, so this cannot be done any more`;
+    case 'not-over': return `lease: ${job} is not over, so nobody knows yet all that is red in it. Nothing ran`;
+    case 'nothing-red': return `lease: nothing was red in ${job}. Nothing ran`;
+    case 'words-not-kept': return `lease: the words of ${job} were not kept, because they looked as if they held a password, or because an older Engine Room took them. Type the command again. Nothing ran`;
     case 'too-far-apart': return number === null
       ? `lease: this command and the program that keeps the jobs are of versions that do not understand each other${whetherKept(kept ?? false)}`
       : `lease: this command is older than the program that holds ${job}, and they no longer understand each other. The job goes on. Go on with: lease wait ${number}`;

@@ -7,7 +7,7 @@ import type { Says } from '../domain/says.ts';
 import { heldAlone, isAllPaused, PAUSED, avoidLines, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { called, clock, dayAfter, listed, long } from './pieces.ts';
+import { called, clock, dayAfter, listed, long, sharesOver } from './pieces.ts';
 import { money } from './rented.ts';
 import { tuning, unusual } from './status.ts';
 import { whyNotIn } from './waiting.ts';
@@ -18,7 +18,8 @@ const DOT = ' \u00b7 ';
 /** Of so many jobs a line says how they stand, and of the others only how many they are. */
 const MOST = 4;
 
-function runs({ number, on, state, began_at, usual_seconds: usual }: Runs, now: number): string {
+function runs({ number, on, state, began_at, usual_seconds: usual, shares }: Runs, now: number): string {
+  if (shares) return `${number} runs, ${sharesOver(shares)}, ${shares.running.length} ${shares.running.length === 1 ? 'runs' : 'run'} now${shares.waits ? `, ${shares.waits} ${shares.waits === 1 ? 'waits' : 'wait'}` : ''}`;
   if (state === 'starts' || began_at === null) return `${number} starts${on === null ? '' : ` on ${on}`}`;
   const since = Math.max(0, now - Date.parse(began_at)) / 1000;
   const whole = usual === null ? '' : ` of about ${long(usual)}`;
@@ -43,7 +44,7 @@ function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenti
   if (Object.hasOwn(MENDS, one.why)) return `waits for ${one.on}: ${MENDS[one.why]}`;
   return Object.hasOwn(AWAY, one.why) ? `waits for ${one.on}, which ${AWAY[one.why]}` : 'waits';
 }
-const waits = (one: Waits, form: Status, now: number): string => `${one.number} ${isAllPaused(form) ? PAUSED : what(one, hasRented(form.rented), now)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
+const waits = (one: Waits, form: Status, now: number): string => `${one.number}${one.shares ? `, ${sharesOver(one.shares)},` : ''} ${isAllPaused(form) ? PAUSED : what(one, hasRented(form.rented), now)}${one.starts_about !== null ? `, likely to begin at about ${clock(Date.parse(one.starts_about))}` : one.ahead > 0 ? `, ${one.ahead} before it` : ''}`;
 
 function few(all: readonly string[], more: string): readonly string[] {
   return all.length <= MOST ? all : [...all.slice(0, MOST), `${all.length - MOST} more ${more}`];

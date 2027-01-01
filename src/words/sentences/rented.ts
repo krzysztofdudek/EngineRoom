@@ -1,5 +1,6 @@
 // What is said of rented computers and their money.
 import type { RentForm, Status } from '../../telling/offers.ts';
+import { isRentedName } from '../../line/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { atTime, clock, day, dayAfter, listed, many, monthOf, sinceTime } from './pieces.ts';
 
@@ -16,8 +17,10 @@ const inWords = (count: number) => NUMBERS[count] ?? String(count);
 
 export const spentLine = ({ on, spent_today, limit_day, spent_month, limit_month }: Pick<Rented, 'on' | 'spent_today' | 'limit_day' | 'spent_month' | 'limit_month'>, until: string | null = null): string =>
   `rented: ${on ? 'on' : 'off'}${on && until !== null ? ` until ${clock(Date.parse(until))}` : ''}${DOT}today ${spent(spent_today, limit_day)}, this month ${spent(spent_month, limit_month)}`;
+/** Each share on a rented computer stands there by itself. */
+export const sharesAt = (runs: readonly Run[]): readonly Run[] => runs.flatMap((one) => one.shares ? one.shares.running.filter(({ on }) => on !== null && isRentedName(on)).map(({ on, since, cores }) => ({ ...one, on, since, cores })) : [one]);
 export const runLines = (runs: readonly Run[], now: number): readonly string[] =>
-  runs.map((one) => `${one.on}${one.project === null ? '' : ` (${one.project})`}: runs: job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`);
+  sharesAt(runs).map((one) => `${one.on}${one.project === null ? '' : ` (${one.project})`}: runs: ${one.shares ? 'a share of ' : ''}job ${one.number} of ${one.typed_on}${one.title === null ? '' : ` "${one.title}"`} since ${clock(Date.parse(one.since))}${dayAfter(one.since, now)}`);
 
 type WhyNoMore = NonNullable<NonNullable<Status['rented']>['no_more']> & Pick<Rented, 'spent_today' | 'limit_day' | 'spent_month' | 'limit_month' | 'computers' | 'wanted' | 'each'>;
 function untilGone({ must_go: must, computers }: WhyNoMore): string {
@@ -79,7 +82,7 @@ function computerLines({ wanted, hours_month, each, runs }: Rented, now: number)
     `up to ${wanted}${DOT}there: ${each.length}${DOT}${hours(hours_month)} of rented computers used this month`,
     ...each.flatMap(({ name, state, leaves, empty }) => {
       const after = leaves ? ', and goes then' : '';
-      const shown = runLines(runs.filter(({ on }) => on === name), now);
+      const shown = runLines(sharesAt(runs).filter(({ on }) => on === name), now);
       if (shown.length) return shown.map((line) => `${line}${after}`);
       if (empty && !leaves) {
         const [since, until] = [empty.since, empty.until].map((at) => at === null ? null : `${clock(Date.parse(at))}${dayAfter(at, now)}`);

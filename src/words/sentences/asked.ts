@@ -60,7 +60,7 @@ const WANTS: Readonly<Record<Wants, string>> = {
   text: 'a text', 'short-text': 'a short text', texts: 'a list of texts', object: 'an object', system: '"any", "linux" or "macos"', needs: 'a list of "arm" and "memory"',
   'files-inside': 'a list of files inside the repository', 'folders-inside': 'a list of folders inside the repository, without *', 'files-that-come': 'a list of files inside the repository, or below $TMPDIR/',
   branches: 'a list of branches', volumes: 'a list of names of Docker volumes, and never a path', variables: 'names with their values', minutes: 'a whole number of minutes, at most 600', cores: 'a whole number of cores, at most 64', 'yes-or-no': 'true or false', 'exit-code': 'an exit code from 1 to 123',
-  rent: 'true, false or "large"', jobs: 'a list of jobs', comma: 'a comma', names: 'a list of names', addresses: 'a list of addresses', folders: 'a list of folders', kind: '"own" or "client"', 'seen-outside': '"nothing", "counts" or "all"',
+  rent: 'true, false or "large"', shares: 'like { "words": "--share {k}/{n}", "most": 10 }, with both signs, no quotes, and from 2 to 64 shares at the most', jobs: 'a list of jobs', comma: 'a comma', names: 'a list of names', addresses: 'a list of addresses', folders: 'a list of folders', kind: '"own" or "client"', 'seen-outside': '"nothing", "counts" or "all"',
 };
 /** One mistake in a file, without the place where it stands. */
 function fault({ why, field, line, wants }: Wrong): string {

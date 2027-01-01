@@ -86,6 +86,7 @@ const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'
   ['  cores', 'how many cores it gets, for a command that takes all it is told and is no faster for it. Without it they are measured'],
   ['  remember', 'false: a green result is not given again, because it depends on more than the code'],
   ['  gap', 'an exit code that does not count as red: it did its work and found something'],
+  ['  shares', 'the command can do a share of its work, such as { "words": "--share {k}/{n}", "most": 10 }: the queue starts up to so many shares, on several computers at once, each with these words behind the command. {k} is its number and {n} how many there are. It is still one job with one number and one result', 'several'],
   ['  rent', 'false: this command cannot work on a rented computer, because it needs your own network or a file outside the repository, for example. It says nothing of who may see the code: the card of the area does. In the entry * it counts for nothing. "large": a rented computer with 8 cores, at twice the price', 'several'],
 ];
 const WIDE = 18;
@@ -113,6 +114,7 @@ export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
     ...mine.lone ? [] : [`  ${system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`}, and ${where}`],
     ...found.to_rented === 'no' && !mine.lone ? ['  cannot work on a rented computer, as its "rent": false says'] : [],
     ...found.to_rented === 'packages' && !mine.lone ? ['  goes to no rented computer, because it runs with the packages from its folder'] : [],
+    ...found.shares && !mine.lone ? [`  is cut into up to ${found.shares.most} shares, each with "${found.shares.words}" behind the command`] : [],
     ...programs.length ? [`  needs ${listed(programs)}`] : [],
     ...volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${found.of_client && may_go !== 'home' ? '; away from this computer it gets its own, which go with it' : ''}`] : [],
     ...limits.minutes === null ? [] : [`  is ended after ${limits.minutes} min`],

@@ -8,8 +8,11 @@ const TREE = 12;
 const brought = (along: readonly { readonly name: FileName; readonly number: CommitNumber }[]) =>
   along.map(({ name, number }) => `, and ${name.split('/').at(-1)} ${number.slice(0, 8)}`).join('');
 export const NO_ANSWER = 'lease: the queue does not answer (no answer for 30 s)';
-export function runs({ number, code, now, own }: Of<'runs'>): string {
-  const front = own ? `${NO_ANSWER}: job ${number} runs here, in this computer's own line` : `lease: job ${number} runs`;
+/** `2 min 10 s`: of a share whoever reads compares the times. */
+const exactly = (seconds: number) => seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
+export const share = ({ k, n, on, seconds, red }: Of<'share'>): string => `lease: share ${k} of ${n}, on ${on}, ${exactly(seconds)}, ${red ? 'red' : 'green'}`;
+export function runs({ number, code, now, own, shares }: Of<'runs'>): string {
+  const front = own ? `${NO_ANSWER}: job ${number} runs here, in this computer's own line` : `lease: job ${number} runs${shares === undefined ? '' : ` in ${many(shares, 'share')}`}`;
   if (code === null) return front;
   const { commit, branch, changed, at, tree, along } = code;
   const which = commit === null ? 'on a folder without a commit' : `on commit ${commit.slice(0, 8)}${branch === null ? '' : ` of ${branch}`} with ${changed ? many(changed, 'uncommitted file') : 'nothing uncommitted'}`;

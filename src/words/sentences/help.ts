@@ -23,6 +23,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['      --now           do not wait: when no place is free, say so and exit 75'],
   ['      --as "<name>"   whose job it is; the variable LEASE_WHO does the same'],
   ['  lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)'],
+  ['  lease --red <number>              run once more what was red in that job, on your files as they are now'],
   ['  lease cancel <number>             withdraw a job that waits, or end one of yours that runs'],
   ['  lease first <number>              put a waiting job before the other jobs of its project'],
   ['  lease status [--all|--json]       your jobs and how many others there are; --all: every job and computer'],
@@ -61,7 +62,7 @@ typed in the root of the repository:
 - Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
 - It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: \`ran on\` is green, and \`failed\` came to its own end and is red.
+- The exit code is that of your command. The last line says how it ended: \`ran\` is green, and \`failed\` came to its own end and is red.
 - When your command was cut, the job goes on: \`lease wait <number>\`.
 - A job runs as this account, with its keys and sign-ins.
 - Red, and you doubt it? Repeat only what failed, in your own folder: \`lease --here cpu -- <the failed test>\`.
@@ -69,7 +70,8 @@ typed in the root of the repository:
 - One test file, or a check of a few seconds, needs no lease.
 - Whatever acts on the outside, such as a push or a release, never goes through it.
 - The rest, such as a run of more than 30 minutes: \`lease help\`.${lone ? '' : `
-- There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. \`any\` runs the same everywhere. A command that lease.json names needs none of it, and \`lease gpu\` neither: only a computer with a card gets it.`}${silent ? `
+- There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. \`any\` runs the same everywhere. A command that lease.json names needs none of it, and \`lease gpu\` neither: only a computer with a card gets it.
+- A large test may run in shares, on several computers at once. It is still one job with one number, and it ends with one result. When some were red, \`lease --red <number>\` runs only these once more.`}${silent ? `
 - ${SILENT}` : ''}
 - \`lease\` itself does something wrong: \`lease help fault\`.`;
 /** The same for whoever has not asked: in one piece, as each session begins with it. */

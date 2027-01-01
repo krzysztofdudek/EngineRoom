@@ -11,10 +11,12 @@ export type Result = {
   readonly commit: CommitNumber | null; readonly uncommitted: number | null; readonly tree: CommitNumber | null;
   /** Beside `short-disk`: its computer had hardly any memory left either, and the job held the most of it. */
   readonly last_resort?: LastResort;
+  /** It was cut into so many shares, and these of them were red. Only for a job in shares. */
+  readonly shares?: { readonly of: number; readonly red: readonly number[] };
 };
 const codeOf = (was: Was | null) => ({ commit: was?.commit ?? null, uncommitted: was?.changed ?? null, tree: was?.tree ?? null });
 export const REFUSED_RESULT: Result = { form: FORM, job: null, how: 'refused', exit: null, computer: null, result_of: null, ...codeOf(null) };
-export const resultOf = ({ number, how, exit, on, result_of, last_resort }: Pick<Over, 'number' | 'how' | 'exit' | 'on' | 'result_of' | 'last_resort'>, was: Was | null): Result =>
-  ({ form: FORM, job: number, how: how === 'full-disk' || how === 'full-queue' ? 'short-disk' : how, exit, computer: on, result_of, ...codeOf(was), ...last_resort && { last_resort } });
+export const resultOf = ({ number, how, exit, on, result_of, last_resort, shares }: Pick<Over, 'number' | 'how' | 'exit' | 'on' | 'result_of' | 'last_resort' | 'shares'>, was: Was | null): Result =>
+  ({ form: FORM, job: number, how: how === 'full-disk' || how === 'full-queue' ? 'short-disk' : how, exit, computer: on, result_of, ...codeOf(was), ...last_resort && { last_resort }, ...shares && { shares: { of: shares.n, red: shares.red } } });
 /** It ran at once in the folder, without a job. */
 export const ranHere = (exit: number): Result => ({ ...REFUSED_RESULT, how: 'ran', exit });

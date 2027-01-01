@@ -129,10 +129,10 @@ export function hears(told: Told, state: State, asker: Asker, awake: number, now
     return { told: { ...next, kept: null, clean: false, large: false }, shows: [...held, { say: 'back', state, prepare: asker.prepare }] };
   }
   if (told.run === state.run) return { told: next, shows: [] };
-  const { number, folder, code, fewer, smaller } = state;
+  const { number, folder, code, fewer, smaller, shares } = state;
   const line: Says = told.run !== null ? { say: 'runs-again', number }
     : folder === 'own' ? { say: 'runs-in-folder', number, card: asker.card }
-      : { say: 'runs', number, code, now, own: told.own };
+      : { say: 'runs', number, code, now, own: told.own, ...shares !== undefined && { shares } };
   return { told: { ...next, run: state.run, silent: null, kept: null }, shows: [line, ...told.kept ? [{ say: 'began-on-kept', number, on: asker.here && state.on, kept: told.kept } as const] : [], ...smaller ? [{ say: 'usual-size', number, smaller } as const] : [], ...fewer ? [{ say: 'fewer-cores', number, fewer, on: asker.here && state.on } as const] : []] };
 }
 
@@ -141,6 +141,7 @@ export function notes(told: Told, noted: Noted, asker: Asker): Next {
   const { last, number } = told;
   if (noted.note === 'clean') return { told: { ...told, clean: true }, shows: [] };
   if (noted.note === 'too-large') return number === null ? { told, shows: [] } : { told: { ...told, large: true }, shows: told.large ? [] : [{ say: 'files-left', number, why: 'too-large', on: null }] };
+  if (noted.note === 'share') return { told, shows: [{ say: 'share', ...noted }] };
   const kept = { of: noted.of, folders: noted.folders.filter((one) => packagesOf(one) !== one.replace(/\/+$/, '')) };
   if (!kept.folders.length) return { told, shows: [] };
   return last?.what === 'begun' ? { told, shows: [{ say: 'began-on-kept', number: last.number, on: asker.here && last.on, kept }] } : { told: { ...told, kept }, shows: [] };
@@ -182,7 +183,7 @@ export function ends(over: Over, asker: Asker, now: number, isLargeSaid = false)
   // Something of its own has been said of why it may be red, or nobody knows how its computer was. A rented one has nothing of the person's, and that alone may be why.
   const isDoubted = !over.in_order || (on !== null && isRentedName(on)) || over.missing !== null || over.had_company || over.lacks !== null || (over.still_seconds ?? 0) >= STILL_LEAST;
   const red = isRed(over, asker.gap);
-  if (!over.missing && isDoubted && over.elsewhere && on !== null && how === 'ran' && over.result_of === null && red) shows.push({ say: 'red-elsewhere', on });
+  if (!over.missing && isDoubted && over.elsewhere && on !== null && how === 'ran' && over.result_of === null && !over.shares && red) shows.push({ say: 'red-elsewhere', on });
   shows.push({ say: 'over', over: { ...over, on: said }, red: red && how === 'ran', in_order: !isDoubted });
   return { shows, exit: how === 'ran' ? over.exit ?? NO_RESULT : ENDED };
 }

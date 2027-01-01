@@ -6,7 +6,7 @@ import { notesIn } from '../../shared/domain/noted.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { isDone, knownAs, type Asks as Who, type ByHand, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
+import { isDone, knownAs, type Asks as Who, type ByHand, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type Repeats, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, refusalForm, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { asksAgainIn, ASKS_FOR, ends, hears, missesClean, NOTHING, NO_RESULT, NOT_NOW, notes, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
@@ -19,7 +19,7 @@ import { ranHere, REFUSED_RESULT, resultOf, type Result } from '../domain/result
 import { cannotBeJob, isKeptHere } from '../domain/here.ts';
 import { withOwn } from '../domain/own.ts';
 import { standsOf } from '../domain/stands.ts';
-import { wholeOf, whoIn, typed as read, type Options, type ByHandTyped, type Own, type Typed } from '../domain/typed.ts';
+import { wholeOf, whoIn, wordsOf, typed as read, type Options, type ByHandTyped, type Own, type Typed } from '../domain/typed.ts';
 import type { ResultFile } from '../ports/result.ts';
 import type { Runs } from '../ports/runs.ts';
 import type { Cut, Terminal } from '../ports/terminal.ts';
@@ -60,7 +60,8 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
   const shown = show(terminal, speaks);
   const what = read(words);
   switch (what.do) {
-    case 'job': return job(what, shown, parts);
+    case 'job': return job(what, words, null, shown, parts);
+    case 'red': return repeats(what.number, shown, parts);
     case 'wait': {
       const exit = await follows(shown, parts, {
       which: { number: what.number }, asker: { by: 'wait', here: mine.name, key: mine.key, copies: true, in_container: false, card: null, prepare: null, gap: null }, number: what.number, tied: false, most: what.most, was: null,
@@ -357,8 +358,16 @@ function watches({ shown, clock, now }: { readonly shown: Show; readonly clock: 
   return { at(next: Step) { step = next; }, over: over.promise, ends() { calm(); } };
 }
 
+/** Types once more what was typed in that folder. Of a job in shares only those run that were red. */
+async function repeats(number: Name, shown: Show, parts: Parts): Promise<number> {
+  const came = await parts.receiver.red({ number });
+  if (came === 'no answer' || !('words' in came)) return notDone(shown, came, number, parts.clock, null);
+  const what = read(came.words);
+  return what.do === 'job' ? job(what, came.words, came.only, shown, { ...parts, folder: came.folder }) : notDone(shown, { refused: 'words-not-kept' }, number, parts.clock, null);
+}
 type AsJob = { readonly found: Found; readonly picture: Picture };
-async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>, shown: Show, parts: Parts): Promise<number> {
+/** `words`: all that was typed. `only`: of its shares no others. */
+async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>, words: readonly string[], only: Repeats['only'], shown: Show, parts: Parts): Promise<number> {
   const { terminal, code, chance, receiver, mine, folder, own } = parts;
   // Its place is held by the job around it, and it would wait for that one for ever.
   if (own.inside) return inPlace(command, null, shown, parts);
@@ -414,7 +423,8 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const { stays: _here, settings: _where, settings_at: _name, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
   const known_as = as_job && knownAs(as_job, { title, what });
-  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: clean ? { ...said, job: { ...said.job, clean } } : said, picture: image, ...known_as && { known_as } };
+  const typed_words = wordsOf(words);
+  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null, ...typed_words && { words: typed_words }, ...only && { only } }, found: clean ? { ...said, job: { ...said.job, clean } } : said, picture: image, ...known_as && { known_as } };
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },

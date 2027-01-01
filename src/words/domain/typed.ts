@@ -17,6 +17,7 @@ export type WrongWords =
   | { readonly why: 'system' | 'need' | 'since' | 'days'; readonly said: string }
   | { readonly why: 'option'; readonly option: string }
   | { readonly why: 'without-value'; readonly option: string }
+  | { readonly why: 'red' }
   | { readonly why: 'number'; readonly of: 'wait' | 'cancel' | 'first' }
   | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'avoid' | 'leave' | 'status' | 'check' | 'help' };
 /** Commands of the design that this program does not have yet. */
@@ -32,6 +33,8 @@ export type Typed =
   | { readonly do: 'job'; readonly resource: 'cpu' | 'gpu'; readonly command: readonly string[]; readonly options: Options }
   | { readonly do: 'wait'; readonly number: Name; /** Milliseconds, or nothing for as long as it takes. */ readonly most: number | null }
   | { readonly do: 'cancel' | 'first'; readonly number: Name }
+  /** Once more what was red in that job, on the files as they are now. */
+  | { readonly do: 'red'; readonly number: Name }
   /** `all`: every job and computer, and not only what matters to whoever asks. */
   | { readonly do: 'status'; readonly as: 'short' | 'all' | 'json' }
   | { readonly do: 'check'; readonly json: boolean }
@@ -200,6 +203,7 @@ export function typed(words: readonly string[]): Typed {
     if (second === undefined) return { do: 'help', about: 'all' };
     return isOf(second, ['agents', 'trust', 'fault']) && !more.length ? { do: 'help', about: second } : wrong({ why: 'usage', of: 'help' });
   }
+  if (first === '--red') return isNumber(second) && !more.length ? { do: 'red', number: second } : wrong({ why: 'red' });
   if (first === 'hook') return { do: 'hook', host: isOf(second, MOMENTS) && isOf(more[0], HOSTS) && !(more[0] === 'codex' && second === 'failed') ? { name: more[0], moment: second } : null };
   if (first === 'check') return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
   if (first === 'status') return second === undefined ? { do: first, as: 'short' } : isOf(second, ['--all', '--json']) && !more.length ? { do: first, as: second === '--all' ? 'all' : 'json' } : wrong({ why: 'usage', of: first });
@@ -256,6 +260,11 @@ const SHOWN_MOST = 120;
 export function wholeOf(command: readonly string[]): CommandWord | null {
   const whole = command.join(' ');
   return isCommandWord(whole) && !secretInWords(command) ? whole : null;
+}
+/** All that was typed behind `lease`, word by word, so that the same can be typed once more. Nothing when something in it looks like a password. */
+export function wordsOf(words: readonly string[]): readonly CommandWord[] | null {
+  const all = words.filter(isCommandWord);
+  return all.length === words.length && !secretInWords(words) ? all : null;
 }
 /** The same as `lease status` shows it to a person. Nothing when no line can hold it. */
 export function shownOf(command: CommandWord | null): Name | null {
