@@ -878,7 +878,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   let isBlind = false;
   const thereOf = (one: Live): There => {
     const [{ start }, used] = [one.row.now, usedBy(one)];
-    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: isBlind || one.isBlind ? null : used?.core_seconds ?? null, memory_mb: heldBy(one) };
+    return { run: one.run, mark: start.mark, begun: one.watched?.began != null, cores: start.cores, alone: start.alone, gpu: start.gpu, most_seconds: secondsOf(start) + TIDIES, core_seconds: used?.core_seconds ?? null, memory_mb: heldBy(one), ...(isBlind || one.isBlind) && { blind: true } };
   };
   /** A run is there until all of its result has gone up, so it cannot be taken for lost before that. */
   function said(): { readonly there: readonly There[]; readonly ended: readonly Ended[] } {
@@ -1006,8 +1006,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     const [now, tools, says] = [await around.machine.now(), await toolsNow(), await careNow()];
     const own = { ...around.own(), tools, kept_memory, t3: says && says.t3.map(({ on, ms, late }) => ({ on, ms, late })), untouched_minutes: untouched(says, now === 'could not ask' ? null : now.untouched), ...!tools && { cores: 0 } };
     isBlind = now === 'could not ask';
-    // Its last numbers would read as if all had gone on like that, and the runs as if they stood still.
-    if (now === 'could not ask') return facts = { ...facts, ...own, programs: programsNow(), docker: docker.works, load_percent: null, outside_cores: null, inside_cores: null, used_cores: null };
+    // An earlier queue would take a computer without numbers for an idle one.
+    if (now === 'could not ask') return { ...facts, ...own, programs: programsNow(), docker: docker.works, blind: true };
     const { processors, memory_short, memory_spent, battery, hot, gpu } = now;
     facts = {
       ...facts, ...own, programs: programsNow(), docker: docker.works, processors, memory_short, memory_spent, battery, hot, ...gpu === 'could not ask' ? { gpu_unsure: true } : { gpu, gpu_unsure: false }, memory_mb: mb(now.memory), memory_free_mb: mb(now.memory_free),

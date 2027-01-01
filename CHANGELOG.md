@@ -6,6 +6,7 @@ The computer that keeps the queue needs 0.13.0 for all of this. Each other compu
 
 ### Before you upgrade
 
+- Upgrade the computer that keeps the queue first.
 - These settings in `tuning.json` have no meaning any more: `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes` and `easeCoreSeconds`. They may stay in the file. `lease check` on the computer that keeps the queue names those that you can take out.
 
 ### Added

@@ -99,9 +99,9 @@ function minuteAt(old: Computer | undefined, facts: Facts, there: readonly There
   const average = (of: 'outside' | 'inside' | 'used') => facts[`${of}_cores`] === null && of === 'outside' ? before?.outside ?? null : averaged(before?.[of] ?? null, facts[`${of}_cores`], passed, 1);
   return {
     outside: average('outside'), inside: average('inside'), used: average('used'),
-    runs: there.map(({ run, begun, core_seconds }) => {
+    runs: there.map(({ run, begun, core_seconds, blind }) => {
       const had = before?.runs.find((one) => one.run === run);
-      if (!begun || core_seconds === null) return { run, cores: null, last: had?.last ?? null, words: [] };
+      if (!begun || core_seconds === null || blind) return { run, cores: null, last: had?.last ?? null, words: [] };
       const words = [...(had?.words ?? []).filter(({ at }) => now.awake - at <= MINUTE_MS), { at: now.awake, core_seconds }];
       const [first] = words;
       const cores = first && first.at < now.awake ? Math.min(facts.processors, Math.max(0, core_seconds - first.core_seconds) * 1000 / (now.awake - first.at)) : null;
@@ -114,15 +114,8 @@ const settled = (line: Line, by: Computer, view: View): Line => ({ ...line, comp
   const last = one.lately.at(-1);
   return one === by || !last || one.facts.group?.name !== by.facts.group?.name ? one : { ...one, lately: one.lately.with(-1, { ...last, cores: Math.min(last.cores, besideNow(view, one)) }) };
 }) });
-/** One that cannot measure says no share of its processors. What other work used there last goes on then, because nothing says that it has ended. */
-function seeing(facts: Facts, old: Computer | undefined): { readonly facts: Facts; readonly blind: boolean } {
-  if (facts.load_percent !== null || facts.outside_cores !== null || old?.facts.outside_cores == null) return { facts, blind: false };
-  const { outside_cores, inside_cores, used_cores } = old.facts;
-  return { facts: { ...facts, outside_cores, inside_cores, used_cores }, blind: true };
-}
-function said(line: Line, { computer: name, facts: word, there, open, highest, knows, changes, had }: Extract<Happened, { what: 'said' }>, now: Moment, settings: Settings): Line {
+function said(line: Line, { computer: name, facts, there, open, highest, knows, changes, had }: Extract<Happened, { what: 'said' }>, now: Moment, settings: Settings): Line {
   const old = line.computers.find((one) => one.name === name);
-  const { facts, blind } = seeing(word, old);
   // As the line saw it when it last moved. While nobody moved it, nobody was missed.
   const wasAway = line.of === null && old !== undefined && isSilent(viewOf(line, { ...now, awake: line.awake }, settings), old);
   // In a group what one says is taken off what another one says, so all of them have the average of the one that it names as `alone`.
@@ -136,10 +129,7 @@ function said(line: Line, { computer: name, facts: word, there, open, highest, k
     const lasted = cores === undefined && old?.heard === null ? now.now - (findRun(line, name, run)?.run.begun_at ?? now.now) : 0;
     if (lasted > 0 && core_seconds !== null) return { run, cores: Math.min(facts.processors, core_seconds * 1000 / lasted) };
     if (cores === undefined || core_seconds === null || passed <= 0) return { run, cores: cores ?? 0 };
-    const had = old?.there.find((one) => one.run === run)?.core_seconds ?? null;
-    // All that it used while nobody could measure would count as used since the last word.
-    if (had === null && old?.blind) return { run, cores };
-    const more = core_seconds - (had ?? 0);
+    const more = core_seconds - (old?.there.find((one) => one.run === run)?.core_seconds ?? 0);
     return { run, cores: Math.min(facts.processors, average(cores, Math.max(0, more) * 1000 / passed) ?? 0) };
   };
   const short_from = !facts.memory_short ? null : wasAway ? now.awake : old?.short_from ?? now.awake;
@@ -149,7 +139,7 @@ function said(line: Line, { computer: name, facts: word, there, open, highest, k
   const told = line.computers.filter((one) => one.name !== name && facts.group !== null && one.facts.group?.name === facts.group.name && !isSilent(view, one)).reduce((sum, one) => sum + (one.facts.used_cores ?? 0), 0);
   const works = facts.inside_cores === null || facts.inside_cores - told >= WORKS_CORES;
   const heard: Computer = {
-    name, facts, ...blind && { blind }, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, steady_since: isSteady ? old.steady_since : now.awake, inside_worked: works ? now.awake : old?.inside_worked ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
+    name, facts, heard: now.awake, heard_at: now.now, back: wasAway ? now.awake : old?.back ?? null, steady_since: isSteady ? old.steady_since : now.awake, inside_worked: works ? now.awake : old?.inside_worked ?? null, there, knows, outs: old?.outs ?? [], ended: old?.ended ?? [],
     free_before: isSteady ? old.facts.memory_free_mb : null, there_before: old?.there ?? [], outside: use('outside'), inside: use('inside'), used: use('used'), lately: (old?.lately ?? []).filter(({ at }) => now.awake - at < LATELY_MS), on_card: there.filter(({ gpu }) => gpu).map(onCard), minute: minuteAt(old, facts, there, now),
     t3_late: (facts.t3 ?? []).flatMap(({ on, late }) => late ? [{ on, since: (wasAway ? undefined : old?.t3_late?.find((one) => one.on === on)?.since) ?? now.awake }] : []),
     owes: had === null && (old === undefined || old.heard === null ? (changes ?? 0) > line.knew : old.owes),
@@ -432,7 +422,9 @@ function foundAgain(view: View): Line {
 /** After a minute it shows what an unknown command needs. It gets no more than what is free beside it. */
 function weigh(line: Line, job: Job, computer: Computer, now: Moment, settings: Settings): Line {
   const { run } = job;
-  const used = computer.there.find((one: There) => one.run === run?.run)?.core_seconds;
+  const its = computer.there.find((one: There) => one.run === run?.run);
+  // An old number over a longer time would say less than the run uses.
+  const used = its?.blind && settings.rooms?.has(computer.name) ? null : its?.core_seconds;
   if (!run || run.begun === null || run.cores < run.wants || computer.heard === null || used == null || computer.facts.cores === null) return line;
   const view = viewOf(line, now, settings);
   if (!hasShown(run, computer) || !isWeighed(view, job.asks, computer.name)) return line;

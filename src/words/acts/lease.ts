@@ -349,24 +349,30 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const calm = terminal.cut(early.resolve);
   const { at, over, ends } = watches({ shown, clock: parts.clock, now: options.now });
   const refuses = async (line: Says) => { await shown.lines([line]); await writes(REFUSED_RESULT, shown, parts); return REFUSED; };
+  const saysNotWhat = (found: Found) => isOwnScript(found) && options.what === null;
   const givesUp = () => Promise.race([code.stops(), new Promise<void>((resolve) => { parts.clock.ring(GIVES_UP_MS, resolve); })]);
   /**
-   * Only whoever tries it as a job knows whether it can be one, and whether others may know of it. The system is known already, so
-   * nobody asks for it here.
+   * Only whoever tries it as a job knows whether it can be one, and whether others may know of it. They may only when the same words
+   * would be taken as a job. One that would be asked for its system or for what it does goes on without a name.
    */
   async function triedAsJob({ system }: Found): Promise<{ readonly no_job: boolean; readonly as_job: AsJob | null }> {
-    const tried = await code.find(folder, command, { ...askedOf(options, resource), system, here: false });
+    const plain = { ...askedOf(options, resource), here: false };
+    const typed = await code.find(folder, command, plain);
+    const asksSystem = 'refused' in typed && typed.refused === 'no-system';
+    const tried = asksSystem ? await code.find(folder, command, { ...plain, system }) : typed;
     if ('refused' in tried) return { no_job: cannotBeJob(tried), as_job: null };
+    // Its card has changed since the first look, and keeps it in the folder now.
+    if (tried.runs !== 'copy') return { no_job: true, as_job: null };
     // Whether a card keeps the same code elsewhere shows only in its files.
     const picture = await code.picture(tried, undefined, at);
     if ('refused' in picture) return { no_job: cannotBeJob(picture), as_job: null };
     await code.drop(picture);
-    return { no_job: isKeptHere(picture), as_job: { found: tried, picture } };
+    return { no_job: isKeptHere(picture), as_job: asksSystem || saysNotWhat(tried) ? null : { found: tried, picture } };
   }
   async function made(): Promise<{ stamped: Mark | 'could not ask' | null; found: Found; picture: Picture | null; no_job: boolean; as_job: AsJob | null; title: Name | null } | Says> {
     const found = await code.find(folder, command, askedOf(options, resource));
     if ('refused' in found) return { say: 'refused', why: found, mine, project: null };
-    if (isOwnScript(found) && options.what === null) return { say: 'says-not-what' };
+    if (saysNotWhat(found)) return { say: 'says-not-what' };
     const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }]), at) : null;
     if (picture && 'refused' in picture) return { say: 'refused', why: picture, mine, project: found.project };
     const { no_job, as_job } = found.runs === 'asked' && !isKeptHere(found) ? await triedAsJob(found) : { no_job: found.runs === 'asked', as_job: null };

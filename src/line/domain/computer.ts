@@ -54,6 +54,8 @@ export type Facts = {
   readonly understands: boolean;
   /** The last word before it sleeps. */
   readonly asleep: boolean;
+  /** The system does not answer, so all that is measured here is what it said last. An earlier version does not hear this, and goes on with those numbers. */
+  readonly blind?: true;
 };
 export const NOTHING_KNOWN: Facts = {
   system: 'linux', arm: false, gpu: false, gpu_unsure: null, cores: null, processors: 1, group: null, last: false, of_others: null, areas: null,
@@ -74,6 +76,8 @@ export type There = {
   readonly most_seconds: number;
   /** What it has used until now. Nothing when the system could not be asked. */
   readonly core_seconds: number | null; readonly memory_mb: number | null;
+  /** What it has used is the last that anybody could measure. */
+  readonly blind?: true;
 };
 
 /**
@@ -112,8 +116,6 @@ export type Computer = {
   readonly outside: Use; readonly inside: Use; readonly used: Use;
   /** Cores that something else than jobs used there, by each of its words of the last two minutes. */
   readonly lately: readonly { readonly at: number; readonly cores: number }[];
-  /** It speaks and cannot measure at the moment. Its cores in `facts` are the last ones that it has said. */
-  readonly blind?: boolean;
   /**
    * What was used in the last minute, for the rule that goes by it: the first three as in `Facts`, and each run that is there. `words`: what a run had
    * used at each of its last words, and `last` the last `cores` that were known, also while nothing can be measured. Nothing until it has spoken.

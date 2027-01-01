@@ -76,6 +76,8 @@ test('a computer of an earlier version, which knows nothing of all this, is unde
   const { tools: _, memory_spent: ______, inside_cores: __, inside_memory_mb: ___, used_cores: ____, used_memory_mb: _____, ...earlier } = NOTHING_KNOWN;
   assert.deepEqual(readFacts(earlier), NOTHING_KNOWN);
   assert.equal(readFacts({ ...earlier, inside_cores: 'many' }), undefined);
+  const blind = { ...NOTHING_KNOWN, outside_cores: 11, blind: true } as const;
+  assert.deepEqual([readFacts(blind), readFacts({ ...blind, blind: 'yes' })], [blind, undefined], 'and a later one says that its numbers are old');
 });
 
 test('a job waits for a computer that lacks what a worker needs, says why, and runs there once somebody has brought that', async () => {

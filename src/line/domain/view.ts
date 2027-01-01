@@ -221,7 +221,7 @@ const usedBeside = (view: View, all: readonly Computer[], what: keyof Use) => he
 }, 0);
 /** The same over one minute, where what is used decides. One that says nothing of it does what it did before, and no less than a quarter of its cores. */
 function otherOn(view: View, one: Computer, throughout = false): number {
-  if (one.facts.outside_cores === null || one.blind) return Math.max(one.facts.processors / 4, one.blind ? besideNow(view, one) : one.minute?.outside ?? 0);
+  if (one.facts.outside_cores === null || one.facts.blind) return Math.max(one.facts.processors / 4, one.facts.blind ? besideNow(view, one) : one.minute?.outside ?? 0);
   const most = mostLately(view, one);
   return throughout ? most : Math.min(most, besideOn(view, one, (its, of) => its.minute?.[of] ?? its.facts[`${of}_cores`]));
 }
@@ -311,10 +311,10 @@ export function coresTogether(line: Line, now: Moment, settings: Settings, name:
  */
 export function togetherOn(view: View, computer: Computer): { readonly usual: number; readonly given: number; readonly jobs: number | null; readonly others: number | null } {
   const all = besides(view.line, computer);
-  const its = heardOf(view, all).map(({ used, outside, blind }) => blind || used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
+  const its = heardOf(view, all).map(({ used, outside, facts }) => facts.blind || used.cores === null || outside.cores === null ? null : Math.max(0, used.cores - outside.cores));
   return {
     usual: usualTogether(view, computer), given: usedTogether(view, computer),
-    jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null || computer.blind ? null : usedBeside(view, all, 'cores'),
+    jobs: its.length === 0 || its.includes(null) ? null : its.reduce<number>((so, one) => so + (one ?? 0), 0), others: computer.outside.cores === null || computer.facts.blind ? null : usedBeside(view, all, 'cores'),
   };
 }
 /** Memory that jobs hold now on all that share its processor, and that all other work holds, by what the computer itself sees free. */
@@ -494,8 +494,8 @@ export function memoryReckoned(view: View, computer: Computer): { readonly jobs_
 /** What a later look needs to judge a rule for cores: those that other work and jobs used in the last minute, and those that its jobs were given. `null`: nobody has said it. */
 export type CoresReckoned = { readonly processors: number; readonly others: number | null; readonly jobs: number | null; readonly given: number };
 export function coresReckoned(view: View, computer: Computer): CoresReckoned {
-  const { facts, minute, there, blind } = computer;
-  const [all, outside] = blind ? [null, null] : [minute?.used ?? null, minute?.outside ?? null];
+  const { facts, minute, there } = computer;
+  const [all, outside] = facts.blind ? [null, null] : [minute?.used ?? null, minute?.outside ?? null];
   return {
     processors: facts.processors, given: there.reduce((so, { cores }) => so + cores, 0), jobs: all === null || outside === null ? null : Math.max(0, all - outside),
     others: outside === null || facts.outside_cores === null ? null : besideOn(view, computer, (one, of) => one.minute?.[of] ?? one.facts[`${of}_cores`]),

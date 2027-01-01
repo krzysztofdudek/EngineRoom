@@ -191,7 +191,7 @@ test('a word that changes nothing for long is not written', async () => {
   await line.move(says());
   const lies = at.shelf.rows;
   at.passes(1_000);
-  await line.move({ what: 'said', computer: called('Anvil'), facts: facts({ load_percent: 40, memory_free_mb: 9_000 }), there: [], open: null, highest: 0, knows: [], changes: null, had: null });
+  await line.move({ what: 'said', computer: called('Anvil'), facts: facts({ load_percent: 40, memory_free_mb: 9_000, blind: true }), there: [], open: null, highest: 0, knows: [], changes: null, had: null });
   assert.equal(at.shelf.rows, lies);
   await line.move(says(7));
   assert.notEqual(at.shelf.rows, lies);

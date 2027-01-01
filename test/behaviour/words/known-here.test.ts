@@ -57,15 +57,15 @@ function heardOf(job: HandIn): { readonly up: HandUp; readonly wire: string } {
   assert.ok(up);
   return { up, wire };
 }
-async function typed(one: Case, here: boolean) {
+async function typed(one: Case, here: boolean, says: readonly string[] = ['--what', 'Unit tests'], between = async (_: Alice) => {}) {
   const computer = alice();
   const { words = ['npm', 'test'], at = 'tidebook', swaps = {}, more = {} } = await one.lays(computer) ?? {};
   const code = typing(computer, more, swaps).code;
   const reasons: (Stays | null)[] = [];
-  const sees: typeof code = { ...code, async picture(...what) { const got = await code.picture(...what); if (!('refused' in got)) reasons.push(got.stays); return got; } };
-  const { handed: [job] } = await types([...here ? ['--here'] : [], 'cpu', '--as', 'Alice', '--what', 'Unit tests', '--', ...words], { real: { code: sees, folder: computer.path(at) }, mine: SEVERAL, says: [over('430')] });
-  assert.ok(job);
-  return { job, why: reasons.at(-1)?.why, looks: reasons.length, left: computer.person.pictures.size };
+  let looked = false;
+  const sees: typeof code = { ...code, async find(...what) { if (looked) await between(computer); looked = true; return code.find(...what); }, async picture(...what) { const got = await code.picture(...what); if (!('refused' in got)) reasons.push(got.stays); return got; } };
+  const { handed: [job] } = await types([...here ? ['--here'] : [], 'cpu', '--as', 'Alice', ...says, '--', ...words], { real: { code: sees, folder: computer.path(at) }, mine: SEVERAL, says: [over('430')] });
+  return { job: job as HandIn, why: reasons.at(-1)?.why, looks: reasons.length, left: computer.person.pictures.size };
 }
 const NAMES = ['tidebook', 'logs', 'loose', 'booking', 'letters', 'npm', 'Alice', 'Unit tests', 'Own work', 'Osprey', 'alice'];
 
@@ -103,4 +103,20 @@ test('what could not be a job without --here has nobody who could have said that
 });
 test('a card that always runs it in the folder keeps its name too, also with --here', async () => {
   for (const here of [false, true]) assert.equal(heardOf((await typed(withCard({ as_you: ['example.com/brook/tidebook'] }), here)).job).up.asks.known_as, undefined);
+});
+
+/** What others hear of it with `--here`, and whether the same words without it are taken at all. */
+const ASKS: Readonly<Record<string, readonly [Case, readonly string[]]>> = {
+  'a script that does not say what it does': [MAY['a script that it takes along'] as Case, []],
+  'a command that does not say which system it needs, where there are several': [{ async lays(computer) { await tidebook(computer); return { words: ['npm', 'run', 'other'], more: { several: true } }; } }, ['--what', 'Unit tests']],
+};
+for (const [what, [one, says]] of Object.entries(ASKS)) test(`what would be asked for more without --here runs in the folder without a name: ${what}`, async () => {
+  const [plain, here] = [await typed(one, false, says), await typed(one, true, says)];
+  assert.deepEqual([plain.job, here.job.typed.no_job, here.left], [undefined, false, 0], 'it is refused, and could be a job all the same');
+  const { up, wire } = heardOf(here.job);
+  assert.deepEqual([up.asks.known_as, NAMES.filter((name) => wire.includes(name))], [undefined, []], wire);
+});
+test('a card that begins to keep it in the folder while it is looked at leaves it without a name, and it runs', async () => {
+  const { job, left } = await typed(withCard({}), true, undefined, (computer) => lays(computer, { own: { ...OWN, as_you: ['example.com/brook/tidebook'] } }));
+  assert.deepEqual([job.found.runs, heardOf(job).up.asks.known_as, left], ['asked', undefined, 0]);
 });

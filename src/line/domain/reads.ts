@@ -124,14 +124,15 @@ export const readKept: Read<Job> = (some) => {
 
 /** What a computer of an earlier version does not say. */
 const UNSAID = { tools: true, memory_spent: false, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null } satisfies Partial<Facts>;
-const readAll = shape<Facts>({
+const old: Read<true> = (some) => some === true ? true : undefined;
+const readAll = withLater<Omit<Facts, 'blind'>, { readonly blind: true }>(shape<Omit<Facts, 'blind'>>({
   system: one('linux', 'macos'), arm: flag, gpu: flag, gpu_unsure: orUnsaid(flag), cores: orNull(count), processors: count, group: orNull(shape<NonNullable<Facts['group']>>({ name, cores: count, alone: name })),
   last: flag, of_others: orNull(count), areas: orNull(names), docker: flag, tools: flag, programs: list(shape<Facts['programs'][number]>({ name, version: orNull(name) })),
   memory_mb: orNull(amount), memory_free_mb: orNull(amount), memory_short: flag, memory_spent: flag, kept_memory: orUnsaid(shape<NonNullable<Facts['kept_memory']>>({ will_mb: amount, held_mb: amount })), disk_free_mb: orNull(amount), battery: flag, hot: flag, untouched_minutes: orUnsaid(amount), t3: orUnsaid(list(shape<NonNullable<Facts['t3']>[number]>({ on: orNull(name), ms: orNull(amount), late: flag }))), load_percent: orNull(amount), load: orUnsaid(amount), outside_cores: orNull(amount), outside_memory_mb: orNull(amount),
   inside_cores: orNull(amount), inside_memory_mb: orNull(amount), used_cores: orNull(amount), used_memory_mb: orNull(amount), understands: flag, asleep: flag,
-});
+}), 'blind', old);
 export const readFacts: Read<Facts> = (some) => typeof some === 'object' && some !== null && !Array.isArray(some) ? readAll({ ...UNSAID, ...some }) : undefined;
-export const readThere = shape<There>({ run: mark, mark, begun: flag, cores: amount, alone: flag, gpu: flag, most_seconds: amount, core_seconds: orNull(amount), memory_mb: orNull(amount) });
+export const readThere: Read<There> = withLater<Omit<There, 'blind'>, { readonly blind: true }>(shape<Omit<There, 'blind'>>({ run: mark, mark, begun: flag, cores: amount, alone: flag, gpu: flag, most_seconds: amount, core_seconds: orNull(amount), memory_mb: orNull(amount) }), 'blind', old);
 export const readOut = shape<Out>({ since: whole, until: orNull(whole), as: orNull(name), because: orNull(name), of_group: orUnsaid(flag), by: orUnsaid(name) });
 export const readEnded = shape<Ended>({ as: name, at: whole, of_group: orUnsaid(flag) });
 const readByCores: Read<NonNullable<Known['by_cores']>> = (some) => Array.isArray(some) ? sift(some, shape<NonNullable<Known['by_cores']>[number]>({ cores: amount, memory_mb: amount, on: name })).all : undefined;

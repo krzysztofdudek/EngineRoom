@@ -173,7 +173,7 @@ test('each minute also has the cores of other work and of jobs, and the mode and
   queue.goes(80, anvil(20, { processors: 12 }));
   assert.deepEqual(last(), [{ processors: 12, others: null, jobs: null, given: 4 }, ['shared', false], null], 'what an older receiver does not say is unknown');
   queue.goes(80, anvil(20, { processors: 12, outside_cores: 2, inside_cores: 0, used_cores: 5, load_percent: 20 }));
-  queue.goes(80, anvil(20, { processors: 12, load_percent: null }));
+  queue.goes(80, anvil(20, { processors: 12, outside_cores: 2, inside_cores: 0, used_cores: 5, blind: true }));
   assert.deepEqual(last()?.[0], { processors: 12, others: null, jobs: null, given: 4 }, 'and so is what nobody can measure');
   const day = place(anvil(20, { processors: 12, cores: 4, outside_cores: 0, inside_cores: 0, untouched_minutes: 60 }));
   const mode = () => { day.goes(70); return day.minutes.at(-1)?.computers[0]?.mode?.is ?? null; };

@@ -207,19 +207,36 @@ test('a job that stays at home counts with the usual number that its own compute
   assert.equal(guess.pass(70).free(), 10, 'a guess is no measure');
 });
 test('while a computer cannot measure, a run counts with the larger of what it was given and its last known use, and other work with its last number and a quarter at the least', () => {
-  const blind = { load_percent: null, outside_cores: null, inside_cores: null, used_cores: null };
+  const blind = { blind: true } as const;
   const day = room({ load_percent: 50 });
   day.begins('a', 7);
   assert.equal(day.pass(80).free(), 4);
   day.queue.pass(10);
-  const says = (facts: Partial<Facts>, core_seconds: number | null) => day.queue.says('Anvil', { ...AWAY, ...facts }, [day.queue.there('a', { core_seconds })]);
-  for (let at = 0; at < 60; at += 1) { says(blind, null); day.queue.pass(10); }
+  const says = (facts: Partial<Facts>, core_seconds: number) => day.queue.says('Anvil', { ...AWAY, load_percent: 50, ...facts }, [day.queue.there('a', { core_seconds, ...facts.blind && { blind: true } })]);
+  for (let at = 0; at < 60; at += 1) { says(blind, 7 * 80); day.queue.pass(10); }
   assert.equal(day.free(), 1, 'twelve, less one, less the seven of the run and a quarter for the rest');
-  says({ load_percent: 50 }, 7 * 690);
+  says({}, 7 * 690);
   assert.equal(day.free(), 4, 'the next word measures again, and the run keeps its number until there are two');
   const other = room({ load_percent: 50, outside_cores: 6 });
   other.pass(120).is(blind).pass(600);
   assert.equal(other.free(), 5, 'the last number goes on');
+  const one = room();
+  one.begins('a', 7);
+  one.pass(80);
+  for (let at = 0; at < 60; at += 1) { one.queue.pass(10); one.queue.says('Anvil', AWAY, [one.queue.there('a', { core_seconds: 7 * 80, blind: true })]); }
+  assert.equal(one.free(), 4, 'a single run that nobody can measure keeps its last use');
+});
+test('a computer that cannot measure is never taken for an idle one, by whichever rule, also by a queue that has just begun or does not know the word', () => {
+  const busy = { ...AWAY, load_percent: 95, outside_cores: 11 };
+  const LIMITS = setting({}, { room: 'by-limits' });
+  for (const [settings, gets] of [[LIMITS, null], [BY_USE, 1]] as const) for (const isNew of [false, true]) for (const word of [{ blind: true } as const, {}]) {
+    const queue = hand(settings);
+    queue.begins('Anvil');
+    if (!isNew) for (let at = 0; at < 12; at += 1) { queue.says('Anvil', busy); queue.pass(10); }
+    for (let at = 0; at < 12; at += 1) { queue.says('Anvil', { ...busy, ...word }); queue.pass(10); }
+    queue.hands('a', { typed_on: 'Anvil', measured: { cores: 4, memory_mb: 100, seconds: 60 } });
+    assert.equal(queue.job('a').run?.cores ?? null, gets, JSON.stringify([settings === BY_USE, isNew, word]));
+  }
 });
 test('the spare never takes the only core', () => {
   assert.equal(room({ processors: 1, outside_cores: 0 }).begins('a', 1), 1);
