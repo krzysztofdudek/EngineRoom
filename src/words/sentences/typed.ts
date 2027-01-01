@@ -7,10 +7,10 @@ import { atTime, clock, listed, many, short } from './pieces.ts';
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 const MODE = (is: string) => `lease ${is} "<computer>" [--until <18:00 or saturday>|--end]`;
-const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'leave' | 'status' | 'check' | 'help', string>> = {
+const USAGE: Readonly<Record<Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'avoid' | 'leave' | 'status' | 'check' | 'help', string>> = {
   status: 'lease status [--all|--json]', check: 'lease check [--json]', help: 'lease help, lease help agents, lease help trust or lease help fault', report: 'lease report [--days 7] [--project "<name>"]', project: 'lease project try -- <command>, or lease project format',
   guard: 'lease guard [on [--only-says]|off]', out: 'lease out ["<computer>"] [--for 30m --because "<why>"] [--as "<name>"]', in: 'lease in ["<computer>"] [--as "<name>"]', rent: 'lease rent [on [--until 18:00]|off [--now]|size <0 to 100>], or lease rent limit <day> <month>, both in dollars',
-  pause: 'lease pause [--until 18:00] [--because "<why>"]', go: 'lease go on', first: 'lease first --project "<project>" [--until <18:00 or saturday>|--end]', full: MODE('full'), shared: MODE('shared'),
+  pause: 'lease pause [--until 18:00] [--because "<why>"]', go: 'lease go on', first: 'lease first --project "<project>" [--until <18:00 or saturday>|--end]', avoid: 'lease avoid "<computer>" --project "<project>" --until <18:00 or saturday> --because "<why>" [--anyway], or the same with --end in place of all behind the project', full: MODE('full'), shared: MODE('shared'),
   key: 'lease key "<program>"', share: 'lease share [--cores <n>] [--last]', join: 'lease join <address> <word>', leave: 'lease leave ["<computer>"]',
 };
 function wrong(words: WrongWords): string {

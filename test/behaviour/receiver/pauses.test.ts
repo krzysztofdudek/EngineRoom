@@ -239,7 +239,7 @@ test('while the queue is silent nobody pauses all work, says a mode or lets a pr
   const desk = await shared();
   await desk.falls();
   await passes(desk.clock, 40_000);
-  for (const order of [{ do: 'pause', until: null, because: null }, { do: 'go-on' }, { do: 'mode', of: HERON, is: 'full', until: null }, { do: 'project-first', project: name('brook/harbour'), until: null, ends: false, lies_here: true }] as const) assert.deepEqual(await desk.orders(desk.heron, order), { refused: 'connection-ended' }, order.do);
+  for (const order of [{ do: 'pause', until: null, because: null }, { do: 'go-on' }, { do: 'mode', of: HERON, is: 'full', until: null }, { do: 'project-first', project: name('brook/harbour'), until: null, ends: false, lies_here: true }, { do: 'avoid', of: HERON, project: name('brook/harbour'), until: 1, because: name('films'), anyway: true, lies_here: true }] as const) assert.deepEqual(await desk.orders(desk.heron, order), { refused: 'connection-ended' }, order.do);
   await desk.rises();
   await passes(desk.clock, 60_000);
   assert.equal(await desk.begins(), true);

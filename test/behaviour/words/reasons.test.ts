@@ -24,6 +24,7 @@ const reasonOf = (why: CouldNot, on = HERON): Reason => {
     case 'needs-quiet': case 'kept-for-another': return { on, why, alone: null };
     case 'group-waits': return { on, why, head: ANVIL };
     case 'only-own-jobs': return { on, why, free_mb: 22_000 };
+    case 'kept-off': return { on, why, project: nameOf('brook/harbour'), until: onDay('18:00'), because: nameOf('harbour release') };
     default: return { on, why } as Reason;
   }
 };
@@ -46,6 +47,7 @@ const SAID: Readonly<Record<CouldNot, string>> = {
   'short-disk': 'waits: the disk of Heron is nearly full. Somebody has to make room there.', 'only-own-jobs': 'waits: the disk of Heron is nearly full. Somebody has to make room there.',
   out: 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 418',
   silent: `waits for a computer, and none is on. ${BACK}`, 'group-waits': 'waits for Anvil, which shares its processor with Heron and is not on. It begins by itself when Anvil is back. No longer needed: lease cancel 418',
+  'kept-off': `waits for a computer. brook/harbour keeps off Heron until 18:00: "harbour release". ${END}`,
   'just-back': 'waits for Heron, which has just come back and takes new jobs two minutes later. It begins by itself when Heron takes jobs again. No longer needed: lease cancel 418',
   docker: `waits: only Heron can run it, and Docker does not work there. ${MENDS}`, 'no-tools': `waits: only Heron can run it, and Apple's command line tools are missing there. ${MENDS}`, 'old-version': `waits: only Heron can run it, and it has an older Engine Room. ${MENDS}`,
   'on-battery': 'waits: Heron runs on battery. It begins when Heron is plugged in', hot: 'waits: Heron is too hot. It begins when Heron has cooled down',
@@ -82,6 +84,11 @@ test('a ceiling says what it is, whoever has set it', async () => {
   assert.equal(await saysAfter(61_000, { ...cores, ceiling: { idle: 5, most: 6, used: 5, by: 'group' } }), `waits: Anvil has 5 free cores, but jobs may use no more than 6 there, and they use 5 now, while it needs 4. ${END}`);
   assert.equal(await saysAfter(61_000, { ...cores, tuned: { jobs: 1, cores: null } }), `waits: Anvil may run no more than 1 job at once, and it does now. ${END}`);
   assert.equal(await saysAfter(61_000, { ...cores, tuned: { jobs: null, cores: 4 } }), `waits: jobs may use no more than 4 cores of Anvil, and too few of them are free. ${END}`, 'an older queue sends no more');
+});
+test('all computers that a project keeps off are named, those with the same word together', async () => {
+  const off = reasonOf('kept-off');
+  assert.equal((await saysAll(1_000, { system: 'macos', reasons: [off, { ...off, on: KETTLE }, { ...off, on: ANVIL, until: onDay('20:00'), because: nameOf('films') } as Reason] }))[0], `waits for a Mac. brook/harbour keeps off Heron and Kettle until 18:00: "harbour release" and Anvil until 20:00: "films". ${END}`);
+  assert.equal(await saysAfter(61_000, off, { ...FULL, free: 0 }), `waits for free cores: it needs 4, and Anvil has none. ${END}`);
 });
 test('the job that is in the way is named as far as it may be known', async () => {
   const quiet = (number: string | null, on: string | null): Reason => ({ on: HERON, why: 'needs-quiet', alone: { on: on === null ? null : nameOf(on), number: number === null ? null : nameOf(number), project: null, since: null } });

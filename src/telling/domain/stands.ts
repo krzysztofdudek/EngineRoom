@@ -13,6 +13,8 @@ export type SeenOutside = typeof OUTSIDE[number];
 /** Whose something is. Nothing for work that never leaves its computer: the queue does not know its name. */
 export type Whose = { readonly area: Name | null; readonly outside: SeenOutside };
 
+/** A project that keeps off a computer. */
+export type Avoids = OfProject & { readonly on: Name; readonly because: Name };
 /** A word that somebody has said about a project, for as long as it holds. `typedOn`: the computer where it was typed. */
 export type OfProject = Whose & { readonly project: Name; readonly since: number; readonly until: number; readonly typedOn: Name };
 /** `on`: these of the group are out, each by a pause of its own or by what is left of one. `null`: one and the same pause holds all of it. */
@@ -50,7 +52,7 @@ export type Job = Whose & {
 };
 export type Runs = Job & { /** What the programs of the job have in `LEASE_RUN`. */ readonly run: Mark; readonly on: Name; readonly cores: number; readonly givenAt: number; readonly beganAt: number | null; readonly usualSeconds: number | null; /** It has fewer cores than it usually takes, and `expectedSeconds` reckons with that. */ readonly fewerCores: boolean; readonly expectedSeconds: number | null; readonly state: JobState };
 /** Why one computer does not take a job now. `program` is the one that it lacks, `cores` how many it needs and how many are free, and `tuned` what the tuning holds that computer to, when only that is in the way. `keptMb`: so much memory is kept for the person's own work there, when only that is. `memory`: what a job for the graphics card has to find, in place of a bare lack. */
-export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; /** When the tuning itself ends that. */ readonly until?: number | null; /** T3 answers late there, so nothing new begins until then at the latest. */ readonly t3Late?: Late; /** Cores are free there that jobs may not have. */ readonly ceiling?: Pick<Ceiling, 'idle' | 'most'>; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
+export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly cores: { readonly needs: number; readonly free: number } | null; readonly tuned: HeldTo | null; /** When the tuning itself ends that, or the word of a person. */ readonly until?: number | null; /** Why that person has said it. */ readonly because?: Name; /** T3 answers late there, so nothing new begins until then at the latest. */ readonly t3Late?: Late; /** Cores are free there that jobs may not have. */ readonly ceiling?: Pick<Ceiling, 'idle' | 'most'>; readonly keptMb: number | null; readonly alone: Alone | null; readonly memory?: CardMemory; /** What is free there and since when the brake for memory holds all new jobs back. */ readonly brake?: { readonly since: number; readonly freeMb: number } };
 export type CardMemory = { readonly needsMb: number; readonly freeMb: number; /** So much stays free beside it. */ readonly spareMb: number; /** Nobody has measured what it needs. */ readonly guess: boolean };
 /** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
 export type Alone = Whose & { /** Where it runs, or what is kept for it. `null`: the reader may not see that computer. */ readonly on: Name | null; readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };
@@ -99,6 +101,8 @@ export type Stands = {
   readonly pauses: readonly Span[];
   /** Its jobs go before those of all other projects. */
   readonly first: OfProject | null;
+  /** No job of these begins on the computer `on`. */
+  readonly avoids: readonly Avoids[];
   /** All that were typed within a day and more, and what the record says of the days before. Nothing when nobody has asked it. */
   readonly typed: readonly Typed[]; readonly lately: Lately | null;
   /** Values of the tuning that are none, with what holds in their place. */

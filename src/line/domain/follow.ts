@@ -50,7 +50,7 @@ export function movedTo(line: Line, self: Name | null, queue: Line['queue']): Li
   if (line.of === of && (line.queue === null) === (queue === null)) return its;
   const isPlain = (number: Name) => /^[0-9]+$/.test(number);
   // What was said by hand was said for the line as it stood.
-  return { ...its, of, queue, pause: null, modes: [], pauses: [], first: null, jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
+  return { ...its, of, queue, pause: null, modes: [], pauses: [], first: null, avoids: [], jobs: of === null ? its.jobs : its.jobs.map((job) => isPlain(job.number) ? { ...job, number: `${of}-${job.number}` as Name } : job) };
 }
 
 /** From now on this line decides. Its jobs that the queue has never numbered get numbers of its own. */
@@ -153,7 +153,7 @@ export function keyOf(tell: Tell): string {
     case 'start': case 'end': return `${tell.tell} ${tell.run}`;
     // A run goes on for another job when the first one was taken back.
     case 'given': case 'begun': return `${tell.tell} ${tell.mark} ${tell.run}`;
-    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.never_rented ?? ''} ${tell.stays ?? ''} ${tell.reasons.map((one) => `${one.on} ${one.why}${one.why === 'no-jobs' && one.tuned?.until ? ` ${one.tuned.until}` : ''}`).join(' ')}${pausedKey(tell.paused)}`;
+    case 'waits': return `waits ${tell.mark} ${tell.why} ${tell.place} ${tell.with ?? ''} ${tell.renting ?? ''} ${tell.never_rented ?? ''} ${tell.stays ?? ''} ${tell.reasons.map((one) => `${one.on} ${one.why}${one.why === 'no-jobs' && one.tuned?.until ? ` ${one.tuned.until}` : one.why === 'kept-off' ? ` ${one.until} ${one.because}` : ''}`).join(' ')}${pausedKey(tell.paused)}`;
     case 'note': return `note ${tell.mark} ${tell.nth}`;
     case 'over': return `over ${tell.mark}`;
     case 'ended': return `ended ${tell.job.asks.mark}`;

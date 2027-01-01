@@ -141,6 +141,12 @@ $ lease go on
 $ lease first --project "brook/harbour" --until 18:00
 ```
 
+**To keep one project off a computer** and leave that computer to all others:
+
+```
+$ lease avoid "Heron" --project "brook/harbour" --until 8:00 --because "harbour release"
+```
+
 **To let the queue see for itself when a computer is free,** write `{ "form": 1, "room": "by-use" }` into `~/.oma/engine-room/config/tuning.json` on the computer that keeps the queue. Jobs then get the cores that nothing uses, and more of them while nobody is at the computer. `"room": { "value": "by-use", "on": ["Anvil"] }` does it for Anvil alone, and for every other computer in the queue that shares its processor. On a Mac with Caretaker, Caretaker has to be 0.9.0 or newer. With an older one that Mac counts as one where somebody always is.
 
 ## What leaves a computer

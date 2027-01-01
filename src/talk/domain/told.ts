@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type Late, type NoCores, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readLastResort, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type Refused, type Renting, type Resort, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -36,6 +36,8 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'only-own-jobs'; readonly free_mb: number }
   | { readonly why: 'system'; readonly has: 'linux' | 'macos' }
   | { readonly why: 'out' | 'silent'; readonly since: number | null }
+  /** A person keeps its project off that computer until then. */
+  | KeptOff
   | { readonly why: 'lacks'; readonly program: Name; readonly least: Name | null; readonly has: Name | null }
   /** The computer that ran what this job is to be compared with. */
   | { readonly why: 'with-its-pair'; readonly pair: Name }
@@ -47,7 +49,7 @@ export type Reason = { readonly on: Name | null } & (
   | { readonly why: 'no-jobs'; readonly tuned?: NoCores }
   | { readonly why: Bar | 'other' }
 );
-const WITH_MORE: readonly string[] = ['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'];
+const WITH_MORE: readonly string[] = ['system', 'lacks', 'kept-off', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'];
 const BARS = [...OF_LINE.never, ...OF_LINE.away, ...OF_LINE.busy].filter((code): code is Bar => !WITH_MORE.includes(code));
 
 export type Paused = { readonly since: number; readonly until: number | null };
@@ -148,6 +150,8 @@ export const REFUSED = [
   'too-late',
   /** Nobody has said that jobs may have more than one core there, so there is nothing to raise. */
   'gives-no-cores',
+  /** Every computer that could run the jobs of a project would then be kept from them. */
+  'no-other-computer',
   /** Whoever asks says another name than the one whose key it has. */
   'other-name',
   /** So many jobs of this computer wait already that the queue takes no more. */
@@ -210,6 +214,7 @@ export const readReason: Read<Reason> = known<Reason>('why', {
   'no-jobs': withLater(record<{ readonly on: Name | null; readonly why: 'no-jobs' }>({ on, why: oneOf('no-jobs') }), { tuned: record<NoCores>({ until: orNull(whole) }) }),
   system: record<With<Reason, 'why', 'system'>>({ on, why: oneOf('system'), has: oneOf('linux', 'macos') }),
   ...same(['out', 'silent'], since),
+  'kept-off': record<With<Reason, 'why', 'kept-off'>>({ on, why: oneOf('kept-off'), project: name, until: amount, because: name }),
   lacks: record<With<Reason, 'why', 'lacks'>>({ on, why: oneOf('lacks'), program: name, least: orNull(name), has: orNull(name) }),
   ...same(BARS, bar),
 }, bar);

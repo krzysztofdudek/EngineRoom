@@ -55,6 +55,7 @@ function groupOf(state: Waits, reason: Reason | null): string {
   if (reason.why === 'busy-beside' && reason.late) return `t3 ${on}`;
   if (TURN.includes(why)) return 'turn';
   if (AWAY.includes(why)) return 'away';
+  if (reason.why === 'kept-off') return `kept-off ${on} ${reason.until}`;
   if (reason.why === 'no-jobs' && reason.tuned) return `no-cores ${on} ${reason.tuned.until}`;
   if (FULL_DISK.includes(why)) return `disk ${on}`;
   const rank = rankOf(reason);

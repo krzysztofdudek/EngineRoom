@@ -1,5 +1,6 @@
 // Why a computer does not take a job now.
 import type { Name } from '../../shared/domain/texts.ts';
+import { avoidOf } from './by-hand.ts';
 import type { Computer } from './computer.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
@@ -120,6 +121,9 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
   if (lacks) return lacks;
   if (rented) return rented;
   if (view.line.pause) return { on: name, why: 'out', since: view.line.pause.since };
+  // Before whether it is there at all, because its coming back would not help this job.
+  const avoid = avoidOf(view.line, asks, name);
+  if (avoid) return { on: name, why: 'kept-off', project: avoid.project, until: avoid.until, because: avoid.because };
   const [out] = computer.outs;
   if (out) return { on: name, why: 'out', since: out.since };
   if (isSilent(view, computer)) return { on: name, why: 'silent', since: computer.heard_at };

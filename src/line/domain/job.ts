@@ -264,6 +264,8 @@ export type Reason = { readonly on: Name } & (
   | { readonly why: 'gpu-busy'; readonly by?: Name }
   | { readonly why: 'system'; readonly has: 'linux' | 'macos' }
   | { readonly why: 'out' | 'silent'; readonly since: number | null }
+  /** A person keeps its project off that computer until then. */
+  | KeptOff
   | { readonly why: 'lacks'; readonly program: Name; readonly least: Name | null; readonly has: Name | null }
   /** `tuned`: only the tuning takes its cores away, until then or until somebody changes it. */
   | { readonly why: 'no-jobs'; readonly tuned?: NoCores }
@@ -272,10 +274,11 @@ export type Reason = { readonly on: Name } & (
 /** `never` cannot change for this job, `away` changes when somebody or something else does, `busy` by itself. */
 export const BARS = {
   never: ['system', 'lacks', 'chip', 'memory', 'gpu', 'may-not-go', 'no-jobs', 'lost-twice', 'not-prepared', 'takes-no-others', 'rented-in-vain', 'over-the-limit'],
-  away: ['out', 'silent', 'just-back', 'no-tools', 'docker', 'old-version', 'on-battery', 'hot', 'short-disk', 'only-own-jobs', 'group-waits'],
+  away: ['out', 'silent', 'just-back', 'no-tools', 'docker', 'old-version', 'on-battery', 'hot', 'short-disk', 'only-own-jobs', 'group-waits', 'kept-off'],
   busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'with-its-pair', 'not-heard-yet'],
 } as const;
-export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'gpu-busy' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another' | 'no-jobs'>;
+export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'kept-off' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'gpu-busy' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another' | 'no-jobs'>;
+export type KeptOff = { readonly why: 'kept-off'; readonly project: Name; readonly until: number; readonly because: Name };
 /** `on`: where it runs, or what is kept for it: this computer, or another one with the same processor. What the reader may not see is `null`. `since`: when it began there, on the clock on the wall. `null`: it waits. */
 export type Alone = { readonly on: Name | null; readonly number: Name | null; readonly project: Name | null; readonly since: number | null };
 /** A job that holds cores there. What the reader may not see is `null`. */

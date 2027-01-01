@@ -15,8 +15,8 @@ export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'r
 export const ENDS = ['by-itself', 'needs-a-person'] as const;
 /** Why one computer could not take a job for which nobody was there: the codes of the line. */
 export const COULD_NOT = ['cores', 'system', 'out', 'silent', 'lacks', ...BARS.never, ...BARS.away, ...BARS.busy] as const satisfies readonly Reason['why'][];
-/** Why jobs stand still, by project: the codes of one computer, what is so for more than one, and why no rented computer takes them. `kept-off` and `t3-late` are agreed with those who draw a page, and nothing says them now. */
-export const STANDS_STILL = [...COULD_NOT, 'ceiling', 'paused', 'reserved', 'money-used-up', 'kept-off', 't3-late', ...NEVER_RENTED] as const;
+/** Why jobs stand still, by project: the codes of one computer, what is so for more than one, and why no rented computer takes them. */
+export const STANDS_STILL = [...COULD_NOT, 'ceiling', 'paused', 'reserved', 'money-used-up', 't3-late', ...NEVER_RENTED] as const;
 export type StandsStill = typeof STANDS_STILL[number];
 /** Who ends it. `project`: its settings do. */
 export const ENDS_BY = ['by-itself', 'person', 'project'] as const;

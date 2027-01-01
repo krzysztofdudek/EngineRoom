@@ -36,6 +36,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['  lease pause [--until <hour>] [--because "<why>"]   no new job on any computer; lease go on ends that. What runs goes on'],
   ['  lease full|shared "<computer>" [--until <hour or weekday>|--end]   full: jobs may use all its cores but the spare; shared: what the settings say. 12 hours when no end is said'],
   ['  lease first --project "<project>" [--until <hour or weekday>|--end]   its jobs have their turn before those of all other projects; 2 hours when no end is said'],
+  ['  lease avoid "<computer>" --project "<project>" --until <hour or weekday> --because "<why>"   no job of that project begins there until then; --end in place of both ends it'],
   ['  lease rent [on [--until <hour>]|off [--now]]   the rented computers', SEVERAL],
   ['  lease rent size <n>               how many there may be, 0 to 100', SEVERAL],
   ['  lease rent limit <day> <month>    how much they may cost', SEVERAL],

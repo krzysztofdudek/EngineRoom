@@ -23,14 +23,14 @@ import status from '../../saved/telling/status/1.json' with { type: 'json' };
 const runsOf = (all: readonly Record<string, unknown>[]) => all.map(({ expected_seconds, fewer_cores, ...one }) => one);
 test('the status is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(statusForm(statusFor(DESK, STANDS))));
-  const { rented, standing, standing_hidden, state, today, pause, first: goesFirst, ...rest } = written;
+  const { rented, standing, standing_hidden, state, today, pause, first: goesFirst, avoids, avoids_hidden, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
   const { wanted, computers, hours_month, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
   const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
-/** When the examples were written the brake for memory was on trial, which it is nowhere since 0.12.0, and no project could go first. */
-const asOfToday = (example: unknown) => ({ ...JSON.parse(JSON.stringify(example), (field, its) => field === 'memory_brake' ? { ...its, trial: false } : its), first: null });
+/** When the examples were written the brake for memory was on trial, which it is nowhere since 0.12.0, and no project could go first or keep off a computer. */
+const asOfToday = (example: unknown) => ({ ...JSON.parse(JSON.stringify(example), (field, its) => field === 'memory_brake' ? { ...its, trial: false } : its), first: null, avoids: [], avoids_hidden: 0 });
 for (const [example, stands, reader] of MINUTES) test(`the status is written as its example says: ${example}`, () => {
   assert.deepEqual(JSON.parse(JSON.stringify(statusForm(statusFor(reader, stands())))), asOfToday(statusOf(example)));
 });
@@ -106,6 +106,15 @@ test('the project that goes first stands in the status with who has said it, and
   assert.deepEqual(of({ ...blind, areas: [name('Own work')] }, { area: null })?.project, null, 'of one that nobody knows nothing is said');
   assert.deepEqual(saidForm({ what: 'first', of: first.project, from: null, to: 'first', by: 'person', at: first.since, until: first.until, typed_on: first.typedOn }),
     { form: 1, what: 'first', of: 'brook/harbour', from: null, to: 'first', by: 'person', at: whole.since, until: whole.until, typed_on: 'Anvil' });
+});
+test('each project that keeps off a computer stands in the status with its reason, and for whoever may not see one of the two names it is only counted', () => {
+  const avoid = { project: name('brook/harbour'), area: name('Own work'), outside: 'nothing', since: at('10:12:00'), until: at('18:00:00'), typedOn: name('Anvil'), on: name('Anvil'), because: name('harbour release') } as const;
+  const of = (sees: Partial<typeof DESK>, more: object = {}) => { const { avoids, avoids_hidden: hidden } = statusForm(statusFor({ ...DESK, ...sees }, { ...STANDS, avoids: [{ ...avoid, ...more }] })); return [avoids, hidden]; };
+  assert.deepEqual(of({}), [[{ project: 'brook/harbour', on: 'Anvil', by: 'person', why: 'harbour release', typed_on: 'Anvil', since: '2027-04-14T10:12:00Z', until: '2027-04-14T18:00:00Z' }], 0]);
+  const blind = { areas: [], steers: false, self: name('Skiff') };
+  assert.deepEqual([of(blind), of({ ...blind, self: name('Anvil') })[1], of(blind, { outside: 'all', area: name('Own work') })], [[[], 1], 0, [[], 1]], 'the project alone is not enough');
+  assert.deepEqual(saidForm({ what: 'avoid', of: avoid.on, project: avoid.project, from: null, to: 'avoids', by: 'person', at: avoid.since, until: avoid.until, typed_on: avoid.typedOn }),
+    { form: 1, what: 'avoid', of: 'Anvil', project: 'brook/harbour', from: null, to: 'avoids', by: 'person', at: '2027-04-14T10:12:00Z', until: '2027-04-14T18:00:00Z', typed_on: 'Anvil' });
 });
 test('a line about a last resort is written as its first number wrote it', () => {
   assert.deepEqual(lastResortForm({ group: name('Anvil'), at: at('12:05:00'), memory_free_mb: 2_209.6, disk_free_mb: 11_400, held_mb: 53_700.2 }), resort);

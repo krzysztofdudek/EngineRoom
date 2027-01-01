@@ -69,6 +69,31 @@ test('lease status says which project goes first, and no name to whoever may not
   assert.match(await shows(LED, '--all'), /^first: brook\/harbour until 12:12, said on Heron at 10:12$/m);
   assert.match(await shows({ ...LED, project: null, typed_on: null }, '--all'), /^first: another project until 12:12, said at 10:12$/m);
 });
+const OFF = { project: 'brook/harbour', on: 'Anvil', by: 'person', typed_on: 'Heron', why: 'harbour release', since: at('10:12'), until: at('18:00') };
+const AVOID = ['avoid', 'Anvil', '--project', 'brook/harbour'];
+const WORDS = [...AVOID, '--until', '18:00', '--because', 'harbour release'];
+const avoids = (more: object = {}) => ({ do: 'avoid', of: 'Anvil', project: 'brook/harbour', until: onDay('18:00'), because: 'harbour release', anyway: false, lies_here: false, ...more });
+test('a project that keeps off a computer says until when, what still runs there and how it ends', async () => {
+  const run = { project: 'brook/harbour', on: 'Anvil' };
+  const ends = 'It ends earlier with: lease avoid "Anvil" --project "brook/harbour" --end\n';
+  assert.deepEqual(await says(WORDS, { form: formOf([{ name: 'Anvil', runs: [] } as never], { avoids: [OFF] }) }), [0, [avoids()], `brook/harbour keeps off Anvil until 18:00 ("harbour release"): no job of it begins there. ${ends}`]);
+  assert.equal((await says(WORDS, { form: formOf([{ name: 'Anvil', runs: [run, run, { ...run, project: 'brook/other' }] } as never], { avoids: [OFF] }) }))[2], `brook/harbour keeps off Anvil until 18:00 ("harbour release"): no job of it begins there, and the 2 that run there go on to their end. ${ends}`);
+  assert.deepEqual(await says([...AVOID, '--end'], { form: formOf([]) }), [0, [{ do: 'avoid-ends', of: 'Anvil', project: 'brook/harbour', lies_here: false }], 'brook/harbour does not keep off Anvil any more\n']);
+  assert.deepEqual((await says([...WORDS, '--anyway'], { form: formOf([]) }))[1], [avoids({ anyway: true })]);
+});
+test('when no other computer could run its jobs, that is said before the word holds', async () => {
+  const order = { refused: 'no-other-computer' } as const;
+  assert.deepEqual(await says(WORDS, { order }), [1, [avoids()], 'lease: jobs of brook/harbour would then wait until 18:00, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway\n']);
+  assert.equal((await types([...WORDS, '--json'], { order })).screen.out, '{"form":1,"refused":"unknown-group"}\n', 'the nearest code that programs know');
+  assert.match((await says(WORDS, { order: { refused: 'may-not-steer' } }))[2], /^lease: a computer says this only for a project whose code lies on it\./);
+});
+test('lease status says which project keeps off which computer, and only how many of those that it may not name', async () => {
+  const shows = async (more: object, ...words: readonly string[]) => (await types(['status', ...words], { form: formOf([{ name: 'Anvil' }], more) })).screen.out;
+  assert.match(await shows({ avoids: [OFF], avoids_hidden: 1 }), /^kept off: brook\/harbour keeps off Anvil until 18:00 \("harbour release"\)\nkept off: 1 more project keeps off a computer, without a name here$/m);
+  assert.match(await shows({ avoids: [OFF], avoids_hidden: 2 }, '--all'), /^kept off: brook\/harbour keeps off Anvil until 18:00 \("harbour release"\), said on Heron at 10:12\nkept off: 2 more projects keep off a computer, without a name here$/m);
+  const waits = { number: 418, project: 'brook/harbour', title: null, typed_on: 'Heron', since: at('10:12'), why: 'nobody-takes-work', on: null, ahead: 0, not_rented: null, starts_about: null, system: 'any', gpu: false, landing: false, reasons: [{ on: 'Anvil', why: 'kept-off', program: null, until: at('18:00'), because: 'harbour release' }] };
+  assert.match(await shows({ waiting: [waits] }, '--all'), /Anvil takes no job of its project until 18:00 \("harbour release"\)/);
+});
 test('a refusal is a sentence for a person, and a code for a program', async () => {
   const refused = async (words: readonly string[], order: NonNullable<Evening['order']>) => { const { exit, screen } = await types(words, { order }); return [exit, screen.out, screen.err]; };
   assert.deepEqual(await refused(['pause'], { refused: 'may-not-steer' }), [1, '', 'lease: only somebody at the computer that keeps the queue can say this. Type it there. Nothing changed\n']);
@@ -82,11 +107,12 @@ test('a program gets the new state', async () => {
   assert.deepEqual([exit, JSON.parse(screen.out).pause], [0, PAUSED.pause]);
   assert.deepEqual([(await types(['go', 'on', '--json'], { form: 'no answer' })).screen.out], ['{"form":1}\n'], 'it is done, and only the state is missing');
 });
+const OFFS = 'lease avoid "<computer>" --project "<project>" --until <18:00 or saturday> --because "<why>" [--anyway], or the same with --end in place of all behind the project';
 const FIRST = 'lease first --project "<project>" [--until <18:00 or saturday>|--end]';
 test('words that do not fit are said, and nothing is asked', async () => {
   for (const [words, usage] of [
     [['pause', '--until', 'soon'], 'lease pause [--until 18:00] [--because "<why>"]'], [['pause', 'Anvil'], 'lease pause [--until 18:00] [--because "<why>"]'], [['go'], 'lease go on'], [['go', 'on', 'now'], 'lease go on'],
-    [['full'], 'lease full "<computer>" [--until <18:00 or saturday>|--end]'], [['first', '--project', 'brook/a', '--end', '--until', '9'], FIRST], [['first', '--until', '9'], FIRST], [['shared', 'Anvil', '--end', '--until', '9'], 'lease shared "<computer>" [--until <18:00 or saturday>|--end]'],
+    [['full'], 'lease full "<computer>" [--until <18:00 or saturday>|--end]'], [['first', '--project', 'brook/a', '--end', '--until', '9'], FIRST], [['first', '--until', '9'], FIRST], [['avoid', '--project', 'brook/a', '--until', '9', '--because', 'x'], OFFS], [['avoid', 'Anvil', '--project', 'brook/a', '--until', '9'], OFFS], [['avoid', 'Anvil', '--project', 'brook/a', '--end', '--because', 'x'], OFFS], [['shared', 'Anvil', '--end', '--until', '9'], 'lease shared "<computer>" [--until <18:00 or saturday>|--end]'],
   ] as const) assert.deepEqual(await says(words), [2, [], `lease: ${usage}. Nothing ran\n`], words.join(' '));
 });
 test('lease status says the pause once, and each mode with its end', async () => {

@@ -56,7 +56,7 @@ export const readCeiling = shape<Ceiling>({ idle: amount, most: amount, used: am
 const readHolds = shape<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: whole, usual_seconds: orNull(amount) });
 /** An older version has not said it. */
 const readHeldTo = orUnsaid(shape<HeldTo>({ jobs: orNull(count), cores: orNull(count) }));
-const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'].includes(code)) as readonly Bar[];
+const bars = [...BARS.never, ...BARS.away, ...BARS.busy].filter((code) => !['system', 'lacks', 'kept-off', 'out', 'silent', 'cores', 'busy-beside', 'gpu-busy', 'short-memory', 'only-own-jobs', 'group-waits', 'with-its-pair', 'needs-quiet', 'kept-for-another', 'no-jobs'].includes(code)) as readonly Bar[];
 const readShortest = shape<Required<Omit<Extract<Reason, { why: 'short-memory' }>, 'card' | 'brake'>>>({ on: name, why: one('short-memory'), free_mb: orNull(amount), needs_mb: orNull(amount), kept_mb: orUnsaid(amount) });
 const readCard = shape<OnCard>({ spare_mb: amount, has_mb: orNull(amount), guess: flag });
 const readBrakes = shape<Brakes>({ since: whole, minutes: amount });
@@ -79,6 +79,7 @@ export const readReason: Read<Reason> = either<Reason>(
   withLater<{ readonly on: Name; readonly why: 'no-jobs' }, { readonly tuned: NoCores }>(shape<{ readonly on: Name; readonly why: 'no-jobs' }>({ on: name, why: one('no-jobs') }), 'tuned', shape<NoCores>({ until: orNull(whole) })),
   shape<Extract<Reason, { why: 'system' }>>({ on: name, why: one('system'), has: one('linux', 'macos') }),
   shape<Extract<Reason, { why: 'out' | 'silent' }>>({ on: name, why: one('out', 'silent'), since: orNull(whole) }),
+  shape<Extract<Reason, { why: 'kept-off' }>>({ on: name, why: one('kept-off'), project: name, until: whole, because: name }),
   shape<Extract<Reason, { why: 'lacks' }>>({ on: name, why: one('lacks'), program: name, least: orNull(name), has: orNull(name) }),
   shape<Extract<Reason, { why: Bar }>>({ on: name, why: one(...bars) }),
 );

@@ -97,6 +97,14 @@ function comesFirst({ comes_first: first }: Waits): string {
 const itsTurn = ({ place, lone, after }: Waits) => place > 1 ? `waits for its turn: ${many(place - 1, 'job is', 'jobs are')} before it.`
   : lone && after !== null ? `waits for its turn: job ${after} is before it.` : 'waits for its turn, and it is next.';
 
+/** All computers that its project keeps off, those with the same word together. */
+function keptOff(all: readonly Reason[], now: number): string {
+  const those = all.filter((one): one is Why<'kept-off'> => one.why === 'kept-off');
+  return listed([...Map.groupBy(those, ({ until, because }) => JSON.stringify([until, because])).values()].map((its, at) => {
+    const [{ project, until, because } = { project: null, until: null, because: null }] = its;
+    return `${at ? '' : `${project} keeps off `}${listed(its.map(({ on }) => name(on)))}${untilTime(until, now)}: "${because}"`;
+  }));
+}
 /** Without the way it ends: what stands behind the name of the job. `open`: whoever waits is told to go on with other work. */
 function held(state: Waits, reason: Reason | null, now: number): { readonly says: string; readonly open: boolean } {
   const open = (says: string) => ({ says, open: true });
@@ -128,6 +136,7 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     case 'code-on-its-way': return whole('waits until its code has reached the queue');
     case 'looks-for-program': case 'looks-for-card': case 'not-heard-yet': return whole(`waits until ${its} has said what it can run`);
     case 'out': case 'silent': case 'group-waits': case 'just-back': return whole(forOneThatIsAway(state, reason, now));
+    case 'kept-off': return open(`waits for ${KIND[state.system]}. ${keptOff(state.reasons, now)}.${rented}`);
     case 'no-jobs': if (reason.tuned) return open(`waits: ${reasons([reason], now)}.${rented}`); break;
     default: { const mends = toMend(state, reason); if (mends) return whole(mends); }
   }

@@ -1,4 +1,4 @@
-// What a person says by hand for a while: a pause of all work, how much of a processor jobs may use, and which project goes first.
+// What a person says by hand for a while: a pause of all work, how much of a processor jobs may use, which project goes first, and which one keeps off a computer.
 import { FIRST_MS, MODE_MS } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Status } from '../../telling/offers.ts';
@@ -21,13 +21,19 @@ export function pauseLine(form: Status, now: number): readonly string[] {
 }
 export const modeOf = ({ mode }: Group, now: number): readonly string[] => mode && mode.by !== 'seen' ? [`${mode.is}${untilTime(mode.until, now)}`] : [];
 
-type Word = NonNullable<Status['first']>;
+type Word = Pick<NonNullable<Status['first']>, 'since' | 'until' | 'typed_on'>;
 /** The usual end is no end that somebody has said. */
 const hasSaidEnd = ({ since, until }: Word, usual: number) => Date.parse(until) - Date.parse(since) !== usual;
 const saidOn = ({ typed_on, since }: Word, now: number) => `, said${typed_on === null ? '' : ` on ${typed_on}`} ${atTime(Date.parse(since), now)}`;
 /** `whole`: with who has said it and when. */
 export const firstLine = ({ first }: Status, now: number, whole: boolean): readonly string[] =>
   first ? [`first: ${first.project ?? 'another project'}${untilTime(first.until, now)}${whole ? saidOn(first, now) : ''}`] : [];
+
+type Off = NonNullable<Status['avoids']>[number];
+export function avoidLines({ avoids = [], avoids_hidden: hidden = 0 }: Status, now: number, whole: boolean): readonly string[] {
+  const line = (one: Off) => `${one.project} keeps off ${one.on}${untilTime(one.until, now)} ("${one.why}")${whole ? saidOn(one, now) : ''}`;
+  return [...avoids.map(line), ...hidden ? [`${many(hidden, 'more project')} ${hidden === 1 ? 'keeps' : 'keep'} off a computer, without a name here`] : []].map((one) => `kept off: ${one}`);
+}
 
 /** Its line stays though jobs get no cores there, or it would look as if it had left the queue. */
 export const noCoresLines = ({ computers }: Group, now: number): readonly string[] =>
@@ -70,3 +76,13 @@ export function goesFirst({ project, ends, until, instead, form, now }: Of<'goes
   const isIdle = form !== null && form.may_steer && form.waiting_hidden === 0 && !form.waiting.some((one) => one.project === project);
   return `${project} goes first${untilTime(first?.until ?? until, now)}: its jobs have their turn before those of all other projects, and only after landings and jobs that have waited for long${place}.${isIdle ? ' None of its jobs waits now.' : ''} It ends earlier with: ${command} --end`;
 }
+export function keepsOff({ of, named, project, until, because, form, now }: Of<'keeps-off'>): string {
+  const where = there(of);
+  if (until === null) return `${project} does not keep off ${where} any more`;
+  const runs = (form?.groups ?? []).flatMap((group) => group.runs).filter((one) => one.project === project && of.includes(one.on)).length;
+  const goes = runs === 0 ? '' : `, and ${runs === 1 ? 'the one that runs there goes on to its end' : `the ${runs} that run there go on to their end`}`;
+  const end = form?.avoids?.find((one) => one.project === project && of.includes(one.on))?.until ?? until;
+  return `${project} keeps off ${where}${untilTime(end, now)} ("${because}"): no job of it begins there${goes}. It ends earlier with: lease avoid "${named}" --project "${project}" --end`;
+}
+export const noOtherComputer = ({ project, until, now }: Of<'no-other-computer'>): string =>
+  `lease: jobs of ${project} would then wait${untilTime(until, now)}, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway`;

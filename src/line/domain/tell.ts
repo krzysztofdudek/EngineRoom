@@ -1,14 +1,18 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { groupHead, isMeantFor, landingBefore, programsOf, reasonsOf, waitsShortly, type Kept } from './bars.ts';
+import { projectOf } from './by-hand.ts';
 import { atQueue, keyOf, pausedKey } from './follow.ts';
 import type { ComesFirst, Job } from './job.ts';
-import type { Tell } from './line.ts';
+import type { Line, Tell } from './line.ts';
 import { inOrder } from './order.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
 import { startsAbout } from './starts.ts';
 import { on } from './tuning.ts';
 import { fewerOf, heldOn, isSilent, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
+
+/** Another end or another reason is news for whoever waits. */
+const avoidsKey = ({ avoids }: Line, { asks }: Job) => avoids.length === 0 ? '' : avoids.filter(({ project }) => project === projectOf(asks)).map(({ of, until, because }) => ` off ${of} ${until} ${because}`).join('');
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
 
@@ -75,7 +79,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       continue;
     }
     const last = job.waited.at(-1);
-    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}${pausedKey(line.pause)}`, () => {
+    say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}${pausedKey(line.pause)}${avoidsKey(line, job)}`, () => {
       const [place, before] = placeOf(job);
       const lone = line.of !== null || line.computers.length === 1;
       // The version that typed it knows its own rule under this name.

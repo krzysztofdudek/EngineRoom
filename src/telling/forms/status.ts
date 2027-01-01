@@ -4,7 +4,7 @@ import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type 
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
-import type { SeenRuns, SeenStands, SeenWord } from '../domain/status.ts';
+import type { SeenAvoid, SeenRuns, SeenStands, SeenWord } from '../domain/status.ts';
 
 export const FORM = 1;
 
@@ -28,7 +28,7 @@ type WaitForm = Common & {
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; /** Why it goes to no rented computer when `not_rented` has no code for it. Older queues do not say it. */ readonly never_rented?: NeverRented; readonly starts_about: Instant | null;
   /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. `alone`: the job that wants nothing beside it, where one runs or the computer is kept for it. `memory`: what a job for the graphics card needs, what is free, and what stays free beside it; `guess` when nobody has measured it. Older queues do not say it. */
-  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; /** With `no-jobs`, when the tuning itself ends that. */ readonly until?: Instant | null; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null }; /** With `busy-beside`, when T3 answers late there: until then at the latest nothing new begins. */ readonly late?: { readonly until: Instant }; /** Since when the brake for memory holds all new jobs back there, and what is free. */ readonly brake?: { readonly since: Instant; readonly free_mb: number }; readonly memory?: { readonly needs_mb: number; readonly free_mb: number; readonly spare_mb: number; readonly guess: boolean } }[];
+  readonly reasons: readonly { readonly on: Name; readonly why: CouldNot; readonly program: Name | null; readonly needs_cores?: number | null; readonly free_cores?: number | null; readonly tuned?: HeldTo; /** With `no-jobs`, when the tuning itself ends that, and with `kept-off`, when the word ends. */ readonly until?: Instant | null; /** With `kept-off`, the reason that was said. */ readonly because?: Name; readonly kept_mb?: number; readonly alone?: { readonly on: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: Instant | null }; /** With `busy-beside`, when T3 answers late there: until then at the latest nothing new begins. */ readonly late?: { readonly until: Instant }; /** Since when the brake for memory holds all new jobs back there, and what is free. */ readonly brake?: { readonly since: Instant; readonly free_mb: number }; readonly memory?: { readonly needs_mb: number; readonly free_mb: number; readonly spare_mb: number; readonly guess: boolean } }[];
 };
 type GroupForm = {
   readonly name: Name | null; readonly cores: number; readonly given: number;
@@ -93,9 +93,13 @@ export type Status = {
   readonly pause?: PauseForm;
   /** The project whose jobs go before those of all others, and `null` while none does. Its name is `null` for whoever may not see it. */
   readonly first?: WordForm | null;
+  /** The projects that keep off a computer until an hour, and how many more there are of which the reader may not see the project or the computer. */
+  readonly avoids?: readonly AvoidForm[]; readonly avoids_hidden?: number;
 };
 /** What a person has said about a project. `typed_on`: where, and `null` when the reader may not see that computer. */
-type WordForm = { readonly project: Name | null; readonly by: HeldBy; readonly typed_on: Name | null; readonly since: Instant; readonly until: Instant };
+type WordForm = Word & { readonly project: Name | null };
+type Word = { readonly by: HeldBy; readonly typed_on: Name | null; readonly since: Instant; readonly until: Instant };
+type AvoidForm = Word & { readonly project: Name; readonly on: Name; readonly why: Name };
 type StandingForm = { readonly project: Name | null; readonly count: number; readonly why: StandsStill | null; readonly since: Instant; readonly ends_by: EndsBy | null; readonly on: Name | null; readonly needs_cores: number | null; readonly free_cores: number | null; readonly ceiling: number | null };
 type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null; /** All work is paused until then. Whoever may not pause reads it here alone. */ readonly paused?: { readonly until: Instant | null } };
 type Reaches = { readonly reaches: { readonly computers: number; readonly hidden: number } };
@@ -118,8 +122,9 @@ export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((o
 export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>
   ({ why_not: whyNot, aside, next_cost: nextCost, must_go: mustGo, goes_on_at: orNull(goesOnAt), stopped, stopped_at: orNull(stoppedAt) });
 
-const word = ({ project, typedOn, since, until }: SeenWord): WordForm => ({ project, by: 'person', typed_on: typedOn, since: instant(since), until: instant(until) });
-export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause, first }: SeenStands): Status {
+const word = ({ typedOn, since, until }: SeenWord): Word => ({ by: 'person', typed_on: typedOn, since: instant(since), until: instant(until) });
+const avoid = (one: SeenAvoid): AvoidForm => ({ project: one.project, ...word(one), on: one.on, why: one.because });
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause, first, avoids, avoidsHidden }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
@@ -133,7 +138,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     })),
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, ...one.neverRented && { never_rented: one.neverRented }, starts_about: orNull(one.startsAbout),
-      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake, until, t3Late }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...until !== undefined && { until: orNull(until) }, ...t3Late && { late: { until: instant(t3Late.until) } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
+      reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake, until, because, t3Late }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...until !== undefined && { until: orNull(until) }, ...because !== undefined && { because }, ...t3Late && { late: { until: instant(t3Late.until) } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
       ...common(one),
     })),
     waiting_hidden: waitsHidden,
@@ -150,7 +155,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince), ...state.paused && { paused: { until: orNull(state.paused.until) } } },
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
     ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },
-    first: first && word(first),
+    first: first && { project: first.project, ...word(first) }, avoids: avoids.map(avoid), avoids_hidden: avoidsHidden,
   };
 }
 

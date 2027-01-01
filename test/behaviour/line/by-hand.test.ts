@@ -41,6 +41,12 @@ test('a pause ends nothing that runs and begins nothing new, and what waits keep
   goOn(queue); queue.speaks();
   assert.deepEqual([queue.on('b'), queue.on('c')], ['Anvil', 'Anvil']);
 });
+test('a job that waits hears that a pause got another end', () => {
+  const queue = anvil();
+  pause(queue, HOUR); queue.hands('a', FOUR);
+  const told = (done: Step) => done.tells.flatMap((tell) => tell.tell === 'waits' ? [tell.paused?.until] : []);
+  assert.deepEqual([told(pause(queue, 2 * HOUR)), told(pause(queue))], [[nowOf(queue) + 2 * HOUR * 1_000], []]);
+});
 test('a pause ends at its hour by itself, also when the computer slept meanwhile or the queue began anew', () => {
   for (const sleeps of [false, true]) {
     let queue = anvil();
@@ -214,6 +220,99 @@ test('a computer says it only for a project whose code lies on it, or of which i
   queue.hands('b', { ...FOUR, project: 'brook/b' });
   assert.equal(first(queue, 'brook/b', null, heron).refused, null);
   assert.equal(first(queue, 'brook/b', null, { by: called('Anvil'), typed_on: called('Anvil'), ends: true }).refused, 'may-not-steer', 'another computer does not end it');
+});
+/** Three computers, and nothing that runs on them but what a test lets begin. */
+function three(facts: Readonly<Record<string, Parameters<Queue['says']>[1]>> = {}) {
+  const queue = hand();
+  const names = ['Anvil', 'Heron', 'Gable'];
+  queue.begins(...names);
+  const speaks = () => names.map((name) => queue.says(name, facts[name] ?? {}, queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && !run.gone ? [queue.there(asks.mark)] : []))).flatMap(saidIn);
+  speaks();
+  return Object.assign(queue, { speaks });
+}
+const avoid = (queue: Queue, of: string, project: string, more: Partial<Extract<Happened, { what: 'avoid' }>> = {}) =>
+  queue.move({ what: 'avoid', of: called(of), project: called(project), until: nowOf(queue) + HOUR * 1_000, because: called('harbour release'), anyway: false, by: null, typed_on: called('Kettle'), lies_here: false, ...more });
+const ends = (queue: Queue, of: string, project: string, by: string | null = null) => queue.move({ what: 'avoid-ends', of: called(of), project: called(project), by: by === null ? null : called(by), lies_here: false });
+test('no job of a project begins on a computer that it keeps off, until its hour and no longer, and those of others do', () => {
+  for (const how of ['sleeps', 'begins anew', 'is ended'] as const) {
+    let queue = three();
+    const only = { ...FOUR, may_go: ['Anvil'] };
+    queue.hands('runs', { ...only, project: 'brook/a' }); queue.starts('runs');
+    avoid(queue, 'Anvil', 'brook/a', { anyway: true });
+    queue.hands('a', { ...only, project: 'brook/a' }); queue.hands('here', { ...FOUR, project: 'brook/a', typed_on: 'Anvil', runs: 'asked', may_go: 'home' }); queue.hands('b', { ...only, project: 'brook/b' });
+    queue.speaks();
+    assert.deepEqual([queue.runOf('runs').ends, queue.on('a'), queue.on('here'), queue.on('b')], [null, null, null, 'Anvil']);
+    assert.deepEqual(queue.stands('Heron').flatMap((tell) => tell.tell === 'waits' && tell.mark === 'a' ? tell.reasons.filter(({ on }) => on === 'Anvil') : []), [{ on: 'Anvil', why: 'kept-off', project: 'brook/a', until: nowOf(queue) + HOUR * 1_000, because: 'harbour release' }]);
+    queue.ends('runs'); queue.starts('b'); queue.ends('b');
+    if (how === 'begins anew') { const next = hand(undefined, queue.state); next.begins('Anvil'); queue = Object.assign(next, { speaks: () => [...saidIn(next.says('Anvil'))] }); }
+    queue.pass(HOUR - 1); queue.speaks();
+    assert.deepEqual([queue.on('a'), queue.job('a').over], [null, null], how);
+    if (how === 'is ended') assert.deepEqual(saidIn(ends(queue, 'Anvil', 'brook/a')).map(({ what, to, by }) => [what, to, by]), [['avoid', null, 'person']]);
+    else { queue.pass(1); assert.deepEqual(queue.speaks().map(({ what, to, by }) => [what, to, by]), [['avoid', null, 'program']]); }
+    queue.speaks();
+    assert.deepEqual([queue.on('a'), queue.state.avoids], ['Anvil', []], how);
+  }
+});
+test('a project keeps off a computer for seven days at most, and the same word once more gives it another end and reason', () => {
+  const queue = three();
+  avoid(queue, 'Anvil', 'brook/a', { until: nowOf(queue) + 30 * 24 * HOUR * 1_000 });
+  const [was] = queue.state.avoids;
+  assert.equal((was?.until ?? 0) - nowOf(queue), 7 * 24 * HOUR * 1_000);
+  queue.pass(60);
+  assert.deepEqual(saidIn(avoid(queue, 'Anvil', 'brook/a', { because: called('films') })).map((one) => [one.what, one.of, one.what === 'avoid' && one.project, one.from, one.to]), [['avoid', 'Anvil', 'brook/a', 'avoids', 'avoids']]);
+  assert.deepEqual(queue.state.avoids.map(({ since, until, because }) => [since, until - nowOf(queue), because]), [[was?.since, HOUR * 1_000, 'films']]);
+  avoid(queue, 'Heron', 'brook/a'); avoid(queue, 'Anvil', 'brook/b');
+  assert.deepEqual(queue.state.avoids.map(({ of, project }) => [of, project]), [['Anvil', 'brook/a'], ['Heron', 'brook/a'], ['Anvil', 'brook/b']]);
+});
+test('a virtual machine is meant alone, and the name of its group means all of it', () => {
+  const group = { name: called('Desk'), cores: 9, alone: called('Heron') };
+  const queue = three({ Anvil: { group }, Heron: { group } });
+  avoid(queue, 'Anvil', 'brook/a');
+  assert.deepEqual(queue.state.avoids.map(({ of }) => of), ['Anvil']);
+  avoid(queue, 'Desk', 'brook/a');
+  assert.deepEqual(queue.state.avoids.map(({ of }) => of), ['Anvil', 'Heron']);
+  ends(queue, 'Anvil', 'brook/a');
+  assert.deepEqual(queue.state.avoids.map(({ of }) => of), ['Heron']);
+  assert.equal(avoid(queue, 'Skiff', 'brook/a').refused, 'unknown-computer');
+  queue.move({ what: 'leaves', computer: called('Heron'), asked: null });
+  assert.deepEqual(queue.state.avoids, [], 'who has left is kept from nobody');
+});
+test('a word that leaves a job without any computer is not kept until whoever says it says so', () => {
+  const none = 'no-other-computer';
+  const busy = three({ Heron: { system: 'macos' } });
+  busy.hands('mac', { project: 'brook/a', system: 'macos' });
+  assert.deepEqual([avoid(busy, 'Heron', 'brook/a').refused, busy.state.avoids], [none, []]);
+  assert.equal(avoid(busy, 'Anvil', 'brook/a').refused, null, 'its job never ran there');
+  assert.equal(avoid(busy, 'Heron', 'brook/a', { anyway: true }).refused, null);
+  busy.ends('mac'); ends(busy, 'Heron', 'brook/a');
+  assert.equal(avoid(busy, 'Heron', 'brook/a').refused, none, 'a job of the last day tells what the next one needs');
+  const plain = three();
+  plain.hands('a', { project: 'brook/a' });
+  for (const name of ['Anvil', 'Heron']) assert.equal(avoid(plain, name, 'brook/a').refused, null);
+  assert.equal(avoid(plain, 'Gable', 'brook/a').refused, none);
+  plain.move({ what: 'out', of: called('Gable'), by: null, out: { until: null, because: null, as: null } });
+  ends(plain, 'Heron', 'brook/a');
+  assert.equal(avoid(plain, 'Heron', 'brook/a').refused, none, 'one that is out helps nobody');
+  const own = three();
+  own.hands('here', { project: 'brook/a', typed_on: 'Anvil', runs: 'asked', may_go: 'home' });
+  assert.equal(avoid(own, 'Anvil', 'brook/a').refused, null, 'what runs in its own folder could never go elsewhere');
+  for (const name of ['Anvil', 'Heron']) assert.equal(avoid(own, name, 'brook/b').refused, null);
+  assert.equal(avoid(own, 'Gable', 'brook/b').refused, none, 'of a project without jobs the computers alone are counted');
+});
+test('a computer keeps only those projects off whose code lies on it, and ends only such a word', () => {
+  const queue = three();
+  const heron = { by: called('Heron'), typed_on: called('Heron') };
+  assert.equal(avoid(queue, 'Anvil', 'brook/a', heron).refused, 'may-not-steer');
+  assert.equal(avoid(queue, 'Anvil', 'brook/a', { ...heron, lies_here: true }).refused, null);
+  assert.equal(ends(queue, 'Anvil', 'brook/a', 'Heron').refused, 'may-not-steer');
+  queue.hands('a', { project: 'brook/a' });
+  assert.equal(ends(queue, 'Anvil', 'brook/a', 'Heron').refused, null);
+});
+test('while a project keeps off a computer, one that is last takes its jobs', () => {
+  const queue = three({ Gable: { last: true }, Heron: { system: 'macos' } });
+  avoid(queue, 'Anvil', 'brook/a');
+  queue.hands('a', { ...FOUR, project: 'brook/a', system: 'linux' }); queue.speaks();
+  assert.equal(queue.on('a'), 'Gable');
 });
 test('while nobody says anything the line writes nothing about it', () => {
   const queue = anvil();

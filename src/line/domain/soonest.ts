@@ -31,8 +31,8 @@ export function rankOf(one: Some): number {
   if ((BARS.away as readonly string[]).includes(why)) return 4;
   return UNHEARD.includes(why) ? 3 : isHeldBack(one) ? 2 : 1;
 }
-/** That one is on, so it comes before those that are away. */
-const orderOf = (one: Some) => isTunedOut(one) ? 3.5 : rankOf(one);
+/** Each of these has an hour or a person who ends it, so they come before those of which nobody knows when they are back. */
+const orderOf = (one: Some) => isTunedOut(one) || one.why === 'kept-off' ? 3.5 : rankOf(one);
 /** Of several that end as soon, the one of the computer `last` that was named before, or else the first. */
 export function soonest<One extends Some>(reasons: readonly One[], last: string | null = null): One | undefined {
   let best: One | undefined;

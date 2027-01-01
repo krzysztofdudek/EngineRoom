@@ -1,10 +1,11 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
+import { closed, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shadowed } from './shadow.ts';
 import { shortened } from './shortage.ts';
-import { endOf, FIRST_MS, givesCores, goesOn, hasSaidEnd, MODE_MS, pausedAgain, processorOf, projectOf, saidBetween, stillSaid, whoseIs } from './by-hand.ts';
+import { avoidOf, AVOID_MOST_MS, endOf, FIRST_MS, givesCores, goesOn, hasSaidEnd, MODE_MS, pausedAgain, processorOf, projectOf, saidBetween, stillSaid, whoseIs } from './by-hand.ts';
+import type { Avoid } from './by-hand.ts';
 import type { Computer, Ended, Facts, Out, There, Use } from './computer.ts';
 import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
@@ -13,6 +14,7 @@ import type { Because, Handed, Job, Measured, NoResult, Over, Reason, Result, Ru
 import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, refused, stayed, whoHas } from './life.ts';
 import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, Whom } from './line.ts';
 import { mayBeRented, noneRented } from './rents.ts';
+import { isForGood } from './soonest.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
 import { besideNow, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, settingsFor, strangersOn, viewOf, weighed, type View } from './view.ts';
@@ -33,7 +35,7 @@ const countOf = (number: Name) => Number(number.slice(number.lastIndexOf('-') + 
 
 /** A line that nobody has held yet. `of` stands before its numbers: that of a computer whose queue is silent. `null`: plain numbers. */
 export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
-  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [], pauses: [], first: null });
+  ({ holder: 0, of, count: 0, counted: 0, changes: 0, knew: 0, had: [], awake: 0, listens: null, computers: [], expects: [], jobs: [], known: [], brakes: [], shortages: [], queue, pause: null, modes: [], pauses: [], first: null, avoids: [] });
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
@@ -229,6 +231,22 @@ export function meant({ computers }: Line, of: Whom): readonly Computer[] {
   const group = alone[0]?.facts.group;
   return group && group.alone === of.itself ? computers.filter(({ facts }) => facts.group?.name === group.name && facts.group.alone === of.itself) : alone;
 }
+/** A computer of that name is meant alone, and else all of the group. */
+export const namedBy = (line: Line, of: Name): readonly Computer[] => { const all = meant(line, of), its = all.filter(({ name }) => name === of); return its.length ? its : all; };
+/**
+ * Whether one of its jobs, of those that wait and those of the last day, would then have no computer left that is there and can run it.
+ * Of a project without any nobody knows what its jobs need, so it is asked only whether a computer is left at all.
+ */
+function leavesNone(line: Line, project: Name, now: Moment, settings: Settings): boolean {
+  const view = viewOf({ ...line, pause: null }, now, settings);
+  const jobs = line.jobs.filter((job) => projectOf(job.asks) === project && !isOwn(job));
+  const isOff = (job: Job, { name }: Computer) => avoidOf(line, job.asks, name) !== undefined;
+  const isGone = ({ why }: Reason) => why === 'out' || why === 'silent';
+  const before = viewOf({ ...line, pause: null, avoids: [] }, now, settings);
+  const could = (job: Job, one: Computer) => { const reason = closed(before, job, one); return !reason || !(isForGood(reason) || isGone(reason)); };
+  if (jobs.length === 0) return line.computers.every((one) => line.avoids.some((its) => its.project === project && its.of === one.name) || one.outs.length > 0 || isSilent(view, one) || one.facts.cores === 0);
+  return jobs.some((job) => line.computers.some((one) => isOff(job, one) && could(job, one)) && !line.computers.some((one) => !isOff(job, one) && could(job, one)) && !mayBeRented(view, job));
+}
 const isForGroup = ({ facts: { group } }: Computer, of: Whom) => group !== null && (typeof of === 'string' ? group.name === of : group.alone === of.itself);
 /** Whether such an order has begun a pause that still holds. */
 export const holdsFor = (line: Line, of: Whom, as: Name | null) => meant(line, of).some((one) => one.outs.some((out) => out.as === as && out.of_group === isForGroup(one, of)));
@@ -325,6 +343,20 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       const whose = whoseIs(line.jobs, project) ?? { area: its?.area ?? null, seen_outside: its?.seen_outside ?? 'nothing' };
       return { ...line, first: { project, since: now.now, until: endOf(FIRST_MS, until, now.now), typed_on, ...whose } };
     }
+    case 'avoid': case 'avoid-ends': {
+      const { of, project } = happened;
+      const those = namedBy(line, of);
+      if (those.length === 0) return 'unknown-computer';
+      if (!mayOrder(line, happened)) return 'may-not-steer';
+      const isIts = (one: Avoid) => one.project === project && those.some(({ name }) => name === one.of);
+      const others = only(line.avoids, (one) => !isIts(one));
+      if (happened.what === 'avoid-ends') return others === line.avoids ? line : { ...line, avoids: others };
+      const { because, typed_on, anyway } = happened;
+      const until = Math.min(happened.until, now.now + AVOID_MOST_MS);
+      const whose = whoseIs(line.jobs, project) ?? { area: null, seen_outside: 'nothing' as const };
+      const next = { ...line, avoids: [...others, ...those.map(({ name }) => ({ of: name, project, since: line.avoids.find((one) => isIts(one) && one.of === name)?.since ?? now.now, until, because, typed_on, ...whose }))] };
+      return !anyway && leavesNone(next, project, now, settings) ? 'no-other-computer' : next;
+    }
     case 'leaves': {
       const { computer: name, asked } = happened;
       const stays = asked && mayNotLeave(line, name, asked, now, settings);
@@ -334,7 +366,7 @@ function moved(line: Line, happened: Happened, now: Moment, settings: Settings):
       for (const job of line.jobs) for (const run of job.run ? [job.run, ...job.before] : job.before) if (run.on === happened.computer) next = isGone(next, happened.computer, run.run, now);
       // Nobody else of its group could end what it began for all of them.
       const outs = (one: Computer) => only(one.outs, (out) => !out.of_group || out.by !== name);
-      return { ...next, modes: only(next.modes, ({ of }) => of !== name || line.computers.some((one) => one.name !== name && processorOf(one) === of)), computers: next.computers.flatMap((one) => one.name === name ? [] : [{ ...one, outs: outs(one) }]), expects: next.expects.filter((name) => name !== happened.computer) };
+      return { ...next, avoids: only(next.avoids, ({ of }) => of !== name), modes: only(next.modes, ({ of }) => of !== name || line.computers.some((one) => one.name !== name && processorOf(one) === of)), computers: next.computers.flatMap((one) => one.name === name ? [] : [{ ...one, outs: outs(one) }]), expects: next.expects.filter((name) => name !== happened.computer) };
     }
     case 'meanwhile': return happened.jobs.reduce((next, one) => meanwhile(next, happened.computer, one, now), line);
     case 'measured': return measured(line, happened, now);
@@ -548,10 +580,10 @@ const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gon
 function news(before: Line, after: Line, given: Given): readonly Tell[] {
   const [old, view] = [given.view.of(before), given.view.of(after)];
   const tells: Tell[] = [];
-  // What stands of a job follows from the job itself and from what the queue said, so the others say nothing new.
+  // What stands of a job follows from the job itself and from what the queue or a person said, so the others say nothing new.
   const onlyIn = (its: readonly Job[], theirs: readonly Job[]) => { if (its === theirs) return []; const those = new Set(theirs); return its.filter((job) => !those.has(job)); };
   const others = onlyIn(after.jobs, before.jobs);
-  const [first, then] = before.queue === after.queue ? [onlyIn(before.jobs, after.jobs), others] : [before.jobs, after.jobs];
+  const [first, then] = before.queue === after.queue && before.avoids === after.avoids && before.pause === after.pause ? [onlyIn(before.jobs, after.jobs), others] : [before.jobs, after.jobs];
   // A computer hears what the queue orders before it has said anything to its own line.
   for (const name of new Set([...after.computers.map((one) => one.name), ...after.of === null ? [] : [after.of], ...then.map(({ asks }) => asks.typed_on)])) {
     const says = sayings(view, name, given.kept, then);

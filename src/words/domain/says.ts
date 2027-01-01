@@ -121,6 +121,9 @@ export type Says =
   | { readonly say: 'has-not-left'; readonly of: Name | null; readonly here: boolean; readonly why: LeaveWhy; readonly jobs: number }
   | { readonly say: 'only-itself'; readonly here: Name | null; readonly of: Name | null }
   | { readonly say: 'only-queue-steers' }
+  /** `of`: the computers that it keeps off, without a name for one that whoever asks may not see. `named`: what was typed. */
+  | { readonly say: 'keeps-off'; readonly of: readonly (Name | null)[]; readonly named: Name; readonly project: Name; /** `null`: it keeps off no more. */ readonly until: number | null; readonly because: Name | null; readonly form: Status | null; readonly now: number }
+  | { readonly say: 'no-other-computer'; readonly project: Name; readonly until: number; readonly now: number }
   | { readonly say: 'only-own-projects'; readonly project: Name }
   /** `kept`: whether a receiver has the job that this command handed in. `perhaps`: it was said and no answer came. Nothing when it was no job. */
   | { readonly say: 'not-done'; readonly why: Refusal; readonly number: Name | null; readonly kept: boolean | 'perhaps' | null; readonly now: number }

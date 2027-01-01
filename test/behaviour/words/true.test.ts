@@ -19,7 +19,7 @@ const [ANVIL, HERON, KETTLE] = [nameOf('Anvil'), nameOf('Heron'), nameOf('Kettle
 const MORE: Readonly<Record<string, object>> = {
   cores: { free: 1, needs: 4, holds: [], tuned: null }, system: { has: 'macos' }, out: { since: null }, silent: { since: null }, lacks: { program: 'pandoc', least: null, has: null },
   'busy-beside': { free: 1, needs: 3, uses: 8, of: 10, spare: 1 }, 'short-memory': { free_mb: 3072, needs_mb: 6144, kept_mb: null }, 'needs-quiet': { alone: null }, 'kept-for-another': { alone: null },
-  'group-waits': { head: KETTLE }, 'with-its-pair': { pair: KETTLE }, 'only-own-jobs': { free_mb: 22_000 },
+  'group-waits': { head: KETTLE }, 'with-its-pair': { pair: KETTLE }, 'only-own-jobs': { free_mb: 22_000 }, 'kept-off': { project: 'brook/harbour', until: onDay('12:00'), because: 'harbour release' },
 };
 const TOO_BIG = { why: 'short-memory', free_mb: 7168, needs_mb: 40_960, kept_mb: null, card: { spare_mb: 8192, has_mb: 47_104, guess: false } };
 const LATE = [ANVIL, null].map((on) => ({ why: 'busy-beside', ...MORE['busy-beside'], free: 0, late: { on, until: onDay('10:40') } }));
@@ -67,7 +67,7 @@ const isTooBig = (one: Reason) => one.why === 'short-memory' && one.card != null
 /** In this order they end: by themselves, unheard, away, once somebody has done something, when no other one can, never. The order is written down here anew. */
 const ENDS = [
   ['code-on-its-way'], ['cores', 'one-at-a-time', 'enough-of-others', 'enough-copies', 'kept-for-another', 'busy-beside', 'short-memory', 'gpu-busy', 'copy-in-use', 'needs-quiet'],
-  ['looks-for-program', 'looks-for-card', 'not-heard-yet'], ['out', 'silent', 'group-waits', 'just-back'], ['on-battery', 'hot', 'docker', 'no-tools', 'old-version', 'short-disk', 'only-own-jobs'],
+  ['looks-for-program', 'looks-for-card', 'not-heard-yet'], ['out', 'silent', 'group-waits', 'just-back', 'kept-off'], ['on-battery', 'hot', 'docker', 'no-tools', 'old-version', 'short-disk', 'only-own-jobs'],
   ['with-its-pair', 'others-can', 'only-landings', 'went-silent'],
 ] as const satisfies readonly (readonly Reason['why'][])[];
 const [CODE, BUSY, UNHEARD, , MENDS, STEPS, NEVER] = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -93,6 +93,7 @@ function untrue({ uncut, state: { reasons, renting, left_out } }: Case, says: st
     if (used === undefined ? its.ceiling.used < Number(most) : Number(used) + Number(needs) <= Number(most)) return `what jobs use on ${name}`;
   }
   if (reasons.length === 0 && left_out) return /^lease: job 418 waits for its turn, and it is next\. When/.test(says) ? null : 'more than its place';
+  for (const [, name] of says.matchAll(/keeps off (\w+)/g)) if (!uncut.some((one) => one.on === name && one.why === 'kept-off')) return `nobody keeps it off ${name}`;
   if (/none is on/.test(says) && !uncut.every(({ why }) => why === 'silent' || why === 'system')) return 'one is on';
   for (const [, name] of says.matchAll(/waits for (\w+), which (?:shares its processor with \w+ and )?is not on/g)) if (!uncut.some((one) => (one.on === name && one.why === 'silent') || (one.why === 'group-waits' && one.head === name))) return `${name} is on`;
   for (const [, name] of says.matchAll(/only (\w+) can run it/g)) if (renting !== null || least(others(name)) < NEVER) return 'another one can run it too';

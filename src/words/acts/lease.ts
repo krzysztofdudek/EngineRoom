@@ -91,7 +91,7 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       return DONE;
     }
     case 'out': case 'in': return outOrIn(what, shown, parts);
-    case 'pause': case 'go-on': case 'mode': case 'project-first': return byHand(what, shown, parts);
+    case 'pause': case 'go-on': case 'mode': case 'project-first': case 'avoid': case 'avoid-ends': return byHand(what, shown, parts);
     case 'leave': return leave(what, shown, parts);
     case 'status': {
       const came = await receiver.status();
@@ -204,14 +204,17 @@ async function outOrIn(what: Extract<Typed, { do: 'out' | 'in' }>, shown: Show, 
   return DONE;
 }
 /** A program knows only the codes of `lease status --json`. All others say that nothing was done, as when the queue cannot be asked. */
-const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group' };
+const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group', 'no-other-computer': 'unknown-group' };
 /** What the queue is asked for. It hears whether the folder is that of the project, because a computer speaks for the projects whose code lies on it. */
 async function orderOf(what: ByHandTyped, until: number | null, parts: Parts): Promise<ByHand> {
+  const liesHere = async (project: Name) => !parts.mine.lone && await projectHere(parts) === project;
   switch (what.do) {
     case 'pause': return { do: what.do, until, because: what.because };
     case 'go-on': return { do: what.do };
     case 'mode': return { do: what.do, of: what.of, is: what.ends ? null : what.is, until };
-    case 'project-first': return { do: what.do, project: what.project, until, ends: what.ends, lies_here: !parts.mine.lone && await projectHere(parts) === what.project };
+    case 'project-first': return { do: what.do, project: what.project, until, ends: what.ends, lies_here: await liesHere(what.project) };
+    case 'avoid': return { do: what.do, of: what.of, project: what.project, until: nextOf(what.until, parts.clock.now()), because: what.because, anyway: what.anyway, lies_here: await liesHere(what.project) };
+    case 'avoid-ends': return { do: what.do, of: what.of, project: what.project, lies_here: await liesHere(what.project) };
   }
 }
 async function byHand(what: ByHandTyped, shown: Show, parts: Parts): Promise<number> {
@@ -224,7 +227,8 @@ async function byHand(what: ByHandTyped, shown: Show, parts: Parts): Promise<num
     const silent = came === 'late' || came === 'no answer' || 'unsure' in came;
     if (what.json) await shown.form(new TextEncoder().encode(JSON.stringify(refusalForm(silent ? 'connection-ended' : REFUSAL[came.refused] ?? 'connection-ended'))));
     else if (came === 'late') await shown.lines([{ say: 'out-or-in-unsure' }]);
-    else if (!silent && came.refused === 'may-not-steer') await shown.lines([what.do === 'project-first' ? { say: 'only-own-projects', project: what.project } : { say: 'only-queue-steers' }]);
+    else if (!silent && came.refused === 'may-not-steer') await shown.lines(['project' in what ? { say: 'only-own-projects', project: what.project } : { say: 'only-queue-steers' }]);
+    else if (!silent && came.refused === 'no-other-computer' && what.do === 'avoid') await shown.lines([{ say: 'no-other-computer', project: what.project, until: at ?? 0, now: clock.now() }]);
     else await notDone(shown, came, null, clock, 'status');
     return NOT_DONE;
   }
@@ -235,10 +239,12 @@ async function byHand(what: ByHandTyped, shown: Show, parts: Parts): Promise<num
     await shown.form(new TextEncoder().encode(form && typeof now === 'object' && 'own' in now ? withOwn(form, now.own) : JSON.stringify({ form: 1 })));
     return DONE;
   }
+  const whom = (of: Name) => typeof came === 'object' ? came.whom : [mine.name === null ? null : of];
   if (what.do === 'pause') await shown.answer({ say: 'is-paused', until: at, because: what.because, form, now: clock.now() });
   else if (what.do === 'go-on') await shown.answer({ say: 'goes-on', form });
   else if (what.do === 'project-first') await shown.answer({ say: 'goes-first', project: what.project, ends: what.ends, until: at, instead: typeof came === 'object' ? came.instead : undefined, form, now: clock.now() });
-  else await shown.answer({ say: 'has-mode', of: typeof came === 'object' ? came.whom : [mine.name === null ? null : what.of], is: what.ends ? null : what.is, until: at, form, now: clock.now() });
+  else if (what.do === 'avoid' || what.do === 'avoid-ends') await shown.answer({ say: 'keeps-off', of: whom(what.of), named: what.of, project: what.project, until: at, because: what.do === 'avoid' ? what.because : null, form, now: clock.now() });
+  else await shown.answer({ say: 'has-mode', of: whom(what.of), is: what.ends ? null : what.is, until: at, form, now: clock.now() });
   return DONE;
 }
 /** What the queue says first counts, and only then this computer forgets it. */

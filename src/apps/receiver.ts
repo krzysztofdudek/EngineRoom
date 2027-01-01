@@ -1269,7 +1269,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     const refused = happened ? await moves(happened) : 'unknown-job';
     if (refused === null) return asked.do === 'project-first' && !asked.ends && had && had.project !== asked.project ? { whom: [], instead: had.project } : 'done';
     if (queue && (refused === 'unknown-job' || refused === 'unknown-computer')) return { refused: 'connection-ended' };
-    return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' || refused === 'gives-no-cores' ? refused : 'not-kept' };
+    return { refused: refused === 'has-ended' || refused === 'does-not-wait' ? 'too-late' : refused === 'unknown-job' || refused === 'unknown-computer' || refused === 'may-not-steer' || refused === 'gives-no-cores' || refused === 'no-other-computer' ? refused : 'not-kept' };
   }
   /** A queue that is silent, or that does not let this computer in, holds nobody. `later`: nobody has told it. */
   async function leavesQueue(): Promise<DoneHere | Refusal> {
@@ -1297,6 +1297,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (asked.do === 'go-on') return { what: 'go-on', by: null };
     if (asked.do === 'mode') return { what: 'mode', of: asked.of, is: asked.is, until: asked.until, by: null };
     if (asked.do === 'project-first') return { what: 'project-first', project: asked.project, until: asked.until, ends: asked.ends, by: null, typed_on: name, lies_here: asked.lies_here };
+    if (asked.do === 'avoid') { const { do: what, ...its } = asked; return { what, ...its, by: null, typed_on: name }; }
+    if (asked.do === 'avoid-ends') { const { do: what, ...its } = asked; return { what, ...its, by: null }; }
     if ('which' in asked) {
       const { which } = asked;
       const mark = 'mark' in which ? which.mark : jobs.find(({ number }) => number === which.number)?.asks.mark;

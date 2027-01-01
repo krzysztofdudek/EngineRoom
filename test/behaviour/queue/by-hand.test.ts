@@ -151,6 +151,34 @@ test('whoever may not see the project whose place is taken hears that it was ano
   await queue.asks.order(KETTLE, first('brook/harbour'));
   assert.deepEqual(await queue.asks.order(HERON, first('brook/tidebook', { lies_here: true })), { whom: [], instead: null });
 });
+test('a project keeps off a computer until its hour, over a new start of the queue, and the record has both moments', async () => {
+  const queue = await queueOn();
+  const avoid = { do: 'avoid', of: ANVIL, project: name('brook/harbour'), until: queue.clock.now() + HOUR, because: name('harbour release'), anyway: false, lies_here: false } as const;
+  assert.deepEqual(await queue.asks.order(HERON, avoid), { refused: 'may-not-steer' });
+  assert.deepEqual(await queue.asks.order(KETTLE, { ...avoid, of: GABLE }), { refused: 'unknown-computer' });
+  assert.deepEqual(await queue.asks.order(KETTLE, avoid), { refused: 'no-other-computer' }, 'Heron is a laptop that gives no cores');
+  assert.equal(await queue.asks.order(KETTLE, { ...avoid, anyway: true }), 'done');
+  const [said] = (await queue.status(KETTLE)).avoids ?? [];
+  assert.deepEqual([said?.project, said?.on, said?.why, said?.typed_on, Date.parse(said?.until ?? '') - Date.parse(said?.since ?? '')], ['brook/harbour', ANVIL, 'harbour release', KETTLE, HOUR]);
+  await queue.again();
+  await queue.later(HOUR);
+  assert.deepEqual((await queue.status(KETTLE)).avoids, []);
+  assert.deepEqual(queue.place.record.words.map((one) => [one.what, one.of, one.what === 'avoid' && one.project, one.to, one.by]), [['avoid', ANVIL, 'brook/harbour', 'avoids', 'person'], ['avoid', ANVIL, 'brook/harbour', null, 'program']]);
+});
+test('the command that waits says that its project keeps off, and hears of another end', async () => {
+  const queue = await queueOn();
+  const project = name('brook/harbour');
+  const off = (hours: number) => queue.asks.order(KETTLE, { do: 'avoid', of: ANVIL, project, until: queue.clock.now() + hours * HOUR, because: name('films'), anyway: true, lies_here: false });
+  const ends = async () => (await queue.tells(HERON)).flatMap((tell) => tell.tell === 'waits' ? tell.reasons.flatMap((one) => one.why === 'kept-off' ? [one.until - queue.clock.now()] : []) : []);
+  await off(1);
+  await queue.types(HERON, job('j1', { project }));
+  assert.deepEqual(await ends(), [HOUR]);
+  queue.stirred.length = 0;
+  await off(2);
+  assert.deepEqual([await ends(), queue.stirred.some(([of, what]) => of === HERON && what === 'tells')], [[2 * HOUR], true]);
+  const { standing } = await queue.status(KETTLE);
+  assert.deepEqual(standing?.map(({ why, on, ends_by }) => [why, on, ends_by]), [['kept-off', ANVIL, 'by-itself']]);
+});
 test('a computer that the queue does not know has no mode', async () => {
   const queue = await queueOn();
   assert.deepEqual(await queue.asks.order(KETTLE, { do: 'mode', of: GABLE, is: 'full', until: null }), { refused: 'unknown-computer' });

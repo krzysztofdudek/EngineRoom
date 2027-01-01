@@ -14,14 +14,17 @@ export type Order =
   /** A computer leaves the queue for good. Its own person says so there, or somebody at the queue of one that is silent. */
   | { readonly do: 'leave'; readonly of: Name | null }
   | ByHand;
-/** What holds for a while on the word of a person: a pause of all work, how much of a processor jobs may use, and which project goes first. `is`: `null` ends the word. */
+/** What holds for a while on the word of a person: a pause of all work, how much of a processor jobs may use, which project goes first, and which one keeps off a computer. `is`: `null` ends the word. */
 export type ByHand =
   | { readonly do: 'pause'; readonly until: number | null; readonly because: Name | null }
   | { readonly do: 'go-on' }
   | { readonly do: 'mode'; readonly of: Name; readonly is: Mode | null; readonly until: number | null }
   /** `ends`: it goes first no more. `lies_here`: it was typed in the code of that project. */
-  | { readonly do: 'project-first'; readonly project: Name; readonly until: number | null; readonly ends: boolean; readonly lies_here: boolean };
-export const isByHand = (order: Order): order is ByHand => order.do === 'pause' || order.do === 'go-on' || order.do === 'mode' || order.do === 'project-first';
+  | { readonly do: 'project-first'; readonly project: Name; readonly until: number | null; readonly ends: boolean; readonly lies_here: boolean }
+  /** `of`: a computer, or a group for all of it. `anyway`: also when no other computer could run the jobs of that project. */
+  | { readonly do: 'avoid'; readonly of: Name; readonly project: Name; readonly until: number; readonly because: Name; readonly anyway: boolean; readonly lies_here: boolean }
+  | { readonly do: 'avoid-ends'; readonly of: Name; readonly project: Name; readonly lies_here: boolean };
+export const isByHand = (order: Order): order is ByHand => order.do === 'pause' || order.do === 'go-on' || order.do === 'mode' || order.do === 'project-first' || order.do === 'avoid' || order.do === 'avoid-ends';
 export type OutOrIn = Extract<Order, { readonly do: 'out' | 'in' }>;
 export type Leave = Extract<Order, { readonly do: 'leave' }>;
 
@@ -67,7 +70,9 @@ export const readOutOrIn: Read<OutOrIn> = either(
 export const readOrder: Read<Order> = either(record<{ readonly do: 'cancel' | 'first'; readonly which: Which }>({ do: oneOf('cancel', 'first'), which: readWhich }), readOutOrIn, record<Leave>({ do: oneOf('leave'), of }),
   record<Extract<Order, { do: 'pause' }>>({ do: oneOf('pause'), until: orNull(amount), because: orNull(name) }), record<Extract<Order, { do: 'go-on' }>>({ do: oneOf('go-on') }),
   record<Extract<Order, { do: 'mode' }>>({ do: oneOf('mode'), of: name, is: orNull(oneOf(...MODES)), until: orNull(amount) }),
-  record<Extract<Order, { do: 'project-first' }>>({ do: oneOf('project-first'), project: name, until: orNull(amount), ends: yesOrNo, lies_here: yesOrNo }));
+  record<Extract<Order, { do: 'project-first' }>>({ do: oneOf('project-first'), project: name, until: orNull(amount), ends: yesOrNo, lies_here: yesOrNo }),
+  record<Extract<Order, { do: 'avoid' }>>({ do: oneOf('avoid'), of: name, project: name, until: amount, because: name, anyway: yesOrNo, lies_here: yesOrNo }),
+  record<Extract<Order, { do: 'avoid-ends' }>>({ do: oneOf('avoid-ends'), of: name, project: name, lies_here: yesOrNo }));
 export const readRentOrder: Read<RentOrder> = either(
   record<Extract<RentOrder, { do: 'limit' }>>({ do: oneOf('limit'), day: count, month: count, key: orNull(text(isServiceKey)) }),
   record<Extract<RentOrder, { do: 'on' }>>({ do: oneOf('on'), until: orNull(amount) }),

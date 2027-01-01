@@ -1,7 +1,7 @@
 // How the computers stand, as one reader may see it.
 import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, seesProject, type Sees } from './sees.ts';
-import type { Alone, Braked, Computer, Group, Held, MemoryBraked, Money, OfProject, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
+import type { Alone, Avoids, Braked, Computer, Group, Held, MemoryBraked, Money, OfProject, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 import { takesPart } from './line.ts';
 import { standingOf, stateOf, whyOf, type Standing, type State } from './standing.ts';
@@ -9,6 +9,7 @@ import { todayFor, type Today } from './today.ts';
 
 /** Without the names that the reader may not see. */
 export type SeenWord = Pick<OfProject, 'since' | 'until'> & { readonly project: Name | null; readonly typedOn: Name | null };
+export type SeenAvoid = SeenWord & Pick<Avoids, 'project' | 'on' | 'because'>;
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
 export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly cores: number; readonly computers: number };
 /** `on` is nothing when the reader may see the job and not the computer. */
@@ -23,6 +24,8 @@ export type SeenStands = {
   readonly unusual: readonly Unusual[]; readonly wrongTuning: Stands['wrongTuning'];
   readonly standing: readonly Standing[]; readonly state: State; readonly today: Today;
   readonly first: SeenWord | null;
+  /** `avoidsHidden`: so many more, of which the reader may not see the project or the computer. */
+  readonly avoids: readonly SeenAvoid[]; readonly avoidsHidden: number;
   /** Only for whoever may use it. `reaches`: how many computers it stops, and how many of them the reader may not see. */
   readonly pause: { readonly now: Stands['pause']; readonly running: number; readonly reaches: { readonly computers: number; readonly hidden: number } } | null;
 };
@@ -54,6 +57,8 @@ function aloneSeen(sees: Sees, stands: Stands, alone: Alone): Alone {
 }
 const wordSeen = (sees: Sees, stands: Stands, one: OfProject): SeenWord =>
   ({ project: seesProject(sees, one) ? one.project : null, typedOn: one.typedOn === sees.self || calls(sees, stands, one.typedOn) ? one.typedOn : null, since: one.since, until: one.until });
+const avoidsSeen = (sees: Sees, stands: Stands): readonly SeenAvoid[] =>
+  stands.avoids.flatMap((one) => seesProject(sees, one) && calls(sees, stands, one.on) ? [{ ...wordSeen(sees, stands, one), project: one.project, on: one.on, because: one.because }] : []);
 export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const { at, groups, runs, waits, rented, unusual, wrongTuning, pause, pauses, typed, lately } = stands;
   const onRented = runs.filter(({ on }) => !groups.some(({ computers }) => computers.some(({ name }) => name === on)));
@@ -63,13 +68,14 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const waitsSeen = waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => ({ ...its, alone: its.alone && aloneSeen(sees, stands, its.alone) })) }));
   const unusualSeen = unusual.filter(({ what }) => money || (what !== 'money-ends' && what !== 'renting-stopped')).map((one) => one.computer === null || calls(sees, stands, one.computer) ? one : { ...one, computer: null });
   const beside = { pause, pauses, groups, rented: money };
+  const avoids = avoidsSeen(sees, stands);
   // A job without a name for this reader makes it slow too. It gives a code and an hour, and nothing of whose it is.
   const told = waits.filter((one) => seenJob(sees, one) !== 'untold').map((job) => ({ job, why: whyOf(job, beside, (name) => calls(sees, stands, name)) }));
   return {
     standing: standingOf(told.filter(({ job }) => seenJob(sees, job) === 'whole')), today: todayFor(sees, typed, lately, at),
     state: stateOf(told, beside, unusualSeen, lately, at),
     pause: sees.steers ? { now: pause, running: runs.length, reaches: { computers: there.length, hidden: there.filter((one) => !seesComputer(sees, one)).length } } : null,
-    first: stands.first && wordSeen(sees, stands, stands.first),
+    first: stands.first && wordSeen(sees, stands, stands.first), avoids, avoidsHidden: stands.avoids.length - avoids.length,
     at, maySteer: sees.steers,
     groups: shown,
     waits: waitsSeen,

@@ -4,7 +4,7 @@ import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.t
 import type { Brake, Braking } from './brake.ts';
 import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
-import type { First, Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
+import type { Avoid, First, Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
 import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
@@ -101,7 +101,7 @@ export type Line = {
   readonly shadow_looked?: number;
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
-  readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[]; readonly first: First | null;
+  readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[]; readonly first: First | null; readonly avoids: readonly Avoid[];
 };
 
 /** A run that the line of a computer began while its queue was silent. */
@@ -161,6 +161,9 @@ export type Happened =
    * `lies_here`: that computer has the code of the project.
    */
   | { readonly what: 'project-first'; readonly project: Name; readonly until: number | null; readonly ends: boolean; readonly by: Name | null; readonly typed_on: Name; readonly lies_here: boolean }
+  /** No job of the project begins on the computer `of`, or on any of the group of that name, until then. `anyway`: also when no other computer could run its jobs. The rest: as above. */
+  | { readonly what: 'avoid'; readonly of: Name; readonly project: Name; readonly until: number; readonly because: Name; readonly anyway: boolean; readonly by: Name | null; readonly typed_on: Name; readonly lies_here: boolean }
+  | { readonly what: 'avoid-ends'; readonly of: Name; readonly project: Name; readonly by: Name | null; readonly lies_here: boolean }
   /**
    * A computer has left the queue for good. `asked`: by a person there, and only with no job left; or by one at the queue, and only when it
    * is silent too. `null`: it is gone already.
@@ -177,7 +180,7 @@ export type Happened =
   | { readonly what: 'told'; readonly changes: number | null; readonly highest: number | null; readonly tells: readonly Tell[]; readonly beside: readonly (HeldBeside & { readonly seconds: number })[] };
 
 /** Why nothing changed. */
-export type Refusal = 'unknown-job' | 'has-ended' | 'does-not-wait' | 'may-not-steer' | 'unknown-computer' | NoLeave | 'of-group' | 'gives-no-cores';
+export type Refusal = 'unknown-job' | 'has-ended' | 'does-not-wait' | 'may-not-steer' | 'unknown-computer' | NoLeave | 'of-group' | 'gives-no-cores' | 'no-other-computer';
 /** Why a computer stays in the queue. `not-heard-yet`: the queue listens still, and nobody knows whether that one is silent. */
 export type NoLeave = 'has-jobs' | 'still-there' | 'not-heard-yet';
 

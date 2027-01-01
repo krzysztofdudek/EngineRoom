@@ -1,6 +1,6 @@
 // The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
 // calls nobody. Every move is kept first and told after that.
-import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, nobodyAfter, processorOf, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
+import { countsAgain, hold, isAlmostFull, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunOn, meant, namedBy, nobodyAfter, processorOf, readTuning, settingsAt, standing, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Moment, type Refusal as NotDone, type Refused, type Run, type Tuned } from '../line/offers.ts';
 import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting, type ServiceKeyFile } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
@@ -64,7 +64,7 @@ const WRONG_FILE: Tuned['wrong'] = [{ path: ['tuning.json' as Name], why: 'wrong
 const no = (refused: Exclude<Refusal['refused'], 'output-gone' | 'cannot-begin' | 'has-jobs' | 'of-group'>): Refusal => ({ refused });
 const NOT_DONE: Readonly<Record<NotDone | 'no-room' | 'another-holder' | 'fault', Refusal>> = {
   'unknown-job': no('unknown-job'), 'has-ended': no('too-late'), 'does-not-wait': no('too-late'), 'may-not-steer': no('may-not-steer'), 'unknown-computer': no('unknown-computer'),
-  'still-there': no('still-there'), 'not-heard-yet': no('not-heard-yet'), 'has-jobs': { refused: 'has-jobs', jobs: 1 }, 'of-group': { refused: 'of-group', group: null }, 'gives-no-cores': no('gives-no-cores'), 'no-room': no('not-kept'), 'another-holder': no('not-kept'), fault: no('rent-fault'),
+  'still-there': no('still-there'), 'not-heard-yet': no('not-heard-yet'), 'has-jobs': { refused: 'has-jobs', jobs: 1 }, 'of-group': { refused: 'of-group', group: null }, 'gives-no-cores': no('gives-no-cores'), 'no-other-computer': no('no-other-computer'), 'no-room': no('not-kept'), 'another-holder': no('not-kept'), fault: no('rent-fault'),
 };
 
 /** Only a full disk keeps an order from being kept. Of anything else nobody knows how far it came. */
@@ -554,7 +554,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (refused) return refused;
       if (happened.what === 'out' && !holdsFor(holding.state, happened.of, happened.out.as)) return no('is-back');
       if (happened.what === 'project-first') return !happened.ends && had && had.project !== happened.project ? { whom: [], instead: seesProject(seesOf(from), had) ? had.project : null } : 'done';
-      const named = 'of' in happened ? meant(holding.state, happened.of) : [];
+      const named = happened.what === 'avoid' || happened.what === 'avoid-ends' ? namedBy(holding.state, happened.of) : 'of' in happened ? meant(holding.state, happened.of) : [];
       const [first] = named;
       const whom = happened.what === 'mode' && first ? holding.state.computers.filter((one) => processorOf(one) === processorOf(first)) : named;
       return whom.length < 2 ? 'done' : { whom: whom.map((one) => isSeen(from, one) ? one.name : null) };
@@ -636,6 +636,8 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     if (order.do === 'project-first') return { what: 'project-first', project: order.project, until: order.until, ends: order.ends, by, typed_on: from, lies_here: order.lies_here };
     const of = order.of ?? { itself: from };
     if (!meant(holding.state, of).some((one) => isSeen(from, one))) return no('unknown-computer');
+    if (order.do === 'avoid') { const { do: what, ...its } = order; return { what, ...its, by, typed_on: from }; }
+    if (order.do === 'avoid-ends') { const { do: what, ...its } = order; return { what, ...its, by }; }
     if (order.do === 'mode') return { what: 'mode', of: order.of, is: order.is, until: order.until, by };
     if (order.do === 'in') return { what: 'in', of, as: order.as, by };
     return { what: 'out', of, by, out: { until: order.until, because: order.because, as: order.as } };

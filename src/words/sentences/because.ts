@@ -48,7 +48,7 @@ export const waitsForCard = ({ needs_mb, free_mb, spare_mb, guess }: Card, on: s
   `, waits for ${Math.ceil(needs_mb / GB)} GB of free memory on ${on}${guess ? ' (a guess)' : ''}${spare_mb === 0 ? '' : ` and ${Math.ceil(spare_mb / GB)} more that stay free`}, and ${free(free_mb)} GB ${free_mb < 2 * GB ? 'is' : 'are'} free`;
 type HeldTo = { readonly jobs: number | null; readonly cores: number | null };
 /** The bare code of a reason, as the status holds it. */
-export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly until?: string | null; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number }; readonly late?: { readonly until: string } };
+export type Bare = { readonly on: string | null; readonly why: Reason['why']; readonly tuned?: HeldTo | null; readonly until?: string | null; readonly because?: string; readonly kept_mb?: number | null; readonly alone?: Alone | null; readonly memory?: Card; readonly brake?: { readonly since: string; readonly free_mb: number }; readonly late?: { readonly until: string } };
 type Alone = { readonly on: string | null; readonly number: string | number | null; readonly project: string | null; readonly since: string | number | null };
 /** Which job wants nothing beside it, on this computer or on another one with the same processor. One that has not begun has the computer kept for it. */
 function quietFor({ on, number, project, since }: Alone, here: string | null, now: number): string {
@@ -65,6 +65,8 @@ const lateThere = (until: number, now: number) => `begins nothing new${untilTime
 /** The one name that is said is that of the computer whose T3 it is. One that the reader may not see is only beside this one. */
 export const t3Late = ({ on }: Pick<Bare, 'on'>, late: { readonly on: string | null; readonly until: number }, now: number) =>
   `T3 ${late.on === null ? `beside ${name(on)}` : `on ${late.on}`} answers late, so nothing new begins ${late.on === null || late.on === on ? 'there' : `on ${name(on)}`}${untilTime(late.until, now)} at the latest`;
+/** A person keeps a project off that computer. Whoever reads of the job knows its project, and the status does not repeat it. */
+const keptOff = (project: string | null, until: string | number | null | undefined, why: string | null | undefined, now: number) => `takes no job of ${project ?? 'its project'}${untilTime(until, now)}${why == null ? '' : ` ("${why}")`}`;
 function because(reason: Exclude<Reason, { why: 'system' }>, now: number): string {
   switch (reason.why) {
     case 'cores': return reason.tuned ? heldTo(reason.tuned) : `has fewer than ${many(reason.needs, 'free core')}`;
@@ -84,6 +86,7 @@ function because(reason: Exclude<Reason, { why: 'system' }>, now: number): strin
     case 'only-own-jobs': return `${ONLY_OWN}, because ${reason.free_mb < 1024 ? '' : 'only '}${gigabytes(reason.free_mb)} free there`;
     case 'no-jobs': return reason.tuned ? noCores(reason.tuned.until, now) : BARS['no-jobs'];
     case 'out': return `is out of the queue${sinceTime(reason.since, now)}`;
+    case 'kept-off': return keptOff(reason.project, reason.until, reason.because, now);
     case 'silent': return reason.since === null ? 'is silent' : `has been silent${sinceTime(reason.since, now)}`;
     case 'group-waits': return reason.head === null ? BARS['group-waits'] : `waits for ${reason.head}, which shares its processor and is silent`;
     case 'lacks': return reason.program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${reason.program}${reason.least === null ? '' : ` ${reason.least} or newer`}${reason.has === null ? '' : ` (it has ${reason.has})`}`;
@@ -94,7 +97,7 @@ function because(reason: Exclude<Reason, { why: 'system' }>, now: number): strin
   }
 }
 /** The same without the numbers. */
-export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake, until, late }: Bare & { readonly program: string | null }, now: number): string {
+export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake, until, because: said, late }: Bare & { readonly program: string | null }, now: number): string {
   if (alone) return quietFor(alone, on, now);
   switch (why) {
     case 'no-jobs': return tuned ? noCores(until, now) : BARS['no-jobs'];
@@ -103,6 +106,7 @@ export function barely({ on, why, program, tuned, kept_mb, alone, memory, brake,
     case 'short-memory': return brake ? braked(brake.free_mb, Date.parse(brake.since), now) : memory ? forCard(memory) : kept_mb ? `${SHORT_MEMORY}, because some is ${FOR_PERSON}` : SHORT_MEMORY;
     case 'system': return 'has another system than the job needs';
     case 'out': return 'is out of the queue';
+    case 'kept-off': return keptOff(null, until, said, now);
     case 'silent': return 'is silent';
     case 'lacks': return program === KNOWS_VOLUMES ? NO_VOLUMES : `lacks ${program ?? 'a program'}`;
     case 'only-own-jobs': return ONLY_OWN;

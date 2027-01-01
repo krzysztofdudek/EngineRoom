@@ -87,6 +87,16 @@ test('which project goes first is kept, and a line in which nobody has said it o
   const firstOf = (first: unknown) => { const found = of({ line: { ...held, first } }); assert.ok(found && found !== 'newer' && found.wrong === 0); return found.line.first; };
   assert.deepEqual([firstOf(held.first), firstOf({ ...held.first, later: 1 }), firstOf(undefined), firstOf({ project: 3 })], [queue.state.first, queue.state.first, null, null]);
 });
+test('which project keeps off a computer is kept, and a word that cannot be read is left out alone', () => {
+  const queue = hand();
+  queue.begins(); queue.says('Anvil'); queue.says('Gable');
+  for (const name of ['Anvil', 'Gable']) queue.move({ what: 'avoid', of: called(name), project: called('brook/a'), until: 2_000_000_000, because: called('films'), anyway: true, by: null, typed_on: called('Kettle'), lies_here: false });
+  const [line] = changed(null, queue.state).puts.filter(({ kind }) => kind === 'line');
+  const held = JSON.parse(JSON.stringify(line?.holds));
+  const avoidsOf = (avoids: unknown) => { const found = of({ line: { ...held, avoids } }); assert.ok(found && found !== 'newer' && found.wrong === 0); return found.line.avoids; };
+  assert.deepEqual([avoidsOf(held.avoids), avoidsOf([{ of: 'Anvil' }, { ...held.avoids[1], later: 1 }]), avoidsOf(undefined)], [queue.state.avoids, queue.state.avoids.slice(1), []]);
+  assert.ok(!('avoids' in (changed(null, hand().state).puts.find(({ kind }) => kind === 'line')?.holds ?? {})), 'without a word nothing is written');
+});
 test('a row that is wrong is left out, and the others stay', () => {
   const rows = stateOf(1);
   const jobs = Object.keys(rows).filter((name) => name.startsWith('job '));
@@ -113,7 +123,7 @@ test('a job that ended without a run is kept so that 0.2.0 can read it, and ever
   const [job] = queue.state.jobs;
   assert.ok(job?.over?.how === 'did-not-run', JSON.stringify(job?.over));
   const [first, last] = [{ on: called('Heron'), why: 'no-jobs' }, { on: called('Anvil'), why: 'not-prepared' }] as const;
-  const later = [...BARS.never, ...BARS.away, ...BARS.busy].filter((why) => !OF_0_2_0.includes(why)).map((why) => ({ on: called('Gable'), why, ...why === 'only-own-jobs' && { free_mb: 12_000 } }) as Reason);
+  const later = [...BARS.never, ...BARS.away, ...BARS.busy].filter((why) => !OF_0_2_0.includes(why)).map((why) => ({ on: called('Gable'), why, ...why === 'only-own-jobs' && { free_mb: 12_000 }, ...why === 'kept-off' && { project: 'brook/a', until: 1, because: 'films' } }) as Reason);
   assert.ok(later.length > 1);
   for (const reasons of [[first, last], [first, ...later, last]]) {
     const line: typeof queue.state = { ...queue.state, jobs: [{ ...job, over: { ...job.over, reasons } }] };

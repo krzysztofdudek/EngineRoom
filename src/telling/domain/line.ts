@@ -8,7 +8,7 @@ import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesComputer, type Sees } from './sees.ts';
 import type { Lately } from './today.ts';
-import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type OfProject, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
+import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Avoids, type OfProject, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
 type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
@@ -148,7 +148,7 @@ const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-mem
 const brakeIn = (one: Reason): Pick<NotThere, 'brake'> => one.why === 'short-memory' && one.brake && one.free_mb !== null ? { brake: { since: one.brake.since, freeMb: one.free_mb } } : {};
 const notThere = (line: Line) => (one: Reason): readonly NotThere[] => {
   const why = COULD_NOT.find((code) => code === one.why);
-  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : isTunedOut(one) ? { jobs: null, cores: 0 } : null, ...one.why === 'no-jobs' && one.tuned && { until: one.tuned.until }, ...one.why === 'busy-beside' && one.late && { t3Late: one.late }, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
+  return why ? [{ on: one.on, why, program: one.why === 'lacks' ? one.program : null, cores: one.why === 'cores' || one.why === 'busy-beside' ? { needs: one.needs, free: one.free } : null, tuned: one.why === 'cores' ? one.tuned : isTunedOut(one) ? { jobs: null, cores: 0 } : null, ...one.why === 'no-jobs' && one.tuned && { until: one.tuned.until }, ...one.why === 'kept-off' && { until: one.until, because: one.because }, ...one.why === 'busy-beside' && one.late && { t3Late: one.late }, ...one.why === 'cores' && one.ceiling && { ceiling: { idle: one.ceiling.idle, most: one.ceiling.most } }, keptMb: one.why === 'short-memory' ? one.kept_mb : null, alone: aloneIn(line, one), ...cardIn(one), ...brakeIn(one) }] : [];
 };
 /** Whether no own computer that is on, busy or not, says it. A rented one says nothing of what others can. */
 const cannotEver = (one: Reason): boolean => one.on !== null && (isRentedName(one.on) || rankOf(one) >= 7 || one.why === 'silent' || one.why === 'group-waits');
@@ -193,6 +193,7 @@ function ofProject({ jobs }: Line, one: First): OfProject {
   const { area, seen_outside } = whoseIs(jobs, one.project) ?? one;
   return { project: one.project, area, outside: seen_outside, since: one.since, until: one.until, typedOn: one.typed_on };
 }
+const avoidsIn = (line: Line): readonly Avoids[] => line.avoids.map((one) => ({ ...ofProject(line, one), on: one.of, because: one.because }));
 export const firstIn = (line: Line): OfProject | null => line.first && ofProject(line, line.first);
 
 /** `told` is what `standing` of the line says to every computer. */
@@ -200,7 +201,7 @@ export function standsOf(line: Line, told: readonly Tell[], now: Moment, setting
   const groups = groupsOf(line, now, settings);
   return {
     at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
-    pause: line.pause, pauses: line.pauses, first: firstIn(line), lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
+    pause: line.pause, pauses: line.pauses, first: firstIn(line), avoids: avoidsIn(line), lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }
