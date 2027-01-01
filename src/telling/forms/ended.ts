@@ -3,7 +3,7 @@
 import { readLastResort, type CeilingBy, type LastResort } from '../../line/offers.ts';
 import { isCommandWord, isCommitNumber, isMark, isName, isSum, type CommandWord, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { BECAUSE, CEILING_BY, COULD_NOT, HOLDS_BACK, HOW, RUN_ENDED_BY, STAYS, WAITED_FOR, type Because, type CouldNot, type Fault, type How, type HoldsBack, type RunEndedBy, type Stays, type WaitedFor } from '../domain/codes.ts';
-import { faultOf, type Ended, type HeldFor, type Known, type Nobody, type Try, type Waited, type WouldBegin } from '../domain/ended.ts';
+import { faultOf, type Ended, type HeldFor, type Known, type Nobody, type RanInShares, type Try, type Waited, type WouldBegin } from '../domain/ended.ts';
 import { code, count, every, fieldsOf, list, moment, objectOf, or, text, yesOrNo } from '../domain/fields.ts';
 import { isNumber, OUTSIDE, SYSTEMS, type JobNumber, type SeenOutside, type System } from '../domain/stands.ts';
 import { instant, orNull } from './status.ts';
@@ -17,7 +17,7 @@ type HeldForm = {
   readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null; readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; /** So many entries were made into this one. */ readonly joined?: number;
 };
 /** `run`: what its programs had in `LEASE_RUN`, as `lease status --json` shows it while it runs. `null`: an older queue wrote it down. */
-type RunForm = { readonly run: Mark | null; readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
+type RunForm = { /** Which one of a job in shares it was. */ readonly share?: number; readonly run: Mark | null; readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
 type Whole = Bare & {
   readonly mark: Mark; readonly area: Name; readonly seen_outside: SeenOutside; readonly project: Name; readonly command: CommandWord | null; readonly what: Name | null; readonly title: Name | null;
   readonly system: System; readonly landing: boolean; readonly folder: Sum | null; readonly thread: Sum | null; readonly loose: boolean | null;
@@ -28,6 +28,8 @@ type Whole = Bare & {
   readonly from_memory: JobNumber | null; readonly with: JobNumber | null; readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
   /** Its computer had hardly any memory and disk left, and it held the most. Older queues do not say it. */
   readonly last_resort?: LastResort;
+  /** It was cut into so many shares, and ran these of them. `runs` are those of all. Only for a job in shares. */
+  readonly shares?: RanInShares;
   /** What held it while it waited. Older queues do not say it. */
   readonly held_by?: readonly HeldForm[];
   /** When it would have begun by what is really used, and where, while the limits of the settings decided. All null: later than it did. Only while that is on trial. */
@@ -44,16 +46,17 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     ...bare, mark: known.mark, area: known.area, seen_outside: known.outside, project: known.project, command: known.command, what: known.what, title: known.title,
     system: known.system, landing: known.landing, folder: known.folder, thread: known.thread, loose: known.loose,
     typed_on: known.typedOn, limit_minutes: known.limitMinutes, needs: known.needs, expected_seconds: known.expectedSeconds, waited: known.waited,
-    runs: known.runs.map(({ run, on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ run, on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
+    runs: known.runs.map(({ share, run, on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ ...share !== undefined && { share }, run, on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
-    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.lastResort && { last_resort: known.lastResort },
+    from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.shares && { shares: known.shares }, ...known.lastResort && { last_resort: known.lastResort },
     ...known.heldBy && { held_by: known.heldBy.map(heldForm) }, ...known.byUse && { by_use: { ...known.byUse, at: orNull(known.byUse.at) } },
   };
 }
 
 const called = (some: unknown) => isNumber(some) ? some : undefined;
-const readTry = objectOf((one) => every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }));
+const readTry = objectOf((one) => { const share = count(one.share); const its = every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }); return its && { ...its, ...share !== undefined && { share } }; });
+const readShares = objectOf((one) => every<RanInShares>({ of: count(one.of), ran: list(count)(one.ran), red: list(count)(one.red) }));
 const readNobody = objectOf((one) => every<Nobody>({ on: text(isName)(one.on), why: code(COULD_NOT)(one.why) }));
 const readWaited = objectOf((one) => {
   const [part, nobody] = [every<Waited>({ why: code(WAITED_FOR)(one.why), seconds: count(one.seconds), on: or(text(isName))(one.on) }), list(readNobody)(one.nobody)];
@@ -85,6 +88,6 @@ export function readEnded(some: unknown): Ended | undefined {
   const lastResort = one.last_resort === undefined ? null : readLastResort(one.last_resort);
   // A row that only a newer version can say is no reason to lose the line.
   const heldBy = Array.isArray(one.held_by) ? one.held_by.flatMap((row) => readHeld(row) ?? []) : null;
-  const byUse = readWould(one.by_use);
-  return known && lastResort !== undefined ? { ...counted, known: { ...known, ...lastResort && { lastResort }, ...heldBy && { heldBy }, ...byUse && { byUse } } } : undefined;
+  const byUse = readWould(one.by_use), shares = readShares(one.shares);
+  return known && lastResort !== undefined ? { ...counted, known: { ...known, ...shares && { shares }, ...lastResort && { lastResort }, ...heldBy && { heldBy }, ...byUse && { byUse } } } : undefined;
 }

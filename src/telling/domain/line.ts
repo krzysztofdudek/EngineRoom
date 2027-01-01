@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isTunedOut, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isRed, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -8,7 +8,7 @@ import type { Ended, HeldFor, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
 import { seen, seesComputer, type Sees } from './sees.ts';
 import type { Lately } from './today.ts';
-import { numberOf, type Alone, type Computer, type Group, type Held, type Job, type JobNumber, type NotThere, type Avoids, type OfProject, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
+import { numberOf, type Alone, type Computer, type Group, type Held, type InShares, type Job, type JobNumber, type NotThere, type Avoids, type OfProject, type Runs, type Stands, type Unusual, type Waits } from './stands.ts';
 
 /** What goes to a computer. That a job ended, or what the brake would do, is for the record alone. */
 type ToReader = Exclude<Tell, { readonly tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
@@ -130,6 +130,29 @@ function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
   };
 }
 
+/** How the shares of a job stand, and nothing when it has none. */
+function inShares(line: Line, job: Of): InShares | null {
+  if (!job.split) return null;
+  const all = sharesOf(line, job), here = all.filter(isHere);
+  return {
+    of: job.split.n, done: all.filter((one) => one.over && !isHere(one)).length, red: all.filter((one) => one.over && isRed(one, one.over)).length, waits: all.filter((one) => !one.over && !one.run).length,
+    running: here.flatMap(({ share, run }) => share && run ? [{ share: share.k, run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at }] : []),
+  };
+}
+/** All that run, a job in shares once. */
+function runsOf(line: Line, now: Moment): readonly Runs[] {
+  return line.jobs.flatMap((job): readonly Runs[] => {
+    if (!job.split) return !job.share && job.run && isHere(job) ? [runOf(line, job, job.run, now)] : [];
+    const shares = job.over ? null : inShares(line, job), [first] = shares?.running ?? [];
+    if (!shares || !first) return [];
+    const began = sharesOf(line, job).flatMap(({ run, before }) => [...run ? [run] : [], ...before]).flatMap(({ begun_at }) => begun_at ?? []);
+    return [{
+      ...jobOf(job), shares, run: first.run, on: first.on, cores: shares.running.reduce((sum, { cores }) => sum + cores, 0), givenAt: first.givenAt, beganAt: began.length ? Math.min(...began) : null,
+      usualSeconds: null, fewerCores: false, expectedSeconds: null, state: began.length ? 'runs' : 'starts',
+    }];
+  });
+}
+
 const WHY: Readonly<Record<Of['waited'][number]['why'], { readonly status: WhyWaiting | null; readonly record: WaitedFor }>> = {
   'no-free-cores': { status: 'no-free-cores', record: 'no-free-cores' }, 'no-free-mac': { status: 'no-free-mac', record: 'no-free-mac' }, 'no-free-memory': { status: 'no-free-memory', record: 'no-free-memory' },
   'one-computer-only': { status: 'one-computer-only', record: 'one-computer-only' }, 'after-other-work': { status: 'after-other-work', record: 'after-other-work' },
@@ -156,7 +179,11 @@ const cannotEver = (one: Reason): boolean => one.on !== null && (isRentedName(on
 const sinceOf = ({ asks, before }: Of) => Math.max(asks.typed_at, ...before.map(({ ended_at }) => ended_at ?? 0));
 const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof notRentedOf>, rentable: ReadonlySet<string>): readonly Waits[] => told.flatMap((one) => {
   const job = one.tell === 'waits' && line.jobs.find(({ asks }) => asks.mark === one.mark);
-  return job ? [{ ...jobOf(job), why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? job.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(job.asks.mark)?.not ?? null, neverRented: notRented.get(job.asks.mark)?.never ?? null, startsAbout: one.starts?.at ?? null, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(job.asks.mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }] : [];
+  if (!job) return [];
+  // Of a job in shares the first that waits stands for all.
+  const its = sharesOf(line, job).find(({ run, over }) => !run && !over) ?? job, { mark } = its.asks;
+  const shares = inShares(line, job);
+  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 /** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
@@ -200,8 +227,8 @@ export const firstIn = (line: Line): OfProject | null => line.first && ofProject
 export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null, lately: Lately | null = null): Stands {
   const groups = groupsOf(line, now, settings);
   return {
-    at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
-    pause: line.pause, pauses: line.pauses, first: firstIn(line), avoids: avoidsIn(line), lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
+    at: now.now, groups, runs: runsOf(line, now), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
+    pause: line.pause, pauses: line.pauses, first: firstIn(line), avoids: avoidsIn(line), lately, typed: line.jobs.filter(({ share }) => !share).map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }
@@ -220,8 +247,8 @@ function becauseOf(over: NonNullable<Of['over']>): Because | null {
   return why.has('lacks') ? 'no-program' : why.has('memory') ? 'no-memory' : 'no-place';
 }
 /** Each reason lasts until the next one, or until a run begins to count. */
-function waitedOf({ waited, before, run, over }: Of, end: number): readonly Waited[] {
-  const stops = [...waited.map(({ since }) => since), ...[...before, ...run ? [run] : []].map(({ given }) => given), end].toSorted((a, b) => a - b);
+function waitedOf({ waited, over }: Of, runs: readonly Run[], end: number): readonly Waited[] {
+  const stops = [...waited.map(({ since }) => since), ...runs.map(({ given }) => given), end].toSorted((a, b) => a - b);
   const reasons = over?.how === 'did-not-run' ? over.reasons.flatMap(({ on: name, why }) => { const known = COULD_NOT.find((one) => one === why); return known && !NOBODYS.includes(why) ? [{ on: name, why: known }] : []; }) : [];
   return waited.map(({ why, on: name, since }, at) => ({
     why: WHY[why].record, on: name, seconds: Math.max(0, Math.round(((stops.find((one) => one > since) ?? since) - since) / 1_000)),
@@ -229,8 +256,8 @@ function waitedOf({ waited, before, run, over }: Of, end: number): readonly Wait
   }));
 }
 /** The same of each row that says what held it. The numbers of a computer that nobody may name are not said either. */
-function heldFor({ held, before, run }: Of, end: number): readonly HeldFor[] {
-  const stops = [...(held ?? []).map(({ from }) => from), ...[...before, ...run ? [run] : []].map(({ given }) => given), end].toSorted((a, b) => a - b);
+function heldFor({ held }: Of, runs: readonly Run[], end: number): readonly HeldFor[] {
+  const stops = [...(held ?? []).map(({ from }) => from), ...runs.map(({ given }) => given), end].toSorted((a, b) => a - b);
   return (held ?? []).map((one): HeldFor => ({
     why: one.why === 'listens' ? 'queue-listens' : one.why, on: one.on, fromAt: one.from_at, seconds: Math.max(0, Math.round(((stops.find((at) => at > one.from) ?? one.from) - one.from) / 1_000)),
     freeCores: one.free_cores, needsCores: one.needs_cores, ceiling: one.ceiling, ceilingBy: one.ceiling_by, freeMemoryMb: one.free_memory_mb, needsMemoryMb: one.needs_memory_mb, ...one.joined !== undefined && { joined: one.joined },
@@ -244,15 +271,21 @@ function howOf({ how }: NonNullable<Of['over']>): How {
   if (how === 'full-disk' || how === 'full-queue') return 'short-disk';
   return how === 'not-for-here' ? 'refused' : how;
 }
-/** The line of the record for a job that is over. `usual` is what was expected of it before it ran. */
-export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
-  const { over, run, before } = job, asks = toldOf(job.asks);
-  const runs = [...before, ...run ? [run] : []];
+/** So many cores at the most were set aside for these at once. */
+const mostAtOnce = (runs: readonly Run[]): number => Math.max(0, ...runs.map(({ given }) => runs.filter((one) => one.given <= given && (one.ended ?? Infinity) > given).reduce((sum, { cores }) => sum + cores, 0)));
+/** The line of the record for a job that is over. `usual` is what was expected of it before it ran. With `shares` its runs are theirs, and it is still one line. */
+export function endedOf(job: Of, now: Moment, usual: number | null, shares: readonly Of[] = []): Ended {
+  const { over } = job, asks = toldOf(job.asks);
+  const all = [job, ...shares].flatMap((one) => [...one.before, ...one.run ? [one.run] : []].map((run) => ({ run, k: one.share?.k }))).toSorted((a, b) => shares.length ? a.run.given - b.run.given : 0);
+  const runs = all.map(({ run }) => run);
   const last = runs.at(-1);
-  const endedAt = last?.ended_at ?? now.now;
-  const counted = { job: numberOf(job.number), coresSetAside: last?.cores ?? null, typedAt: asks.typed_at, startedAt: last?.begun_at ?? null, endedAt };
+  const began = shares.length ? runs.flatMap(({ begun_at }) => begun_at ?? []).toSorted((a, b) => a - b)[0] ?? null : last?.begun_at ?? null;
+  const endedAt = shares.length ? Math.max(...runs.map(({ ended_at }) => ended_at ?? now.now), job.over_at ?? 0) : last?.ended_at ?? now.now;
+  const used = shares.length ? runs.flatMap((one) => one.used ?? []) : last?.used ? [last.used] : [];
+  const cpu = used.length ? used.reduce((sum, { core_seconds }) => sum + core_seconds, 0) : null;
+  const counted = { job: numberOf(job.number), coresSetAside: shares.length ? mostAtOnce(runs) : last?.cores ?? null, typedAt: asks.typed_at, startedAt: began, endedAt };
   if (!over || asks.area === null || asks.project === null || (asks.may_go === 'home' && !job.asks.known_as)) return { ...counted, known: null };
-  const lasted = last?.begun_at ? (endedAt - last.begun_at) / 1_000 : 0;
+  const lasted = began ? (endedAt - began) / 1_000 : 0;
   const took = 'of' in over ? over.of : null;
   const other: JobNumber | null = took === null ? null : numberOf(took);
   return {
@@ -260,10 +293,11 @@ export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
     known: {
       area: asks.area, outside: asks.seen_outside, mark: asks.mark, project: asks.project, command: commandOf(asks), what: asks.what, title: asks.title, system: asks.system, landing: asks.landing,
       folder: null, thread: null, loose: null, typedOn: asks.typed_on, limitMinutes: asks.limits.minutes, needs: needsOf(asks), expectedSeconds: usual,
-      waited: waitedOf(job, now.awake), ...job.held && { heldBy: heldFor(job, now.awake) }, ...job.by_use && { byUse: { at: job.by_use.from_at, on: job.by_use.on, cores: job.by_use.cores } },
-      runs: runs.map((one): Try => ({ run: one.run, on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
-      coresTold: last?.told ?? null, coresUsed: last?.used && lasted > 0 ? Math.round(last.used.core_seconds / lasted * 10) / 10 : null, cpuSeconds: last?.used?.core_seconds ?? null, memoryMb: last?.used?.memory_mb ?? null,
+      waited: waitedOf(job, runs, now.awake), ...job.held && { heldBy: heldFor(job, runs, now.awake) }, ...job.by_use && { byUse: { at: job.by_use.from_at, on: job.by_use.on, cores: job.by_use.cores } },
+      runs: all.map(({ run: one, k }): Try => ({ ...k !== undefined && { share: k }, run: one.run, on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
+      coresTold: last?.told ?? null, coresUsed: cpu !== null && lasted > 0 ? Math.round(cpu / lasted * 10) / 10 : null, cpuSeconds: cpu, memoryMb: used.length ? used.reduce<number | null>((most, { memory_mb }) => memory_mb === null ? most : Math.max(most ?? 0, memory_mb), null) : null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
+      ...job.split && { shares: { of: job.split.n, ran: job.split.ks, red: 'shares' in over && over.shares ? over.shares.red : [] } },
       ...'exit' in over && over.last_resort && { lastResort: over.last_resort },
       fromMemory: 'from_memory' in over && over.from_memory ? other : null, runsWith: 'from_memory' in over && !over.from_memory ? other : null,
       tree: asks.tree, commandSum: null,

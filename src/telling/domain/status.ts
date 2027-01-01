@@ -1,7 +1,7 @@
 // How the computers stand, as one reader may see it.
 import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, seesProject, type Sees } from './sees.ts';
-import type { Alone, Avoids, Braked, Computer, Group, Held, MemoryBraked, Money, OfProject, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
+import type { Alone, Avoids, Braked, Computer, Group, Held, InShares, MemoryBraked, Money, OfProject, OneShare, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 import { takesPart } from './line.ts';
 import { standingOf, stateOf, whyOf, type Standing, type State } from './standing.ts';
@@ -13,7 +13,8 @@ export type SeenAvoid = SeenWord & Pick<Avoids, 'project' | 'on' | 'because'>;
 /** `gpuJobs`: so many of `jobs` are on a graphics card. */
 export type Hidden = { readonly jobs: number; readonly gpuJobs: number; readonly cores: number; readonly computers: number };
 /** `on` is nothing when the reader may see the job and not the computer. */
-export type SeenRuns = Omit<Runs, 'on'> & { readonly on: Name | null };
+export type SeenShares = Omit<InShares, 'running'> & { readonly running: readonly (Omit<OneShare, 'on'> & { readonly on: Name | null })[] };
+export type SeenRuns = Omit<Runs, 'on' | 'shares'> & { readonly on: Name | null; readonly shares?: SeenShares };
 export type SeenGroup = {
   readonly name: Name | null; readonly cores: number; readonly given: number; readonly held: readonly Held[] | null; readonly limits: readonly Limit[] | null; readonly onlyOwnJobs: boolean | null; readonly brake: Braked | null; readonly memoryBrake: MemoryBraked | null; readonly lastResort: ResortedTo | null; readonly whole: Group['whole']; readonly mode: Group['mode'];
   readonly computers: readonly Computer[]; readonly runs: readonly SeenRuns[]; readonly hidden: Hidden;
@@ -30,24 +31,30 @@ export type SeenStands = {
   readonly pause: { readonly now: Stands['pause']; readonly running: number; readonly reaches: { readonly computers: number; readonly hidden: number } } | null;
 };
 
-const coresOf = (runs: readonly Runs[]) => runs.reduce((sum, { cores }) => sum + cores, 0);
+/** The cores that these have on some computers. Shares of one job can be on several. */
+const coresOf = (runs: readonly Runs[], isThere: (on: Name) => boolean) => runs.flatMap((one): readonly Pick<OneShare, 'on' | 'cores'>[] => one.shares?.running ?? [one]).reduce((sum, { on, cores }) => isThere(on) ? sum + cores : sum, 0);
 
+function runSeen(sees: Sees, stands: Stands, { shares, ...one }: Runs): SeenRuns {
+  const on = (name: Name) => calls(sees, stands, name) ? name : null;
+  return { ...one, on: on(one.on), ...shares && { shares: { ...shares, running: shares.running.map((its) => ({ ...its, on: on(its.on) })) } } };
+}
 function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[]): SeenGroup {
-  const runs = all.filter(({ on }) => group.computers.some(({ name }) => name === on));
+  const isThere = (on: Name) => group.computers.some(({ name }) => name === on);
+  const runs = all.filter(({ on }) => isThere(on));
   const [counted, named] = [runs.filter((one) => seenJob(sees, one) === 'counted'), seesGroup(sees, group)];
   const computers = group.computers.filter((one) => seesComputer(sees, one));
   // A virtual machine shares the numbers of the computer around it, and whoever sees only the machine learns nothing of that one.
   const ifSeen = <Its extends { readonly of: Name }>(its: Its | null) => its && computers.some(({ name }) => name === its.of) ? its : null;
   return {
-    name: named ? group.name : null, cores: group.cores, given: coresOf(runs), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: ifSeen(group.brake), memoryBrake: ifSeen(group.memoryBrake), lastResort: ifSeen(group.lastResort), whole: { ...group.whole, used: ifSeen(group.whole.used) }, mode: named ? group.mode : null,
+    name: named ? group.name : null, cores: group.cores, given: coresOf(all, isThere), limits: named ? group.limits : null, onlyOwnJobs: named ? group.onlyOwnJobs : null, brake: ifSeen(group.brake), memoryBrake: ifSeen(group.memoryBrake), lastResort: ifSeen(group.lastResort), whole: { ...group.whole, used: ifSeen(group.whole.used) }, mode: named ? group.mode : null,
     // Why somebody holds a computer are his own words, and may name what nobody else may see.
     held: named ? [...stands.pause ? [{ by: 'person', why: sees.steers ? stands.pause.because : null, until: stands.pause.until, on: null } as const] : [], ...group.held.map(({ why, on, ...one }) => {
       const [out, seen] = [on ?? group.computers.map(({ name }) => name), computers.map(({ name }) => name)];
       const shown = out.filter((name) => seen.includes(name));
       return { ...one, why: shown.length ? why : null, on: on && shown };
     })] : null,
-    computers, runs: runs.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: calls(sees, stands, one.on) ? one.on : null })),
-    hidden: { jobs: counted.length, gpuJobs: counted.filter(({ gpu }) => gpu).length, cores: coresOf(counted), computers: group.computers.length - computers.length },
+    computers, runs: runs.filter((one) => seenJob(sees, one) === 'whole').map((one) => runSeen(sees, stands, one)),
+    hidden: { jobs: counted.length, gpuJobs: counted.filter(({ gpu }) => gpu).length, cores: coresOf(all.filter((one) => seenJob(sees, one) === 'counted'), isThere), computers: group.computers.length - computers.length },
   };
 }
 

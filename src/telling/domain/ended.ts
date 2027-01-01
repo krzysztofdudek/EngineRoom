@@ -14,7 +14,10 @@ export type HeldFor = {
   readonly ceiling: number | null; readonly ceilingBy: CeilingBy | null; readonly freeMemoryMb: number | null; readonly needsMemoryMb: number | null; /** So many rows were made into this one. */ readonly joined?: number;
 };
 /** `run` is what its programs had in `LEASE_RUN`: null when an older queue wrote it down. `begunAt` is null for a run whose command never began. */
-export type Try = { readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
+/** A job was cut into so many shares, and ran these of them. Its `runs` are those of all. */
+export type RanInShares = { readonly of: number; readonly ran: readonly number[]; readonly red: readonly number[] };
+/** `share`: which one of a job in shares it was. */
+export type Try = { readonly share?: number; readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 
 /** All null: it began before the other rule would have let it. */
 export type WouldBegin = { readonly at: number | null; readonly on: Name | null; readonly cores: number | null };
@@ -35,6 +38,7 @@ export type Known = Whose & {
   readonly tree: CommitNumber | null; readonly commandSum: Sum | null;
   /** Beside `short-disk`: its computer had hardly any memory left either. */
   readonly lastResort?: LastResort;
+  readonly shares?: RanInShares;
   /** An older queue did not write it down. */
   readonly heldBy?: readonly HeldFor[];
   /** When it would have begun by what is really used, while the limits of the settings decided. */

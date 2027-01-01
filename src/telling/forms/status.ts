@@ -4,7 +4,7 @@ import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type 
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
-import type { SeenAvoid, SeenRuns, SeenStands, SeenWord } from '../domain/status.ts';
+import type { SeenAvoid, SeenRuns, SeenShares, SeenStands, SeenWord } from '../domain/status.ts';
 
 export const FORM = 1;
 
@@ -15,7 +15,14 @@ type Common = {
   readonly gpu?: boolean;
   readonly tree: CommitNumber | null; readonly command_sum: Sum | null;
 };
+/** A job in shares is one job. `of` is into how many it was cut, `done` how many are over, `red` how many of these were red, and `running` where each one is that runs. Older queues do not cut a job. */
+type SharesForm = {
+  readonly of: number; readonly done: number; readonly red: number; readonly waits: number;
+  readonly running: readonly { readonly share: number; /** `null` when the reader may not see that computer. */ readonly on: Name | null; readonly cores: number; readonly since: Instant; readonly run: Mark }[];
+};
 export type RunForm = Common & {
+  /** Then `on`, `run` and `given_at` are of the first share that runs, and `cores` are those of all that run. Only for a job in shares. */
+  readonly shares?: SharesForm;
   /** `null` when the reader may not see that computer. */
   readonly number: JobNumber; readonly on: Name | null; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly usual_seconds: number | null; readonly state: JobState;
   readonly cores: number; readonly given_at: Instant; readonly began_at: Instant | null;
@@ -25,6 +32,8 @@ export type RunForm = Common & {
   readonly expected_seconds?: number | null; readonly fewer_cores?: boolean;
 };
 type WaitForm = Common & {
+  /** None of its shares runs, and some wait. Only for a job in shares. */
+  readonly shares?: SharesForm;
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
   readonly ahead: number; readonly not_rented: NotRented | null; /** Why it goes to no rented computer when `not_rented` has no code for it. Older queues do not say it. */ readonly never_rented?: NeverRented; readonly starts_about: Instant | null;
   /** How many cores it needs and how many are free, where only they are missing, and what the tuning holds that computer to, only when it is that alone. `kept_mb`: so much memory is kept for the person's own work there, only when the job would have room without that. `alone`: the job that wants nothing beside it, where one runs or the computer is kept for it. `memory`: what a job for the graphics card needs, what is free, and what stays free beside it; `guess` when nobody has measured it. Older queues do not say it. */
@@ -116,9 +125,10 @@ export function instant(at: number): Instant {
 export const orNull = (at: number | null): Instant | null => at === null ? null : instant(at);
 
 const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
+const inShares = (shares: SeenShares | undefined): { readonly shares?: SharesForm } => shares ? { shares: { of: shares.of, done: shares.done, red: shares.red, waits: shares.waits, running: shares.running.map(({ share, on, cores, givenAt, beganAt, run }) => ({ share, on, cores, since: instant(beganAt ?? givenAt), run })) } } : {};
 export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((one) => ({
   number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
-  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one),
+  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one), ...inShares(one.shares),
 }));
 
 export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>
@@ -141,7 +151,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     waiting: waits.map((one) => ({
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, ...one.neverRented && { never_rented: one.neverRented }, starts_about: orNull(one.startsAbout),
       reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake, until, because, t3Late }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...until !== undefined && { until: orNull(until) }, ...because !== undefined && { because }, ...t3Late && { late: { until: instant(t3Late.until) } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
-      ...common(one),
+      ...common(one), ...inShares(one.shares),
     })),
     waiting_hidden: waitsHidden,
     rented: rented && {
