@@ -15,6 +15,7 @@ import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { namedIn } from './names.mjs';
 import { lostIn } from './places.mjs';
 import { greens, isReached, reachedBy } from './warm/green.mjs';
 import { runs } from './warm/pool.mjs';
@@ -159,6 +160,7 @@ const faults = [
   ...ended.flatMap(({ left, files: those }) => left.map((one) => `a program was left running by ${those.join(', ')}: ${one}`)),
   // Otherwise a change there would leave out the very tests that guard it.
   ...has('--all') || has('--landing') ? planted.filter((fault) => !fault.real && !fault.tests.some((file) => isReached(reached(file), fault.at))).map(({ what, at: path }) => `none of the tests that should see the planted fault "${what}" reads ${path}`) : [],
+  ...only.length || process.env.PLANTED ? [] : namedIn(root).map((place) => `${place} names a computer, a project or an area from the settings of this computer`),
   ...planted.map((fault) => [fault.what, lostIn(root, fault)]).filter(([, lost]) => lost).map(([what, lost]) => `the planted fault "${what}" plants nothing: ${lost}`),
 ].filter(Boolean);
 for (const fault of faults) console.log(`FAULT ${fault}`);
