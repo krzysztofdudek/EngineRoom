@@ -1,6 +1,6 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Mark, type Name } from '../../shared/domain/texts.ts';
-import type { Ended, Facts, Out, There } from './computer.ts';
+import type { Group, Ended, Facts, Out, There } from './computer.ts';
 import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
@@ -143,7 +143,7 @@ export const readKept: Read<Job> = (some) => {
 const UNSAID = { tools: true, memory_spent: false, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null } satisfies Partial<Facts>;
 const old: Read<true> = (some) => some === true ? true : undefined;
 const readAll = withLater<Omit<Facts, 'blind'>, { readonly blind: true }>(shape<Omit<Facts, 'blind'>>({
-  system: one('linux', 'macos'), arm: flag, gpu: flag, gpu_unsure: orUnsaid(flag), cores: orNull(count), processors: count, group: orNull(shape<NonNullable<Facts['group']>>({ name, cores: count, alone: name })),
+  system: one('linux', 'macos'), arm: flag, gpu: flag, gpu_unsure: orUnsaid(flag), cores: orNull(count), processors: count, group: orNull(withLater<Omit<Group, 'placed'>, Required<Pick<Group, 'placed'>>>(shape<Omit<Group, 'placed'>>({ name, cores: count, alone: name }), 'placed', flag)),
   last: flag, of_others: orNull(count), areas: orNull(names), docker: flag, tools: flag, programs: list(shape<Facts['programs'][number]>({ name, version: orNull(name) })),
   memory_mb: orNull(amount), memory_free_mb: orNull(amount), memory_short: flag, memory_spent: flag, kept_memory: orUnsaid(shape<NonNullable<Facts['kept_memory']>>({ will_mb: amount, held_mb: amount })), disk_free_mb: orNull(amount), battery: flag, hot: flag, untouched_minutes: orUnsaid(amount), t3: orUnsaid(list(shape<NonNullable<Facts['t3']>[number]>({ on: orNull(name), ms: orNull(amount), late: flag }))), load_percent: orNull(amount), load: orUnsaid(amount), outside_cores: orNull(amount), outside_memory_mb: orNull(amount),
   inside_cores: orNull(amount), inside_memory_mb: orNull(amount), used_cores: orNull(amount), used_memory_mb: orNull(amount), understands: flag, asleep: flag,

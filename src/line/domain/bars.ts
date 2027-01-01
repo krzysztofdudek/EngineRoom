@@ -5,11 +5,12 @@ import type { Computer } from './computer.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
+import { isForOthers, shutSince } from './places.ts';
 import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { HOLDS_MINUTES } from './shortage.ts';
 import { isForGood } from './soonest.ts';
 import { of, on } from './tuning.ts';
-import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunOn, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunThere, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
 
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
@@ -93,7 +94,7 @@ function rentedBar(view: View, job: Job, computer: Computer): Reason | null {
 export function isMeantFor(view: View, job: Job, computer: Computer): boolean {
   const its = view.settings.rents?.there.get(computer.name);
   if (its) return job.asks.project === its.project && neverRented(view, job) === null;
-  return isOwn(job) ? isTypedOn(job, computer) : mayRunOn(job.asks, computer.name);
+  return isOwn(job) ? isTypedOn(job, computer) : mayRunThere(job.asks, computer);
 }
 
 /** The graphics card counts for itself where what is used decides: when only the tuning keeps the cores of a computer from jobs, its card still takes them. */
@@ -109,7 +110,7 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
   if (asks.system !== 'any' && asks.system !== facts.system) return { on: name, why: 'system', has: facts.system };
   const rented = rentedBar(view, job, computer);
   if (rented && rented.why !== 'out') return rented;
-  if (own ? guest : !isRented && !mayRunOn(asks, name)) return bar(computer, 'may-not-go');
+  if (own ? guest : !isRented && !mayRunThere(asks, computer)) return bar(computer, 'may-not-go');
   if (!own) {
     // Without its tools it says no cores, and has them again once somebody has brought the tools.
     if (!hasCores && !takesCard(view, job, computer) && limitOf(view.settings, computer) === 0 && (facts.tools || of(view.settings, name).cores === 0)) {
@@ -119,6 +120,7 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
       const behind = isForGood(said) ? null : closed(view, job, computer, true);
       return behind && isForGood(behind) ? behind : said;
     }
+    if (guest && isForOthers(view.settings, name, asks.area ?? asks.known_as?.area ?? null)) return bar(computer, 'may-not-go');
     if (guest && (facts.of_others === 0 || of(view.settings, name).takes === 'own')) return bar(computer, 'takes-no-others');
   }
   if (asks.needs.arm && !facts.arm) return bar(computer, 'chip');
@@ -137,6 +139,8 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
   if (lacks) return lacks;
   if (rented) return rented;
   if (view.line.pause) return { on: name, why: 'out', since: view.line.pause.since };
+  const shut = shutSince(view.settings, name);
+  if (shut !== null) return { on: name, why: 'out', since: shut };
   // Before whether it is there at all, because its coming back would not help this job.
   const avoid = avoidOf(view.line, asks, name);
   if (avoid) return { on: name, why: 'kept-off', project: avoid.project, until: avoid.until, because: avoid.because };

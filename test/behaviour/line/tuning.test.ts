@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
-import { DEFAULTS, goneIn, idleLimits, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
+import { DEFAULTS, goneWays, idleIn, readTuning, settingsAt, UNTUNED } from '../../../src/line/offers.ts';
 import { FIELDS, GONE } from '../../../src/line/domain/tuning.ts';
 import { tuningOf } from '../../driver/saved.ts';
 
 const [ANVIL, GABLE] = [called('Anvil'), called('Gable')];
+/** Each once, in the order of the list. */
+const goneIn = (some: unknown) => { const names = new Set(goneWays(some).map(({ name }) => name)); return GONE.filter((name) => names.has(name)); };
 const at = Date.parse('2027-04-14T20:00:00Z');
 const tuned = (some: object, before = UNTUNED) => { const all = readTuning({ form: 1, ...some }, before); assert.ok(all); return all; };
 
@@ -98,7 +100,7 @@ test('a field of an earlier version that has no meaning any more is no fault, ch
 });
 test('a limit that says nothing any more, because what is really used decides wherever it stands, is named, and no cores until an hour is none of them', () => {
   const ANVIL_BY_USE = { room: 'by-use' };
-  const idle = (some: object) => idleLimits({ form: 1, ...some }, at);
+  const idle = (some: object) => idleIn(readTuning({ form: 1, ...some }, UNTUNED) ?? UNTUNED, at);
   const limits = { leaveCores: 2, briefCores: 1, setAside: { 'brook/harbour': { make: 4 } } };
   for (const [some, expected] of [
     [limits, []], [{ ...limits, room: 'by-use' }, ['leaveCores', 'briefCores', 'setAside']],
@@ -110,5 +112,4 @@ test('a limit that says nothing any more, because what is really used decides wh
     [{ computers: { Anvil: { room: { value: 'by-use', until: '2027-04-14T19:00:00Z', then: 'by-limits' }, jobs: 3 } } }, []],
     [{ room: 'by-use', copies: 2, minutes: 40 }, []],
   ] as const) assert.deepEqual(idle(some), expected, JSON.stringify(some));
-  for (const some of [undefined, 'text', []]) assert.deepEqual(idleLimits(some, at), []);
 });

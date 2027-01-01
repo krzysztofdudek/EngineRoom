@@ -1,4 +1,4 @@
-// Every field that whoever tunes the queue may change, with its default. The file holds only what differs from these.
+// Every value that whoever keeps the queue may set, with its default. The file holds only what differs from these.
 import type { CommandWord, Name } from '../../shared/domain/texts.ts';
 import { either, one, type Read } from './read.ts';
 import type { Rents } from './rents.ts';
@@ -45,11 +45,25 @@ export type OfComputer = {
   readonly jobs?: number;
   /** `own`: only what was typed there. `bound`: only landings and what can run nowhere else. */
   readonly takes?: 'all' | 'own' | 'bound';
+  /** Only when no other computer that is there could run it. Nothing: what the computer says of itself holds. */
+  readonly last?: boolean;
   /** Of all cores of its processor jobs count for at most so many per cent, while somebody is there or while nobody is. */
   readonly gives?: { readonly shared?: number; readonly full?: number };
   /** After so many minutes without a touch nobody is there. `never`: nobody ever sits at it. */
   readonly person?: number | 'never';
 };
+/** What is said of a computer as a whole, and never for a time. */
+export type Places = {
+  /** The computer inside which each of these runs, as a virtual machine. */
+  readonly inside: ReadonlyMap<Name, Name>;
+  /** The areas that it works for. Without a word it is every area whose card allows it. */
+  readonly only_for: ReadonlyMap<Name, readonly Name[]>;
+  /** Nothing begins there, since this moment of the wall clock: what is said of it is wrong in a way that could send it what it must not get. */
+  readonly shut: ReadonlyMap<Name, number>;
+  /** The same for all of them, because nobody can read anything of the file. */
+  readonly all_shut: number | null;
+};
+export const NO_PLACES: Places = { inside: new Map(), only_for: new Map(), shut: new Map(), all_shut: null };
 /** What holds of these two when nothing is said. */
 export const [GIVES, PERSON_MINUTES] = [{ shared: 70, full: 100 }, 10] as const;
 /** What holds now. */
@@ -66,6 +80,7 @@ export type Settings = {
   /** Values that hold on some computers only, so that they can be tried there. */
   readonly some: ReadonlyMap<Name, Partial<OnComputer>>;
   readonly computers: ReadonlyMap<Name, OfComputer>;
+  readonly places?: Places;
   /** What whoever rents computers says now. It stands in no file. `null`: nobody rents any. */
   readonly rents: Rents | null;
   /** Cores that jobs may have on a processor that a person has said to use in full. It stands in no file either. */
@@ -87,7 +102,7 @@ export const of = (settings: Settings, name: Name): OfComputer => settings.compu
 export const isAlmostFull = (settings: Settings, name: Name | null, free: number | null): boolean =>
   free !== null && free < (name === null ? settings.everywhere : on(settings, name)).fullDiskGb * 1_073_741_824;
 
-const within = (least: number, most: number): Read<number> => (some) => typeof some === 'number' && Number.isInteger(some) && some >= least && some <= most ? some : undefined;
+export const within = (least: number, most: number): Read<number> => (some) => typeof some === 'number' && Number.isInteger(some) && some >= least && some <= most ? some : undefined;
 /** Each field with its bounds. Whoever adds one adds its default above and its line in the test of the tuning. */
 export const FIELDS = {
   whole: { agedMinutes: within(1, 1440), unknownSeconds: within(1, 86_400), fillSeconds: within(0, 86_400) },
@@ -99,7 +114,7 @@ export const FIELDS = {
   only: { cores: within(0, 1024), told: within(1, 1024), jobs: within(0, 1000), takes: one('all', 'own', 'bound'), person: either<number | 'never'>(within(1, 1440), one('never')) },
   gives: { shared: within(10, 100), full: within(10, 100) },
   setAside: within(1, 1024),
-} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil' | 'gives'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly gives: { readonly [K in keyof typeof GIVES]: Read<number> }; readonly setAside: Read<number> };
+} satisfies { readonly whole: object; readonly computer: { readonly [K in keyof OnComputer]: Read<NonNullable<OnComputer[K]>> }; readonly only: { readonly [K in Exclude<keyof OfComputer, 'noCoresUntil' | 'gives' | 'last'>]-?: Read<NonNullable<OfComputer[K]>> }; readonly gives: { readonly [K in keyof typeof GIVES]: Read<number> }; readonly setAside: Read<number> };
 
 /** Fields that had a meaning in an earlier version. They are passed over, so that a person can go back to it, and `lease check` names them. */
 export const GONE = [
@@ -109,35 +124,48 @@ export const GONE = [
   'ahead',
 ] as const;
 export type Gone = (typeof GONE)[number];
-/** Fields that say nothing of a computer where what is really used decides. A `cores` of 0 does. */
-const LIMITS = ['cores', 'jobs', 'leaveCores', 'outsideMinutes', 'guessCores', 'briefSeconds', 'briefCores', 'setAside'] as const;
+/**
+ * Goes with the switch `room`, as does all that reads it: fields that say nothing of a computer where what is really used decides. A `cores` of 0
+ * does. In `computers.json` they stand under `limits`.
+ */
+export const LIMITS = ['cores', 'jobs', 'leaveCores', 'outsideMinutes', 'guessCores', 'briefSeconds', 'briefCores', 'setAside'] as const;
 export type Limit = (typeof LIMITS)[number];
 
 /** One value of the file. `path` leads to it, such as `computers`, `Anvil`, `cores`. */
 export type Entry = {
-  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound' | 'never' | 'by-limits' | 'by-use';
+  readonly path: readonly (Name | CommandWord)[]; readonly value: number | 'all' | 'own' | 'bound' | 'last' | 'never' | 'by-limits' | 'by-use';
   /** From this moment of the wall clock on `then` holds. */
   readonly until: number | null;
   /** The last value that was to stay. `null`: the default. */
   readonly then: Entry['value'] | null;
+  /** When `then` ends too, and what holds after that. */
+  readonly later?: Later;
   /** The computers where it holds. `null`: all. */
   readonly on: readonly Name[] | null;
 };
-export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value'; /** What holds instead. `null`: the default. */ readonly holds: Entry['value'] | null };
-export type Tuned = { readonly entries: readonly Entry[]; readonly wrong: readonly Wrong[] };
+type Later = Pick<Entry, 'until' | 'then' | 'later'>;
+/** `holds`: what holds instead. `null`: the default. `line`: where it stands in `computers.json`. `shuts`: until it is mended nothing begins on this computer, or on any when it has no name. */
+export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value'; readonly holds: Entry['value'] | null; readonly line?: number; readonly shuts?: { readonly on: Name | null } };
+export type Tuned = { readonly entries: readonly Entry[]; readonly wrong: readonly Wrong[]; readonly places?: Places };
 export const UNTUNED: Tuned = { entries: [], wrong: [] };
 
+/** What an entry says at a moment, and until when. */
+export const saysAt = ({ value, until, then, later }: Pick<Entry, 'value' | 'until' | 'then' | 'later'> | { readonly value: Entry['value'] | null } & Later, now: number): { readonly value: Entry['value'] | null; readonly until: number | null } =>
+  until === null || now < until ? { value, until } : later ? saysAt({ value: then, ...later }, now) : { value: then, until: null };
 /** What holds at a moment. */
-export function settingsAt({ entries }: Tuned, now: number): Settings {
+export function settingsAt({ entries, places }: Pick<Tuned, 'entries' | 'places'>, now: number): Settings {
   const whole: Partial<Record<string, number>> = {};
   const everywhere: Partial<Record<string, Entry['value']>> = {};
   const [some, computers] = [new Map<Name, Partial<OnComputer>>(), new Map<Name, OfComputer>()];
   const setAside: Settings['setAside'][number][] = [];
   const put = <T extends object>(where: Map<Name, T>, name: Name, field: string, value: Entry['value']) => { where.set(name, { ...where.get(name), [field]: value } as T); };
-  for (const { path: [first = '', second = '', third = '', fourth = ''], value: its, until, then, on: those } of entries) {
-    const value = until !== null && now >= until ? then : its;
+  for (const entry of entries) {
+    const { path: [first = '', second = '', third = '', fourth = ''], on: those } = entry;
+    const { value, until } = saysAt(entry, now);
     if (value === null) continue;
-    if (first === 'computers' && third === 'cores' && value === 0 && until !== null && now < until && then !== 0) put(computers, second as Name, 'noCoresUntil', until);
+    if (first === 'computers' && third === 'last') { if (value !== 'own') computers.set(second as Name, { ...computers.get(second as Name), last: value === 'last' }); continue; }
+    if (value === 'last') continue;
+    if (first === 'computers' && third === 'cores' && value === 0 && until !== null && saysAt(entry, until).value !== 0) put(computers, second as Name, 'noCoresUntil', until);
     if (first === 'computers' && third === 'gives') computers.set(second as Name, { ...computers.get(second as Name), gives: { ...computers.get(second as Name)?.gives, [fourth]: value } });
     else if (first === 'computers') put<OnComputer | OfComputer>(third in FIELDS.only ? computers as Map<Name, OfComputer> : some as Map<Name, OnComputer>, second as Name, third, value);
     else if (first === 'setAside' || first in FIELDS.whole) {
@@ -148,7 +176,7 @@ export function settingsAt({ entries }: Tuned, now: number): Settings {
     // What stands under the name of a computer itself goes before a value for several of them.
     else for (const name of those) if (some.get(name)?.[first as keyof OnComputer] === undefined || !entries.some(({ path }) => path[0] === 'computers' && path[1] === name && path[2] === first)) put(some, name, first, value);
   }
-  return { ...DEFAULTS, ...whole, everywhere: { ...DEFAULTS.everywhere, ...everywhere }, some, computers, setAside };
+  return { ...DEFAULTS, ...whole, everywhere: { ...DEFAULTS.everywhere, ...everywhere }, some, computers, setAside, ...places && { places } };
 }
 /** Which limits of the file say nothing now, each once: every computer for which they stand has its room by what is really used. */
 export function idleIn(tuned: Tuned, now: number): readonly Limit[] {

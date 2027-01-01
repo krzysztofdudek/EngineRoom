@@ -1,0 +1,106 @@
+{
+  "form": 1,
+  "at": 1807704000000,
+  "wrote": [
+    {
+      "path": [
+        "all",
+        "older",
+        "agedMinutes"
+      ],
+      "from": "tuning"
+    },
+    {
+      "path": [
+        "computers",
+        "Anvil",
+        "person"
+      ],
+      "from": "tuning"
+    },
+    {
+      "path": [
+        "computers",
+        "Anvil",
+        "limits",
+        "jobs"
+      ],
+      "from": "tuning"
+    },
+    {
+      "path": [
+        "computers",
+        "Skiff",
+        "inside"
+      ],
+      "from": "computer"
+    },
+    {
+      "path": [
+        "computers",
+        "Skiff",
+        "takes"
+      ],
+      "from": "computer"
+    },
+    {
+      "path": [
+        "computers",
+        "Rented",
+        "rented",
+        "service"
+      ],
+      "from": "renting"
+    },
+    {
+      "path": [
+        "computers",
+        "Rented",
+        "rented",
+        "most"
+      ],
+      "from": "renting"
+    },
+    {
+      "path": [
+        "computers",
+        "Rented",
+        "rented",
+        "day"
+      ],
+      "from": "renting"
+    },
+    {
+      "path": [
+        "computers",
+        "Rented",
+        "rented",
+        "month"
+      ],
+      "from": "renting"
+    }
+  ],
+  "dropped": [
+    {
+      "path": [
+        "ahead"
+      ],
+      "why": "gone"
+    },
+    {
+      "path": [
+        "computers",
+        "Gable",
+        "cores"
+      ],
+      "why": "wrong"
+    },
+    {
+      "path": [
+        "copies"
+      ],
+      "why": "default"
+    }
+  ],
+  "text": "{\n  \"form\": 1,\n  \"all\": { \"older\": { \"agedMinutes\": 20 } },\n  \"computers\": {\n    \"Anvil\": { \"person\": \"never\", \"limits\": { \"jobs\": 3 } },\n    \"Skiff\": { \"inside\": \"Anvil\", \"takes\": \"last\" },\n    \"Rented\": { \"rented\": { \"service\": \"boat\", \"most\": 2, \"day\": 6, \"month\": 40 } }\n  }\n}\n"
+}

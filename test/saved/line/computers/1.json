@@ -1,0 +1,20 @@
+{
+  "form": 1,
+  "all": {
+    "room": "by-limits",
+    "last_resort": false,
+    "limits": {
+      "leaveCores": 2, "outsideMinutes": 5, "guessCores": 3, "briefSeconds": 20, "briefCores": 1,
+      "setAside": { "brook/harbour": { "make check": 4, "make *": { "value": 2, "on": ["Gable"], "because": "it builds one part after the other" } } }
+    },
+    "older": { "minutes": 40, "quietMinutes": 8, "silentSeconds": 90, "guestDiskGb": 40, "fullDiskGb": 3, "copies": 4, "lastDiskGb": 20, "agedMinutes": 20, "unknownSeconds": 90, "fillSeconds": 60, "waitSeconds": 30 }
+  },
+  "computers": {
+    "Anvil": { "person": "never", "gives": { "shared": 60, "full": 90 }, "own_programs": [{ "program": "modeller", "with": ["serve"], "memory_gb": 24 }, { "program": "/opt/tide/bin/tide", "memory_gb": 6 }], "room": "by-use" },
+    "Heron": { "takes": "own", "only_for": ["Own work"], "person": { "value": 30, "until": "2027-04-20T06:00:00Z", "then": 10 }, "limits": { "cores": 6, "jobs": 2 } },
+    "Skiff": { "inside": "Heron", "takes": "all", "older": { "told": 2, "takes": "bound", "lastMemoryGb": 1 } },
+    "Gable": { "cores": { "value": 0, "until": "2027-04-16T18:00:00Z", "because": "it renders a film" } },
+    "Kettle": { "takes": "last", "cores": 0, "last_resort": true },
+    "Rented": { "rented": { "service": "boat", "most": 2, "day": 6, "month": 40, "empty_minutes": 60 } }
+  }
+}

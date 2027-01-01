@@ -15,8 +15,12 @@ export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from '.
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
 export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, namedBy, newLine, standing, step } from './domain/step.ts';
 export { isForGood, isTooBig, isTunedOut, rankOf, soonest, STEPS_BACK, TO_MEND, UNHEARD } from './domain/soonest.ts';
-export { coresTogether, mayRunOn, noCoresOn, settingsFor } from './domain/view.ts';
+export { coresTogether, mayRunOn, mayRunThere, noCoresOn, settingsFor } from './domain/view.ts';
 export { wholeOf, type InUse, type Whole } from './domain/whole.ts';
-export { DEFAULTS, isAlmostFull, PERSON_MINUTES, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Entry, type Gone, type Limit, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
+export { DEFAULTS, isAlmostFull, NO_PLACES, idleIn, PERSON_MINUTES, saysAt, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Entry, type Gone, type Limit, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';
 export { count, either, flag, list, one, orNull, shape, text, whole } from './domain/read.ts';
-export { goneIn, idleLimits, read as readTuning } from './forms/tuning.ts';
+export { read as readTuning } from './forms/tuning.ts';
+export { goneWays } from './domain/timed.ts';
+export { read as readComputers, withRented, type OwnPrograms, type Said as SaidOfComputers, type SaidOfRented } from './forms/computers.ts';
+export { readMoved, writtenMoved, type Moved as MadeOnce } from './forms/moved.ts';
+export { made, type Dropped, type Made, type Wrote } from './domain/made.ts';

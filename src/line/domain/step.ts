@@ -13,6 +13,7 @@ import { give, whyOf, withJob, type Given } from './give.ts';
 import type { Because, Handed, Job, Measured, NoResult, Over, Reason, Result, Run, Waited } from './job.ts';
 import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, gathered, inVain, refused, stayed, unsplit, whoHas } from './life.ts';
 import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, Whom } from './line.ts';
+import { placed, placedFacts } from './places.ts';
 import { mayBeRented, noneRented } from './rents.ts';
 import { sharesOf } from './shares.ts';
 import { isForGood } from './soonest.ts';
@@ -117,7 +118,8 @@ const settled = (line: Line, by: Computer, view: View): Line => ({ ...line, comp
   const last = one.lately.at(-1);
   return one === by || !last || one.facts.group?.name !== by.facts.group?.name ? one : { ...one, lately: one.lately.with(-1, { ...last, cores: Math.min(last.cores, besideNow(view, one)) }) };
 }) });
-function said(line: Line, { computer: name, facts, there, open, highest, knows, changes, had }: Extract<Happened, { what: 'said' }>, now: Moment, settings: Settings): Line {
+function said(line: Line, { computer: name, facts: said_of_itself, there, open, highest, knows, changes, had }: Extract<Happened, { what: 'said' }>, now: Moment, settings: Settings): Line {
+  const facts = placedFacts(name, said_of_itself, line.computers, settings);
   const old = line.computers.find((one) => one.name === name);
   // As the line saw it when it last moved. While nobody moved it, nobody was missed.
   const wasAway = line.of === null && old !== undefined && isSilent(viewOf(line, { ...now, awake: line.awake }, settings), old);
@@ -576,7 +578,7 @@ function waited(given: Given, now: Moment): Line {
  * Whoever holds the line keeps `state` first and says the tells after that.
  */
 export function step(state: Line, happened: Happened, now: Moment, settings: Settings): Step {
-  const next = moved(state, happened, now, settings);
+  const next = moved(placed(state, settings), happened, now, settings);
   if (typeof next === 'string') return { state, tells: [], refused: next };
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
   // Before any place is given, so that it can keep one back once it acts.

@@ -1,8 +1,8 @@
 // A computer as the line knows it: what it says of itself, and what it was told.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 
-/** Computers that share one processor: the cores of all of them together, and the one that works while the queue is silent. */
-export type Group = { readonly name: Name; readonly cores: number; readonly alone: Name };
+/** Computers that share one processor: the cores of all of them together, and the one that works while the queue is silent. `placed`: `computers.json` says it of this one, and not the computer itself. */
+export type Group = { readonly name: Name; readonly cores: number; readonly alone: Name; readonly placed?: boolean };
 
 /** What a computer says of itself, whole, each time. Nothing of it is believed for longer than it answers. */
 export type Facts = {
