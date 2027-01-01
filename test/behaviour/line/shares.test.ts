@@ -304,8 +304,9 @@ test('the parts of a check that was cut by hand wait since they were handed in, 
   const queue = yard({ Anvil: { cores: 1 } });
   for (let k = 1; k <= 3; k += 1) queue.hands(`part ${k}`, { command: `npm run check -- --share=${k}/3`, tree: TREE, ...needs(1, 600) });
   const { since } = queue.job('part 2');
-  queue.starts('part 1'); queue.waits(40);
+  queue.starts('part 1'); queue.waits(20);
   queue.hands('other', { project: 'brook/other', command: 'other', ...needs(1, 60) });
+  queue.waits(11);
   queue.ends('part 1');
   assert.equal(queue.on('part 2'), 'Anvil', 'the other one has only just come');
   assert.equal(queue.job('part 3').since, since);
@@ -352,4 +353,23 @@ test('another job of the same project that has waited as long does not wait behi
     queue.starts(last); queue.waits(1);
   }
   assert.deepEqual(order, ['own', 'other', 'part 2', 'part 3']);
+});
+
+test('a part lets only those go first that came at most half an hour after it, so newer work never pushes it back again and again', () => {
+  for (const landing of [false, true]) {
+    const queue = yard({ Anvil: { cores: 1 } });
+    for (let k = 1; k <= 4; k += 1) queue.hands(`part ${k}`, { command: `npm run check -- --share ${k}/4`, tree: TREE, landing, ...needs(1, 600) });
+    queue.starts('part 1'); queue.waits(29);
+    queue.hands('soon', { project: 'brook/other', command: 'soon', landing, ...needs(1, 600) }); queue.waits(2);
+    queue.hands('later', { project: 'brook/third', command: 'later', landing, ...needs(1, 600) }); queue.waits(60);
+    const order: string[] = [];
+    for (let last = 'part 1', nth = 0; nth < 5; nth += 1) {
+      queue.ends(last);
+      const next = queue.state.jobs.find(({ run, over }) => run && !run.end && !over);
+      assert.ok(next);
+      order.push(last = next.asks.mark);
+      queue.starts(last); queue.waits(1);
+    }
+    assert.deepEqual(order, ['soon', 'part 2', 'part 3', 'part 4', 'later']);
+  }
 });

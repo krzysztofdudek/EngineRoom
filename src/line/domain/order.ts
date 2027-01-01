@@ -26,14 +26,15 @@ function shares(view: View) {
   return { of: (job: Job) => used.get(partyOf(job)) ?? 0, take: (job: Job) => { used.set(partyOf(job), (used.get(partyOf(job)) ?? 0) + weigh(2, expectedSeconds(view, job.asks))); } };
 }
 
-const turnOf = ({ turn, since }: Job) => turn ?? since;
+/** Whoever came later than this after a part waits for all parts, or newer work would push an old one back again and again. */
+const turnOf = ({ settings }: View, { turn, since }: Job) => Math.min(turn ?? since, since + settings.agedMinutes * 60_000);
 /** The same jobs, and a work in parts that has had a turn comes behind those that wait since before that. */
-const inTurns = (jobs: readonly Job[]) => jobs.toSorted((a, b) => turnOf(a) - turnOf(b));
+const inTurns = (view: View, jobs: readonly Job[]) => jobs.toSorted((a, b) => turnOf(view, a) - turnOf(view, b));
 /** Landings of one project go one after the other, so none of them comes sooner than one of its project that stands before it, parts or not. */
-function landingsInTurns(landings: readonly Job[]): readonly Job[] {
+function landingsInTurns(view: View, landings: readonly Job[]): readonly Job[] {
   const latest = new Map<Name, number>();
   return landings.map((job) => {
-    const turn = Math.max(turnOf(job), latest.get(partyOf(job)) ?? -Infinity);
+    const turn = Math.max(turnOf(view, job), latest.get(partyOf(job)) ?? -Infinity);
     latest.set(partyOf(job), turn);
     return { job, turn };
   }).sort((a, b) => a.turn - b.turn).map(({ job }) => job);
@@ -46,10 +47,10 @@ export const inOrder = once((view, _: void): readonly Job[] => {
   if (waiting.length < 2) return waiting;
   const landings = waiting.filter((job) => isLanding(view, job));
   const others = waiting.filter((job) => !landings.includes(job));
-  const order = [...landingsInTurns(landings)];
+  const order = [...landingsInTurns(view, landings)];
 
   // Whoever has waited too long has the next turn, but `first` holds inside of a project: such a job takes the turn of an older one.
-  const aged = inTurns(others.filter((job) => isAged(view, job)));
+  const aged = inTurns(view, others.filter((job) => isAged(view, job)));
   const firsts = others.filter((job) => job.first !== null).sort((a, b) => (b.first ?? 0) - (a.first ?? 0));
   const turns = new Map<Name, Job[]>();
   for (const { asks: { project, typed_on } } of aged) {

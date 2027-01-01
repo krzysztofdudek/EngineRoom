@@ -1075,7 +1075,7 @@ export const FAULTS = [
   { what: 'a job waits for ever for a shorter one', at: VIEW, swap: ['now.awake - job.since >= times * settings.agedMinutes * 60_000', 'false'], tests: [ORDER] },
   { what: 'the project that has used most is next', at: NEXT, swap: ['share.of(jobs[0]) < share.of(next[0])', 'share.of(jobs[0]) > share.of(next[0])'], tests: [ORDER] },
   { what: 'the longest job of a project is first', at: NEXT, swap: ['expectedSeconds(view, a.asks) - expectedSeconds(view, b.asks)', 'expectedSeconds(view, b.asks) - expectedSeconds(view, a.asks)'], tests: [ORDER] },
-  { what: 'a check of finished work waits like any other', at: NEXT, swap: ['const order = [...landingsInTurns(landings)];', 'const order: Job[] = []; others.unshift(...landings);'], tests: [ORDER] },
+  { what: 'a check of finished work waits like any other', at: NEXT, swap: ['const order = [...landingsInTurns(view, landings)];', 'const order: Job[] = []; others.unshift(...landings);'], tests: [ORDER] },
   { what: 'two checks of finished work of one project run at once', at: GIVE, swap: [`    if (afterLanding(view, job)) return;\n`, ''], tests: [ORDER] },
   { what: 'a short job takes cores that a waiting one needs', at: BAR, swap: ["kept, (one) => mayFill(view, job, computer, one));", "kept, () => true);"], tests: [ORDER] },
   { what: 'a computer gets one core more than it has', at: VIEW, swap: ['Math.max(0, fullOf(view, computer, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer))));', 'Math.max(0, fullOf(view, computer, Math.min(own - usedOn(view, computer), group - usedTogether(view, computer))) + 1);'], tests: [CHOOSING] },
