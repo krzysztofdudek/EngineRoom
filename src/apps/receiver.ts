@@ -216,7 +216,7 @@ export async function receiverAt({ name: called, system, arm, home, temporary, m
 /** Whoever cannot begin opens its door all the same, and says there why. Otherwise every command would wait for it. */
 function refuses(here: Here, clock: Clock, why: () => Refusal): ReturnType<typeof openHere> {
   const no = async () => why();
-  return openHere(here, clock, { handIn: no, follow: no, order: no, rent: no, guard: no, guardEnded: no, status: no, report: no, makeWay: no });
+  return openHere(here, clock, { handIn: no, follow: no, order: no, red: no, rent: no, guard: no, guardEnded: no, status: no, report: no, makeWay: no });
 }
 /** Waits for a receiver that is just going, and has one that a command started make way for the one of the service. Any other that opens its door stays. */
 async function onceLeft<T>(here: Here, clock: Clock, leaves: boolean | undefined, open: () => Promise<T | 'held'>): Promise<T | 'held'> {
@@ -1349,7 +1349,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     system: queue && around.own().system, says: (noted) => say({ say: 'guard-ended', noted }), fault: (error) => around.faults?.(error),
   });
   const door = await openHere(around.here, clock, {
-    handIn: answers(handsIn), follow: answers(typed.answers.follow), order: answers(typed.answers.order),
+    handIn: answers(handsIn), follow: answers(typed.answers.follow), order: answers(typed.answers.order), red: answers(typed.answers.red),
     // Money is the queue's alone, so without one nobody here can do anything about it.
     rent: answers(async (order) => isLed() ? orEnded(await far.rent(order)) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
     status: answers(async () => {
