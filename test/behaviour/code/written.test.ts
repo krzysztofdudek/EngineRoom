@@ -124,13 +124,13 @@ test('whose code it is, and where it may go: every doubt ends at home', () => {
 const [LETTERS, OSPREY] = ['example.com/brook/letters', { ...CLIENT, recognise: { ...CLIENT.recognise, folders: ['/tmp/ferries'], words: ['Osprey', 'gull-19'] } }];
 test('what a script from a temporary folder may do: what the work may do for which it was typed', () => {
   const own = { ...OWN, rented: true, recognise: { ...OWN.recognise, folders: ['/tmp/films'] }, stays: [LETTERS] };
-  const goes = (path: string, cards: readonly unknown[], at = 0) => { const all = laid(...cards); return besides(given(isWholePath, path), all, all[at]?.card as Card); };
+  const goes = (path: string, cards: readonly unknown[], at = 0) => { const all = laid(...cards); return besides(given(isWholePath, path), all, all[at]?.card as Card, HERE); };
   const computers = ['Anvil', 'Heron'];
   for (const [path, cards, expected] of [
     ['/tmp/x', [own, OSPREY], { computers, rented: false }], ['/tmp/films/x', [own, OSPREY], { computers, rented: true }], ['/tmp/ferries/x', [own, OSPREY], 'home'], ['/tmp', [own, OSPREY], 'home'],
     ['/tmp/Letters/x', [own, OSPREY], 'home'], ['/tmp/letters/x', [OWN, { ...OSPREY, stays: [LETTERS] }], 'home'], ['/tmp/x', [own, ''], 'home'],
   ] as const) assert.deepEqual(goes(path, cards), expected, path);
-  assert.deepEqual([besides(given(isWholePath, '/tmp/x'), 'could not ask', card(own) as Card), besides(given(isWholePath, '/tmp/x'), laid(own), null)], ['home', 'home']);
+  assert.deepEqual([besides(given(isWholePath, '/tmp/x'), 'could not ask', card(own) as Card, HERE), besides(given(isWholePath, '/tmp/x'), laid(own), null, HERE)], ['home', 'home']);
   const words = (area: string | null, ...cards: readonly unknown[]) => wordsOfOthers(laid(...cards), area === null ? null : given(isName, area));
   assert.deepEqual([words('Own work', OWN, OSPREY), words('Osprey', OWN, OSPREY), words(null, OSPREY), words('Own work', OWN, CLIENT), words('Own work', OWN, ''), words('Own work', OWN)], [['Osprey', 'gull-19'], null, ['Osprey', 'gull-19'], null, null, []]);
 });
@@ -169,7 +169,7 @@ test('a computer sees the jobs of the areas whose cards name it', () => {
 test('an area never leaves its computer when no card of that name lets a job go to another one', () => {
   const goes = (...heavy_on: readonly string[]) => ({ ...OWN, heavy_on });
   const { heavy_on: _, ...silent } = OWN;
-  for (const [cards, stays] of [[[], []], [[goes('heron')], ['Own work']], [[goes('Heron', 'Anvil')], []], [[{ ...goes('Heron'), rented: true }], []], [[silent], ['Own work']], [[{ ...silent, rented: true }], []], [[goes('Heron'), CLIENT], ['Own work']], [[goes('Heron'), goes('Heron', 'Anvil')], []], [[goes('Anvil')], []], [[{ ...goes('Heron', 'Anvil'), rented: true, stays: ['*'] }], ['Own work']], [[{ ...goes('Heron', 'Anvil'), stays: ['brook/*'] }], []]] as const) assert.deepEqual([...new Set(areasOnlyHere(laid(...cards), HERE))], stays, JSON.stringify(cards));
+  for (const [cards, stays] of [[[], []], [[goes('heron')], ['Own work']], [[goes('Heron', 'Anvil')], []], [[{ ...goes('Heron'), rented: true }], []], [[silent], []], [[{ ...silent, rented: true }], []], [[goes('Heron'), CLIENT], ['Own work']], [[goes('Heron'), goes('Heron', 'Anvil')], []], [[goes('Anvil')], []], [[{ ...goes('Heron', 'Anvil'), rented: true, stays: ['*'] }], ['Own work']], [[{ ...goes('Heron', 'Anvil'), stays: ['brook/*'] }], []]] as const) assert.deepEqual([...new Set(areasOnlyHere(laid(...cards), HERE))], stays, JSON.stringify(cards));
   assert.deepEqual(areasOnlyHere('could not ask', HERE), []);
   assert.deepEqual([mayTell(laid(goes('Anvil')), HERE), mayTell(laid(goes('heron')), HERE), mayTell([], HERE), mayTell('could not ask', HERE)], [true, false, false, false]);
 });

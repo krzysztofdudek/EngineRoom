@@ -54,7 +54,7 @@ export async function goesAlong({ folder, here, clock }: Around, words: readonly
     if (where.kind === 'repository' ? isIn(here.home, where.top) : !isTemporary(lies, here)) return refuse('nobody-gets-it', path);
     const theirs = where.kind === 'repository' ? whose({ top: where.top, repository: where }, cards, here.name) : null;
     if (theirs) areas.push(theirs.area);
-    const together = both(may_go, theirs ? theirs.may_go : besides(lies, cards, may.area), here.name);
+    const together = both(may_go, theirs ? theirs.may_go : besides(lies, cards, may.area, here.name), here.name);
     if (together === 'home' && may_go !== 'home') stays = { why: 'taken-along-stays', path };
     may_go = together;
     return undefined;

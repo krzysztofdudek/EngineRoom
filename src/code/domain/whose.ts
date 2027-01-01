@@ -17,6 +17,14 @@ export type Laid = { readonly file: WholePath; readonly card: Card | Broken };
 const isBroken = (card: Card | Broken): card is Broken => 'broken' in card;
 const addressesOf = (all: readonly string[]) => all.map(addressOf).filter((one) => one !== null);
 const lower = (name: string) => name.toLowerCase();
+/** In the place of a computer: every one on which a card of this area lies. */
+const EVERY = '*' as Name;
+/**
+ * The computers to which a card lets its jobs go. One of the person's own work that names none means every one. The computer itself stands
+ * beside that, because a queue of before reads no more than names. A card of anybody else that names none keeps them where they were typed.
+ */
+const computersOf = ({ heavy_on, kind }: Card, here: Name): readonly Name[] => heavy_on ?? (kind === 'own' ? [EVERY, here] : []);
+const isNamed = (computers: readonly Name[], name: Name) => computers.some((one) => lower(one) === lower(name));
 
 /** Files that somebody took out of a repository often lie under its name. So `letters` in a path keeps what a card keeps as `…/letters`. */
 const liesUnderNameOf = (path: WholePath, patterns: readonly string[]) => patterns.some((one) => { const last = one.split('/').at(-1) as string; return !last.includes('*') && path.toLowerCase().split('/').includes(last); });
@@ -54,7 +62,7 @@ export function whose(place: Place, cards: readonly Laid[] | 'could not ask', he
   const kept = owner.stays.includes('*' as Name) || own.some((one) => single.some((pattern) => canMean(pattern, one))) || (address === null && homesOf(place).some((home) => liesUnderNameOf(home, single)));
   const asYou = address !== null && owner.as_you.some((pattern) => means(pattern, address) || means(`*/${pattern}`, address));
   if (kept) return { ...home({ why: 'stays' }, owner), asYou };
-  const computers = owner.heavy_on ?? [];
+  const computers = computersOf(owner, here);
   const rented = owner.rented && (repository !== null || owner.folders.some((one) => names(one, top)));
   if (!rented && !computers.some((one) => lower(one) !== lower(here))) return { ...home({ why: 'names-no-computer' }, owner), asYou };
   return { area: owner, repository: address, may_go: { computers, rented }, stays: null, asYou };
@@ -90,10 +98,10 @@ export function keepsProject(cards: readonly Laid[], project: string): boolean {
  * Where something from a temporary folder may go: with the work for which it was typed. A folder that another card claims, or that has the
  * name of what a card keeps, stays. What lies in it is looked through when there is a picture.
  */
-export function besides(path: WholePath, cards: readonly Laid[] | 'could not ask', area: Card | null): MayGo {
+export function besides(path: WholePath, cards: readonly Laid[] | 'could not ask', area: Card | null, here: Name): MayGo {
   if (cards === 'could not ask' || !area) return 'home';
   if (cards.some(({ card }) => isBroken(card) || liesUnderNameOf(path, card.stays) || (card !== area && claims(card, { top: path, repository: null })))) return 'home';
-  return { computers: area.heavy_on ?? [], rented: area.rented && area.folders.some((one) => names(one, path)) };
+  return { computers: computersOf(area, here), rented: area.rented && area.folders.some((one) => names(one, path)) };
 }
 
 /** What nothing may say that leaves with the work of this area and lies in no repository. Nothing when a card has no words: then nobody can tell. */
@@ -153,7 +161,8 @@ export const rootsOf = (cards: readonly Laid[], home: WholePath): readonly Whole
 /** What two pieces of code in one job may do together: only what both cards allow. */
 export function both(one: MayGo, other: MayGo, here: Name): MayGo {
   if (one === 'home' || other === 'home') return 'home';
-  const computers = one.computers.filter((name) => other.computers.some((its) => lower(its) === lower(name)));
+  // Every computer of one area and some that the card of another one names are no same ones: whether the first card lies on those nobody here knows.
+  const computers = one.computers.filter((name) => isNamed(other.computers, name));
   const rented = one.rented && other.rented;
   return rented || computers.some((name) => lower(name) !== lower(here)) ? { computers, rented } : 'home';
 }
@@ -185,7 +194,7 @@ export const together = (areas: readonly (Card | null)[]): { readonly of_client:
 });
 
 /** Whether this card lets any job at all go to another computer. */
-const letsGo = (card: Card, here: Name) => !card.stays.some((one) => one === '*') && (card.rented || card.heavy_on?.some((one) => lower(one) !== lower(here)) === true);
+const letsGo = (card: Card, here: Name) => !card.stays.some((one) => one === '*') && (card.rented || computersOf(card, here).some((one) => lower(one) !== lower(here)));
 /** Those of them whose jobs no card lets go anywhere else. */
 export function areasOnlyHere(cards: readonly Laid[] | 'could not ask', here: Name): readonly Name[] {
   const goes = new Set(cards === 'could not ask' ? [] : cards.flatMap(({ card }) => !isBroken(card) && letsGo(card, here) ? [card.name] : []));
@@ -194,11 +203,11 @@ export function areasOnlyHere(cards: readonly Laid[] | 'could not ask', here: Na
 /** Whether what a person types here about no job may leave: only when each card is good and lets jobs go. Nobody says for which area it was typed. */
 export const mayTell = (cards: readonly Laid[] | 'could not ask', here: Name): boolean => cards !== 'could not ask' && cards.length > 0 && cards.every(({ card }) => !isBroken(card) && letsGo(card, here));
 
-/** The areas whose jobs this computer may see. Where no card names it, that is the one whose card names no computer at all. */
+/** The areas whose jobs this computer may see. Where no card names it, that is the one whose card names no computer at all. The person's own work without a name means every computer, so this one too. */
 export function areasHere(cards: readonly Laid[] | 'could not ask', here: Name): readonly Name[] {
   if (cards === 'could not ask') return [];
   const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
-  const naming = good.filter(({ heavy_on }) => heavy_on?.some((one) => lower(one) === lower(here)));
+  const naming = good.filter(({ heavy_on, kind }) => heavy_on ? isNamed(heavy_on, here) : kind === 'own');
   const [silent, ...more] = good.filter(({ heavy_on }) => heavy_on === null);
   return naming.length ? naming.map(({ name }) => name) : silent && !more.length ? [silent.name] : [];
 }

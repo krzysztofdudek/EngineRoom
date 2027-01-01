@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isRed, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { coresTogether, isRed, mayRunThere, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
@@ -212,8 +212,8 @@ function heldWithoutNeed(line: Line, now: Moment): readonly Unusual[] {
     return holds?.run && waits ? [{ what: 'held-without-need', computer: name, since: holds.run.given_at }] : [];
   });
 }
-const couldGo = (line: Line, { may_go, system }: Handed, not: Name) => may_go !== 'home'
-  && line.computers.some(({ name, facts }) => name !== not && may_go.computers.includes(name) && facts.cores !== 0 && (system === 'any' || facts.system === system));
+const couldGo = (line: Line, asks: Handed, not: Name) => asks.may_go !== 'home' && asks.may_go.computers.length > 0
+  && line.computers.some((one) => one.name !== not && mayRunThere(asks, one) && one.facts.cores !== 0 && (asks.system === 'any' || one.facts.system === asks.system));
 
 /** Its jobs of the last day say best whose a project is. Without one it is what was known when the word was said. */
 function ofProject({ jobs }: Line, one: First): OfProject {

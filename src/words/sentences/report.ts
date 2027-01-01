@@ -95,6 +95,7 @@ export const format = ({ lone }: Of<'format'>): string => ['lease.json, in the r
 /** A card can name a computer that is in no queue, and nothing goes there. Where the card has only rented ones, a command that may not be rented stays. */
 function mayGo({ computers, rented }: Exclude<MayGo, 'home'>, knows: readonly Name[] | null, stays: string): string {
   if (!computers.length && !rented) return stays;
+  if (computers.includes('*' as Name)) return `may go to every computer on which the card of this area lies${rented ? ', or to a rented one' : ''}`;
   const there = computers.filter((one) => knows === null || knows.includes(one));
   if (!there.length && !rented) return `may go to none of the computers in the queue: the card names ${listed(computers)}`;
   return `may go to ${listed([...there, ...rented ? ['a rented computer'] : []], 'or')}${knows === null && computers.length ? ', as the card names them, and the queue does not say which are there' : ''}`;

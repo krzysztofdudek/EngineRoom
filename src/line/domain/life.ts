@@ -6,7 +6,7 @@ import { withJob } from './give.ts';
 import { KILLED, RESULTS, type Because, type Handed, type InVain, type Job, type Note, type NoResult, type Over, type Reason, type Refused, type Result, type Run, type Split, type Used } from './job.ts';
 import type { Known, Line, Moment } from './line.ts';
 import { hadTurn, sharesOf, wholeOver } from './shares.ts';
-import { besides, isOwn, mayRunOn } from './view.ts';
+import { besides, EVERY, isOwn, mayRunOn, mayRunThere } from './view.ts';
 
 const DAY = 86_400_000;
 export const isResult = (end: Run['end']): end is Result => end !== null && (RESULTS as readonly string[]).includes(end.how);
@@ -114,7 +114,7 @@ const resulted = (line: Line, job: Job, run: Run, { how, exit, last_resort }: Re
 export const has = ({ facts }: Computer, program: Name) => facts.programs.some(({ name, version }) => name === program && version !== null);
 /** One that has said so already. Nobody has looked for the program anywhere else yet. */
 export const whoHas = (line: Line, { asks }: Job, program: Name): Name | null =>
-  line.computers.find((one) => has(one, program) && mayRunOn(asks, one.name) && (asks.system === 'any' || asks.system === one.facts.system))?.name ?? null;
+  line.computers.find((one) => has(one, program) && mayRunThere(asks, one) && (asks.system === 'any' || asks.system === one.facts.system))?.name ?? null;
 /** Why no run of a job got as far as its command, when it was the same for all of them. A place that was not taken says nothing of the job, and neither does what lies at the queue. */
 export function inVain({ before, asks: { runs } }: Job): InVain | null {
   const all = before.filter(({ end }) => end?.how !== 'not-taken' && !(end && 'at_queue' in end));
@@ -231,7 +231,7 @@ function remembered(line: Line, job: Job, project: Name, command: CommandWord, r
 /** The same command on the same code, asked for in a way that the same run can answer. */
 const isTwin = (a: Handed, b: Handed) => a.exactly !== null && a.exactly === b.exactly && a.system === b.system && a.needs.arm === b.needs.arm && a.gpu === b.gpu && a.runs === b.runs && !b.alone;
 /** Nobody waits for the turn of one that has fewer computers to choose from. */
-const isAsFree = (a: Handed, b: Handed) => [b.typed_on, ...b.may_go === 'home' ? [] : b.may_go.computers].every((name) => mayRunOn(a, name) || !mayRunOn(b, name));
+const isAsFree = (a: Handed, b: Handed) => (a.area === b.area || b.may_go === 'home' || !b.may_go.computers.includes(EVERY)) && [b.typed_on, ...b.may_go === 'home' ? [] : b.may_go.computers].every((name) => mayRunOn(a, name) || !mayRunOn(b, name));
 const allows = (a: Handed, b: Handed) => a.short === b.short && (a.limits.minutes ?? 0) >= (b.limits.minutes ?? 0);
 
 /** The same words, some of them, or the same command with more words behind it, as whoever names a single test does. */

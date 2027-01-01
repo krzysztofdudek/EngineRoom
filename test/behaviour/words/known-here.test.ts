@@ -40,7 +40,7 @@ const STAYS: Readonly<Record<Stays['why'], Readonly<Record<string, Case>>>> = {
   'no-card': { 'no card names it': withCard({ recognise: { repositories: ['example.com/brook/osprey'] } }), 'there is no card': { lays: (computer) => tidebook(computer, {}, {}) } },
   'two-cards': { 'two cards name it': withCard({}, { client: { ...CLIENT, recognise: OWN.recognise } }) },
   'no-repository': { 'a folder in none, and two cards': { async lays(computer) { await lays(computer, { own: OWN, client: CLIENT }); await computer.puts({ 'loose/a.ts': 'a' }); return { at: 'loose' }; } } },
-  'names-no-computer': { 'its card names this computer alone': withCard({ heavy_on: ['Heron'] }), 'its card names none': withCard({ heavy_on: undefined }), 'a client\'s card that names none': { async lays(computer) { await lays(computer, { client: CLIENT }); await computer.repository('booking', { origin: 'git@example.com:osprey/booking.git' }); await computer.puts({ 'booking/a.ts': 'a' }); await computer.commits('booking'); return { at: 'booking' }; } } },
+  'names-no-computer': { 'its card names this computer alone': withCard({ heavy_on: ['Heron'] }), 'a client\'s card that names none': { async lays(computer) { await lays(computer, { client: CLIENT }); await computer.repository('booking', { origin: 'git@example.com:osprey/booking.git' }); await computer.puts({ 'booking/a.ts': 'a' }); await computer.commits('booking'); return { at: 'booking' }; } } },
   stays: {
     'its card keeps it': withCard({ stays: ['example.com/brook/tidebook'] }), 'its card keeps all': withCard({ stays: ['*'] }),
     'its card keeps it and runs it in the folder': withCard({ stays: ['example.com/brook/tidebook'], as_you: ['example.com/brook/tidebook'] }),
