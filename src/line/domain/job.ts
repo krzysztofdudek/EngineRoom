@@ -61,7 +61,11 @@ export type Handed = {
   readonly again: boolean; readonly now: boolean;
   /** What its last runs used, from the computer where they are known. For a job without names, which the queue cannot know again. */
   readonly measured: Measured | null;
+  /** Of a job that stays only because of `--here`. The line decides nothing by it, so all else of such a job is as nameless as of any other that stays. */
+  readonly known_as?: KnownAs;
 };
+/** What the status and the record say of a job that stays at home and need not be hidden: what the same command says without `--here`. */
+export type KnownAs = Pick<Handed, 'command' | 'title' | 'what' | 'seen_outside'> & { readonly project: Name; readonly area: Name; readonly programs: readonly Name[] };
 /** Whole cores that its last runs used, the most memory they held, and the longest they took. `guess`: these were runs of other words under its entry. */
 export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null; readonly guess?: true };
 

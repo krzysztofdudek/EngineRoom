@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type Reason, type Refused, type Resort, type Result, type Run, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -17,7 +17,7 @@ export const readMeasured: Read<Measured> = (some) => {
 
 /** What nobody here can read keeps the job from rented computers. */
 export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'packages', 'client-file', 'not-compared', 'default', 'large')(some) ?? 'unknown';
-const readRentable = withLater<Omit<Handed, 'to_rented' | 'also'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | 'also'>>({
+const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | 'also' | 'known_as'>>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
@@ -27,7 +27,13 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | 'also'>, Required<Pick
   rent: one('no', 'default', 'large'), gap: orNull(count), same: orNull(mark), exactly: orNull(mark),
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
 }), 'to_rented', readToRented);
-export const readHanded: Read<Handed> = withLater<Omit<Handed, 'also'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names);
+const readNameless = withLater<Omit<Handed, 'also' | 'known_as'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names);
+export const readKnownAs = shape<KnownAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
+/** Names that nobody here can read are left out, and the job is read all the same. */
+export const readHanded: Read<Handed> = (some) => {
+  const [asks, known_as] = [readNameless(some), readKnownAs((some as Partial<Handed> | null | undefined)?.known_as)];
+  return asks && known_as ? { ...asks, known_as } : asks;
+};
 
 export const readLastResort = shape<LastResort>({ memory_free_mb: amount, disk_free_mb: amount, held_mb: amount });
 const orResort = <T extends object>(read: Read<T>): Read<T & Resort> => withLater<T, Required<Resort>>(read, 'last_resort', readLastResort);

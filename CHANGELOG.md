@@ -22,6 +22,10 @@ The computer that keeps the queue needs 0.13.0 for all of this. Each other compu
 
 - `lease status` no longer says that more programs want the processors of a computer than those can serve. The record still has it, and `lease status --json` too.
 
+### Fixed
+
+- A job typed with `--here` had no name in `lease status` and `lease report` on other computers, even when its card lets them see its jobs. Now they show its area, project, title and command, as for the same command without `--here`. It still runs only in your folder, and none of its code leaves. It stays without a name when anything else keeps the code on its computer, and when the command could not run without `--here`. The computer where you type and the one that keeps the queue both need 0.13.0 for this.
+
 ## 0.12.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.12.0 for all of this.

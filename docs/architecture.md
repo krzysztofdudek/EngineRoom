@@ -574,7 +574,9 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 ## 12. What is told
 
-`telling` turns the state into four things: the status, the report, the record and the list of what is unusual. Each is made for one reader, and work that the reader may not see is only counted. A computer may see an area when the card of that area lies on it and names it under `heavy_on`, and there may be several. Of any other area it hears what `seen_outside` allows. When every computer of a group is hidden from the reader, the group has its name only for a reader who may steer. Of a job that stays at home the queue gets a number, cores and times, and its form has no field for more.
+`telling` turns the state into four things: the status, the report, the record and the list of what is unusual. Each is made for one reader, and work that the reader may not see is only counted. A computer may see an area when the card of that area lies on it and names it under `heavy_on`, and there may be several. Of any other area it hears what `seen_outside` allows. When every computer of a group is hidden from the reader, the group has its name only for a reader who may steer. Of a job that stays at home the queue gets a number, cores and times.
+
+**What only `--here` keeps at home has names beside that,** in `known_as`. To say whether the command could have been a job, `words` looks at it without `--here` to the end, with a picture that is dropped at once. That look finds every other reason to stay, so `knownAs` in `talk/domain/handed.ts` takes the names from it, and it costs nothing more. It gives none when that look was refused or not made, or when its job stays. On the wire `known_as` stands beside `home`, and an older queue passes over it. Names that cannot be read are left out, and the job is taken all the same. `toldOf` in `telling/domain/line.ts` is the only reader. The line never asks for `known_as`: for its decisions the project and the command of such a job are `null`, and its time, cores and memory come from the computer where it was typed, in `measured`. So its runs teach the queue nothing, and a run elsewhere says nothing about it.
 
 **The record** has one line for each ended job: what it was, where it ran and how often it began again, how it ended, its cores and memory, and how long it waited for what. The reasons are codes, each with its seconds, and together they make up the whole wait.
 
@@ -678,7 +680,7 @@ The renting service can be slow, refuse, lose its answer, forget a computer, and
 1. On no computer, and on no shared processor, do more invented programs run than its cores allow.
 2. No mark of a job has two results that count.
 3. A job that was kept ends with a result, waits, or was withdrawn. None disappears.
-4. No commit of a repository that stays at home, and no name of it, was ever on another computer.
+4. No commit of a repository that stays at home, and no name of it, was ever on another computer. Only `--here` lets the names go when nothing else keeps the job.
 5. When a job of a client's code is over and its output has come home, no other computer has anything of that code but the images that it has built.
 6. No job on a copy got a variable of the person or of an agent that is not on the short list of part 6.
 7. Nothing the queue rented costs more than was set aside, and none is left over.

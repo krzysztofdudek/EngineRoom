@@ -5,7 +5,7 @@ import { readKept } from '../../guard/offers.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { isDone, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
+import { isDone, knownAs, type Asks as Who, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, refusalForm, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
 import { asksAgainIn, ASKS_FOR, ends, hears, NOTHING, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
@@ -338,6 +338,7 @@ function watches({ shown, clock, now }: { readonly shown: Show; readonly clock: 
   return { at(next: Step) { step = next; }, over: over.promise, ends() { calm(); } };
 }
 
+type AsJob = { readonly found: Found; readonly picture: Picture };
 async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>, shown: Show, parts: Parts): Promise<number> {
   const { terminal, code, chance, receiver, mine, folder, own } = parts;
   // Its place is held by the job around it, and it would wait for that one for ever.
@@ -349,26 +350,29 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const { at, over, ends } = watches({ shown, clock: parts.clock, now: options.now });
   const refuses = async (line: Says) => { await shown.lines([line]); await writes(REFUSED_RESULT, shown, parts); return REFUSED; };
   const givesUp = () => Promise.race([code.stops(), new Promise<void>((resolve) => { parts.clock.ring(GIVES_UP_MS, resolve); })]);
-  /** Only whoever tries it as a job knows. The system is known already, so nobody asks for it here. */
-  async function isNoJob({ system }: Found): Promise<boolean> {
+  /**
+   * Only whoever tries it as a job knows whether it can be one, and whether others may know of it. The system is known already, so
+   * nobody asks for it here.
+   */
+  async function triedAsJob({ system }: Found): Promise<{ readonly no_job: boolean; readonly as_job: AsJob | null }> {
     const tried = await code.find(folder, command, { ...askedOf(options, resource), system, here: false });
-    if ('refused' in tried) return cannotBeJob(tried);
+    if ('refused' in tried) return { no_job: cannotBeJob(tried), as_job: null };
     // Whether a card keeps the same code elsewhere shows only in its files.
     const picture = await code.picture(tried, undefined, at);
-    if ('refused' in picture) return cannotBeJob(picture);
+    if ('refused' in picture) return { no_job: cannotBeJob(picture), as_job: null };
     await code.drop(picture);
-    return isKeptHere(picture);
+    return { no_job: isKeptHere(picture), as_job: { found: tried, picture } };
   }
-  async function made(): Promise<{ stamped: Mark | 'could not ask' | null; found: Found; picture: Picture | null; no_job: boolean; title: Name | null } | Says> {
+  async function made(): Promise<{ stamped: Mark | 'could not ask' | null; found: Found; picture: Picture | null; no_job: boolean; as_job: AsJob | null; title: Name | null } | Says> {
     const found = await code.find(folder, command, askedOf(options, resource));
     if ('refused' in found) return { say: 'refused', why: found, mine, project: null };
     if (isOwnScript(found) && options.what === null) return { say: 'says-not-what' };
     const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }]), at) : null;
     if (picture && 'refused' in picture) return { say: 'refused', why: picture, mine, project: found.project };
-    const no_job = found.runs === 'asked' && (isKeptHere(found) || await isNoJob(found));
+    const { no_job, as_job } = found.runs === 'asked' && !isKeptHere(found) ? await triedAsJob(found) : { no_job: found.runs === 'asked', as_job: null };
     at('stamps');
     const stamped = found.runs === 'copy' ? null : await code.stamp(folder);
-    return { stamped, found, picture, no_job, title: options.as ?? own.title ?? await asked?.name ?? null };
+    return { stamped, found, picture, no_job, as_job, title: options.as ?? own.title ?? await asked?.name ?? null };
   }
   const come = await Promise.race([made(), early.promise, over]);
   asked?.end();
@@ -377,12 +381,13 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   if (typeof come === 'string') { await lastWord(shown.lines([{ say: 'cut-early' }]), parts.clock); await givesUp(); return CUT[come]; }
   if ('gave_up' in come) { await shown.lines([{ say: 'not-now-here', step: come.gave_up, minutes: NOW_WITHIN }]); await writes({ ...REFUSED_RESULT, how: 'not-now' }, shown, parts); await givesUp(); return NOT_NOW; }
   if ('say' in come) return refuses(come);
-  const { stamped, found, picture, no_job, title } = come;
+  const { stamped, found, picture, no_job, as_job, title } = come;
   const mark = newMark(chance);
   const { landing, short, alone, again, now, pair, what } = options;
   const { stays: _here, settings: _where, settings_at: _name, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
-  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image };
+  const known_as = as_job && knownAs(as_job, { title, what });
+  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image, ...known_as && { known_as } };
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },

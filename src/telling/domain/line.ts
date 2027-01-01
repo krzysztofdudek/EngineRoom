@@ -111,10 +111,15 @@ function usualOf(line: Line, { project, command, measured, needs: { arm } }: Han
 }
 const dragsAfter = (usual: number) => Math.max(2 * usual, usual + 300);
 
-const jobOf = ({ number, asks }: Of): Job => ({
-  number: numberOf(number), area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, title: asks.title, system: asks.system, gpu: asks.gpu, landing: asks.landing,
-  stays: onlyThere(asks), tree: asks.tree, commandSum: null, typedAt: asks.typed_at,
-});
+/** As the status and the record name it. How long it takes, and all else that decides something, is asked of the job itself. */
+const toldOf = ({ known_as, ...asks }: Handed): Handed => known_as ? { ...asks, ...known_as, needs: { ...asks.needs, programs: known_as.programs.map((name) => ({ name, least: null })) } } : asks;
+function jobOf({ number, asks: its }: Of): Job {
+  const asks = toldOf(its);
+  return {
+    number: numberOf(number), area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, title: asks.title, system: asks.system, gpu: asks.gpu, landing: asks.landing,
+    stays: onlyThere(asks), tree: asks.tree, commandSum: null, typedAt: asks.typed_at,
+  };
+}
 function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
   const usual = usualOf(line, job.asks);
   const drags = usual !== null && run.begun !== null && (now.awake - run.begun) / 1_000 > dragsAfter(usual);
@@ -135,8 +140,8 @@ const WHY: Readonly<Record<Of['waited'][number]['why'], { readonly status: WhyWa
 function aloneIn(line: Line, one: Reason): Alone | null {
   if ((one.why !== 'needs-quiet' && one.why !== 'kept-for-another') || !one.alone) return null;
   const { on: where, number, project, since } = one.alone;
-  const asks = line.jobs.find((job) => job.number === number)?.asks;
-  return { on: where, area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project, since };
+  const its = line.jobs.find((job) => job.number === number)?.asks, asks = its && toldOf(its);
+  return { on: where, area: asks?.area ?? null, outside: asks?.seen_outside ?? 'nothing', typedOn: asks?.typed_on ?? null, number: number === null ? null : numberOf(number), project: asks?.project ?? project, since };
 }
 const cardIn = (one: Reason): Pick<NotThere, 'memory'> => one.why === 'short-memory' && one.card && one.needs_mb !== null && one.free_mb !== null
   ? { memory: { needsMb: one.needs_mb, freeMb: one.free_mb, spareMb: one.card.spare_mb, guess: one.card.guess } } : {};
@@ -188,7 +193,7 @@ export function standsOf(line: Line, told: readonly Tell[], now: Moment, setting
   const groups = groupsOf(line, now, settings);
   return {
     at: now.now, groups, runs: line.jobs.filter(isHere).flatMap((job) => job.run ? [runOf(line, job, job.run, now)] : []), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
-    pause: line.pause, pauses: line.pauses, lately, typed: line.jobs.map(({ asks }) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
+    pause: line.pause, pauses: line.pauses, lately, typed: line.jobs.map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
     rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
   };
 }
@@ -233,12 +238,12 @@ function howOf({ how }: NonNullable<Of['over']>): How {
 }
 /** The line of the record for a job that is over. `usual` is what was expected of it before it ran. */
 export function endedOf(job: Of, now: Moment, usual: number | null): Ended {
-  const { asks, over, run, before } = job;
+  const { over, run, before } = job, asks = toldOf(job.asks);
   const runs = [...before, ...run ? [run] : []];
   const last = runs.at(-1);
   const endedAt = last?.ended_at ?? now.now;
   const counted = { job: numberOf(job.number), coresSetAside: last?.cores ?? null, typedAt: asks.typed_at, startedAt: last?.begun_at ?? null, endedAt };
-  if (!over || asks.area === null || asks.project === null || asks.may_go === 'home') return { ...counted, known: null };
+  if (!over || asks.area === null || asks.project === null || (asks.may_go === 'home' && !job.asks.known_as)) return { ...counted, known: null };
   const lasted = last?.begun_at ? (endedAt - last.begun_at) / 1_000 : 0;
   const took = 'of' in over ? over.of : null;
   const other: JobNumber | null = took === null ? null : numberOf(took);

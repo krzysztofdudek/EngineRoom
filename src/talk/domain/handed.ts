@@ -1,7 +1,7 @@
 // A job as the command hands it in, and as much of it as another computer may hear.
 import { fault } from '../../shared/domain/fault.ts';
 import { isMeant } from '../../shared/domain/named.ts';
-import { readMeasured, readToRented, type Handed, type Measured, type Program, type System, type ToRented } from '../../line/offers.ts';
+import { readKnownAs, readMeasured, readToRented, type Handed, type KnownAs, type Measured, type Program, type System, type ToRented } from '../../line/offers.ts';
 import {
   isAddress, isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isSum, isVariable, isWholePath,
   type Address, type CommandWord, type CommitNumber, type FileName, type FolderName, type Mark, type Name, type Sum, type Variable, type WholePath,
@@ -77,6 +77,8 @@ export type HandIn = {
   readonly found: Found;
   /** Nothing for a job in the folder of the person. */
   readonly picture: Picture | null;
+  /** For `--here`, when nothing else keeps the same command at home. An older command does not say it, and then nobody elsewhere hears a name. */
+  readonly known_as?: KnownAs;
 };
 
 /** The numbers of the code, as the passage has them. */
@@ -90,7 +92,7 @@ export type Work = { readonly job: JobPart; readonly copy: Mark | null; readonly
 export const workThere = ({ made_there, packages, job, ...work }: Work): Work | null => packages === null ? { ...work, job, packages } : made_there ? { ...work, packages: null, job: { ...job, ...made_there } } : null;
 /**
  * From a receiver to the queue. `folder` of `asks` is always `null`. `work` is `null` for a job that runs only where it was typed.
- * Of one that stays at home `asks` has nothing but numbers, and on the wire there is no field for more. `in_repository` is the one of
+ * Of one that stays at home `asks` has nothing but numbers, and `known_as` when only `--here` keeps it there. `in_repository` is the one of
  * `Found`, and says nothing of what the command took along.
  */
 export type HandUp = { readonly asks: Handed; readonly work: Work | null; readonly in_repository: boolean | null };
@@ -141,15 +143,18 @@ export const readPicture: Read<Picture> = withLater<Omit<Picture, 'to_rented'>, 
 const TYPED = { resource, title: orNull(name), what: orNull(name), landing: yesOrNo, short: yesOrNo, alone: yesOrNo, again: yesOrNo, now: yesOrNo, pair: orNull(name), no_job: yesOrNo, agent: orNull(mark) } as const;
 export const readWork: Read<Work> = withLater<Omit<Work, 'made_there'>, Required<Pick<Work, 'made_there'>>>(record({ job: jobIn(folder), copy: orNull(mark), packages: orNull(text(isSum)), code: record<Code>(CODE), leaves_nothing: ofClient }), MADE_THERE);
 
+/** Names that nobody here can read, or of a job that stays for another reason, are left out: then it has none. */
+const knownAsIn = (some: unknown, runs: Found['runs']): KnownAs | undefined => runs === 'asked' ? readKnownAs(fieldsOf(some)?.known_as) : undefined;
 /** Only a job on a copy has a picture, and only its folder lies below one. */
 export const readHandIn: Read<HandIn> = (some) => {
-  const job = record<HandIn>({
+  const job = record<Omit<HandIn, 'known_as'>>({
     mark, typed: record<HandIn['typed']>({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }),
     found: withLater<Omit<Found, 'to_rented' | 'made_there' | 'also'>, Rentable & Also & Required<Pick<Found, 'made_there'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...ALSO, ...MADE_THERE }), picture: orNull(readPicture),
   })(some);
   if (!job) return undefined;
   const onCopy = job.found.runs === 'copy';
-  return onCopy === (job.picture !== null) && onCopy === !job.found.job.folder.startsWith('/') ? job : undefined;
+  const known_as = knownAsIn(some, job.found.runs);
+  return onCopy === (job.picture !== null) && onCopy === !job.found.job.folder.startsWith('/') ? { ...job, ...known_as && { known_as } } : undefined;
 };
 
 /** What keeps it from rented computers, and where it may go at all. */
@@ -166,19 +171,24 @@ function entryOf({ kind: { command }, job }: Found): CommandWord | null {
   const its = command?.trim() ?? '';
   return its === '*' || (its.endsWith(' *') && isMeant(its, job.command.map(wordOf))) ? command : null;
 }
+const wordsOf = ({ job }: Found): CommandWord | null => word(job.command.map(wordOf).join(' ')) ?? null;
+/** What others may know of a command that somebody typed with `--here`. `as_job` is the same one without it, looked at to the end: when that one stays, so do the names. */
+export function knownAs(as_job: Pick<HandIn, 'found' | 'picture'>, { title, what }: Pick<Typed, 'title' | 'what'>): KnownAs | null {
+  const { found } = as_job, { project, area, seen_outside, needs } = found;
+  return staysHome(as_job) || !as_job.picture || area === null ? null : { project, area, command: wordsOf(found), title, what, seen_outside, programs: needs.programs.map(({ name: its }) => its) };
+}
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
-  const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture } = job;
+  const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture, known_as } = job;
   const { project, area, also, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
   const { to_rented } = saysOfRented(job);
-  const command = word(found.job.command.map(wordOf).join(' ')) ?? null;
   return {
-    mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command, entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, ...also && { also }, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
-    runs: found.runs, system: found.system, needs, limits, rent, ...to_rented && { to_rented }, gap, same, exactly: remember && picture ? picture.exactly : null, measured,
+    mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command: wordsOf(found), entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, ...also && { also }, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
+    runs: found.runs, system: found.system, needs, limits, rent, ...to_rented && { to_rented }, gap, same, exactly: remember && picture ? picture.exactly : null, measured, ...known_as && found.runs === 'asked' && { known_as },
   };
 }
 
-/** Of a job that stays at home these are all the fields there are. */
+/** Of a job that stays at home these are all the fields there are, and beside them stands at most what it is known as. */
 const NUMBERS = {
   mark, typed_on: name, typed_at: amount, gpu: yesOrNo, runs, system,
   needs: record<Omit<Handed['needs'], 'programs'>>({ arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }), limits: readLimits,
@@ -192,15 +202,15 @@ const NAMES = {
 const UNNAMED = { project: null, command: null, entry: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
 function awayOnly(read: Read<MayGo>): Read<Exclude<MayGo, 'home'>> { return (some) => { const may = read(some); return may === 'home' ? undefined : may; }; }
 
-type Alone = Omit<Handed, keyof typeof UNNAMED | 'to_rented' | 'also' | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
+type Alone = Omit<Handed, keyof typeof UNNAMED | 'to_rented' | 'also' | 'known_as' | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
 const readAlone = record<Alone>(NUMBERS);
-const readNamed = withLater<Omit<Handed, 'folder' | 'to_rented' | 'also'>, Rentable & Also>(record({ ...NUMBERS, ...NAMES }), { ...RENTABLE, ...ALSO });
+const readNamed = withLater<Omit<Handed, 'folder' | 'to_rented' | 'also' | 'known_as'>, Rentable & Also>(record({ ...NUMBERS, ...NAMES }), { ...RENTABLE, ...ALSO });
 
-/** As it goes over the wire: a job that stays at home is one that has no names. */
-export type OnWire = { readonly home: Alone } | { readonly asks: Omit<Handed, 'folder'>; readonly work: Work | null; readonly in_repository: boolean | null };
+/** As it goes over the wire: a job that stays at home is one that has no names. What it is known as stands beside it, where an older queue passes over it. */
+export type OnWire = { readonly home: Alone; readonly known_as?: KnownAs } | { readonly asks: Omit<Handed, 'folder'>; readonly work: Work | null; readonly in_repository: boolean | null };
 export function writeHandUp({ asks, work, in_repository }: HandUp): OnWire {
   const home = asks.may_go === 'home' ? readAlone(asks) : undefined;
-  if (home) return { home };
+  if (home) { const known_as = knownAsIn(asks, asks.runs); return { home, ...known_as && { known_as } }; }
   const away = asks.may_go === 'home' ? undefined : readNamed(asks), its = work && readWork(work);
   if (!away || its === undefined) throw fault('a job was handed on that is none');
   return { asks: away, work: its, in_repository };
@@ -209,13 +219,14 @@ export const readHandUp: Read<HandUp> = (some) => {
   const said = fieldsOf(some);
   if (said?.home !== undefined) {
     const home = readAlone(said.home);
-    return home && { asks: { ...home, ...UNNAMED, needs: { ...home.needs, programs: [] } }, work: null, in_repository: null };
+    const known_as = home && knownAsIn(said, home.runs);
+    return home && { asks: { ...home, ...UNNAMED, needs: { ...home.needs, programs: [] }, ...known_as && { known_as } }, work: null, in_repository: null };
   }
   const asks = readNamed(said?.asks), work = orNull(readWork)(said?.work), in_repository = orUnsaid(yesOrNo)(said?.in_repository);
   return asks && work !== undefined && in_repository !== undefined && (asks.runs === 'copy') === (work !== null) ? { asks: { ...asks, folder: null }, work, in_repository } : undefined;
 };
 
-/** What the queue may know of a job: never its folder, and of one that stays at home only numbers. */
+/** What the queue may know of a job: never its folder, and of one that stays at home only numbers and what it is known as. */
 export const askedOfQueue = (asks: Handed): Handed => asks.may_go === 'home' ? unnamed(asks) : { ...asks, folder: null };
 function unnamed({ to_rented: _, also: __, ...asks }: Handed): Handed { return { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } }; }
 /** What the queue hears of a job that was handed in here. */

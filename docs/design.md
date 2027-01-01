@@ -1232,6 +1232,14 @@ lease: job 449 ran on Gable
 
 Its output, command, project and title stay on Gable too: `lease wait` reads the output there, and `lease status` shows the command and the title there. Kettle gets a number, cores and times.
 
+**`--here` says where a job runs, and not who may know of it.** Such a job runs in your folder on this computer, and nothing of its code leaves. When the same command could have gone to another computer without `--here`, `lease status` and `lease report` elsewhere show its area, project, title and command. `lease report --json` also has its `what` and its `run`. They show it only where they would show the same command without `--here`. Alice repeats a red test on Heron, and Anvil sees it:
+
+```
+Heron cpu (2 of 8 cores given): runs, 2 cores: job 452 of Heron "Tides page" brook/tidebook since 11:20
+```
+
+When anything else keeps the command here, or `lease` cannot tell, the others get a number, cores and times. That holds when no card or two cards name the code, when a card is broken or keeps the code, when something looks like a password, and for a command that cannot be a job at all, such as `docker exec`. It also holds when the command or the queue's computer has a version before 0.13.0. Another computer cannot take such a job back by its number, even when it sees the name.
+
 **It is refused when it cannot run there:**
 
 ```
