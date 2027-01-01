@@ -223,7 +223,7 @@ test('real run/starts: nobody asks systemd for the cores of a worker whose door 
   await until(async () => await starts.runs(RUN) === 'no');
 });
 
-test('real run/starts: what starts a worker apart on a Mac needs nothing but Node, and the worker leads a group of its own, in the same folder, with the same variables', async (t) => {
+test('real run/starts: what starts a worker apart on a Mac needs nothing but Node, and the worker leads a group of its own, in the same folder, with the same variables', { skip: NOT_REAL }, async (t) => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'person-')));
   t.after(() => rm(folder, { recursive: true }));
   const says = 'const { pid } = process; process.kill(-pid, 0); require("node:fs").writeFileSync("said", JSON.stringify([process.cwd(), process.argv.at(-1), process.env.SECRET_OF_THE_PERSON, process.env.NOT_NAMED ?? null]))';
@@ -234,7 +234,7 @@ test('real run/starts: what starts a worker apart on a Mac needs nothing but Nod
   assert.deepEqual(JSON.parse(await readFile(join(folder, 'said'), 'utf8')), [folder, join(folder, `${RUN}.waits`), 'a = b', null]);
 });
 
-test('real run/starts: on a Mac a worker is found by the last of its words before its door hangs, and only by whoever asks whether it is there', async (t) => {
+test('real run/starts: on a Mac a worker is found by the last of its words before its door hangs, and only by whoever asks whether it is there', { skip: NOT_REAL }, async (t) => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'person-')));
   t.after(() => rm(folder, { recursive: true }));
   const one = (number: number, session: number, last: string) => ({ number, start: number, by: 1, parent: 1, coalition: 7, processes: session, session, words: ['node', last], file: '', folder: '', tmpdir: '' });
