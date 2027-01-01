@@ -367,7 +367,7 @@ lease: the output above may lack its end, and files may be missing: not everythi
 lease: some of the files are missing: not everything came back from Anvil. The result stands. For a new run: lease --again
 ```
 
-**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project of which somebody said that it goes first (part 9). Then the one that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. The parts of one large work count their waiting anew whenever one of them begins or ends (part 9). While cores come free for it, a job that is over before then may still start.
+**Who goes first?** A landing: the check that finished work waits for, handed in with `--landing`. Then the project of which somebody said that it goes first (part 9). Then the one that has used the least in the last hour, and inside a project the shorter job. Whatever has waited for half an hour goes before all but the landings. When a part of one large work begins or ends, the next turn of its project comes behind the other projects that wait as long by then (part 9). While cores come free for it, a job that is over before then may still start.
 
 **One project does not fill a computer that others wait for.** Three of its jobs may run there at once (`copies` in the tuning). More of them start while nobody else waits who could run there, so no core stands empty for a project that has nothing to do. That holds only for jobs that are known to be over within ten minutes, and only on cores that your own work has left free during all of the last two minutes. So when a job of another project comes, it gets the next cores that come free, and those come soon. Jobs that wait for quiet, for another system, or for memory that your own work holds do not count. With less than 30 GB of the disk free (`guestDiskGb`) the limit of three always holds, because each job may have a copy of the code with its own packages. 5 GB are reckoned for each copy that is new or may still grow.
 
@@ -1138,25 +1138,37 @@ lease: job 418 failed (exit 1). Red: shares 3 and 5 of 8. To run only what was r
 
 When all were green the last line is `lease: job 418 ran in 8 shares`.
 
-**The output of each share stands together,** in the order in which they end. So the first red one is there as soon as it is over, and the others go on. The files of share 3 lie in the folder `share-3` of the results. The exit code is 0 when all were green, and else that of the share that was red first.
+**The output of each share stands together,** in the order in which they end. So the first red one is there as soon as it is over, and the others go on. The files of share 3 lie in the folder `share-3` of the results. The exit code is 0 when all were green, and else that of the share that was red first. When the files of one share are too large, or the disk there is full, those of the others come back all the same:
+
+```
+lease: the files of some shares of job 418 did not come back, because the disk there is full. The result stands
+```
+
+**A share can end without a result,** as any job can: its computer has lost it twice, and no other one can run it. Then the job is never green. The last line names such shares beside the red ones, and with no red one the job ends with 76:
+
+```
+lease: job 418 failed (exit 1). Red: share 1 of 3. Did not run: share 2. To run only these once more: lease --red 418
+lease: share 2 of job 418 can never run: Anvil has lost it twice, and no other computer can run it. Did not run: share 2 of 3. To run only what did not run once more: lease --red 418
+```
 
 **The queue picks the number of shares** when the first place for the job is free. It takes the number with which the whole is likely to be over first, and the smaller one of two that are equal. It reckons with the places that are free now, with those that come free later, with the whole work as earlier runs show it, and with what each share costs before its part begins. That is 20 seconds until two different numbers of shares have run. No share is reckoned with less than a minute of work. While nobody knows how large the work is, there are as many shares as free places. Afterwards the number stays. A rented computer that is there counts as a place. None is rented for a larger number, but a share that waits may bring one as any job may.
 
 **Each share is a run like any other.** Cores, memory, a pause, `--landing` and `lease avoid` hold for each of them. When the computer of one goes away, the same share begins elsewhere, so the whole is red only for a red test. `lease cancel 418` ends all of them.
 
-**Another project does not wait for the whole.** When a part of one large work begins or ends, its other parts wait as if they had been handed in at that moment. So a short job of another project has its turn after the next share that ends, and not after the last. The same holds for a check that somebody has cut by hand: jobs of one project on the same files whose commands differ only in their numbers.
+**Another project does not wait for the whole.** When a part of one large work begins or ends, the next turn of its project counts from that moment. So a job of another project that has waited for half an hour has its turn after the next share that ends, and not after the last. Inside of the project nothing changes: two landings of one project still go one after the other, and no part loses what it has waited, so a computer is kept for it as for any job. The same holds for a check that somebody has cut by hand: jobs of one project on the same files whose commands differ in nothing but the first number of one `3/10`, as in `--share 3/10`. A seed, a port or the name of a file makes no part.
 
-**Only what was red, once more:** `lease --red 418` types the same command again in the same folder, on the files as they are now, and runs only the shares that were red. A job without shares that was red runs again as a whole. It says so when there is nothing to do:
+**Only what was red, once more:** `lease --red 418` types the same command again in the same folder, on the files as they are now, and runs only the shares that were red or did not run. It takes the place of no other job that waits there. A job without shares that was red runs again as a whole. It says so when there is nothing to do:
 
 ```
 lease: job 418 is not over, so nobody knows yet all that is red in it. Nothing ran
 lease: nothing was red in job 418. Nothing ran
+lease: job 418 did not run to its end, so nobody knows what is red in it. Type the command again. Nothing ran
 lease: the words of job 418 were not kept, because they looked as if they held a password, or because an older Engine Room took them. Type the command again. Nothing ran
 ```
 
 **What is remembered** is the green result of the whole job. A green share alone is never given again, and neither is what `--red` has run.
 
-**What runs as a whole all the same:** a job with `--alone`, `--pair` or `--here`, one whose code may not leave its computer, a command that names a share itself, and every job while the queue does not answer. An older queue runs the whole as one job too. An older `lease` calls `lease.json` wrong for the field `shares` and runs nothing, so a project adds it only when every computer where its commands are typed has 0.15.0. An older computer runs a share as an ordinary command. When the queue goes back to an older version while shares run, they end, and the job begins again as a whole.
+**What runs as a whole all the same:** a job with `--alone`, `--pair` or `--here`, one whose code may not leave its computer or that the queue gives to nobody, also after `--red`, a command that names a share itself, and every job while the queue does not answer. An older queue runs the whole as one job too. An older `lease` calls `lease.json` wrong for the field `shares` and runs nothing, so a project adds it only when every computer where its commands are typed has 0.15.0. An older computer runs a share as an ordinary command. When the queue goes back to an older version while shares run, they end, and the job begins again as a whole.
 
 **The status shows one job:**
 
@@ -1164,7 +1176,7 @@ lease: the words of job 418 were not kept, because they looked as if they held a
 brook/tidebook: 418 runs, 3 of 8 shares over, 1 red, 2 run now, 3 wait
 ```
 
-With `--all` each computer says how many shares it has, `2 shares here, 3 of 8 shares over, 1 red`, and the line of a second computer says `2 shares of job 418`.
+With `--all` each computer says how many shares it has, `2 shares here, 3 of 8 shares over, 1 red`, and the line of a second computer says `2 shares of job 418`. A share that ended without a result stands there too: `3 of 8 shares over, 1 red, 1 did not run`.
 
 ## 10. A computer vanishes
 
@@ -1962,12 +1974,12 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 **A job in shares** is one entry, and one job for `today` and for the record. `on`, `run` and `given_at` are those of the first share that runs, `began_at` is when the first of all began, and `cores` are those of all that run, on all computers together:
 
 ```json
-"shares": { "of": 8, "done": 3, "red": 1, "waits": 3, "running": [
+"shares": { "of": 8, "done": 3, "red": 1, "did_not_run": 0, "waits": 3, "running": [
   { "share": 4, "on": "Anvil", "cores": 2, "since": "2027-04-14T12:06:05Z", "run": "r418s4" },
   { "share": 6, "on": null, "cores": 2, "since": "2027-04-14T12:06:40Z", "run": "r418s6" } ] }
 ```
 
-`of` is into how many the work was cut, `done` how many are over, and `red` how many of these were red. After `lease --red` fewer than `of` run. `on` is `null` for a computer that the reader may not see. The other computers have no entry of their own for the job, so a page that draws what runs on each goes by `running`.
+`of` is into how many the work was cut, `done` how many are over, `red` how many of these were red, and `did_not_run` how many ended without a result. After `lease --red` fewer than `of` run. `on` is `null` for a computer that the reader may not see. The other computers have no entry of their own for the job, so a page that draws what runs on each goes by `running`.
 
 It is `slow` when a job that could run on a computer that is on has waited longer than nine of ten jobs did in the last seven days, and ten minutes at least. With fewer than four days in the record that is half an hour. Time in which all work was paused counts neither for the job nor for those of the seven days. It is `broken` when something under `unusual` needs a person. A computer that is only away is neither. `ends_at` in `rented` says when the money ends if the computers that are there now stay, also when no other one can be paid any more. With nothing left it is when the time that is paid already ends. It is `null` when there is none, and when a new day and a new month come before the money ends.
 
@@ -2078,7 +2090,7 @@ Each job has these fields too:
 
 **Each run** under `runs` has `run`, the id that its programs had in `LEASE_RUN` and that `lease status --json` showed while it ran. So a program that kept the id finds its own job in the record. A run that a queue from before 0.11.0 wrote down has `null`.
 
-**A job in shares** (part 9) is one line. Its `runs` are those of all shares, each with `share`, the number of the share. Beside them stands `"shares": { "of": 8, "ran": [1, 2, 3, 4, 5, 6, 7, 8], "red": [3, 5] }`. `cores_set_aside` is the most that they had at once, and `cpu_seconds` is what all used together.
+**A job in shares** (part 9) is one line. Its `runs` are those of all shares, each with `share`, the number of the share. Beside them stands `"shares": { "of": 8, "ran": [1, 2, 3, 4, 5, 6, 8], "red": [3, 5], "did_not_run": [7] }`. `cores_set_aside` is the most that they had at once, and `cpu_seconds` is what all used together.
 
 **What held a job while it waited** stands there under `held_by`, also for a job that ended without having begun:
 
@@ -2146,7 +2158,7 @@ These are numbers of one moment and no averages, and `null` when nobody has said
   "tree": "5e0b7c41d9a2f6637b08cc1495ed20a7f1836be4" }
 ```
 
-`how` is `ran`, `too-long`, `hung`, `short-disk` (a disk was almost full, or the job was ended as a last resort, part 5), `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran. After a last resort there is also `last_resort`, with `memory_free_mb`, `disk_free_mb` and `held_mb`. A line of `lease report --json` has the same field.
+`how` is `ran`, `too-long`, `hung`, `short-disk` (a disk was almost full, or the job was ended as a last resort, part 5), `did-not-run`, `withdrawn`, `replaced`, `refused` or `not-now`. After a result from memory, `result_of` names the job that ran. After a last resort there is also `last_resort`, with `memory_free_mb`, `disk_free_mb` and `held_mb`. A line of `lease report --json` has the same field. After a job in shares there is `shares`, such as `{ "of": 8, "red": [3, 5], "did_not_run": [] }`.
 
 ## 16. Before you trust it
 
@@ -2274,7 +2286,7 @@ The last line comes only when a newer version is out, and `lease help` does not 
 
 The exit codes stand in part 2. Three things are left: 1, when `cancel`, `first`, `out`, `in`, `pause`, `go on`, `full`, `shared`, `rent`, `report` or `status` could not do it; 127 and 137, which are the command's own; and 129, 130 or 143, when this command was cut and the job goes on.
 
-**The job goes back into the queue by itself** after `Anvil did not take the job in time`, `the run on Anvil was ended from outside, without a result`, `Anvil lacks node 24 or newer (it has 20.1)`, or `Anvil could not prepare the copy ("npm ci" ended with 1; what it printed stands above)`. When a second computer cannot prepare it either, the job ends with 76. It also ends with 76 when the only computer that can run it has lost it twice. For a job in your own folder a program waits there for its place, also after its command was cut. When that program is gone, the line says it: `lease: job 451 can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again`. When it is there and does not answer, its place is free after 5 minutes at most, and after the second time the line says: `lease: job 451 can never run: the program that waited in your folder for its place did not answer. The command did not run. Hand it in again`. A command that had begun in your own folder, with `--here`, is not repeated: `lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again`. Nor does a job start again whose worker broke the rules of the passage: `lease: what came back from the run on Anvil cannot be believed, so job 451 ends without a result`.
+**The job goes back into the queue by itself** after `Anvil did not take the job in time`, `the run on Anvil was ended from outside, without a result`, `Anvil lacks node 24 or newer (it has 20.1)`, or `Anvil could not prepare the copy ("npm ci" ended with 1; what it printed stands above)`. When a second computer cannot prepare it either, the job ends with 76. It also ends with 76 when the only computer that can run it has lost it twice, and when it was started five times in a row and ended each time within a minute for the same reason, before its command began: `lease: job 418 was started 5 times, and each time its code did not get to the computer. It does not start again by itself. Type it again, or run it in your own folder: lease --here cpu -- <command>`, or `there was no room for its copy`. For a job in your own folder a program waits there for its place, also after its command was cut. When that program is gone, the line says it: `lease: job 451 can never run: the program that waited in your folder for its place is gone. It was ended from outside, or the computer was started anew. The command did not run. Hand it in again`. When it is there and does not answer, its place is free after 5 minutes at most, and after the second time the line says: `lease: job 451 can never run: the program that waited in your folder for its place did not answer. The command did not run. Hand it in again`. A command that had begun in your own folder, with `--here`, is not repeated: `lease: the run was ended from outside, without a result. It worked in your own folder, so it does not start again by itself: look what it changed, then hand it in again`. Nor does a job start again whose worker broke the rules of the passage: `lease: what came back from the run on Anvil cannot be believed, so job 451 ends without a result`.
 
 **Nothing ran:**
 
