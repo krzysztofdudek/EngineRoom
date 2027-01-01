@@ -26,7 +26,7 @@ export type { AllPrinted, ByHand, CodeDown, CodeUp, FileDown, FileUp, GuardOrder
 export { askedOfQueue, asksOf, forQueue, knownAs, staysHome, workThere, type Code, type Found, type HandIn, type HandUp, type JobPart, type MayGo, type Picture, type Typed, type Was, type Word, type Work } from './domain/handed.ts';
 export type { Ended, HowFar, Look, Start, ToComputer } from './domain/said.ts';
 export { isDone } from './domain/told.ts';
-export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, KeptFor, Over, OwnJob, Piece, Reason, Refusal, Source, State, Which } from './domain/told.ts';
+export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, KeptFor, Over, OwnJob, Piece, Reason, Refusal, Repeats, Source, State, Which } from './domain/told.ts';
 // What this computer is.
 export type { Key, Keys, NoKey, Trouble } from './domain/key.ts';
 export type { KeyFiles } from './ports/keys.ts';

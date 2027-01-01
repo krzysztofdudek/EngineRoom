@@ -31,7 +31,7 @@ export function stateOf(tell: Standing, code: Was | null, found: ReturnType<type
       return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...tell.paused && { paused: tell.paused }, ...comes_first && { comes_first }, ...tell.left_out && { left_out: tell.left_out } };
     }
     case 'given': return { what: 'given', number, on: tell.on };
-    case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller };
+    case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller, ...tell.shares !== undefined && { shares: tell.shares } };
   }
 }
 
@@ -74,7 +74,7 @@ export function overOf({ number, over, minutes, quiet_minutes }: TellOf<'over'>,
   if (over.how === 'not-for-here') return over.how;
   const none = { what: 'over', number, how: over.how, on: null, exit: null, elsewhere: false, minutes, quiet_minutes, by: null, result_of: null, files, why: null, stays: null, reasons: [], missing: null, had_company: null, still_seconds: null, lacks: null } as const;
   switch (over.how) {
-    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks, ...over.last_resort && { last_resort: over.last_resort }, ...over.in_order !== undefined && { in_order: over.in_order } };
+    case 'ran': case 'too-long': case 'hung': case 'full-disk': case 'full-queue': return { ...none, on: over.on, exit: over.exit, elsewhere: over.on !== here, result_of: over.of, missing: over.missing, had_company: over.had_company, still_seconds: over.still_seconds, lacks, ...over.last_resort && { last_resort: over.last_resort }, ...over.in_order !== undefined && { in_order: over.in_order }, ...over.shares && { shares: over.shares } };
     case 'withdrawn': return none;
     case 'not-now': return { ...none, reasons: over.reasons ?? [] };
     case 'replaced': return { ...none, by: over.by };

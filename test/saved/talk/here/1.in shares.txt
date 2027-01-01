@@ -1,0 +1,17 @@
+red 35 0
+{"form":1,"which":{"number":"418"}}
+
+repeats 102 0
+{"form":1,"words":["cpu","--","npm","test"],"folder":"/home/alice/tidebook","only":{"n":8,"ks":[3,5]}}
+repeats 88 0
+{"form":1,"words":["cpu","--","npm","test"],"folder":"/home/alice/tidebook","only":null}
+state 149 0
+{"form":1,"what":"begun","number":"412","on":"Anvil","run":"r1p5s8w3","again":true,"folder":"own","code":null,"fewer":null,"smaller":null,"shares":8}
+over 363 0
+{"form":1,"what":"over","number":"412","how":"ran","on":"Anvil","exit":1,"elsewhere":true,"minutes":20,"quiet_minutes":5,"by":null,"result_of":null,"files":{"count":2,"folder":"/home/alice/.cache/lease/results/412"},"why":null,"reasons":[],"missing":null,"had_company":true,"still_seconds":52.3,"lacks":"files","shares":{"n":8,"ks":[1,2,3,4,5,6,7,8],"red":[3,5]}}
+refused 31 0
+{"form":1,"refused":"not-over"}
+refused 34 0
+{"form":1,"refused":"nothing-red"}
+refused 37 0
+{"form":1,"refused":"words-not-kept"}

@@ -31,8 +31,8 @@ function codesIn(json: unknown, key: string): readonly unknown[] {
 const today = (json: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(json), (_, value) => value?.no_job !== undefined && 'command' in value ? { ...value, entry: null } : value?.what === 'over' || value?.how === 'did-not-run' || value?.what === 'waits' || value?.tell === 'waits' ? { ...value, stays: null, ...(value.what === 'waits' || value.tell === 'waits') && { never_rented: null } } : value?.why === 'cores' ? { ...value, tuned: null } : value?.why === 'short-memory' ? { ...value, kept_mb: null } : (value?.why === 'needs-quiet' || value?.why === 'kept-for-another') && 'on' in value ? { ...value, alone: null } : value?.memory_spent !== undefined ? { ...value, kept_memory: null, untouched_minutes: null, t3: null, load: null } : Array.isArray(value?.own) && 'trouble' in value ? { ...value, kept_for: [], own: value.own.map((one: object) => ({ ...one, title: null })) } : value);
 
 for (const { way, form, sides } of ALL) for (const side of ['questions', 'answers'] as const) test(`${way}: every kept message of the ${side} is understood, field by field`, () => {
-  // The question after a failed command came with 0.7.0, and its example beside the others.
-  const kept = [...talkOf(way, form)[side], ...way === 'here' ? talkOf(way, '1.a failed command')[side] : []];
+  // The question after a failed command came with 0.7.0, and that for what was red with 0.15.0, and their examples beside the others.
+  const kept = [...talkOf(way, form)[side], ...way === 'here' ? ['1.a failed command', '1.in shares'].flatMap((more) => talkOf(way, more)[side]) : []];
   const { reads, largest } = sides[side];
   assert.deepEqual([...new Set(kept.map(({ word }) => word))].sort(), [...reads.keys()].sort());
   for (const message of kept) {

@@ -3,7 +3,7 @@ import { isName, type Name } from '../../shared/domain/texts.ts';
 import { readGuardOrder, readOrder, readRentOrder, type GuardOrder, type Order, type RentOrder } from '../domain/asked.ts';
 import { readHandIn, type HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
-import { readFrom, readKeptFor, readOver, readOwn, readPiece, readRefusal, readState, readTrouble, readWhich, readWhom, type From, type KeptFor, type OwnJob, type Which } from '../domain/told.ts';
+import { readFrom, readKeptFor, readOver, readOwn, readPiece, readRefusal, readRepeats, readState, readTrouble, readWhich, readWhom, type From, type KeptFor, type OwnJob, type Which } from '../domain/told.ts';
 
 /** The number of the talk between a command and its receiver. */
 export const FORM = 1;
@@ -15,6 +15,8 @@ export const QUESTIONS = {
   'hand-in': record<{ readonly job: HandIn }>({ job: readHandIn }),
   follow: record<{ readonly which: Which; readonly from: From | null }>({ which: readWhich, from: orNull(readFrom) }),
   order: record<{ readonly order: Order }>({ order: readOrder }),
+  /** Asks for what was typed, to run what was red in it once more. */
+  red: record<{ readonly which: Which }>({ which: readWhich }),
   /** Asks how renting stands, after the order when there is one. */
   rent: record<{ readonly order: RentOrder | null }>({ order: orNull(readRentOrder) }),
   guard: record<{ readonly how: GuardOrder }>({ how: readGuardOrder }),
@@ -28,6 +30,7 @@ export const QUESTIONS = {
 /** What a receiver says. `status` and `form` bring a form of `telling` as its bytes, which nobody reads here. */
 export const ANSWERS = {
   kept: record<{ readonly what: 'kept'; readonly number: Name | null }>({ what: oneOf('kept'), number: orNull(text(isName)) }),
+  repeats: readRepeats,
   state: readState,
   printed: readPiece,
   over: readOver,

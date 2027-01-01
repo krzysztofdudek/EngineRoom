@@ -1,7 +1,7 @@
 // A job as the command hands it in, and as much of it as another computer may hear.
 import { fault } from '../../shared/domain/fault.ts';
 import { isMeant } from '../../shared/domain/named.ts';
-import { readKnownAs, readMeasured, readToRented, type Handed, type KnownAs, type Measured, type Program, type System, type ToRented } from '../../line/offers.ts';
+import { readKnownAs, readMeasured, readShares, readToRented, type Handed, type KnownAs, type Measured, type Program, type Shares, type System, type ToRented } from '../../line/offers.ts';
 import {
   isAddress, isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isSum, isVariable, isWholePath,
   type Address, type CommandWord, type CommitNumber, type FileName, type FolderName, type Mark, type Name, type Sum, type Variable, type WholePath,
@@ -40,6 +40,8 @@ export type Found = {
   /** On a rented computer the packages are made by this, and those of the folder stay behind. */
   readonly made_there?: MadeThere;
   readonly same: Mark; readonly copy: Mark | null;
+  /** How the command takes a share of its work. An earlier version does not say it. */
+  readonly shares?: Pick<Shares, 'words' | 'most'>;
   readonly job: JobPart;
 };
 /** Which code it was, for the line that says so. */
@@ -75,6 +77,10 @@ export type HandIn = {
     readonly whole: CommandWord | null;
     /** The id of the agent's session that typed it. It stays on this computer. */
     readonly session: Name | null;
+    /** All that was typed behind `lease`, so that it can be typed again. Not there when it looks as if it held a password, or when an older command typed it. */
+    readonly words?: readonly CommandWord[];
+    /** Only these shares of so many, which were red in an earlier job. */
+    readonly only?: NonNullable<Shares['only']>;
   };
   readonly found: Found;
   /** Nothing for a job in the folder of the person. */
@@ -99,6 +105,7 @@ export const workThere = ({ made_there, packages, job, ...work }: Work): Work | 
  */
 export type HandUp = { readonly asks: Handed; readonly work: Work | null; readonly in_repository: boolean | null };
 
+export const readOnly = record<NonNullable<Shares['only']>>({ n: count, ks: listOf(count) });
 const name = text(isName), mark = text(isMark), commit = text(isCommitNumber), file = text(isFileName), folder = text(isFolderName), word = text(isCommandWord);
 const minutes = orNull(amount);
 const readLimits: Read<Handed['limits']> = withLater<Omit<Handed['limits'], 'cores'>, { readonly cores: number }>(record({ minutes, quiet_minutes: minutes }), { cores: count });
@@ -135,6 +142,7 @@ const FOUND = {
 type Rentable = Required<Pick<Handed, 'to_rented'>>;
 const RENTABLE = { to_rented: readToRented } as const;
 type Also = Required<Pick<Handed, 'also'>>;
+type InShares = Required<Pick<Handed, 'shares'>>;
 const ALSO = { also: listOf(name) } as const;
 const WAS = { commit: orNull(commit), branch: orNull(folder), changed: count, at: amount, tree: commit, along: listOf(record<Was['along'][number]>({ name: file, number: commit })) } as const;
 export const readWas = record<Was>(WAS);
@@ -150,8 +158,8 @@ const knownAsIn = (some: unknown, runs: Found['runs']): KnownAs | undefined => r
 /** Only a job on a copy has a picture, and only its folder lies below one. */
 export const readHandIn: Read<HandIn> = (some) => {
   const job = record<Omit<HandIn, 'known_as'>>({
-    mark, typed: record<HandIn['typed']>({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }),
-    found: withLater<Omit<Found, 'to_rented' | 'made_there' | 'also'>, Rentable & Also & Required<Pick<Found, 'made_there'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...ALSO, ...MADE_THERE }), picture: orNull(readPicture),
+    mark, typed: withLater<Omit<HandIn['typed'], 'words' | 'only'>, Required<Pick<HandIn['typed'], 'words' | 'only'>>>(record({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }), { words: listOf(word), only: readOnly }),
+    found: withLater<Omit<Found, 'to_rented' | 'made_there' | 'also' | 'shares'>, Rentable & Also & Required<Pick<Found, 'made_there' | 'shares'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...ALSO, ...MADE_THERE, shares: record<Pick<Shares, 'words' | 'most'>>({ words: word, most: count }) }), picture: orNull(readPicture),
   })(some);
   if (!job) return undefined;
   const onCopy = job.found.runs === 'copy';
@@ -181,7 +189,7 @@ export function knownAs(as_job: Pick<HandIn, 'found' | 'picture'>, { title, what
 }
 /** A job as the line of this computer takes it. */
 export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: Measured | null): Handed {
-  const { mark: its, typed: { resource: on, whole: _, session: __, ...typed }, found, picture, known_as } = job;
+  const { mark: its, typed: { resource: on, whole: _, session: __, words: ___, only: ____, ...typed }, found, picture, known_as } = job;
   const { project, area, also, of_client, seen_outside, needs, limits, rent, gap, same, remember } = found;
   const { to_rented } = saysOfRented(job);
   return {
@@ -204,9 +212,9 @@ const NAMES = {
 const UNNAMED = { project: null, command: null, entry: null, title: null, what: null, folder: null, tree: null, area: null, client: false, may_go: 'home', seen_outside: 'nothing', rent: 'no', gap: null, same: null, exactly: null, pair: null, agent: null } as const;
 function awayOnly(read: Read<MayGo>): Read<Exclude<MayGo, 'home'>> { return (some) => { const may = read(some); return may === 'home' ? undefined : may; }; }
 
-type Alone = Omit<Handed, keyof typeof UNNAMED | 'to_rented' | 'also' | 'known_as' | 'needs'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
+type Alone = Omit<Handed, keyof typeof UNNAMED | 'to_rented' | 'also' | 'known_as' | 'needs' | 'shares'> & { readonly needs: Omit<Handed['needs'], 'programs'> };
 const readAlone = record<Alone>(NUMBERS);
-const readNamed = withLater<Omit<Handed, 'folder' | 'to_rented' | 'also' | 'known_as'>, Rentable & Also>(record({ ...NUMBERS, ...NAMES }), { ...RENTABLE, ...ALSO });
+const readNamed = withLater<Omit<Handed, 'folder' | 'to_rented' | 'also' | 'known_as' | 'shares'>, Rentable & Also & InShares>(record({ ...NUMBERS, ...NAMES }), { ...RENTABLE, ...ALSO, shares: readShares });
 
 /** As it goes over the wire: a job that stays at home is one that has no names. What it is known as stands beside it, where an older queue passes over it. */
 export type OnWire = { readonly home: Alone; readonly known_as?: KnownAs } | { readonly asks: Omit<Handed, 'folder'>; readonly work: Work | null; readonly in_repository: boolean | null };
@@ -230,11 +238,14 @@ export const readHandUp: Read<HandUp> = (some) => {
 
 /** What the queue may know of a job: never its folder, and of one that stays at home only numbers and what it is known as. */
 export const askedOfQueue = (asks: Handed): Handed => asks.may_go === 'home' ? unnamed(asks) : { ...asks, folder: null };
-function unnamed({ to_rented: _, also: __, ...asks }: Handed): Handed { return { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } }; }
+function unnamed({ to_rented: _, also: __, shares: ___, ...asks }: Handed): Handed { return { ...asks, ...UNNAMED, needs: { ...asks.needs, programs: [] } }; }
 /** What the queue hears of a job that was handed in here. */
 export function forQueue(job: HandIn, asks: Handed): HandUp {
   const { found, picture } = job;
   if (staysHome(job) || !picture) return { asks: askedOfQueue(asks), work: null, in_repository: null };
   const { store, work, head, brought, branches, packages } = picture;
-  return { asks: askedOfQueue(asks), work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client, ...found.made_there && { made_there: found.made_there } }, in_repository: found.in_repository };
+  const { shares } = found, { only } = job.typed;
+  // What only some of its shares say is no result of the command.
+  const inShares = shares && { shares: { ...shares, ...only && { only } }, ...only && { exactly: null } };
+  return { asks: { ...askedOfQueue(asks), ...inShares }, work: { job: found.job, copy: found.copy, packages, code: { store, work, head, brought, branches }, leaves_nothing: found.of_client, ...found.made_there && { made_there: found.made_there } }, in_repository: found.in_repository };
 }

@@ -72,7 +72,7 @@ export type Around = {
 };
 /** The jobs that were typed on this computer. */
 export type TypedHere = {
-  readonly answers: Pick<AtReceiver, 'handIn' | 'follow' | 'order'>;
+  readonly answers: Pick<AtReceiver, 'handIn' | 'follow' | 'order' | 'red'>;
   /** What the line of this computer says. The same may come twice. */
   hears(tells: readonly Tell[]): void;
   /** The queue has not let this computer in for long. Ends those that only it could tell of: `isElsewhere`, and those that cannot run here. */
@@ -306,7 +306,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const last = ran.toSorted((one, other) => (one.over_at ?? 0) - (other.over_at ?? 0)).at(-1);
     const { how, exit } = last?.over ?? {};
     if (!last?.result || (how === 'ran' && (exit === 0 || exit === found.gap))) return job;
-    const red = redIn(await lastOf(shelf, last.result, READS));
+    const red = redIn(await lastOf(shelf, last.result, READS * (last.over?.shares?.ks.length ?? 1)));
     return red ? { ...job, found: { ...found, job: { ...found.job, variables: [...found.job.variables, red] } } } : job;
   }
 
@@ -361,6 +361,14 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
         if (isDone && one.row.now.refused) return { refused: one.row.now.refused };
         await one.news.after(rung);
       }
+    },
+    async red(which) {
+      const one = find(which);
+      if (!one) return leftOf(which) ? { refused: 'words-not-kept' } : { refused: 'unknown-job' };
+      const { over: its, refused, job: { typed: { words, folder }, found: { gap } } } = one.row.now;
+      if (!its && !refused) return { refused: 'not-over' };
+      if (!its || (!RAN.includes(its.how) && !its.shares) || (its.how === 'ran' && (its.exit === 0 || its.exit === gap))) return { refused: 'nothing-red' };
+      return words ? { words, folder, only: its.shares?.red.length ? { n: its.shares.n, ks: its.shares.red } : null } : { refused: 'words-not-kept' };
     },
     async order(order) {
       const one = 'which' in order ? find(order.which) : undefined;
@@ -434,9 +442,10 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     else if (one.queue) one.queue = { ...one.queue, number: tell.number, answers: true, why: null, system: null, runs_on: null, trouble: null };
     one.state = stateOf(tell, one.row.now.job.picture, saysOfRented(one.row.now.job));
     if (tell.tell !== 'waits') {
-      [one.run, one.on] = [tell.run, tell.on];
+      // What shares print stands together at the queue, whichever of them runs here.
+      [one.run, one.on] = [tell.run, tell.shares === undefined ? tell.on : null];
       // The place of a run is known before its computer has taken it, and of a run of this very computer nothing ever lies at the queue.
-      if (tell.on !== name) pulls(one, tell.run);
+      if (one.on !== name) pulls(one, tell.run);
     }
     one.news.ring();
   }

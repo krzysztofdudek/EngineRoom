@@ -5,7 +5,7 @@ import type { GuardOrder, Order, RentOrder } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
 import { follows } from '../domain/output.ts';
-import type { DoneHere, From, KeptFor, Over, OwnJob, Piece, Refusal, State, Which } from '../domain/told.ts';
+import type { DoneHere, From, KeptFor, Over, OwnJob, Piece, Refusal, Repeats, State, Which } from '../domain/told.ts';
 import { ANSWERS, FORM, LARGEST, QUESTIONS } from '../forms/here.ts';
 import type { Here, Holder } from '../ports/here.ts';
 import { clean, gathered, hear, patient, pause, say, within, type Heard } from './message.ts';
@@ -25,6 +25,7 @@ export type ToReceiver = {
   handIn(job: HandIn, hears: Hears): Promise<Over | Refusal | Unsure | 'no answer'>;
   follow(which: Which, from: From | null, hears: Hears): Promise<Over | Refusal | 'no answer'>;
   order(order: Order): Promise<DoneHere | Refusal | Unsure | 'no answer'>;
+  red(which: Which): Promise<Repeats | Refusal | 'no answer'>;
   /** Says how renting stands, after the order when there is one. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
   /** Says how the guard of this computer stands, after the order when there is one. */
@@ -98,7 +99,7 @@ export function toReceiver(here: Here, clock: Clock): ToReceiver {
     return { unsure: null };
   }
 
-  async function once<T>(word: 'order' | 'rent' | 'guard' | 'status' | 'report', said: Said, takes: (heard: Heard) => Promise<T | undefined>): Promise<T | No | Unsure> {
+  async function once<T>(word: 'order' | 'red' | 'rent' | 'guard' | 'status' | 'report', said: Said, takes: (heard: Heard) => Promise<T | undefined>): Promise<T | No | Unsure> {
     const came = await ask(word, said);
     if (came === 'no answer' || !('end' in came)) return came;
     const refusal = came.first.word === 'refused' ? ANSWERS.refused(came.first.json) : undefined;
@@ -176,6 +177,7 @@ export function toReceiver(here: Here, clock: Clock): ToReceiver {
     handIn: (job, hears) => { const its = clean(QUESTIONS['hand-in'], { job }).job; return through(its, { mark: its.mark }, null, hears); },
     follow: async (which, from, hears) => sure(await through(undefined, clean(QUESTIONS.follow, { which, from }).which, from, hears)),
     order: (order) => once('order', clean(QUESTIONS.order, { order }), async ({ word, json }): Promise<DoneHere | undefined> => { const said = word === 'done' ? ANSWERS.done(json) : undefined; return said && (said.whom ? { whom: said.whom, ...said.later && { later: true as const }, ...said.instead !== undefined && { instead: said.instead } } : said.later ? 'later' : 'done'); }),
+    red: async (which) => sure(await once('red', { which, from: null }, async ({ word, json }) => word === 'repeats' ? ANSWERS.repeats(json) : undefined)),
     rent: async (order) => { const came = await once('rent', clean(QUESTIONS.rent, { order }), form); return order ? came : sure(came); },
     guard: async (how) => { const came = await once('guard', clean(QUESTIONS.guard, { how }), form); return how ? came : sure(came); },
     status: async () => sure(await once('status', {}, async (heard) => {

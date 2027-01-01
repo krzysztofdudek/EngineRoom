@@ -4,7 +4,7 @@ import type { Clock } from '../../shared/ports/clock.ts';
 import type { GuardOrder, Order, RentOrder } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
-import { isDone, type DoneHere, type From, type KeptFor, type Over, type OwnJob, type Refusal, type State, type Which } from '../domain/told.ts';
+import { isDone, type DoneHere, type From, type KeptFor, type Over, type OwnJob, type Refusal, type Repeats, type State, type Which } from '../domain/told.ts';
 import { spoken } from '../domain/spoken.ts';
 import { ANSWERS, FORM, LARGEST, QUESTIONS, readHead } from '../forms/here.ts';
 import type { Here } from '../ports/here.ts';
@@ -24,6 +24,7 @@ export type AtReceiver = {
    */
   follow(which: Which, from: From | null, says: Says): Promise<Refusal | void>;
   order(order: Order): Promise<DoneHere | Refusal>;
+  red(which: Which): Promise<Repeats | Refusal>;
   /** Says how renting stands, after the order when there is one. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** Says how the guard of this computer stands, after the order when there is one. */
@@ -73,6 +74,13 @@ export async function openHere(here: Here, clock: Clock, answers: AtReceiver): P
         if (!said) break;
         const done = await answers.order(said.order);
         if (isDone(done)) await last(end, 'done', typeof done === 'object' ? done : done === 'later' ? { later: true } : {}); else await refuse(end, done);
+        return;
+      }
+      case 'red': {
+        const said = QUESTIONS.red(heard.json);
+        if (!said) break;
+        const came = await answers.red(said.which);
+        if ('refused' in came) await refuse(end, came); else await last(end, 'repeats', clean(ANSWERS.repeats, came));
         return;
       }
       case 'rent': {
