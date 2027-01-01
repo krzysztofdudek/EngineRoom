@@ -378,7 +378,7 @@ lease: some of the files are missing: not everything came back from Anvil. The r
 - **The switch holds for a whole processor.** In the entry of Anvil it holds also for every computer that shares the processor of Anvil, unless the entry of one of them says `by-limits`.
 - **What is free** is all cores, less one for every ten and at least one, less what your own work used in the last minute, less what each job uses. The only core of a computer is never kept free. A job counts with what its command usually uses when that is more, and never with less than half a core. One whose command was never measured counts with two cores in its first minute.
 - **While a computer cannot measure,** its jobs count with what they were given or with what they last used, whichever is more. Your own work counts with its last number, and with a quarter of the cores at least.
-- **While somebody is there, all jobs together use at most 70 of 100 of the cores,** and all but the spare while nobody is. Nobody is there when the screen is locked, or when nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. So does a Mac whose Caretaker is older than 0.9.0, for as long as it is. How long nobody was there never leaves the computer: it says only whether the minutes have passed. When somebody comes, the lower number holds within about 20 seconds. No job that runs is ended or slowed for it. `gives` and `person` in `computers.json` change the three numbers for one computer.
+- **While somebody is there, all jobs together use at most 70 % of the cores,** and all but the spare while nobody is. Nobody is there when the screen is locked, or when nothing was touched for ten minutes and no film or talk keeps the screen on. A computer that cannot tell counts as one where somebody is. So does a Mac whose Caretaker is older than 0.9.0, for as long as it is. How long nobody was there never leaves the computer: it says only whether the minutes have passed. When somebody comes, the lower number holds within about 20 seconds. No job that runs is ended or slowed for it. `gives` and `person` in `computers.json` change the three numbers for one computer.
 - **One job may always begin** where none runs, on what is left there, when that is a whole core, or half of the only one.
 - **No number of jobs is a limit,** and neither are `cores` in `computer.json` and the cores of the group. `"cores": 0` in `computers.json` still means that no job for the processor begins there, until its hour when it names one. The graphics card goes on taking jobs meanwhile.
 - **While T3 Code answers late on that processor, nothing new begins there,** for half an hour at most: `T3 on Anvil answers late, so nothing new begins there until 17:20 at the latest.` Late means no answer in time, or two answers in a row that took two seconds or more. Only Caretaker knows it, so without Caretaker nothing is held. A job that has waited for an hour begins all the same.
@@ -1074,7 +1074,7 @@ Whoever may not say a pause or a mode gets a refusal with 1: `lease: only somebo
 lease: job 486 waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 486
 ```
 
-**The card of an area says which computers run its jobs,** under `heavy_on` (part 12). A card of the kind `own` without that field means every computer on which a card of this area lies, so a new computer of your own needs no change on any card. A client's card names each one. `only_for` in `computers.json` (part 14) can take areas away from a computer, and never gives it one. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
+**The card of an area says which computers run its jobs,** under `heavy_on` (part 12). A card of the kind `own` without that field means every computer on which that card lies, but for those that the card of a client lying there names as its own. So a new computer of your own needs no change on any card, and a client's computer runs nothing else. An own card that names such a computer by its name still goes there, and what is typed on it may still run there. `"*"` in the list of an own card means the same as no list, beside the names that stand there. On a client's card it names nobody, and such a card names each computer. `only_for` in `computers.json` (part 14) can take areas away from a computer, and never gives it one. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
 
 **A computer changes its name only when nothing of it waits.** The queue knows a job under the name of the computer where it was typed, and gives it to no other name.
 
@@ -1325,7 +1325,7 @@ An area is work that belongs together, such as your own or that of one client. I
 |---|---|---|
 | `kind` | whether the area is your own (`own`) or a client's | a client's |
 | `recognise` | which code is of this area: `repositories` by their address, `folders` for what has none | none of its code leaves |
-| `heavy_on` | the computers that run its heavy work | on a card of the kind `own` every computer on which that card lies, and on any other only the one where it was typed |
+| `heavy_on` | the computers that run its heavy work | on a card of the kind `own` every computer on which that card lies, but for those that the card of a client lying there names as its own, and on any other only the one where it was typed |
 | `rented` | whether its code may go to a rented computer (part 13). It counts only with `"kind": "own"` | no |
 | `stays` | repositories that never leave the computer where the command was typed | none |
 | `as_you` | repositories whose heavy commands always run in your own folder, because they cannot be jobs | none |
@@ -1896,8 +1896,8 @@ All that is said of computers stands in one file where the queue is kept, `~/.om
 |---|---|---|
 | `inside` | it runs inside this other computer and shares its processor | it stands alone, or in the group that it names itself |
 | `takes` | `all`; `own`: only what is typed there; `last`: a job only when no other computer could run it | `all`, or `last` when it says so itself |
-| `only_for` | the areas whose jobs it gets, beside what their cards say | every area whose card lets it |
-| `gives` | `shared` and `full`: how many of 100 cores jobs may use while somebody is there, and while nobody is, where `room` is `by-use` | 70 and 100 |
+| `only_for` | the areas whose jobs it gets, beside what their cards say. Of a job that takes code of another area along both have to stand there | every area whose card lets it |
+| `gives` | `shared` and `full`: how many % of its cores jobs may use while somebody is there, and while nobody is, where `room` is `by-use` | 70 and 100 |
 | `person` | after so many minutes without a touch nobody is there; `never`: nobody ever sits there | 10 |
 | `cores` | only 0: it gives no cores to jobs, for good or until an hour | it gives them |
 | `own_programs` | programs of a person for which it keeps memory (part 3) | the list in its own `computer.json` |
@@ -1906,9 +1906,10 @@ All that is said of computers stands in one file where the queue is kept, `~/.om
 
 - **A value can end at an hour:** `{ "value": 0, "until": "2027-04-16T18:00:00Z", "then": 10, "because": "it renders a film" }`. `then` can be such a value again. For `cores` nobody has to write `then`.
 - **`limits` and `older`** hold the numbers of before 0.16, in `all` and in an entry, and a new computer needs neither. `limits` has `cores`, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds` and `briefCores`, and in `all` also `setAside`. They count only where `room` is `by-limits`, which holds while nobody says otherwise. `older` has `minutes`, `quietMinutes`, `silentSeconds`, `guestDiskGb`, `fullDiskGb`, `copies`, `lastMemoryGb`, `lastDiskGb`, `told` and `takes`, and in `all` `agedMinutes`, `unknownSeconds`, `fillSeconds` and `waitSeconds`.
-- **`lease rent limit` and `lease rent size` write their numbers into this file,** and change nothing else in it. Whoever writes them there by hand gets the same. Without an entry with `rented`, renting is switched off.
+- **`lease rent limit` writes `day` and `month` into this file, and `lease rent size` writes `most`.** Each reads the file first and changes nothing else in it. `lease rent on` writes only what is missing. Whoever writes the numbers there by hand gets the same. Without an entry with `rented`, renting is switched off.
+- **Money never rises by itself.** When a version before 0.16 set a number while this file said another one, the lower one holds. `lease status` names it until somebody writes another number there or sets it with `lease rent`.
 
-**A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. `lease status` and `lease check` name its line:
+**A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. Of a mistake in `most` the last number holds. `lease status` and `lease check` name its line:
 
 ```
 computers.json line 9: "computers.Kettle.person" has a wrong value, so it counts as if it were not there
@@ -1920,7 +1921,22 @@ With a mistake in `inside`, `only_for` or `takes`, or in the name of one of them
 computers.json line 8: "computers.Gable.only_for" has a wrong value, so nothing begins on Gable until that is mended
 ```
 
-When nobody can read the file, such as after a comma too many, what it said before holds, also after a new start of the queue. If it never said anything, nothing begins anywhere.
+The same holds for the rented ones when one of the three stands in their entry, because they are all alike: none is rented, and those that are there get no new job. With a mistake in `cores` the computer gives no cores to jobs. When `computers` itself has a wrong name, or something else stands beside it that could be meant for computers, nothing begins anywhere:
+
+```
+computers.json line 6: "computers.Anvil.only" is no field that Engine Room knows. "only_for" may be meant, so nothing begins on Anvil until that is mended
+computers.json line 9: "computers.Gable.cores" has a wrong value, so 0 holds until that is mended
+computers.json line 3: "Computers" is no field that Engine Room knows. "computers" may be meant, so nothing begins on any computer until that is mended
+```
+
+`lease status` also names an entry, or an `inside`, whose name is that of no computer in the queue. Capital letters count:
+
+```
+computers.json line 5: "computers.anvil" names a computer that the queue does not know. Look whether the name is right
+computers.json line 10: "computers.Rented.rented.day" says more than was set last, so 1 holds until somebody writes another number there or sets it with lease rent
+```
+
+When nobody can read the file, such as after a comma too many, what it said before holds, also after a new start of the queue. So it does when somebody deletes the file. If it never said anything, nothing begins anywhere.
 
 **`lease check` says what holds for each computer,** where the queue is kept:
 
@@ -1934,7 +1950,7 @@ lease: Mill has no entry: the defaults hold
 
 Limits that say nothing, because `"room": "by-use"` holds wherever they stand, are named in one more line.
 
-**The first start of 0.16 makes this file** of what was said before: of `tuning.json`, of the `group` and `last` in the `computer.json` of each computer that the queue knows, and of what was set for renting. Every job is decided as before. Only what differs from the defaults is written. The old files stay as they are and count no more. Nothing is made of a `tuning.json` that nobody can read. `lease status` names it, the defaults hold as in 0.15, and the new file is made once somebody has mended it. For a day `lease check` says each line that was written and each that was left out:
+**The first start of 0.16 makes this file** of what was said before: of `tuning.json`, of the `group` and `last` in the `computer.json` of each computer that the queue knows, and of what was set for renting. Every job is decided as before. Only what differs from the defaults is written. The old files stay as they are and count no more. When nobody can write into the folder, the old files hold on, and `lease status` says so. Nothing is made of a `tuning.json` that nobody can read. `lease status` names it, the defaults hold as in 0.15, and the new file is made once somebody has mended it. For a day `lease check` says each line that was written and each that was left out:
 
 ```
 lease: the first start made computers.json:
@@ -1950,7 +1966,7 @@ These fields have no meaning any more and are left out: `leaveMemoryGb`, `cardSp
 lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.person"
 ```
 
-When 0.16 comes back later, `computers.json` counts as it lies there, without what was said in the old files meanwhile. To have it made anew, move it and `computers.made.json` away before that start.
+When 0.16 comes back later, `computers.json` counts as it lies there, without what was said in the old files meanwhile. Only of the money and the number of rented ones the lower number holds. To have it made anew, move it and `computers.made.json` away before that start.
 
 A computer that has room, and gets no more only because `computers.json` gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by computers.json)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by computers.json`. The command that waits says it too:
 

@@ -116,7 +116,7 @@ And a card, `~/.oma/areas/Own work.json`. It says which code is yours and which 
   "heavy_on": ["Anvil", "Heron"] }
 ```
 
-Without `heavy_on` a card of your own work means every computer on which that card lies. A client's card has to name each one.
+Without `heavy_on` a card of your own work means every computer on which that card lies, but for those that the card of a client lying there names as its own. A client's card has to name each one.
 
 **4. Still on Anvil, type the install line** from the part about one laptop, also when Engine Room is there already. Then do steps 3 and 4 on Heron, with its own key and name, and the same card.
 
