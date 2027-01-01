@@ -44,10 +44,12 @@ export const notRentedOf = ({ now, jobs }: Renting): ReadonlyMap<string, { reado
   }));
 
 export function unusualIn({ now }: Renting, at: number): readonly Unusual[] {
-  const { limits, on, stopped, money_ends, month, wanted } = now;
+  const { limits, on, stopped, money_ends, today, month, wanted, why_not } = now;
   if (!limits || !on) return [];
   if (stopped) return [{ what: 'renting-stopped', computer: null, since: stopped.since }];
   if (wanted === 0) return [];
+  // Used up is not near its end any more, and then `why_not_more` says it.
+  if (why_not === 'money-of-the-day' || why_not === 'money-of-the-month' || today.spent >= limits.day || month.spent >= limits.month) return [];
   const isNear = money_ends !== null && money_ends.at - at <= HOUR_MS;
   return isNear || limits.month - month.spent <= limits.month * TENTH ? [{ what: 'money-ends', computer: null, since: at }] : [];
 }

@@ -25,7 +25,7 @@ test('the status is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(statusForm(statusFor(DESK, STANDS))));
   const { rented, standing, standing_hidden, state, today, pause, first: goesFirst, avoids, avoids_hidden, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
-  const { wanted, computers, hours_month, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
+  const { wanted, computers, hours_month, renews_at, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
   const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
@@ -40,6 +40,11 @@ test('how renting stands is written as its first number wrote it', () => {
   assert.deepEqual(written, JSON.parse(savedOf('telling/rented', '1.wanted')));
   const { wanted, hours_month, each, ...first } = { ...rented, runs: runsOf(rented.runs) };
   assert.deepEqual({ ...rest, rented: first }, JSON.parse(savedOf('telling/rented', 1)), 'and what came later stands beside the old fields');
+});
+test('when the money of the month counts anew is not known before the renting service has said what was spent', () => {
+  const { rented } = STANDS;
+  assert.ok(rented);
+  assert.equal(statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, more: { ...rented.more, whyNot: 'unknown-money' } } })).rented?.renews_at, null);
 });
 test('why no other computer comes goes along only while a job waits for one, and renting is on', () => {
   const { rented } = STANDS;

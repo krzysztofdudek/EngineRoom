@@ -313,6 +313,7 @@
     "wanted": 3,
     "computers": 3,
     "hours_month": 12.5,
+    "renews_at": "2027-04-27T09:00:00Z",
     "price_hour": 1.8,
     "switched": {
       "on": true,

@@ -1700,7 +1700,7 @@ paused: no new job begins on any computer until 18:00 ("lunch"). It ends with: l
 
 A processor for which somebody has said a word shows it: `Anvil cpu: full until 22:00`, and in the short form `Anvil is full until 22:00`.
 
-A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
+A line with `unusual` is for what cannot wait for a report. This one comes when renting would end within an hour, or when a tenth of the month's money is left. It goes once the money of the day or of the month is used up, because then nothing ends any more, and `why_not_more` says why nothing is rented. Another comes when a job that other computers could take has held one for 20 minutes, and a job that can run nowhere else has waited as long. That one, and the two others:
 
 ```
 unusual: Heron is held for 24 min by job 702 of brook/harbour, which other computers could take; job 705 of brook/tidebook can run nowhere else and waits for 21 min
@@ -1837,7 +1837,7 @@ That is the answer to a key made with `--may look`. The other refusals are `conn
   ],
   "waiting_hidden": 1,
   "rented": { "on": true, "works": 3, "spent_today": 4.65, "limit_day": 6.00, "spent_month": 21.40, "limit_month": 40.00, "currency": "USD", "ends_at": "2027-04-14T12:58:00Z", "why_not_more": "money-set-aside", "wanted": 3, "computers": 3, "hours_month": 12.5,
-    "price_hour": 0.39, "switched": { "on": true, "by": "person", "since": "2027-04-12T07:30:00Z" },
+    "renews_at": "2027-04-27T09:00:00Z", "price_hour": 0.39, "switched": { "on": true, "by": "person", "since": "2027-04-12T07:30:00Z" },
     "runs": [{ "number": 472, "on": "Rented 1", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" },
              { "number": 473, "on": "Rented 2", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:03:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" },
              { "number": 475, "on": "Rented 3", "project": "brook/harbour", "title": "Harbour waves", "since": "2027-04-14T12:04:00Z", "usual_seconds": 540, "expected_seconds": 540, "fewer_cores": false, "state": "runs" }],
@@ -1884,6 +1884,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `no_cores`, of a computer | only while the tuning gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
+| `renews_at`, in `rented` | the moment from which the money of the month counts anew, as `lease rent` says it in words, since 0.14.0. It is the end of the month that the renting service bills, or of the calendar month when the service names none. `null` while the service has not said what was spent |
 | `price_hour`, in `rented` | what all rented computers that are there cost in an hour together, 0 without any |
 | `switched`, in `rented` | who switched renting on or off last, and when; `null` when that was before 0.11.0 |
 

@@ -28,6 +28,13 @@ test('a tenth of the money of the month is little, however slowly it goes', () =
   assert.deepEqual([unusual(9000, 601, { went: [], billed: { spent: 540 * PRICE, ends_at: null, at: NOW } }), unusual(9000, 599, { went: [], billed: { spent: 540 * PRICE, ends_at: null, at: NOW } })], [[], ['money-ends']]);
 });
 
+test('money that is used up does not end soon any more', () => {
+  const spent = (minutes: number) => ({ went: [], billed: { spent: minutes * PRICE, ends_at: null, at: NOW } });
+  assert.deepEqual(unusual(61, 3000), [], 'another job does not fit into the day');
+  assert.deepEqual(unusual(60, 3000), [], 'nothing is left of the day');
+  assert.deepEqual([unusual(9000, 600, spent(595)), unusual(9000, 600, spent(600))], [[], []], 'nor of the month');
+});
+
 test('renting that has stopped needs a person, and renting that is off needs nobody', () => {
   const stopped = { why: 'refuses-key', since: NOW } as const;
   assert.deepEqual(unusual(300, 3000, { stopped }), ['renting-stopped']);
