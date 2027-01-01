@@ -88,11 +88,11 @@ test('two projects never hear from the queue that they have the same packages', 
 
 test('a wrong tuning is told to whoever may steer, with what holds in its place', async () => {
   const { queue } = await two();
-  queue.place.tunes('{"form":1,"computers":{"Gable":{"cores":"all"},"Anvil":{"cores":3}}}');
+  queue.place.sets('{"form":1,"computers":{\n"Gable":{"limits":{"cores":"all"}},\n"Anvil":{"limits":{"cores":3}}}}');
   await queue.tick();
-  assert.deepEqual([(await queue.status(ANVIL)).wrong_tuning, (await queue.status(HERON)).wrong_tuning], [[{ path: ['computers', 'Gable', 'cores'], why: 'wrong-value', holds: null }], []]);
+  assert.deepEqual([(await queue.status(ANVIL)).wrong_tuning, (await queue.status(HERON)).wrong_tuning], [[{ path: ['computers', 'Gable', 'limits', 'cores'], why: 'wrong-value', holds: null, line: 2 }], []]);
   assert.equal((await queue.status(ANVIL)).groups.find((group) => group.name === ANVIL)?.cores, 3);
-  queue.place.tunes('{');
+  queue.place.sets('{\n"form":1,,\n}');
   await queue.tick();
-  assert.deepEqual([(await queue.status(ANVIL)).wrong_tuning, (await queue.status(ANVIL)).groups.find((group) => group.name === ANVIL)?.cores], [[{ path: ['tuning.json'], why: 'wrong-value', holds: null }], 3]);
+  assert.deepEqual([(await queue.status(ANVIL)).wrong_tuning, (await queue.status(ANVIL)).groups.find((group) => group.name === ANVIL)?.cores], [[{ path: ['computers.json'], why: 'wrong-value', holds: null, line: 2 }], 3]);
 });

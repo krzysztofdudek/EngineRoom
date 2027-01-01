@@ -286,7 +286,7 @@ test('output goes a day after its job, and code and packages after three days wi
   await queue.later(DAY + MINUTE);
   await queue.later(11 * MINUTE);
   assert.deepEqual(lies(), ['code', 'packages']);
-  assert.deepEqual([...state.rows.keys()].filter((one) => one.startsWith('beside ')), ['beside settings'], 'what the queue saw of the settings is of no job');
+  assert.deepEqual([...state.rows.keys()].filter((one) => one.startsWith('beside ')), ['beside computers', 'beside settings'], 'what the queue saw of the settings is of no job');
   await queue.asks.order(ANVIL, { do: 'out', of: null, until: null, as: null, because: null });
   const next = await queue.types(HERON, packed('j2'));
   assert.deepEqual('wants' in next && next.wants, [], 'the code and the packages of the project are still here');

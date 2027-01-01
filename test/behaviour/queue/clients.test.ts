@@ -18,7 +18,7 @@ const packed = (called: string) => { const one = its(called); return { ...one, p
 const only = async (queue: Queue): Promise<Start> => { const [one, ...more] = await queue.begins(ANVIL); assert.ok(one && more.length === 0); return one; };
 /** What lies beside the line: code, packages, output and files, and the small things that are kept with it. The settings that the queue saw last are its own, and of no job. */
 const lies = ({ place: { store, shelf, state } }: Queue) =>
-  [...store.names().map(() => 'code'), ...new Set(shelf.names().map((one) => one.split('/')[0])), ...new Set([...state.rows.keys()].flatMap((one) => /^beside (?!settings$)(\w+)/.exec(one)?.[1] ?? []))].toSorted();
+  [...store.names().map(() => 'code'), ...new Set(shelf.names().map((one) => one.split('/')[0])), ...new Set([...state.rows.keys()].flatMap((one) => /^beside (?!(?:settings|computers)$)(\w+)/.exec(one)?.[1] ?? []))].toSorted();
 /** Prints, brings a file and ends. */
 async function ends(queue: Queue, run: Start) {
   await queue.prints(ANVIL, run, 'one\n');
@@ -313,5 +313,5 @@ test('between two receivers a job of a client comes home whole, and the queue ha
   const [run] = [...anvil.really.keys()];
   assert.equal(run && heard.text(run), printedBy(SCRIPT));
   assert.ok([...heron.disk.values()].length > 0 && packedOf(SCRIPT, 0));
-  assert.deepEqual([place.store.names(), place.shelf.names(), [...place.state.rows.keys()].filter((row) => row.startsWith('beside ') && row !== 'beside settings')], [[], [], []]);
+  assert.deepEqual([place.store.names(), place.shelf.names(), [...place.state.rows.keys()].filter((row) => row.startsWith('beside ') && row !== 'beside settings' && row !== 'beside computers')], [[], [], []]);
 });

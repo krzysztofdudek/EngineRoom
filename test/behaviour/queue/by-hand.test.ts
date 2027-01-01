@@ -184,17 +184,17 @@ test('a computer that the queue does not know has no mode', async () => {
   assert.deepEqual(await queue.asks.order(KETTLE, { do: 'mode', of: GABLE, is: 'full', until: null }), { refused: 'unknown-computer' });
 });
 test('the record keeps each change of a number that somebody has set, also one that was made while no queue ran, and nothing while nobody changes any', async () => {
-  const queue = await queueOn({ tuning: JSON.stringify({ form: 1, leaveCores: 1 }) });
+  const queue = await queueOn({ tuning: JSON.stringify({ form: 1, leaveCores: 3 }) });
   await queue.later(10_000);
   await queue.later(10_000);
   const { record } = queue.place;
   assert.deepEqual(record.changes, []);
   queue.facts.set(ANVIL, { ...FACTS, cores: 3 });
   await queue.later(10_000);
-  queue.place.tunes(JSON.stringify({ form: 1, leaveCores: 2 }));
+  queue.place.sets(JSON.stringify({ form: 1, all: { limits: { leaveCores: 2 } } }));
   await queue.again();
   await queue.later(10_000);
-  assert.deepEqual(record.changes.map(({ name: its, from, to, until }) => [its, from, to, until]), [['gives.Anvil', FACTS.cores, 3, null], ['leaveCores', 1, 2, null]]);
+  assert.deepEqual(record.changes.map(({ name: its, from, to, until }) => [its, from, to, until]), [['gives.Anvil', FACTS.cores, 3, null], ['leaveCores', 3, 2, null]]);
   await queue.asks.rent(KETTLE, LIMIT);
   await queue.later(10_000);
   assert.deepEqual(record.changes.slice(2).map(({ name: its, from, to }) => [its, from, to]), [['rent.limit.day', null, 6], ['rent.limit.month', null, 40]]);

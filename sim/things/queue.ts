@@ -51,12 +51,12 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   };
   /** Those that have lost their key with their place. */
   const dropped = new Set<Name>();
-  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
+  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), computers: settingsAt(starts.computers), moved: settingsAt(starts.moved), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
   const atDoor = (): AtDoor => { const { expects: _, judge: __, self: ___, keyed: ____, ...more } = around(); return { ...more, code, wire: net.queue, here: doorway.receiver(doorway.next()), keys, keys_in: starts.keys_in, computer: settingsAt(starts.computer) }; };
-  return { person, service, service_key, state, shelf, store, record, net, around, port, tunes(written: string) { files.set(TUNING, written); },
+  return { person, service, service_key, state, shelf, store, record, net, around, port, /** The file of before 0.16, and the one that holds since. */ tunes(written: string) { files.set(TUNING, written); }, sets(written: string) { files.set(starts.computers, written); }, lies: (name: 'computers' | 'moved' | 'tuning') => files.get(starts[name]),
     /** Who looks at code from now on. */
     judges(next: Judge | 'could not ask') { judge = async () => next; },
     begin: (more: Partial<AtDoor> = {}) => queue({ ...atDoor(), ...more }),

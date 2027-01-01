@@ -44,11 +44,11 @@ test('one file says what the computer of the queue is called, for its receiver a
   await again.close();
 });
 
-test('the queue finds its tuning beside that file', async () => {
+test('the queue finds what is said of computers beside that file', async () => {
   const { clock, place, queue } = await begun({ self: ANVIL });
   const anvil = toQueue(place.net.from(ANVIL), ANVIL, place.port, keysFrom(chanceOf(4)));
   await passing(clock, anvil.look({ ...LOOK, facts: FACTS }));
-  place.tunes('{"form":1,"computers":{"Anvil":{"cores":3}}}');
+  place.sets('{"form":1,"computers":{"Anvil":{"limits":{"cores":3}}}}');
   await passes(clock, 5_000);
   const said = await passing(clock, anvil.status());
   assert.ok(typeof said === 'object' && 'form' in said);

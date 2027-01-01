@@ -27,8 +27,8 @@ export type AtHome = {
   readonly person: Person; readonly folder: string;
   /** `~/.oma/engine-room/config/computer.json`. */
   readonly computer?: string | 'absent' | 'could not ask';
-  /** `~/.oma/engine-room/config/tuning.json`. */
-  readonly tuning?: string | 'absent' | 'could not ask';
+  /** `~/.oma/engine-room/config/tuning.json`, `computers.json` and `computers.made.json`. */
+  readonly tuning?: string | 'absent' | 'could not ask'; readonly computers?: string | 'absent' | 'could not ask'; readonly moved?: string | 'absent' | 'could not ask';
   readonly variables?: Readonly<Record<string, string>>;
   /** What the receiver says of each job. Without it nobody comes to the door. */
   readonly play?: Play;
@@ -42,7 +42,7 @@ export type AtHome = {
 };
 export type AtHomeCame = { readonly exit: number; readonly screen: Screen; readonly jobs: readonly HandIn[]; readonly ran: readonly (readonly string[])[]; readonly results: ReadonlyMap<string, string>; readonly computer: string; readonly asked: readonly (readonly string[])[] };
 
-export async function typesAtHome(line: readonly string[], { person, folder, computer = 'absent', tuning = 'absent', variables = {}, play, does, tells, keeps, keys = [] }: AtHome): Promise<AtHomeCame> {
+export async function typesAtHome(line: readonly string[], { person, folder, computer = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', variables = {}, play, does, tells, keeps, keys = [] }: AtHome): Promise<AtHomeCame> {
   const world = inventedClock();
   const clock: Clock = { now: () => onDay('10:12') + world.now(), awake: world.now, ring: (after, what) => world.ring(world.now() + after, what) };
   const [screen, disk, runs, result] = [inventedTerminal(), receivingDisk(), inventedRuns(() => does, () => tells ?? 'could not ask'), inventedResults()];
@@ -51,7 +51,7 @@ export async function typesAtHome(line: readonly string[], { person, folder, com
   let lies = computer;
   const queue = keeps ? await keeps(world) : inventedDoorway({ clock: world }).command;
   const all = command(line, { folder: path(folder), home: path(HOME), temporary: [path('/tmp')], name: nameOf('heron'), system: 'linux', variables, memory: 32 * 2 ** 30 }, {
-    terminal: screen, runs, result, clock, chance: keysFrom(chanceOf(7)), folder: folderOn(person), settings: inventedSettings(() => lies, (text) => { lies = text; }), tuning: inventedSettings(() => tuning), receiver: doorway.command, queue, installed: inventedInstalled(), keys: inventedKeys(new Map()),
+    terminal: screen, runs, result, clock, chance: keysFrom(chanceOf(7)), folder: folderOn(person), settings: inventedSettings(() => lies, (text) => { lies = text; }), computers: inventedSettings(() => computers), moved: inventedSettings(() => moved), tuning: inventedSettings(() => tuning), receiver: doorway.command, queue, installed: inventedInstalled(), keys: inventedKeys(new Map()),
     cards: (secrets) => cardsIn(person, { areas: [`${HOME}/.oma/areas`, `${HOME}/.config/areas`], projects: `${HOME}/.oma/engine-room/config/projects`, secrets }),
   });
   const came: { exit?: number; fault?: unknown } = {};

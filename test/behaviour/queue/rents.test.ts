@@ -304,13 +304,14 @@ test('a rented computer hands in no job, tells of none that it began, and shares
   assert.deepEqual(await queue.asks.order(FIRST, { do: 'out', of: ANVIL, until: null, as: null, because: null }), { refused: 'unknown-computer' });
 });
 
-test('the part of the tuning about renting counts, and what is wrong in it is said', async () => {
+test('what the file of before said of renting counts, and a mistake in it is named as left out', async () => {
   const queue = await full({ tuning: JSON.stringify({ form: 1, rent: { most: 1, waitSeconds: 'soon' } }) });
   await queue.types(HERON, job('j1', { ...may, project: name('brook/one'), same: mark('s1') }));
   await queue.types(HERON, job('j2', { ...may, project: name('brook/two'), same: mark('s2') }));
   await queue.later(5_000); await queue.later(5_000);
   assert.equal(queue.place.service.boxes.length, 1);
-  assert.deepEqual((await queue.status(KETTLE)).wrong_tuning, [{ path: ['rent', 'waitSeconds'], why: 'wrong-value', holds: null }]);
+  assert.deepEqual((await queue.status(KETTLE)).wrong_tuning, [], 'the mistake did not come along');
+  assert.deepEqual(JSON.parse(queue.place.lies('moved') ?? '').dropped, [{ path: ['rent', 'waitSeconds'], why: 'wrong' }]);
   const waits = (await queue.tells(HERON)).flatMap((tell) => tell.tell === 'waits' ? [tell.renting] : []);
   assert.deepEqual(waits, ['comes', 'most-at-once']);
 });
@@ -415,6 +416,7 @@ test('the door for whoever sits at the queue opens for renting alone, and one th
   await full.close();
 });
 
+const limitOf = async (said: Promise<unknown>) => (await said as { readonly limit_day?: number } | null)?.limit_day;
 test('when nobody can read any more what was rented, off --now says so until the service has named none', async () => {
   let isHeard = false;
   const queue = await full({ service: (now) => invented({ now, fate: (word) => word === 'end' && !isHeard ? 'unheard' : 'done' }) });
@@ -440,7 +442,7 @@ test('when nobody can read any more what was rented, off --now says so until the
   assert.deepEqual([await rents(queue, KETTLE, { do: 'off', now: true }), there()], [unknown, 1], 'the service names one');
   isHeard = true;
   for (let at = 0; at < 10; at += 1) await queue.later(10_000);
-  assert.deepEqual([await rents(queue, KETTLE, { do: 'off', now: true }), there()], [null, 0]);
+  assert.deepEqual([await limitOf(rents(queue, KETTLE, { do: 'off', now: true })), there()], [6, 0], 'and the limits stand in the file');
 });
 
 test('one list without a computer settles nothing: it can be old, and a request can still be under way', async () => {
@@ -458,7 +460,7 @@ test('one list without a computer settles nothing: it can be old, and a request 
   for (let at = 0; at < 3; at += 1) { assert.deepEqual(await off(), { refused: 'rent-unknown' }); await queue.later(10_000); }
   service.has('late', queue.clock.now() + 3_600_000, 'Rented 2');
   for (let at = 0; at < 30; at += 1) await queue.later(10_000);
-  assert.deepEqual([await off(), service.boxes.filter((box) => service.isThere(box))], [null, []]);
+  assert.deepEqual([await limitOf(off()), service.boxes.filter((box) => service.isThere(box))], [6, []]);
   old = 0;
 });
 

@@ -6,6 +6,8 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import { readCard } from '../../../src/code/forms/card.ts';
 import { readProject } from '../../../src/code/forms/project.ts';
 import { read as readState } from '../../../src/line/forms/state.ts';
+import { read as readComputers } from '../../../src/line/forms/computers.ts';
+import { readMoved } from '../../../src/line/forms/moved.ts';
 import { read as readTuning } from '../../../src/line/forms/tuning.ts';
 import { UNTUNED } from '../../../src/line/offers.ts';
 import { readAsk, readAsked, type Ask } from '../../../src/passage/calls/ask.ts';
@@ -21,6 +23,7 @@ import { isWholePath, type Bytes } from '../../../src/shared/domain/texts.ts';
 import * as here from '../../../src/talk/forms/here.ts';
 import { readLeft } from '../../../src/talk/forms/left.ts';
 import { readOrdered } from '../../../src/talk/forms/ordered.ts';
+import { readHeard } from '../../../src/talk/forms/said-there.ts';
 import { readUnnamed } from '../../../src/talk/forms/unnamed.ts';
 import { readRan } from '../../../src/talk/forms/ran.ts';
 import { readTaken } from '../../../src/talk/forms/taken.ts';
@@ -82,6 +85,8 @@ const READS: Readonly<Record<string, (text: string, what: string) => void>> = {
     whole(found.line.computers, kind(all, 'computer'), `${what}, computers`);
   },
   'line/tuning': (text, what) => { assert.deepEqual(readTuning(JSON.parse(text), UNTUNED)?.wrong, [], what); },
+  'line/computers': (text, what) => { const said = readComputers(text, 0); assert.ok('tuned' in said, what); assert.deepEqual(said.tuned.wrong, [], what); },
+  'line/moved': (text, what) => { assert.ok(readMoved(JSON.parse(text)), what); },
   'rent/state': (text, what) => { const { form: _, ...said } = JSON.parse(text) as Record<string, unknown>; whole(readRent(JSON.parse(text)), said, what); },
   'rent/tuning': (text, what) => { assert.deepEqual(readRentTuning(JSON.parse(text)).wrong, [], what); },
   'passage/passage': (text, what) => {
@@ -92,7 +97,7 @@ const READS: Readonly<Record<string, (text: string, what: string) => void>> = {
     }
   },
   'passage/progress': understood(readKept), 'run/watched': understood(readWatched), 'telling/ended': understood(readEnded),
-  'talk/typed': rows(readTyped), 'talk/taken': rows(readTaken), 'talk/left': rows(readLeft), 'talk/ran': rows(readRan), 'talk/ordered': rows(readOrdered), 'talk/unnamed': rows(readUnnamed),
+  'talk/typed': rows(readTyped), 'talk/taken': rows(readTaken), 'talk/left': rows(readLeft), 'talk/ran': rows(readRan), 'talk/ordered': rows(readOrdered), 'talk/unnamed': rows(readUnnamed), 'talk/said-there': rows(readHeard),
   'talk/here': talk(here), 'talk/wire': talk(wire),
   // Only other programs read these. That they are written as they always were stands in the tests of `telling`.
   'telling/status': () => {}, 'telling/rented': () => {},
