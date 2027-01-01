@@ -40,6 +40,10 @@ export const isWholePath = (text: string): text is WholePath => text.startsWith(
 export type Variable = string & { readonly kind: 'variable' };
 export const isVariable = (text: string): text is Variable => /^[A-Za-z_][A-Za-z0-9_]*=[^\0]*$/.test(text);
 
+/** A whole file of settings, as a person or this program wrote it. It is read, and nobody prints it. */
+export type SettingsText = string & { readonly kind: 'settings text' };
+export const isSettingsText = (text: string): text is SettingsText => text.length <= 10_000_000 && !text.includes('\0');
+
 /** What a person calls a computer, an area, a project or a kind of job. */
 export type Name = string & { readonly kind: 'name' };
 export const isName = (text: string): text is Name => text.trim() !== '' && text.length <= 200 && text.isWellFormed() && !CONTROL.test(text);

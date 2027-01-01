@@ -18,6 +18,7 @@ const TABLE: Readonly<Record<string, readonly [is: (text: string) => boolean, ta
   Variable: [texts.isVariable, ['CI=1', 'A=', '_a1=b=c d\n"e"'], ['', 'CI', '=1', '1A=b', 'A-B=c', 'A B=c', ' A=b', 'A=\0', 'A\n=b']],
   Name: [texts.isName, ['Heron', 'brook/tidebook', 'the lid is closed soon', '-', 'a'.repeat(200), '\u{1f41f}'], ['', ' ', 'a'.repeat(201), ...SIGNS]],
   VolumeName: [texts.isVolumeName, ['package-store', 'a1', 'A_b.c-', 'a'.repeat(200)], ['', 'a', '.a', '-a', '_a', 'a b', 'a/b', '/srv', './a', 'a:b', 'a,b', 'a'.repeat(201), 'caf\u00e9', ...SIGNS]],
+  SettingsText: [texts.isSettingsText, ['', '{\n  "form": 1\n}\n'], ['{\0}', 'a'.repeat(10_000_001)]],
   ServiceKey: [texts.isServiceKey, ['service-key-EXAMPLE', 'a'.repeat(500)], ['', 'a'.repeat(7), 'a'.repeat(501), 'two words', 'caf\u00e9-12345', ...SIGNS]],
   Address: [texts.isAddress, ['example.com/brook/tidebook', 'example.com/~alice/a_b.c', 'localhost/a'], ['', 'example.com', 'example.com/', '/a', 'https://example.com/a', 'bob@example.com/a', 'example.com:22/a', 'Example.com/a', 'example.com/../a', 'example.com//a', '-a.example.com/a', 'example.com/a b', `example.com/${'a'.repeat(500)}`]],
   Instant: [texts.isInstant, ['2027-04-14T12:10:00Z'], ['', '2027-04-14', '2027-04-14T12:10:00', '2027-04-14T12:10:00.000Z', '2027-04-14T12:10:00+02:00', '2027-13-14T12:10:00Z', '2027-04-14T25:10:00Z', '2027-04-14T12:10:00Z\n']],
