@@ -2,12 +2,13 @@
 import { isInContainer, type Asked, type Code, type Found, type Picture, type Refused, type Step } from '../../code/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { readKept } from '../../guard/offers.ts';
+import { notesIn } from '../../shared/domain/noted.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { isDone, knownAs, type Asks as Who, type ByHand, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
 import { readEnded, refusalForm, type Ended, type RentForm, type Status } from '../../telling/offers.ts';
-import { asksAgainIn, ASKS_FOR, ends, hears, NOTHING, NO_RESULT, NOT_NOW, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
+import { asksAgainIn, ASKS_FOR, ends, hears, missesClean, NOTHING, NO_RESULT, NOT_NOW, notes, whyItWaits, type Asker, type Shows, type Told } from '../domain/hears.ts';
 import { preparedWith, type LeaveWhy, type Mine, type NoLine as NoLineWhy, type Says } from '../domain/says.ts';
 import type { Speaks } from '../domain/speaks.ts';
 import { enveloped, failedIn } from '../domain/envelope.ts';
@@ -391,6 +392,7 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
     const found = await code.find(folder, command, askedOf(options, resource));
     if ('refused' in found) return { say: 'refused', why: found, mine, project: null };
     if (saysNotWhat(found)) return { say: 'says-not-what' };
+    if (options.clean && found.runs !== 'copy') return { say: 'clean-in-folder' };
     const picture = found.runs === 'copy' ? await code.picture(found, () => void shown.lines([{ say: 'looks-later' }]), at) : null;
     if (picture && 'refused' in picture) return { say: 'refused', why: picture, mine, project: found.project };
     const { no_job, as_job } = found.runs === 'asked' && !isKeptHere(found) ? await triedAsJob(found) : { no_job: found.runs === 'asked', as_job: null };
@@ -407,15 +409,16 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   if ('say' in come) return refuses(come);
   const { stamped, found, picture, no_job, as_job, title } = come;
   const mark = newMark(chance);
-  const { landing, short, alone, again, now, pair, what } = options;
+  const { landing, short, alone, clean, now, pair, what } = options;
+  const again = options.again || clean;
   const { stays: _here, settings: _where, settings_at: _name, ...said } = found;
   const image = picture && (({ stays: _why, notes: _notes, ...rest }) => rest)(picture);
   const known_as = as_job && knownAs(as_job, { title, what });
-  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: said, picture: image, ...known_as && { known_as } };
+  const hands = { mark, typed: { resource, folder, whole: wholeOf(command), title, what, landing, short, alone, again, now, pair, no_job, agent: parts.agent, session: own.session !== null && isName(own.session) ? own.session : null }, found: clean ? { ...said, job: { ...said.job, clean } } : said, picture: image, ...known_as && { known_as } };
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },
-    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)), card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: (found.job.prepare ?? found.made_there?.prepare)?.text ?? null, gap: found.gap },
+    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)), card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: (found.job.prepare ?? found.made_there?.prepare)?.text ?? null, gap: found.gap, ...clean && { clean } },
     asks: (tells) => receiver.handIn(hands, tells),
   });
   if (typeof exit === 'number') return exit;
@@ -469,6 +472,8 @@ const lastWord = (says: Promise<void>, clock: Clock) => Promise.race([says, new 
 async function follows(shown: Show, parts: Parts, { which, asker, number: asked, tied, most, was: typed, first = [], faults = [], changed, asks }: Asks): Promise<number | NoLine> {
   const { terminal, clock, receiver } = parts;
   let was = typed;
+  /** What has come of a line that may be a note. */
+  let open = '';
   let [told, kept, over]: [Told, boolean, boolean] = [{ ...NOTHING, number: asked }, asked !== null, false];
   /** What comes at the same moment from the clock and from the receiver is printed one after the other. */
   let turn: Promise<void> = Promise.resolve();
@@ -490,7 +495,15 @@ async function follows(shown: Show, parts: Parts, { which, asker, number: asked,
   const came = await Promise.race([ended.promise, asks((said) => inTurn(async () => {
     await isKept();
     if (said.what === 'kept') { told = { ...told, number: said.number ?? told.number }; return shown.lines(faults.filter(({ why }) => why !== 'no-such-field').map((fault) => ({ say: 'wrong-setting', fault }))); }
-    if (said.what === 'printed') return shown.piece(said.from, said.bytes);
+    if (said.what === 'printed') {
+      if (said.from === 'out' || said.from === 'err') await says(missesClean(told, asker));
+      if (said.from !== 'programs') return shown.piece(said.from, said.bytes);
+      const came = notesIn(open, said.bytes);
+      open = came.rest;
+      if (came.bytes.length) await shown.piece(said.from, came.bytes);
+      for (const one of came.noted) await says(notes(told, one, asker));
+      return;
+    }
     if (said.what === 'begun' && told.run !== null && said.run !== told.run) shown.anew();
     if (said.what === 'begun') was ??= said.code;
     const { silent, run: before } = told;
@@ -511,6 +524,7 @@ async function follows(shown: Show, parts: Parts, { which, asker, number: asked,
   }
   await turn;
   over = true;
+  if (typeof came === 'object' && 'how' in came && came.how === 'ran') await says(missesClean(told, asker));
   if (came === 'long enough') { await shown.lines([told.last ? { say: 'stands', state: told.last, now: clock.now() } : { say: 'no-receiver', number, asked: 'job', kept: true }]); return NOT_NOW; }
   if (came === 'an hour') { await shown.lines([{ say: 'an-hour', number }]); return NOT_NOW; }
   const perhaps = !kept && typeof came === 'object' && 'unsure' in came;
@@ -526,7 +540,7 @@ async function follows(shown: Show, parts: Parts, { which, asker, number: asked,
     return never || end.refused === 'output-gone' || end.refused === 'unknown-job' ? REFUSED : end.refused === 'too-far-apart' || end.refused === 'cannot-begin' ? NOT_NOW : NO_RESULT;
   }
   await isKept();
-  const { shows, exit } = ends(end, asker, clock.now());
+  const { shows, exit } = ends(end, asker, clock.now(), told.large);
   await shown.lines(shows);
   await writes(resultOf(end, was), shown, parts);
   return exit;

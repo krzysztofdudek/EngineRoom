@@ -6,7 +6,7 @@ import type { Line } from './line.ts';
 
 /** The highest exit that a shell says. */
 const EXIT_MOST = 255;
-/** Where a piece of output comes from. `programs` names those that still ran when the job was told to end, or else those that go on after it, and `files` those that were wanted and stay behind, a line for each. */
+/** Where a piece of output comes from. `programs` names those that still ran when the job was told to end, or else those that go on after it, and has what the worker notes of the job, and `files` those that were wanted and stay behind, a line for each. */
 export const FROM = ['out', 'err', 'prepare', 'programs', 'files'] as const;
 export type From = (typeof FROM)[number];
 /** Why a copy cannot be made ready, beside a preparation that failed. */

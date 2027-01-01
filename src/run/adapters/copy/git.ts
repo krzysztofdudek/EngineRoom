@@ -10,6 +10,7 @@ import { start, type Ended } from '../../../careful/programs.ts';
 import { brings, mayGo, type Files } from '../../../passage/offers.ts';
 import { BARE } from '../../../shared/domain/bare.ts';
 import { inRun } from '../../../shared/domain/run-folder.ts';
+import type { KeptFrom } from '../../../shared/domain/noted.ts';
 import { isCommitNumber, isFileName, isMark, type Bytes, type CommitNumber, type FileName, type Mark } from '../../../shared/domain/texts.ts';
 import type { Clock } from '../../../shared/ports/clock.ts';
 import { IN_TMPDIR, isBelow, mayHold } from '../../domain/files.ts';
@@ -40,6 +41,7 @@ const NOTE_MOST = 16_384;
 /** What is on its way out. Its name fits no copy, no store and no sum. */
 const GOES = '.goes';
 
+const numbered = (text: string | null) => text !== null && /^[1-9]\d{0,14}$/.test(text) ? Number(text) : null;
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
 async function there<T>(ask: Promise<T>): Promise<T | null> {
@@ -176,6 +178,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
   const linesOf = ({ out }: Ended) => out.split('\n').filter(Boolean);
   const wantsOf = ({ work, head, brought, branches }: Parameters<Copy['take']>[1]) => [...new Set([work, head, ...brought ? [brought] : [], ...branches.map(({ commit }) => commit)])];
 
+  /** What the last lay has found in the folders that stay. */
+  let stays: KeptFrom | null = null;
   async function laid(mine: string, { code, packages: sum, keep, tmp, prepares = false }: Parameters<Copy['lay']>[1], last: Last | null): Promise<'done' | NotLaid> {
     const [own, store, at] = [`${mine}/.git`, `${stores}/${code.store}`, ['-C', mine]];
     const outermost = sum === null ? '[]' : await textIn(`${packages}/${sum}/folders`);
@@ -185,6 +189,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     const keeps = keep.join('\n');
     const isTrusted = typeof last?.keep === 'string';
     const stay = isTrusted || prepares ? keep : [];
+    // Before anything of this job lies there, or its own files would count as those of an earlier one.
+    stays = await keptIn(mine, stay);
     // From here on until the end nobody trusts this copy.
     await remove(`${mine}.laid`);
     if (last?.keep !== keeps) await remove(`${mine}.prepared`);
@@ -277,8 +283,23 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     await write(`${mine}.${prepares && !isTrusted ? 'open' : 'laid'}`, noteOf({ packages: lies, has: wantsOf({ ...code, brought: null }), keep: keeps }), 0o600);
     return 'done';
   }
+  /** Nothing of the folders that stay is left for the next lay, so the copy is prepared anew. */
+  async function cleans(mine: string, keep: readonly FileName[]): Promise<void> {
+    await remove(`${mine}.prepared`);
+    if (await there(lstat(mine))) for (const name of keep) if (!await leadsOut(mine, name)) await removeLocked(`${mine}/${name}`);
+  }
+  /** What an earlier job has left in the folders that stay. An empty one is nothing. */
+  async function keptIn(mine: string, keep: readonly FileName[]): Promise<KeptFrom | null> {
+    const folders: FileName[] = [];
+    for (const name of keep) {
+      const lies = await unlessShut(there(lstat(`${mine}/${name}`)));
+      if (lies === null || (lies !== 'could not ask' && lies.isDirectory() && !(await opened(`${mine}/${name}`)).length)) continue;
+      folders.push(name);
+    }
+    return folders.length ? { of: numbered(await textIn(`${mine}.job`)), folders } : null;
+  }
   /** Takes away all that says what a copy is. */
-  const forgets = async (mine: string) => { for (const note of ['laid', 'open', 'prepared', 'index', 'index.lock']) await remove(`${mine}.${note}`); };
+  const forgets = async (mine: string) => { for (const note of ['laid', 'open', 'prepared', 'job', 'index', 'index.lock']) await remove(`${mine}.${note}`); };
 
   /** The files below a folder that `bring` means, with the name under which each goes out, and those that cannot. */
   async function meant(root: string, before: '' | typeof IN_TMPDIR, bring: readonly FileName[]): Promise<{ readonly found: readonly Found[]; readonly behind: readonly string[] }> {
@@ -518,8 +539,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       const mine = `${copies}/${copy}`;
       const lays = async (last: Last | null) => {
         if (stops.signal.aborted) return 'no-code';
-        const how = await unlessShut(roomFor((async () => { await ground(); await uses(`${mine}.used`); return laid(mine, what, last); })()));
-        return how === 'done' ? { folder: mine } : how === 'could not ask' ? 'no-code' : how;
+        const how = await unlessShut(roomFor((async () => { await ground(); await uses(`${mine}.used`); if (what.clean) await cleans(mine, what.keep); return laid(mine, what, last); })()));
+        return how === 'done' ? { folder: mine, ...stays && { kept: stays } } : how === 'could not ask' ? 'no-code' : how;
       };
       const isOver = () => how !== 'no-code' || stops.signal.aborted;
       const isMine = await roomFor((async () => { await ground(); return held.has(copy) || takes(copy); })());
@@ -540,7 +561,13 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       return lays(null);
     },
     // A name that changes needs no room on the disk, and nothing in between.
-    async hands(copy) { had.add(copy); await there(move(`${copies}/${copy}.laid`, `${copies}/${copy}.open`)); },
+    async hands(copy, job = null) {
+      const mine = `${copies}/${copy}`;
+      had.add(copy);
+      await there(move(`${mine}.laid`, `${mine}.open`));
+      // Without room for it the next job says less, and that is all.
+      if (job === null || await roomFor(write(`${mine}.job`, String(job), 0o600)) === 'no-room') await remove(`${mine}.job`);
+    },
     async back(copy) { await there(move(`${copies}/${copy}.open`, `${copies}/${copy}.laid`)); },
     async mayHaveContainers(copy) { return await roomFor(write(`${copies}/${copy}.containers`, '', 0o600)) === 'no-room' ? 'no-room' : 'kept'; },
     async notesDoor(run, { copy, folder }) { return await roomFor(writeFirm(inRun(atWork, run, 'asks-docker'), doorNote({ began: clock.now(), copy: copy && `${copies}/${copy}`, folder: copy === null ? folder : null }), 0o600)) === 'no-room' ? 'no-room' : 'kept'; },

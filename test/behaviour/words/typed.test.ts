@@ -3,7 +3,7 @@ import test from 'node:test';
 import { typed, type Options, type Typed, type WrongWords } from '../../../src/words/offers.ts';
 
 const at = (line: string): Typed => typed(line.split(' ').filter(Boolean));
-const NONE = { needs: [], here: false, landing: false, short: false, alone: false, again: false, now: false, pair: null, what: null, as: null };
+const NONE = { needs: [], here: false, landing: false, short: false, alone: false, again: false, clean: false, now: false, pair: null, what: null, as: null };
 const job = (line: string, options: Partial<Record<keyof Options, unknown>>, command = ['npm', 'test'], resource = 'cpu') =>
   assert.deepEqual(at(line), { do: 'job', resource, command, options: { ...NONE, ...options } }, line);
 const wrong = (line: string, what: WrongWords) => assert.deepEqual(at(line), { do: 'wrong', wrong: what }, line);
@@ -16,6 +16,7 @@ test('the options stand on either side of the resource, with a space or a sign b
   job('cpu --system linux --need arm,memory -- npm test', { system: 'linux', needs: ['arm', 'memory'] });
   job('--system=macos gpu --minutes=600 --landing -- npm test', { system: 'macos', minutes: 600, landing: true }, undefined, 'gpu');
   job('cpu --alone --pair before --again --now -- npm test', { alone: true, pair: 'before', again: true, now: true });
+  job('cpu --clean -- npm test', { clean: true });
   job('cpu --short -- npm test', { short: true, minutes: 1 });
   job('cpu --as Tides --what tides -- npm test', { as: 'Tides', what: 'tides' });
 });

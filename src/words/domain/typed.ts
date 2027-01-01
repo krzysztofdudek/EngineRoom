@@ -8,7 +8,7 @@ import { isCommandWord, isName, isWholePath, type CommandWord, type Name, type W
 
 export type Options = {
   readonly system?: 'any' | 'linux' | 'macos'; readonly needs: readonly ('arm' | 'memory')[]; readonly minutes?: number;
-  readonly here: boolean; readonly landing: boolean; readonly short: boolean; readonly alone: boolean; readonly again: boolean; readonly now: boolean;
+  readonly here: boolean; readonly landing: boolean; readonly short: boolean; readonly alone: boolean; readonly again: boolean; readonly clean: boolean; readonly now: boolean;
   readonly pair: Name | null; readonly what: Name | null; readonly as: Name | null;
 };
 /** Why the words are no command. `option` and `said` are what stands there. */
@@ -71,10 +71,10 @@ export type ByHandTyped =
 const wrong = (what: WrongWords): Typed => ({ do: 'wrong', wrong: what });
 const isOf = <T extends string>(some: string | undefined, of: readonly T[]): some is T => (of as readonly (string | undefined)[]).includes(some);
 
-const FLAGS = ['here', 'landing', 'short', 'alone', 'again', 'now'] as const;
+const FLAGS = ['here', 'landing', 'short', 'alone', 'again', 'clean', 'now'] as const;
 const VALUES = ['system', 'need', 'minutes', 'pair', 'what', 'as'] as const;
 export const MINUTES_MOST = 600;
-const NONE: Options = { needs: [], here: false, landing: false, short: false, alone: false, again: false, now: false, pair: null, what: null, as: null };
+const NONE: Options = { needs: [], here: false, landing: false, short: false, alone: false, again: false, clean: false, now: false, pair: null, what: null, as: null };
 
 /** What a person calls a job: `412`, or `Heron-1` for one of the line of that computer. */
 export const isNumber = (text: string | undefined): text is Name => text !== undefined && isName(text) && /^(?:\S.*-)?[1-9]\d{0,14}$/.test(text);

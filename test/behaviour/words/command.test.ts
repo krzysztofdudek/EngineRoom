@@ -5,6 +5,7 @@ import { given } from '../../../sim/worlds/one-job.ts';
 import type { Stays } from '../../../src/code/offers.ts';
 import type { Refusal } from '../../../src/talk/offers.ts';
 import { isCommandWord, isFileName, isSum, isWholePath, type Name, type WholePath } from '../../../src/shared/domain/texts.ts';
+import { written, type Noted } from '../../../src/shared/domain/noted.ts';
 import { say } from '../../../src/words/offers.ts';
 import { begun, over, waits, WORDS } from '../../driver/evening.ts';
 
@@ -12,6 +13,7 @@ const ANVIL = nameOf('Anvil');
 const KEPT = { what: 'kept', number: '412' } as const;
 const own = (tied: boolean) => ({ title: nameOf('Tides page'), tied, inside: false, result: null, session: null });
 const cutAt = (at: number, by: 'SIGHUP' | 'SIGINT' | 'SIGTERM' = 'SIGTERM'): NonNullable<Evening['then']>[number] => ({ at, does: (screen) => screen.cuts(by) });
+const text = (noted: Noted) => new TextDecoder().decode(written(noted));
 const linesOf = (text: string) => text.split('\n').slice(0, -1);
 
 test('a job is handed in with a new mark, with what was typed, and without what only the command says', async () => {
@@ -380,4 +382,40 @@ test('a job in the folder itself says when the files are others than those that 
   assert.doesNotMatch(await says(['f1', 'f1']), SAID);
   for (const stamps of [['could not ask', 'f2'], ['f1', 'could not ask']]) assert.doesNotMatch(await says(stamps), SAID, 'nobody can compare');
   assert.doesNotMatch(await says(['f1', 'f2'], { found: FOUND }), SAID, 'a job on a copy has said its tree');
+});
+test('a job says that it began on what an earlier one has left, whichever of the two words comes first', async () => {
+  const LINE = (from: string) => `lease: job 418 began on Anvil with build products kept from ${from} (mac/.build). A clean run: --clean`;
+  const kept = (of: number | null) => ({ prints: text({ note: 'kept', of, folders: [given(isFileName, 'mac/.build')] }), from: 'programs' as const });
+  const err = async (...says: NonNullable<Evening['says']>) => linesOf((await types(WORDS, { says: [...says, { prints: 'ok\n' }, over('418')] })).screen.err);
+  const [first, after] = [await err(kept(397), begun('418')), await err(begun('418'), kept(397))];
+  assert.deepEqual([first[1], after[1]], [LINE('job 397'), LINE('job 397')]);
+  assert.equal((await err(begun('418'), kept(null)))[1], LINE('an earlier job'));
+  const whole = kept(397).prints;
+  assert.deepEqual(await err(begun('418'), ...[whole.slice(0, 5), whole.slice(5, 30), whole.slice(30)].map((prints) => ({ prints, from: 'programs' as const }))), after, 'in three pieces');
+  const lost = { what: 'back', number: nameOf('418'), on: ANVIL, why: 'silent' } as const;
+  assert.equal((await err(kept(397), lost, begun('418', { run: SECOND }))).filter((line) => line.includes('kept from')).length, 0, 'the run that had it is lost');
+});
+test('--clean asks for a new run without what was kept, and says so when nobody there knows that word', async () => {
+  const CLEAN = ['cpu', '--clean', '--', 'npm', 'test'];
+  const MISSED = 'lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean';
+  const note = { prints: text({ note: 'clean' }), from: 'programs' as const };
+  const good = await types(CLEAN, { says: [note, begun('418'), { prints: 'ok\n' }, over('418')] });
+  assert.deepEqual([good.handed[0]?.typed.again, good.handed[0]?.found.job.clean], [true, true]);
+  assert.equal((await types(WORDS, { says: [over('418')] })).handed[0]?.found.job.clean, undefined);
+  assert.doesNotMatch(good.screen.err, /clean/);
+  for (const prints of [[{ prints: 'ok\n' }, { prints: 'more\n' }], []]) {
+    const { screen } = await types(CLEAN, { says: [begun('418'), ...prints, over('418')] });
+    assert.deepEqual(linesOf(screen.err).filter((line) => line.includes('clean')), [MISSED]);
+  }
+  for (const runs of ['asked', 'card'] as const) {
+    const here = await types(runs === 'asked' ? ['--here', ...CLEAN] : CLEAN, { found: { ...FOUND, runs } });
+    assert.deepEqual([here.exit, here.handed.length, here.screen.err], [2, 0, 'lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran\n']);
+  }
+});
+test('that the results are too large is said when the worker sees it, and not once more at the end', async () => {
+  const large = { prints: text({ note: 'too-large' }), from: 'programs' as const };
+  const typing = (at?: number) => types(WORDS, { says: [begun('418'), large, { rest: 60_000 }, over('418', { files: { left: 'too-large' } })], ...at !== undefined && { then: [cutAt(at)] } });
+  const LINE = 'lease: the results of job 418 are over 500 MB and will not come back. Name fewer files under "bring" in lease.json';
+  assert.ok(linesOf((await typing(30_000)).screen.err).includes(LINE), 'long before the end');
+  assert.equal(linesOf((await typing()).screen.err).filter((line) => line === LINE).length, 1);
 });

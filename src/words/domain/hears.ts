@@ -1,4 +1,5 @@
 // Which lines somebody reads who follows a job, and with which code the command ends. It holds no sentence and no output.
+import type { KeptFrom, Noted } from '../../shared/domain/noted.ts';
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import type { Over, State, Trouble } from '../../talk/offers.ts';
 import { isRentedName } from '../../line/offers.ts';
@@ -22,6 +23,8 @@ export type Asker = {
   /** Whether the job works on a copy. */ readonly copies: boolean;
   /** Whether its command only has a container do the work. */ readonly in_container: boolean;
   /** Of a job that this command has handed in: why it runs in the folder, what prepares it, and the code that is no red. */
+  /** It was typed with `--clean`. */
+  readonly clean?: boolean;
   readonly card: { readonly area: Name | null; readonly project: Name } | null; readonly prepare: string | null; readonly gap: number | null;
 };
 /** Something to show: a line of this program, or what the job said of `from` and was held back. */
@@ -49,8 +52,10 @@ export type Told = {
   readonly stays: boolean;
   /** Why the queue does not let this computer in, so far as that was said. */
   readonly trouble: Trouble | null;
+  /** What its worker has noted of this run. `kept` waits until the job has begun, and `clean` is over once it is heard or missed. */
+  readonly kept: KeptFrom | null; readonly clean: boolean; readonly large: boolean;
 };
-export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, turned: null, changed: null, placed: false, silent: null, own: false, late: false, stays: false, trouble: null };
+export const NOTHING: Told = { number: null, last: null, run: null, since: null, why: null, turned: null, changed: null, placed: false, silent: null, own: false, late: false, stays: false, trouble: null, kept: null, clean: false, large: false };
 type Next = { readonly told: Told; readonly shows: readonly Shows[] };
 
 /** Says why a job waits, when it is time for it. Asked with each news, once when a minute is over, and when an hour that was said has passed. */
@@ -120,21 +125,35 @@ export function hears(told: Told, state: State, asker: Asker, awake: number, now
   }
   if (state.what === 'back') {
     const held = state.why === 'not-prepared' ? [{ held: 'prepare' } as const] : [];
-    return { told: next, shows: [...held, { say: 'back', state, prepare: asker.prepare }] };
+    return { told: { ...next, kept: null, clean: false, large: false }, shows: [...held, { say: 'back', state, prepare: asker.prepare }] };
   }
   if (told.run === state.run) return { told: next, shows: [] };
   const { number, folder, code, fewer, smaller } = state;
   const line: Says = told.run !== null ? { say: 'runs-again', number }
     : folder === 'own' ? { say: 'runs-in-folder', number, card: asker.card }
       : { say: 'runs', number, code, now, own: told.own };
-  return { told: { ...next, run: state.run, silent: null }, shows: [line, ...smaller ? [{ say: 'usual-size', number, smaller } as const] : [], ...fewer ? [{ say: 'fewer-cores', number, fewer, on: asker.here && state.on } as const] : []] };
+  return { told: { ...next, run: state.run, silent: null, kept: null }, shows: [line, ...told.kept ? [{ say: 'began-on-kept', number, on: asker.here && state.on, kept: told.kept } as const] : [], ...smaller ? [{ say: 'usual-size', number, smaller } as const] : [], ...fewer ? [{ say: 'fewer-cores', number, fewer, on: asker.here && state.on } as const] : []] };
+}
+
+/** What a worker notes of its job comes with the output, and that may be here before or after the word that it has begun. */
+export function notes(told: Told, noted: Noted, asker: Asker): Next {
+  const { last, number } = told;
+  if (noted.note === 'clean') return { told: { ...told, clean: true }, shows: [] };
+  if (noted.note === 'too-large') return number === null ? { told, shows: [] } : { told: { ...told, large: true }, shows: told.large ? [] : [{ say: 'files-left', number, why: 'too-large', on: null }] };
+  const { note: _, ...kept } = noted;
+  return last?.what === 'begun' ? { told, shows: [{ say: 'began-on-kept', number: last.number, on: asker.here && last.on, kept }] } : { told: { ...told, kept }, shows: [] };
+}
+/** The command prints, or is over, and its worker has not said that it began clean. */
+export function missesClean(told: Told, asker: Asker): Next {
+  const { last, clean } = told;
+  return asker.clean && !clean && last?.what === 'begun' ? { told: { ...told, clean: true }, shows: [{ say: 'not-clean', number: last.number, on: asker.here && last.on }] } : { told, shows: [] };
 }
 
 const isRed = ({ how, exit }: Over, gap: number | null) => how !== 'ran' || (exit !== null && exit !== 0 && exit !== gap);
 /** Less is not worth a line. */
 const STILL_LEAST = 1;
 /** The end, and the code with which the command ends too. */
-export function ends(over: Over, asker: Asker, now: number): { readonly shows: readonly Shows[]; readonly exit: number } {
+export function ends(over: Over, asker: Asker, now: number, isLargeSaid = false): { readonly shows: readonly Shows[]; readonly exit: number } {
   const { how, on, files, minutes, quiet_minutes, number } = over;
   const said = asker.here === null && !over.elsewhere ? null : on;
   if (how === 'withdrawn') return { shows: [{ say: 'withdrawn' }], exit: NO_RESULT };
@@ -152,7 +171,7 @@ export function ends(over: Over, asker: Asker, now: number): { readonly shows: r
   if (how !== 'ran' && asker.in_container) shows.push({ say: 'goes-on-inside' });
   if (!asker.copies) shows.push({ ifHeld: 'no-door' });
   shows.push({ held: 'files' });
-  if (files && 'left' in files) shows.push({ say: 'files-left', number, why: files.left, on });
+  if (files && 'left' in files) { if (!isLargeSaid || files.left !== 'too-large') shows.push({ say: 'files-left', number, why: files.left, on }); }
   else if (files?.count) shows.push({ say: 'files', folder: files.folder });
   if (over.lacks) shows.push({ say: 'lacks', what: over.lacks, on });
   if (over.had_company) shows.push({ say: 'had-company' });

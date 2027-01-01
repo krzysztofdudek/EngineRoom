@@ -343,7 +343,20 @@ lease: job 418 ran on Anvil
 [0]
 ```
 
-The files are the report that `lease.json` names. They come back after a red run too, and stay for three days, with at most 3 GB for those of all jobs: above that the oldest go first, but none that came less than an hour ago, nor the newest. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the results of job 412 are over 500 MB and will not come back. Name fewer files under "bring" in lease.json`.
+The files are the report that `lease.json` names. They come back after a red run too, and stay for three days, with at most 3 GB for those of all jobs: above that the oldest go first, but none that came less than an hour ago, nor the newest. Only ordinary files come, never a link. `lease` writes nothing into your own folder. When they are too many, the result stands without them: `lease: the results of job 412 are over 500 MB and will not come back. Name fewer files under "bring" in lease.json`. That is said as soon as the command has ended and its files were counted, before anything is cleared up there.
+
+**A job says when it began on what an earlier one has left.** The folders under `keep` in `lease.json` stay in the copy from job to job, so a build there can be green or red because of what was built before:
+
+```
+lease: job 418 runs, on commit b27e04f1 of main with nothing uncommitted, as the folder was at 10:31 (tree 5e0b7c41d9a2)
+lease: job 418 began on Anvil with build products kept from job 397 (mac/.build). A clean run: --clean
+```
+
+`--clean` runs the command without them: the folders under `keep` go before it begins, and what `prepare` names runs again. Packages that `lease` itself brings from your folder are no products of a job and stay. It is always a new run, as with `--again`. The next job finds what this one has built.
+
+- **A job whose number is not known** or that came from the own line of a computer is called `an earlier job`.
+- **A job in your own folder has no copy,** so `--clean` is refused there, and nothing runs: `lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran`.
+- **A computer with an Engine Room before 0.14.0** does not know that word, nor does such a queue pass it on. The job runs there as before, and the command says so: `lease: job 418 did not begin clean: Engine Room on Anvil or where the queue is kept is older and does not know --clean`.
 
 When the network was away for a while and something did not come home, the command says so, and the exit code is still the one of the job:
 
@@ -769,7 +782,7 @@ A project needs no settings. With them its agents type less, its files come back
 | `system` | `linux`, `macos`, or `any` for what runs the same everywhere |
 | `needs` | `arm`, `memory` (over 7 GB: counts as 7 GB at least, for what no measurement sees, such as a virtual machine that the system starts beside the job) |
 | `programs` | what has to be there (part 5): a program by its name, with a version when it matters, or a file or folder by its whole path, which takes no version; `docker` means Linux |
-| `prepare`, `prepareAgainFor`, `keep` | what runs in the copy before the first job there; files after whose change it runs again; folders that stay for the next job |
+| `prepare`, `prepareAgainFor`, `keep` | what runs in the copy before the first job there; files after whose change it runs again; folders that stay for the next job, unless it is typed with `--clean` (part 3) |
 | `volumes` | Docker volumes that jobs share and that stay, such as a store of packages, each by its name. It needs `docker` among the `programs`. A job may use exactly these, whoever made them, but not one that stands for a folder of the computer, and none of them is ever removed: a job that tries hears `volume-stays`. One that a job makes first carries the label `engine-room.shared`. A client's job on another computer than the one where it was typed gets one of its own instead, which goes with the job |
 | `bring`, `env` | files that come back, such as `report/*` or `$TMPDIR/logs-*`; a folder comes with all that is in it. Two files of one name both come: the one from `$TMPDIR` then lies below `TMPDIR/`. Variables and their values, never a secret |
 | `minutes`, `quietMinutes` | how long it may run, when 30 is too short; how long it may do nothing, when 5 is too short |
@@ -2136,6 +2149,7 @@ lease: heavy commands take turns
 *     --pair "<name>" with --alone: measurements to compare run on the same computer
       --here          in this folder: to repeat what has just failed, or because it cannot be a job
       --again         run it, although it has passed on exactly this code
+      --clean         begin without the build products that an earlier job has left in the copy; it runs anew, as with --again
       --now           do not wait: when no place is free, say so and exit 75
       --as "<name>"   whose job it is; the variable LEASE_WHO does the same
   lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)

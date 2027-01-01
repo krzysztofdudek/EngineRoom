@@ -1,6 +1,6 @@
 import type { FileName, CommitNumber } from '../../shared/domain/texts.ts';
 import type { Says } from '../domain/says.ts';
-import { atTime, many } from './pieces.ts';
+import { atTime, listed, many } from './pieces.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
@@ -21,6 +21,10 @@ export function runsInFolder({ number, card }: Of<'runs-in-folder'>): string {
 }
 export const fewerCores = ({ number, on, fewer: { cores, usual_cores, sooner } }: Of<'fewer-cores'>): string =>
   `lease: job ${number} runs on ${on ?? 'this computer'} on ${cores} of its ${usual_cores} cores, because ${sooner ? 'it is over sooner so' : 'the others are in use'}`;
+export const beganOnKept = ({ number, on, kept: { of, folders } }: Of<'began-on-kept'>): string =>
+  `lease: job ${number} began${on === null ? '' : ` on ${on}`} with build products kept from ${of === null ? 'an earlier job' : `job ${of}`} (${listed(folders)}). A clean run: --clean`;
+export const notClean = ({ number, on }: Of<'not-clean'>): string =>
+  `lease: job ${number} did not begin clean: Engine Room${on === null ? ' here' : ` on ${on}`} or where the queue is kept is older and does not know --clean`;
 export const usualSize = ({ number, smaller: { cores, memory_mb } }: Of<'usual-size'>): string =>
   `lease: job ${number} runs on a usual rented computer, with ${many(cores, 'core')} and ${Math.floor(memory_mb / 1024)} GB of memory, because the renting service has no large one for this account`;
 export const filesChanged = (): string => 'lease: files in this folder have changed since the command was typed, and it runs on them as they are now';

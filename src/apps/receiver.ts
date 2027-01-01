@@ -548,7 +548,8 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** What to run. Nothing when nobody waits for it any more, or nobody knows it. */
   async function jobFor(one: Live): Promise<Job | null> {
     const job = await foundFor(one);
-    return job && one.row.now.start.alone ? { ...job, measures: true } : job;
+    const { number, alone } = one.row.now.start;
+    return job && { ...job, number: /^\d+$/.test(number) ? Number(number) : null, ...alone && { measures: true } };
   }
   async function foundFor(one: Live): Promise<Job | null> {
     const { start } = one.row.now;

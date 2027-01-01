@@ -16,6 +16,8 @@ export type JobPart = {
   readonly prepare: { readonly text: CommandWord; readonly again_for: readonly FileName[] } | null; readonly keep: readonly FileName[];
   readonly command: readonly Word[]; readonly folder: FolderName | WholePath; readonly variables: readonly Variable[];
   readonly docker: boolean; readonly bring: readonly FileName[];
+  /** Nothing of an earlier job may lie in its copy. An earlier version does not know it, and leaves it out. */
+  readonly clean?: boolean;
 };
 export type MadeThere = Pick<JobPart, 'keep'> & { readonly prepare: NonNullable<JobPart['prepare']> };
 /** What `code` has found out, but for what only the command says. Whatever `code` gives out as `Found` fits in here. */
@@ -119,11 +121,11 @@ const readWord: Read<Word> = (some) => {
 const readPrepare = record<NonNullable<JobPart['prepare']>>({ text: word, again_for: listOf(file) });
 const MADE_THERE = { made_there: record<MadeThere>({ prepare: readPrepare, keep: listOf(file) }) } as const;
 /** A job on a copy has a folder below it, and one in the folder of the person a whole path. The path stays here. */
-const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => record<JobPart>({
+const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => withLater<Omit<JobPart, 'clean'>, { readonly clean: boolean }>(record({
   prepare: orNull(readPrepare), keep: listOf(file),
   command: (some) => { const words = listOf(readWord)(some); return words?.length ? words : undefined; },
   folder: where, variables: listOf(text(isVariable)), docker: yesOrNo, bring: listOf(file),
-});
+}), { clean: yesOrNo });
 const FOUND = {
   project: name, repository: orNull(text(isAddress)), in_repository: orUnsaid(yesOrNo), area: orNull(name), of_client: ofClient, may_go: mayGo, seen_outside: oneOf('nothing', 'counts', 'all'), runs, system,
   needs: record<Found['needs']>({ programs: listOf(record<Program>({ name, least: orNull(name) })), arm: yesOrNo, memory: yesOrNo, docker: yesOrNo }),

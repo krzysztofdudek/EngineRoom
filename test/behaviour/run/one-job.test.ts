@@ -9,7 +9,7 @@ import { given, JOB, madeUp, PLAIN, type Script } from '../../../sim/worlds/one-
 import { isCommandWord, isContainerNumber, isFolderName, isMark, isSum, isVariable, isVolumeName, type Mark } from '../../../src/shared/domain/texts.ts';
 import { withVolumes } from '../../../src/shared/domain/volumes.ts';
 import type { Job } from '../../../src/passage/offers.ts';
-import { behind, clean, endedAt, named, twiceAtWork, whole } from '../../driver/at-work.ts';
+import { behind, clean, endedAt, named, noted, twiceAtWork, whole } from '../../driver/at-work.ts';
 
 const DAY = 24 * 3_600_000;
 const STAYS: Does = { stays: true };
@@ -74,6 +74,19 @@ test('a job without a preparation keeps the folders that stay, and the copy is a
   assert.deepEqual([await prepared({ prepare: null }), await prepared()], [0, 0]);
   assert.equal(files()?.has('node_modules/one.js'), true);
   assert.deepEqual([await prepared({ prepare: null, keep: [] }), await prepared()], [0, 1], 'what the preparation made went with its folder');
+});
+
+test('a job says which folders an earlier one has left, and with clean it begins without them and is prepared anew', async () => {
+  const shelf = emptyShelf();
+  const run = async (more: Partial<Job>) => { const told = await liveAtWork({ script: { ...PLAIN, job: { ...JOB, ...more } }, shelf }); return [noted(told), told.given.filter(({ what }) => 'text' in what).length]; };
+  const files = () => shelf.copies.get(JOB.copy as Mark)?.files;
+  assert.deepEqual(await run({ number: 397 }), [[], 1]);
+  files()?.set('node_modules/one.js', lying('stays'));
+  assert.deepEqual(await run({ number: 398 }), [[{ note: 'kept', of: 397, folders: ['node_modules'] }], 0]);
+  assert.deepEqual(await run({ number: null }), [[{ note: 'kept', of: 398, folders: ['node_modules'] }], 0]);
+  assert.deepEqual(await run({}), [[{ note: 'kept', of: null, folders: ['node_modules'] }], 0]);
+  assert.deepEqual(await run({ number: 400, clean: true }), [[{ note: 'clean' }], 1]);
+  assert.equal(files()?.has('node_modules/one.js'), false);
 });
 
 test('a preparation that fails leaves the copy unprepared, and says with which exit', async () => {
@@ -604,4 +617,5 @@ test('files that cannot go out are named, and too many of them stay where they a
   assert.deepEqual(named(told), []);
   const large = await liveAtWork({ script: { ...PLAIN, made: [{ ...first, length: 3_000_000_000 }] } });
   assert.deepEqual([large.result, large.run.progress?.ended, large.run.files.size], ['whole', { exit: 3, files: 'too-large' }, 0]);
+  assert.deepEqual(noted(large), [{ note: 'too-large' }]);
 });

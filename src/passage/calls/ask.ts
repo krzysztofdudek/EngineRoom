@@ -28,6 +28,10 @@ export type Job = {
   readonly leaves_nothing: boolean;
   /** It is there to measure time, so its command does not step back behind other programs. */
   readonly measures?: boolean;
+  /** What a person calls the job, so that a later one on this copy can say whose products it found. `null`: one that is no mere number. */
+  readonly number?: number | null;
+  /** It wants nothing in its copy that an earlier job has left. */
+  readonly clean?: boolean;
 };
 export type Asked =
   | { readonly form: number; readonly do: 'run' } & Job
@@ -67,9 +71,9 @@ export function readJob(json: unknown): Job | undefined {
   if (code === undefined || prepare === undefined || !command?.length || !variables || !keep || !bring) return undefined;
   if (!holds(run, isMark) || !(packages === null || holds(packages, isSum)) || typeof docker !== 'boolean' || !isCount(seconds) || seconds === 0) return undefined;
   // Whoever does not say it may have a client's code.
-  const { leaves_nothing = true, measures = false } = said;
-  if (typeof leaves_nothing !== 'boolean' || typeof measures !== 'boolean') return undefined;
-  const rest = { run, packages, prepare, keep, command, variables, docker, bring, seconds, leaves_nothing, ...measures && { measures } };
+  const { leaves_nothing = true, measures = false, clean = false, number } = said;
+  if (typeof leaves_nothing !== 'boolean' || typeof measures !== 'boolean' || typeof clean !== 'boolean' || !(number === undefined || number === null || isCount(number))) return undefined;
+  const rest = { run, packages, prepare, keep, command, variables, docker, bring, seconds, leaves_nothing, ...measures && { measures }, ...number !== undefined && { number }, ...clean && { clean } };
   if (copy === null) return code === null && holds(folder, isWholePath) ? { ...rest, copy, code, folder } : undefined;
   return code !== null && holds(copy, isMark) && holds(folder, isFolderName) ? { ...rest, copy, code, folder } : undefined;
 }

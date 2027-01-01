@@ -1,5 +1,6 @@
 import type { Code, Files } from '../../passage/offers.ts';
 import type { LeftRun } from '../domain/boxes.ts';
+import type { KeptFrom } from '../../shared/domain/noted.ts';
 import type { Bytes, CommitNumber, FileName, Mark, Sum } from '../../shared/domain/texts.ts';
 
 /** Why something could not be laid here. */
@@ -8,7 +9,12 @@ export type Taken = 'taken' | NotLaid;
 export type ToLay = { readonly code: Code; readonly packages: Sum | null; readonly keep: readonly FileName[]; readonly tmp: string;
   /** A preparation follows, and makes the folders that stay right again. */
   readonly prepares?: boolean;
+  /** The folders that stay go too. */
+  readonly clean?: boolean;
 };
+
+/** `kept`: folders of `keep` that an earlier job has left and that are still there. */
+export type Laid = { readonly folder: string; readonly kept?: KeptFrom };
 
 export type Packed = { readonly files: readonly Files[]; readonly behind: readonly string[] };
 
@@ -55,9 +61,9 @@ export type Copy = {
    * From here until the run is dropped, or its program is gone, the copy belongs to this worker. Another one lays nothing
    * there, and nobody deletes the copy meanwhile.
    */
-  lay(copy: Mark, what: ToLay): Promise<{ readonly folder: string } | NotLaid>;
-  /** A preparation or a command has the copy now. As long as it is not given back, no later job trusts the folders that stay, nor its packages. */
-  hands(copy: Mark): Promise<void>;
+  lay(copy: Mark, what: ToLay): Promise<Laid | NotLaid>;
+  /** A preparation or a command has the copy now. As long as it is not given back, no later job trusts the folders that stay, nor its packages. `job` is what the next lay names when it finds something of it. */
+  hands(copy: Mark, job?: number | null): Promise<void>;
   /** It has ended by itself, a preparation without a fault, and nothing of it runs any more. */
   back(copy: Mark): Promise<void>;
   /** From now on containers can wait in this copy. Whoever deletes it is told so, also when that is a job that needs none. */

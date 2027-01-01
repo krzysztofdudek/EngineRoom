@@ -19,6 +19,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['      --pair "<name>" with --alone: measurements to compare run on the same computer', SEVERAL],
   ['      --here          in this folder: to repeat what has just failed, or because it cannot be a job'],
   ['      --again         run it, although it has passed on exactly this code'],
+  ['      --clean         begin without the build products that an earlier job has left in the copy; it runs anew, as with --again'],
   ['      --now           do not wait: when no place is free, say so and exit 75'],
   ['      --as "<name>"   whose job it is; the variable LEASE_WHO does the same'],
   ['  lease wait <number> [--max 10m]   its output and exit code when it ends; after --max say where it stands (exit 75)'],

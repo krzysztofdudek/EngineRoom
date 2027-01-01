@@ -118,6 +118,7 @@ export function refused({ why, mine }: Of<'refused'>): string {
     case 'could-not-ask': return `lease: ${why.what === 'git' ? 'Git gave no answer about this folder' : 'the disk could not be read'}, so nobody knows which code this is. Nothing ran`;
   }
 }
+export const cleanInFolder = (): string => 'lease: --clean is for a job on a copy. This one runs in your folder and finds there what lies in it. Nothing ran';
 export const saysNotWhat = (): string => 'lease: this is a script of your own, so say in a few words what it checks: lease cpu --what "<what it checks>" -- ... Nothing ran';
 export function note({ note: it }: Of<'note'>): string {
   switch (it.what) {

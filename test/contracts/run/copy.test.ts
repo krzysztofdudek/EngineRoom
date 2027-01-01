@@ -219,7 +219,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     for (const folder of ['cache/mod', 'src']) {
       await puts(copy.where(COPY), { 'cache/mod/x': 'x', 'kept/y': 'y', 'src/a.ts': 'changed' });
       await shut(COPY, folder);
-      assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY) }, folder);
+      assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY), kept: { of: null, folders: ['kept'] } }, folder);
       assert.deepEqual(await lies(copy.where(COPY)), sorted({ ...laid, 'kept/y': 'y' }));
     }
     assert.equal(await copy.noted(COPY), 'with this', 'what the preparation made is still there');
@@ -378,6 +378,27 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
       await lay(SUM);
       assert.equal((await lies(copy.where(COPY)))['node_modules/b.js'], gives ? 'half changed' : 'b');
     }
+  });
+
+  about('says what an earlier job has left in the folders that stay, and lays a copy without it when it is asked to', async ({ one, bundle, puts, lies }, copy, tmp) => {
+    await takes(copy, one, bundle(one));
+    const lay = async (more: object = {}) => {
+      const laid = await copy.lay(COPY, { code: one, packages: null, keep: [name('kept'), name('never')], tmp, ...more });
+      return typeof laid === 'string' ? laid : laid.kept;
+    };
+    const works = async (job?: number) => { await copy.hands(COPY, job); await puts(copy.where(COPY), { 'kept/x': 'made' }); await copy.back(COPY); };
+    assert.equal(await lay(), undefined, 'nobody was here');
+    await works(397);
+    assert.deepEqual(await lay(), { of: 397, folders: ['kept'] });
+    await works();
+    assert.deepEqual(await lay(), { of: null, folders: ['kept'] }, 'a job without a number');
+    for (const prepares of [false, true]) {
+      await works(398);
+      await copy.note(COPY, 'with this');
+      assert.deepEqual([await lay({ clean: true, prepares }), await copy.noted(COPY), (await lies(copy.where(COPY)))['kept/x']], [undefined, null, undefined], 'clean');
+      assert.equal(await lay(), undefined, 'and nothing came back');
+    }
+    assert.equal(await lay({ keep: [name('src')], clean: true }), undefined, 'what the commit brings is of no earlier job');
   });
 
   about('keeps no folder that may be half changed, unless a preparation follows that makes it right', async ({ one, bundle, puts, lies }, copy, tmp) => {
@@ -795,7 +816,7 @@ real('lays a copy anew whose Git is broken, and keeps the folders that stay', as
   for (const broken of [{ '.git/index.lock': '' }, { '.git': 'a file' }, { '../c07be1d4.index.lock': '' }, { '../c07be1d4.index': 'nonsense' }, { '../c07be1d4.laid': 'nonsense\n\n\n' }, { '.git/HEAD': 'nonsense' }, { '.git/config': '[core]\n\tbare = true\n\thooksPath = /srv\n' }]) {
     if ('.git' in broken) await rm(`${copy.where(COPY)}/.git`, { recursive: true });
     await puts(copy.where(COPY), { 'node_modules/x.js': 'stays', ...broken });
-    assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY) }, JSON.stringify(broken));
+    assert.deepEqual(await copy.lay(COPY, what), { folder: copy.where(COPY), kept: { of: null, folders: ['node_modules'] } }, JSON.stringify(broken));
     assert.deepEqual(await lies(copy.where(COPY)), { ...Object.fromEntries(Object.entries(laid).filter(([one]) => one < 'n')), 'node_modules/x.js': 'stays', ...Object.fromEntries(Object.entries(laid).filter(([one]) => one > 'n')) });
   }
 });

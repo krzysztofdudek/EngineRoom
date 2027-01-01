@@ -121,7 +121,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       return 'taken';
     },
     async picks(copy) { return (free() < SHORT_OF_ROOM ? [copy] : besidesOf(copy)).find(takes) ?? 'none'; },
-    async lay(copy, { code, packages, keep, tmp, prepares = false }) {
+    async lay(copy, { code, packages, keep, tmp, prepares = false, clean = false }) {
       if (stopped || !takes(copy)) return 'no-code';
       if (!shelf.locks.has(copy)) { if (!room()) { frees(shelf, program, copy); return 'no-room'; } shelf.locks.add(copy); }
       const store = place.stores.get(code.store);
@@ -132,6 +132,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       if (!work || (code.brought && !brought) || (packages && !fetched)) return 'no-code';
       const one = lies(copy);
       one.used = now();
+      if (clean) { one.note = null; for (const name of [...one.files.keys()]) if (isIn(keep, name)) one.files.delete(name); }
       // Of a copy that a command did not give back nothing counts but what lies in its store.
       const last = one.laid;
       [one.laid, one.open] = [null, null];
@@ -145,6 +146,7 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       const stands = same ? places.filter((place) => [...one.files.keys()].some((name) => isIn([place], name))) : [];
       const isTrusted = last !== null;
       const stay = isTrusted || prepares ? keep : [];
+      const folders = stay.filter((name) => [...one.files.keys()].some((file) => isIn([name], file)));
       const stays = (name: string) => isIn(stands, name) || (isIn(stay, name) && !isIn(places, name));
       // Nobody but another container can delete what a container has left.
       if ([...one.files].some(([name, { kind }]) => kind === 'of a container' && !stays(name) && !work.files.has(name))) return 'no-code';
@@ -159,9 +161,9 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       if (brought) for (const [name, file] of brought.files) there.set(`brought/${name}`, file);
       await step('notes');
       one[prepares && !isTrusted ? 'open' : 'laid'] = { packages, places: places.join('\n'), keep };
-      return { folder: folderOf(copy) };
+      return { folder: folderOf(copy), ...folders.length && { kept: { of: one.by ?? null, folders } } };
     },
-    async hands(copy) { had.add(copy); const one = place.copies.get(copy); if (one?.laid) [one.laid, one.open] = [null, one.laid]; },
+    async hands(copy, job = null) { had.add(copy); const one = place.copies.get(copy); if (one) one.by = job; if (one?.laid) [one.laid, one.open] = [null, one.laid]; },
     async back(copy) { const one = place.copies.get(copy); if (one?.open) [one.laid, one.open] = [one.open, null]; },
     async mayHaveContainers(copy) { if (!room()) return 'no-room'; lies(copy).containers = true; return 'kept'; },
     async notesDoor(run, { copy, folder }) { const one = shelf.runs.get(run); if (!one || !room()) return 'no-room'; one.door = { began: now(), copy, at: copy && folderOf(copy), folder }; return 'kept'; },

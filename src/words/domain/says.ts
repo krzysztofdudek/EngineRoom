@@ -2,6 +2,7 @@
 import type { Found, MayGo, Note, Picture, Refused, Stays, Step, System } from '../../code/offers.ts';
 import type { Gone, LastResort, Limit } from '../../line/offers.ts';
 import type { Kept, Noted } from '../../guard/offers.ts';
+import type { KeptFrom } from '../../shared/domain/noted.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
 import type { RentForm, Status } from '../../telling/offers.ts';
@@ -31,6 +32,8 @@ export type Says =
   | { readonly say: 'no-such-command'; readonly project: Name; readonly prepared: Prepared }
   | { readonly say: 'stays'; readonly stays: Stays | null; readonly project: Name; readonly repository: string | null; readonly mine: Mine }
   | { readonly say: 'refused'; readonly why: Refused; readonly mine: Mine; readonly project: Name | null }
+  /** `--clean` for a job that has no copy. */
+  | { readonly say: 'clean-in-folder' }
   | { readonly say: 'says-not-what' }
   /** Something in `computer.json` that does not count. */
   | { readonly say: 'wrong-setting'; readonly fault: Fault }
@@ -64,6 +67,10 @@ export type Says =
   | { readonly say: 'runs'; readonly number: Name; readonly code: Was | null; readonly now: number; readonly own: boolean }
   | { readonly say: 'runs-in-folder'; readonly number: Name; readonly card: { readonly area: Name | null; readonly project: Name } | null }
   | { readonly say: 'fewer-cores'; readonly number: Name; readonly fewer: NonNullable<Of<'begun'>['fewer']>; readonly on: Name | null }
+  /** It began on folders that an earlier job has left in its copy. */
+  | { readonly say: 'began-on-kept'; readonly number: Name; readonly on: Name | null; readonly kept: KeptFrom }
+  /** It was asked to begin clean, and nobody where it runs knows that word. */
+  | { readonly say: 'not-clean'; readonly number: Name; readonly on: Name | null }
   | { readonly say: 'usual-size'; readonly number: Name; readonly smaller: NonNullable<Of<'begun'>['smaller']> }
   /** The files are others than when the command was typed. */
   | { readonly say: 'files-changed' }

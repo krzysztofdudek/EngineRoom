@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { liveAtWork, type AskAtWork, type AtWork } from '../../sim/at-work.ts';
 import { ofTheJob } from '../../sim/world.ts';
 import type { Script } from '../../sim/worlds/one-job.ts';
+import { notesIn } from '../../src/shared/domain/noted.ts';
 import { sameOutput } from './whole.ts';
 
 /** Nothing of any job is left on the invented computer, but for what the next job finds faster. */
@@ -37,6 +38,8 @@ export const endedAt = ({ journal }: AtWork) => Number(journal.at(-1)?.split(' '
 
 const linesOf = ({ run }: AtWork, which: string): readonly string[] => run.printed.filter(({ from }) => from === which).map(({ bytes }) => new TextDecoder().decode(bytes)).join('').split('\n').filter(Boolean);
 /** The programs that the worker reported as still running, each with its command. */
-export const named = (told: AtWork) => linesOf(told, 'programs');
+export const named = (told: AtWork) => linesOf(told, 'programs').filter((line) => !line.startsWith('lease-notes '));
+/** What its worker has noted of the job. */
+export const noted = ({ run: { printed } }: AtWork) => notesIn('', Buffer.concat(printed.filter(({ from }) => from === 'programs').map(({ bytes }) => bytes))).noted;
 /** The files that were wanted and stay behind. */
 export const behind = (told: AtWork) => linesOf(told, 'files');

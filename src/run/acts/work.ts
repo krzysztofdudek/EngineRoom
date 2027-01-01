@@ -1,12 +1,13 @@
 // One job, from the answer to `ask` to its last file.
 import { HAS_MOST, mayGo, type By, type Calls, type End, type Files, type From, type Job, type NotReady } from '../../passage/offers.ts';
+import { written, type Noted } from '../../shared/domain/noted.ts';
 import type { Bytes, ContainerNumber } from '../../shared/domain/texts.ts';
 import { volumesIn } from '../../shared/domain/volumes.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { preparedWith } from '../domain/prepared.ts';
 import { after, firstOf, type Came, type Following, type Step } from '../domain/steps.ts';
 import { variablesOf, wordsOf, type Variables } from '../domain/variables.ts';
-import type { Copy, Goes, NotLaid, Taken } from '../ports/copy.ts';
+import type { Copy, Goes, Laid, NotLaid, Taken } from '../ports/copy.ts';
 import type { Docker } from '../ports/docker.ts';
 import type { Command, Programs, Started } from '../ports/programs.ts';
 import { endAll } from './ending.ts';
@@ -57,6 +58,8 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
   let folder: string | undefined = job.copy === null ? job.folder : undefined;
   /** A project is prepared in the root of its copy, wherever in it the command runs: the next job may stand elsewhere. */
   let root = folder;
+  /** What was found in the copy, until it is said. */
+  let found: Noted | null = null;
   let processes: number | null = null;
   let door: string | undefined;
   let last: Started | undefined;
@@ -77,6 +80,8 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
 
   /** One line for each thing that the job does not say itself. The words before them come from `words`. */
   const names = (from: From, all: readonly string[]) => { for (const one of all) record.add(from, new TextEncoder().encode(`${one.replaceAll(/[\s\p{Cc}]+/gu, ' ').slice(0, LINE_MOST)}\n`)); };
+
+  const notes = (noted: Noted) => record.add('programs', written(noted));
 
   /** Names a container, or tells how the command is over or what was printed, or says `nothing` when there is nothing else. */
   const report = () => link.say(async (calls) => {
@@ -144,9 +149,10 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     const how = isFull ? 'no-room' : await take();
     return how === 'taken' ? 'done' : { why: how };
   }
-  const laid = (how: { readonly folder: string } | NotLaid): Came => {
+  const laid = (how: Laid | NotLaid): Came => {
     if (typeof how === 'string') return { why: how };
     root = how.folder;
+    found = how.kept ? { note: 'kept', ...how.kept } : job.clean ? { note: 'clean' } : null;
     isRight = job.prepare === null;
     folder = job.folder === '' ? how.folder : `${how.folder}/${job.folder}`;
     return 'done';
@@ -194,7 +200,7 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     },
     async lay() {
       if (!job.code || job.copy === null) return 'done';
-      const what = { code: job.code, packages: job.packages, keep: job.keep, tmp, prepares: job.prepare !== null };
+      const what = { code: job.code, packages: job.packages, keep: job.keep, tmp, prepares: job.prepare !== null, ...job.clean && { clean: job.clean } };
       const lies = await copy.lay(job.copy, what);
       // A container of an earlier job may have left files there that this account cannot delete.
       const again = lies === 'no-code' && job.docker && await docker.takeBack(copy.where(job.copy)) === 'done';
@@ -207,7 +213,7 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
       if (job.copy !== null) {
         if (await copy.noted(job.copy) === await wants(job.copy)) { isRight = true; return 'done'; }
         if (await copy.note(job.copy, null) !== 'kept') return { why: 'no-room' };
-        await copy.hands(job.copy);
+        await copy.hands(job.copy, job.number);
       }
       const heard = await runs({ text: prepare.text }, root, null, true);
       if (typeof heard === 'string') return heard;
@@ -219,6 +225,8 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
       return 'done';
     },
     async place() {
+      if (found) notes(found);
+      found = null;
       await flush();
       const reaches = await reachesDocker();
       const told = link.told();
@@ -233,7 +241,7 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     async command() {
       isCommand = true;
       isRight = false;
-      if (job.copy !== null) await copy.hands(job.copy);
+      if (job.copy !== null) await copy.hands(job.copy, job.number);
       const heard = await runs({ words: wordsOf(job, tmp) }, folder, processes, false);
       if (typeof heard === 'string') return heard;
       stops('itself');
@@ -258,8 +266,10 @@ export async function work(first: { readonly end: End; readonly calls: Calls }, 
     async pack() {
       if (!job.bring.length || folder === undefined) return 'done';
       const packed = await copy.pack(job.run, { copy: job.copy, tmp }, job.bring);
-      if (typeof packed === 'string') { files = packed; return 'done'; }
-      files = mayGo(packed.files) ? packed.files : 'too-large';
+      files = typeof packed === 'string' ? packed : mayGo(packed.files) ? packed.files : 'too-large';
+      // The end of the run is told only when all is cleared up, and the next one could be typed meanwhile.
+      if (files === 'too-large') notes({ note: files });
+      if (typeof packed === 'string') return 'done';
       names('files', packed.behind);
       return 'done';
     },
