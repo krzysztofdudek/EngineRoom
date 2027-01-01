@@ -218,6 +218,8 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
     const listed = await git([...at, 'ls-tree', '-r', '-d', '-z', code.work], ours);
     if (listed.code !== 0) return 'no-code';
     const folders = new Map(listed.out.split('\0').filter(Boolean).map((line) => [line.slice(line.indexOf('\t') + 1), line.startsWith('160000 ')]));
+    /** What goes is not named as kept. */
+    const leaves = (link: string) => { const folders = stays?.folders.filter((one) => !isBelow([link], one)) ?? []; stays = stays && folders.length ? { ...stays, folders } : null; };
     /**
      * A job, or a version before this one, can have left a link in the place of a folder that stays or of packages, and a preparation or a job would
      * empty what it leads to. What the copy was prepared with is gone with it. A link of the commit is code.
@@ -232,7 +234,7 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
           if (!found.isSymbolicLink() || await staysIn(mine, `${mine}/${link}`)) continue;
           const has = await git([...at, 'ls-tree', '-z', code.work, '--', link], { ...ours, GIT_LITERAL_PATHSPECS: '1' });
           if (has.code !== 0) return 'no-code';
-          if (!has.out.startsWith('120000 ')) { await remove(`${mine}.prepared`); await remove(`${mine}/${link}`); }
+          if (!has.out.startsWith('120000 ')) { await remove(`${mine}.prepared`); await remove(`${mine}/${link}`); leaves(link); }
           break;
         }
       }

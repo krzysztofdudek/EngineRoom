@@ -141,7 +141,7 @@ export function notes(told: Told, noted: Noted, asker: Asker): Next {
   const { last, number } = told;
   if (noted.note === 'clean') return { told: { ...told, clean: true }, shows: [] };
   if (noted.note === 'too-large') return number === null ? { told, shows: [] } : { told: { ...told, large: true }, shows: told.large ? [] : [{ say: 'files-left', number, why: 'too-large', on: null }] };
-  const kept = { of: noted.of, folders: noted.folders.filter((one) => packagesOf(one) !== one) };
+  const kept = { of: noted.of, folders: noted.folders.filter((one) => packagesOf(one) !== one.replace(/\/+$/, '')) };
   if (!kept.folders.length) return { told, shows: [] };
   return last?.what === 'begun' ? { told, shows: [{ say: 'began-on-kept', number: last.number, on: asker.here && last.on, kept }] } : { told: { ...told, kept }, shows: [] };
 }

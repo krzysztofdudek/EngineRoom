@@ -397,7 +397,7 @@ test('a job says that it began on what an earlier one has left, whichever of the
 });
 test('the line about what was kept names no folder of packages', async () => {
   const says = async (...folders: readonly string[]) => linesOf((await types(WORDS, { says: [{ prints: text({ note: 'kept', of: 397, folders: folders.map((one) => given(isFileName, one)) }), from: 'programs' as const }, begun('418'), { prints: 'ok\n' }, over('418')] })).screen.err).filter((line) => line.includes('kept from'));
-  assert.deepEqual(await says('node_modules', 'web/node_modules', '.venv', '.yarn/cache'), []);
+  assert.deepEqual(await says('node_modules', 'node_modules/', 'web/node_modules', '.venv', '.yarn/cache'), []);
   const LINE = (of: string) => [`lease: job 418 began on Anvil with build products kept from job 397 (${of}). A clean run: --clean`];
   assert.deepEqual(await says('node_modules', 'target'), LINE('target'));
   assert.deepEqual(await says('node_modules/.cache'), LINE('node_modules/.cache'), 'what a build keeps among them is a product');

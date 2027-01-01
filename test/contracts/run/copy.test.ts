@@ -1049,7 +1049,7 @@ real('a link in the place of a folder that stays goes at each lay when it leads 
     await copy.back(COPY);
     await copy.note(COPY, 'prepared');
     await symlink(leads, `${at}/${link}`);
-    assert.deepEqual(await lay([keep]), { folder: at });
+    assert.deepEqual(await lay([keep]), { folder: at, ...stays && { kept: { of: null, folders: [keep] } } }, 'only what is still there is named');
     assert.deepEqual([(await readdir(at)).includes(link), await copy.noted(COPY)], stays ? [true, 'prepared'] : [false, null], `${link} -> ${leads}`);
     await rm(`${at}/${link}`, { force: true });
   }
@@ -1085,8 +1085,8 @@ real('a link in the place of a folder that stays goes at once when what it leads
     await mkdir(`${at}/dist/node_modules`, { recursive: true });
     await writeFile(`${at}/dist/node_modules/x.js`, 'x');
     await symlink('dist/node_modules', `${at}/node_modules`);
-    assert.deepEqual(await lay(), { folder: at });
     const stays = keep.includes('dist');
+    assert.deepEqual(await lay(), { folder: at, ...stays && { kept: { of: null, folders: keep } } });
     assert.deepEqual([(await readdir(at)).includes('node_modules'), await copy.noted(COPY)], stays ? [true, 'prepared'] : [false, null], keep.join());
   }
 });
