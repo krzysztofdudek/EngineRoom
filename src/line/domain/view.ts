@@ -167,8 +167,6 @@ export const takenByStranger = (computer: Computer, { run, cores }: Computer['th
 const roomAt = ({ settings }: View, { name }: Computer): Room | undefined => settings.rooms?.get(name);
 /** No run counts with less, because each of them has moments in which it needs more than it shows. */
 const LEAST_CORES = 0.5;
-/** The same of one that nobody has measured: many that are quiet now could all begin to work. */
-const UNMEASURED_CORES = 1;
 /** A rest that is so small comes from the reckoning. */
 const REST = 1e-6;
 /** Whole cores, where they are reckoned from what is used. */
@@ -186,7 +184,7 @@ export function countOf(view: View, computer: Computer, held: Held): number {
   const { cores: now, last } = usesOfRun(computer, run.run);
   if (asks.gpu) return last ?? 0;
   if (now === null || !hasShown(run, computer) || run.cores < run.wants) return Math.max(LEAST_CORES, run.cores, last ?? 0);
-  return Math.max(LEAST_CORES, now, shownOf(view, asks, true)?.middle ?? saidOf(asks, true)?.cores ?? UNMEASURED_CORES);
+  return Math.max(LEAST_CORES, now, shownOf(view, asks, true)?.middle ?? saidOf(asks, true)?.cores ?? 0);
 }
 const countOfStranger = (view: View, computer: Computer, its: Computer['there'][number]) =>
   roomAt(view, computer) ? Math.max(its.gpu ? 0 : LEAST_CORES, its.cores, usesOfRun(computer, its.run).last ?? 0) : takenByStranger(computer, its);

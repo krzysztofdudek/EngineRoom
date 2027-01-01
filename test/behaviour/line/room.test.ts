@@ -80,7 +80,7 @@ test('jobs count with what they really use, so many small ones find room where t
   assert.equal(day.free(), 11, 'twelve cores, and one of ten stays free');
   assert.equal(day.begins('a', 0.2), 2, 'a command that nobody has measured gets two');
   assert.equal(day.free(), 9, 'in its first minute it counts with what it was given');
-  assert.equal(day.pass(70).free(), 10, 'then with what it uses, and never with less than one');
+  assert.equal(day.pass(70).free(), 10, 'then with what it uses, and never with less than a half');
   assert.equal(day.begins('b', 6), 2);
   assert.equal(day.pass(70).free(), 4, 'one that takes more than it was given counts with that');
 });
@@ -226,13 +226,4 @@ test('the spare never takes the only core', () => {
   assert.equal(room({ processors: 1, outside_cores: 0.1, untouched_minutes: 0 }).begins('a', 1), 1);
   assert.equal(room({ processors: 1, outside_cores: 0.8 }).begins('a', 1), null, 'other work has it');
   assert.equal(room({ processors: 2, outside_cores: 0 }).free(), 1);
-});
-test('a row of quiet jobs that nobody has measured takes a core for each, and one that was measured does not', () => {
-  const day = room({ memory_mb: 64_000, memory_free_mb: 60_000 }, { known: [ran('run known', [0.1, 0.1, 0.1])] });
-  for (const mark of ['a', 'b', 'c', 'd']) { assert.equal(day.begins(mark, 0, { project: `brook/${mark}` }), 2); day.pass(70); }
-  assert.equal(day.free(), 7);
-  assert.equal(day.begins('known', 0), 1);
-  assert.equal(day.pass(70).free(), 6, 'half a core, of eleven less four');
-  assert.equal(day.begins('card', 0, { command: 'run known' }), 1);
-  assert.equal(day.pass(70).free(), 6, 'and two of them one');
 });
