@@ -58,12 +58,12 @@ async function linesOf(there: There): Promise<readonly string[]> {
   assert.deepEqual([read.exit, asked.exit, JSON.parse(asked.screen.out)], [0, 0, { form: 1, ...(await does()).form }]);
   return read.screen.shown.trimEnd().split('\n').slice(1);
 }
-const DEFAULTS = 'lease: where nothing else is said, a computer takes the jobs of every area whose card lets it. Where "room" is "by-use", jobs get at most 70 of 100 of its cores while somebody is there, and nobody is after 10 minutes without a touch. Elsewhere the limits hold, also those in its own computer.json';
+const DEFAULTS = 'lease: where nothing else is said, a computer takes the jobs of every area whose card lets it. Where "room" is "by-use", jobs get at most 70 % of its cores while somebody is there, and nobody is after 10 minutes without a touch. Elsewhere the limits hold, also those in its own computer.json';
 test('the computer that keeps the queue says what holds for each computer and on which line it is said', async () => {
   assert.deepEqual(await linesOf({ computers: savedOf('line/computers', 1) }), [
     'lease: what computers.json says of each computer, and the line where its entry begins:',
     'lease: every computer: gives cores by the limits that are set, never ends a job for its memory, "limits.leaveCores" is 2, "limits.outsideMinutes" is 5, "limits.guessCores" is 3, "limits.briefSeconds" is 20, "limits.briefCores" is 1, "limits.setAside.brook/harbour.make check" is 4, "limits.setAside.brook/harbour.make *" is 2, "older.minutes" is 40, "older.quietMinutes" is 8, "older.silentSeconds" is 90, "older.guestDiskGb" is 40, "older.fullDiskGb" is 3, "older.copies" is 4, "older.lastDiskGb" is 20, "older.agedMinutes" is 20, "older.unknownSeconds" is 90, and "older.fillSeconds" is 60',
-    'lease: Anvil, line 13: counts as one where nobody ever is, gives jobs at most 60 of 100 of its cores while somebody is there, gives jobs at most 90 of 100 of its cores while nobody is there, gives cores by what is really used, and keeps memory for modeller (24 GB) and /opt/tide/bin/tide (6 GB)',
+    'lease: Anvil, line 13: counts as one where nobody ever is, gives jobs at most 60 % of its cores while somebody is there, gives jobs at most 90 % of its cores while nobody is there, gives cores by what is really used, and keeps memory for modeller (24 GB) and /opt/tide/bin/tide (6 GB)',
     'lease: Heron, line 14: has Skiff inside it, takes only jobs of Own work, takes only what is typed there, counts as left by its person after 30 minutes without a touch until 20:00 on 20 April, "limits.cores" is 6, and "limits.jobs" is 2',
     'lease: Skiff, line 15: runs inside Heron and shares its cores, "older.told" is 2, takes only landings and what can run nowhere else, and "older.lastMemoryGb" is 1',
     'lease: Gable, line 16: gives no cores to jobs until 08:00 on 17 April',
@@ -81,7 +81,8 @@ test('a computer without an entry, a mistake, and a limit without any effect are
     'lease: computers.json: "limits.guessCores" has no effect where "room" is "by-use"', 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.16',
   ]);
   assert.deepEqual(await linesOf({ computers: '{\n "form": 1,,\n}' }), ['lease: computers.json line 2: from here on nobody can read it. What it said before holds. If it said nothing before, nothing begins on any computer until that is mended']);
-  assert.deepEqual(await linesOf({}), ['lease: computers.json is not there yet. The queue makes it when it starts']);
+  assert.deepEqual(await linesOf({}), ['lease: computers.json is not there, though the queue runs. Either nobody can write into ~/.oma/engine-room/config, or nobody can read tuning.json, or the queue has not started anew since this version came. What was said before holds']);
+  assert.deepEqual(await linesOf({ moved: savedOf('line/moved', 1) }), ['lease: computers.json is not there. What it said before holds until somebody writes it again']);
   assert.deepEqual(await linesOf({ laid: WHOLE, computers }), [], 'elsewhere nobody reads that file');
 });
 test('for a day each line of the first start is said, and for good what was changed since', async () => {
@@ -98,6 +99,14 @@ test('for a day each line of the first start is said, and for good what was chan
   const next = text.replace('"jobs": 3', '"jobs": 4').replace('"takes": "last"', '"person": 20').replace('"day": 6', '"day": 9');
   const old = moved.replace(/"at": \d+/, '"at": 1000');
   assert.deepEqual(await since(next, { moved: old }), [stays, 'lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.limits.jobs", "computers.Skiff.takes", and "computers.Skiff.person"']);
+});
+test('each mistake in the file says what holds until it is mended, and what may be meant', async () => {
+  const wrongIn = async (...lines: readonly string[]) => (await linesOf({ computers: ['{', '"form": 1,', ...lines, '}'].join('\n') })).filter((line) => line.startsWith('lease: computers.json line')).map((line) => line.slice('lease: computers.json '.length));
+  assert.deepEqual(await wrongIn('"computers": {', '"Anvil": { "only": ["Osprey"] },', '"Gable": { "cores": "0" },', '"Heron": { "core": 0 },', '"Rented": { "only_for": ["Osprey"], "rented": { "service": "boat" } }', '}'), [
+    'line 4: "computers.Anvil.only" is no field that Engine Room knows. "only_for" may be meant, so nothing begins on Anvil until that is mended', 'line 5: "computers.Gable.cores" has a wrong value, so 0 holds until that is mended',
+    'line 6: "computers.Heron.core" is no field that Engine Room knows. "cores" may be meant, so 0 holds until that is mended', 'line 7: "computers.Rented.only_for" has a wrong value, so nothing begins on Rented until that is mended',
+  ]);
+  assert.deepEqual(await wrongIn('"Computers": { "Anvil": { "takes": "own" } }'), ['line 3: "Computers" is no field that Engine Room knows. "computers" may be meant, so nothing begins on any computer until that is mended']);
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);

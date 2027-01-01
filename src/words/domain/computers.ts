@@ -51,4 +51,4 @@ export function changedSince({ text }: Pick<MadeOnce, 'text'>, now: string): rea
 }
 
 /** What a check says where the queue is kept. `isNew`: the file was made within a day. `changed`: what is another one in it since then. `hasOld`: the file of before still lies there. */
-export type OfQueue = { readonly stands: Stands; readonly made: Pick<MadeOnce, 'wrote' | 'dropped' | 'at'> | null; readonly isNew: boolean; readonly changed: readonly string[]; readonly hasOld: boolean; readonly now: number };
+export type OfQueue = { readonly stands: Stands; readonly made: Pick<MadeOnce, 'wrote' | 'dropped' | 'at'> | null; readonly isNew: boolean; readonly changed: readonly string[]; readonly hasOld: boolean; /** The queue answers. */ readonly runs: boolean; readonly now: number };

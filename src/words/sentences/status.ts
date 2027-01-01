@@ -148,13 +148,18 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
 }
 const [FILE, OLD_FILE] = ['computers.json', 'tuning.json'];
 /** One thing in `computers.json` that is none. A queue before 0.16 says no line, because it read another file. */
-export function tuning({ path, why, holds, line, shuts }: Status['wrong_tuning'][number]): string {
+export function tuning({ path, why, holds, line, meant, shuts }: Status['wrong_tuning'][number]): string {
   const where = line === undefined || line === null ? '' : ` line ${line}`;
+  if (why === 'not-there') return `${FILE} is not there, so what it said before holds until somebody writes it again`;
+  if (why === 'not-written') return `nobody can write ${FILE} into its folder, so what was said before it holds`;
   if (path.length === 1 && (path[0] === FILE || path[0] === OLD_FILE)) {
     return `${path[0]}${where}: ${where ? 'from here on ' : ''}nobody can read it, so ${shuts ? 'nothing begins on any computer until that is mended' : 'what it said before holds'}`;
   }
-  const so = shuts ? `nothing begins on ${shuts.on ?? 'any computer'} until that is mended` : holds !== null ? `${holds} holds as before` : where ? 'it counts as if it were not there' : 'the default holds';
-  return `${where ? FILE : 'tuning'}${where}: "${path.join('.')}" ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}, so ${so}`;
+  const its = `${where ? FILE : 'tuning'}${where}: "${path.join('.')}"`;
+  if (why === 'unknown-name') return `${its} names a computer that the queue does not know. Look whether the name is right`;
+  if (why === 'more-than-set') return `${its} says more than was set last, so ${holds} holds until somebody writes another number there or sets it with lease rent`;
+  const so = shuts ? `nothing begins on ${shuts.on ?? 'any computer'} until that is mended` : holds !== null ? `${holds} holds ${where ? 'until that is mended' : 'as before'}` : where ? 'it counts as if it were not there' : 'the default holds';
+  return `${its} ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}${meant ? `. "${meant}" may be meant` : ''}, so ${so}`;
 }
 
 function lone(form: Status, own: OwnJobs, now: number): string[] {
