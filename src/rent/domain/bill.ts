@@ -46,10 +46,10 @@ export function noMoneyFor(state: State, from: number, to: number, per_minute: M
   return why;
 }
 /** What the line hears of it. */
-export function paysFor(state: State, { now, offer: { sizes } }: Around): NonNullable<Rents['pays']> | null {
+export function paysFor(state: State, { now, offer: { sizes }, tuning: { shut } }: Around): NonNullable<Rents['pays']> | null {
   const { on, limits, stopped, listed_at, billed, pause, wanted } = state;
   // With none wanted no job may step aside for one.
-  if (!on || wanted === 0 || !limits || (stopped?.why === 'refuses-key' && now - stopped.since >= KEY_MS)) return null;
+  if (!on || wanted === 0 || shut || !limits || (stopped?.why === 'refuses-key' && now - stopped.since >= KEY_MS)) return null;
   const [day, month] = [today(state, now), thisMonth(state, now)];
   const isKnown = listed_at !== null && billed !== null && stopped === null && now >= (pause?.until ?? 0);
   const minutes = (money: Millionths) => { const of = (size: Size) => Math.max(0, Math.floor(money / sizes[size].per_minute)); return { default: of('default'), large: of('large') }; };

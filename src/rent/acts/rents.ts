@@ -4,7 +4,7 @@ import { fault } from '../../shared/domain/fault.ts';
 import { isMark, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import { NOTHING_RENTED, type Around, type Does, type Happened, type Order, type Sees, type State, type Tuning } from '../domain/state.ts';
+import { NOTHING_RENTED, type Around, type Does, type Happened, type Order, type Sees, type State, type Wanting } from '../domain/state.ts';
 import { AGAIN_MS, asksFor, rentsFor, step } from '../domain/step.ts';
 import { rentedNow, type Rented } from '../domain/stands.ts';
 import { read, written } from '../forms/state.ts';
@@ -12,7 +12,7 @@ import type { Renting } from '../ports/renting.ts';
 
 export type HoldsRent = {
   readonly holding: Holding; readonly clock: Clock; readonly chance: Chance; readonly renting: Renting;
-  tuning(): Tuning;
+  tuning(): Wanting;
   /** Those of the line, with what this says of rented computers. */
   settings(): Settings;
   /** Which jobs of the line may go to a rented computer by the cards here. */

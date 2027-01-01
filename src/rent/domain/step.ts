@@ -108,7 +108,7 @@ function orderedNow(state: State, order: Order): State {
 /** While all work is paused an empty one would cost money for nothing, unless the tuning says how long it stays. One that works goes when its last job is over. */
 const halted = (state: State, sees: Sees, { emptyMinutes }: Tuning): State => emptyMinutes !== null ? state : state.computers.reduce((next, one) => isComing(one) || (one.phase === 'up' && !sees.rented.get(one.name)?.runs) ? only(next, one.called, givesUp) : next, state);
 /** So many at once: what a person has said, and otherwise the tuning. */
-export const mostOf = ({ wanted }: State, { most }: Around['tuning']): number => wanted ?? most;
+export const mostOf = ({ wanted }: State, { most, shut }: Around['tuning']): number => shut ? 0 : wanted ?? most;
 /** Those above the number of a person or of the tuning take nothing new: first those on their way, then the empty ones, then those that would go first. */
 function shrunk(state: State, most: number, sees: Sees): State {
   const rank = (one: Computer) => isComing(one) ? 0 : sees.rented.get(one.name)?.runs ? 2 : 1;

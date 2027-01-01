@@ -163,7 +163,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       ...rented.on && rented.more.isAwaited && rented.more.whyNot && { no_more: noMore(rented.more) },
     },
     unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
-    wrong_tuning: wrongTuning.map(({ path, why, holds, line, shuts }) => ({ path, why, holds, ...line !== undefined && { line }, ...shuts && { shuts } })),
+    wrong_tuning: wrongTuning.map(({ path, why, holds, line, meant, shuts }) => ({ path, why, holds, ...line !== undefined && { line }, ...meant && { meant }, ...shuts && { shuts } })),
     standing: standing.map((one) => ({ project: one.project, count: one.count, why: one.why, since: instant(one.since), ends_by: one.endsBy, on: one.on, needs_cores: one.needs, free_cores: one.free, ceiling: one.most })), standing_hidden: waitsHidden,
     state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince), ...state.paused && { paused: { until: orNull(state.paused.until) } } },
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },

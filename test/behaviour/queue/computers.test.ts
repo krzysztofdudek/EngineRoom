@@ -113,3 +113,116 @@ test('each computer hears of its own entry alone, and only what it needs while t
   const group = { name: 'Anvil', cores: 12, alone: 'Anvil' };
   assert.deepEqual([HERON, ANVIL, KETTLE].map((one) => { const { changes: _, highest: __, ...rest } = queue.asks.howFar(one); return rest; }), [{ nobody_after: 10, group }, { nobody_after: 10, group }, { nobody_after: 10, own_programs: [{ program: 'modeller', memory_gb: 24 }] }]);
 });
+
+const wrongNow = async (queue: Queue) => (await queue.status(KETTLE)).wrong_tuning.map(({ path, why, holds, line, shuts }) => [path.join('.'), why, holds, line, ...shuts ? [shuts.on] : []]);
+/** What a version before 0.16 leaves: it knows none of the newer rows, and keeps what was ordered there. */
+function was015(queue: Queue, rent: object) {
+  const { state } = queue.place;
+  const rows = new Map([...state.rows].filter(([one]) => one !== 'beside computers' && one !== 'beside money').map(([one, text]) => [one, one === 'beside rent' ? JSON.stringify({ ...JSON.parse(text), ...rent }) : text] as const));
+  state.vanishes();
+  state.puts(rows);
+}
+test('a file that somebody deletes takes nothing away and is named, also after a new start', async () => {
+  const queue = await desk({ self: KETTLE, tuning: '{"form":1}' });
+  queue.place.sets('{"form":1,"computers":{"Anvil":{"only_for":["Osprey"]}}}');
+  await queue.later(10_000);
+  queue.place.removes('computers');
+  for (const [nth, again] of [false, true, true].entries()) {
+    if (again) await queue.again();
+    await queue.later(10_000);
+    await queue.types(HERON, own(`j${nth}`));
+    await queue.later(10_000);
+    assert.deepEqual([await queue.begins(ANVIL), await wrongNow(queue), queue.place.lies('computers')], [[], [['computers.json', 'not-there', null, undefined]], undefined], `after a new start: ${again}`);
+  }
+  queue.place.sets('{"form":1}');
+  await queue.later(10_000);
+  await queue.types(HERON, own('j9'));
+  assert.deepEqual([(await queue.begins(ANVIL)).length, await wrongNow(queue)], [1, []]);
+});
+test('a name that the queue does not know is said, and holds again for nobody once it is mended', async () => {
+  const queue = await desk({ self: KETTLE, computers: [[HERON, FACTS], [ANVIL, FACTS]] });
+  queue.place.sets('{\n"form":1,"computers":{\n"anvil":{"only_for":["Osprey"]},\n"Heron":{"inside":"Anvli"},\n"Rented":{"rented":{"service":"boat"}}\n}}');
+  await queue.later(10_000);
+  assert.deepEqual(await wrongNow(queue), [['computers.anvil', 'unknown-name', null, 3], ['computers.Heron.inside', 'unknown-name', null, 4]]);
+  queue.place.sets('{"form":1,"computers":{"Anvil":{"only_for":["Osprey"]},"Heron":{"inside":"Anvil"}}}');
+  await queue.later(10_000);
+  assert.deepEqual(await wrongNow(queue), []);
+});
+test('while the entry of the rented ones says what it cannot say none is rented and the one there gets nothing new, and then it goes on', async () => {
+  const queue = await desk({ self: KETTLE });
+  await queue.asks.rent(KETTLE, LIMIT);
+  await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: null, as: null, because: null });
+  const right = queue.place.lies('computers') ?? '';
+  queue.place.sets(right.replace('"rented":', '"only_for": ["Osprey"], "rented":'));
+  await queue.later(10_000);
+  assert.deepEqual((await wrongNow(queue)).map(([path, why, , , on]) => [path, why, on]), [['computers.Rented.only_for', 'wrong-value', 'Rented']]);
+  await queue.types(HERON, job('j1', { may_go: { computers: [ANVIL], rented: true }, rent: 'default' }));
+  await queue.later(10_000); await queue.later(60_000);
+  assert.deepEqual([queue.place.service.boxes.length, (await money(queue))?.[0]], [0, true]);
+  queue.place.sets(right);
+  await queue.later(10_000); await queue.later(10_000);
+  assert.equal(queue.place.service.boxes.length, 1);
+});
+test('money never rises by itself: after a way back and forward the lower number holds and is named, until somebody says another one', async () => {
+  const queue = await desk({ self: KETTLE });
+  await queue.asks.rent(KETTLE, LIMIT);
+  await queue.asks.rent(KETTLE, { do: 'size', most: 3 });
+  await queue.later(10_000);
+  was015(queue, { limits: { day: 1_000_000, month: 50_000_000 }, wanted: 1 });
+  for (const _ of [1, 2]) {
+    await queue.again();
+    await queue.later(10_000);
+    assert.deepEqual([await money(queue), (await queue.status(KETTLE)).rented?.wanted], [[true, 1, 40], 1]);
+    assert.deepEqual((await wrongNow(queue)).map(([path, why, holds]) => [path, why, holds]), [['computers.Rented.rented.day', 'more-than-set', 1], ['computers.Rented.rented.most', 'more-than-set', 1]]);
+  }
+  queue.place.sets((queue.place.lies('computers') ?? '').replace('"day": 6', '"day": 5'));
+  await queue.asks.rent(KETTLE, { do: 'size', most: 2 });
+  await queue.later(10_000);
+  assert.deepEqual([await money(queue), await wrongNow(queue)], [[true, 5, 40], []], 'a person wrote the one and typed the other');
+});
+test('an order writes only its own number, and one that somebody has just written stays', async () => {
+  const queue = await desk({ self: KETTLE });
+  await queue.asks.rent(KETTLE, LIMIT);
+  await queue.later(10_000);
+  const lower = (queue.place.lies('computers') ?? '').replace('"day": 6', '"day": 2');
+  queue.place.sets(lower);
+  await queue.asks.rent(KETTLE, { do: 'on', until: null });
+  assert.deepEqual([queue.place.lies('computers'), await money(queue)], [lower, [true, 2, 40]]);
+  queue.place.sets(lower.replace('"day": 2', '"day": 1'));
+  await queue.asks.rent(KETTLE, { do: 'size', most: 2 });
+  assert.deepEqual([said(queue)?.computers, await money(queue)], [{ Rented: { rented: { service: 'boat', day: 1, month: 40, most: 2 } } }, [true, 1, 40]]);
+});
+test('a mistake in how many may be rented keeps the last number, also after a new start', async () => {
+  const queue = await desk({ self: KETTLE });
+  await queue.asks.rent(KETTLE, LIMIT);
+  const text = (most: string) => `{"form":1,"computers":{"Rented":{"rented":{"service":"boat",${most},"day":6,"month":40}}}}`;
+  queue.place.sets(text('"most":1'));
+  await queue.later(10_000);
+  for (const most of ['"most":"1"', '"mst":1', '"most":-1']) for (const again of [false, true]) {
+    queue.place.sets(text(most));
+    if (again) await queue.again();
+    await queue.later(10_000);
+    assert.deepEqual([(await queue.status(KETTLE)).rented?.wanted, (await wrongNow(queue)).map(([, why]) => why)], [1, [most.startsWith('"most') ? 'wrong-value' : 'unknown-field']], most);
+  }
+});
+test('a folder that takes no file is said, what was said before holds, and a start that was cut off in between still tells its lines', async () => {
+  const queue = await desk({ self: KETTLE, tuning: '{"form":1}' });
+  queue.place.removes('computers'); queue.place.removes('moved');
+  const { state } = queue.place;
+  const rows = new Map([...state.rows].filter(([one]) => one !== 'beside computers'));
+  state.vanishes(); state.puts(rows);
+  queue.place.locks();
+  await queue.again();
+  await queue.later(10_000);
+  assert.deepEqual([queue.place.lies('computers'), await wrongNow(queue)], [undefined, [['computers.json', 'not-written', null, undefined]]]);
+  queue.place.locks(false);
+  await queue.again();
+  await queue.later(10_000);
+  const moved = queue.place.lies('moved');
+  assert.ok(moved && queue.place.lies('computers') && (await wrongNow(queue)).length === 0);
+  const cut = new Map([...state.rows].filter(([one]) => one !== 'beside computers'));
+  queue.place.removes('computers');
+  state.vanishes(); state.puts(cut);
+  await queue.again();
+  assert.deepEqual([JSON.parse(queue.place.lies('moved') ?? '{}').text, JSON.parse(moved).text], [queue.place.lies('computers'), queue.place.lies('computers')]);
+});

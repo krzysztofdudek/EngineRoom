@@ -92,6 +92,8 @@ export type Tuning = {
   /** So long an empty one stays. 0: it never goes for being empty. Nothing: as long as is worth its start. */
   readonly emptyMinutes: number | null;
 };
+/** `shut`: what is said of the rented ones cannot be understood, so none is wanted until somebody has mended it. */
+export type Wanting = Tuning & { readonly shut?: true };
 export const TUNING: Tuning = { most: 3, waitSeconds: 20, emptyMinutes: null };
 export const WANTED_MOST = 100;
 
@@ -109,7 +111,7 @@ export type Sees = {
   /** Names that no new one can have. */
   readonly taken: (names: readonly Name[]) => Name;
 };
-export type Around = { readonly now: number; readonly offer: Offer; readonly tuning: Tuning };
+export type Around = { readonly now: number; readonly offer: Offer; readonly tuning: Wanting };
 
 /** What a person orders. */
 export type Order =

@@ -1660,7 +1660,7 @@ export const FAULTS = [
   { what: 'whoever has a computer in the queue orders renting', at: QUEUE, swap: ["const refused = sees.steers ? await orders(order) : no('may-not-steer');", 'const refused = await orders(order);'], tests: [QUEUE_RENTS] },
   { what: 'a limit without a key says that renting is on', at: QUEUE, swap: ["if (order.do === 'limit' && order.key === null && (await serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');", ''], tests: [QUEUE_RENTS] },
   { what: 'a key that was refused is never asked for again', at: QUEUE, swap: ["(await serviceKey() === null || stopped?.why === 'refuses-key')", 'await serviceKey() === null'], tests: [QUEUE_RENTS] },
-  { what: 'tidying takes the limits of renting', at: QUEUE, swap: ['what === RENT || what === SET || what === GOOD ? false : ', ''], tests: [QUEUE_RENTS] },
+  { what: 'tidying takes the limits of renting', at: QUEUE, swap: ['what === RENT || what === SET || what === GOOD || what === COMPARED ? false : ', ''], tests: [QUEUE_RENTS] },
   { what: 'whoever orders waits as long as the service likes', at: QUEUE, swap: ['calm = clock.ring(SERVICE_MS, resolve);', 'calm = () => {};'], tests: [QUEUE_RENTS] },
   { what: 'a rented computer is let in by the key of a name that is known', at: QUEUE, swap: ['if (!isName(name) || !isRentedName(name)) return known.get(name);', 'if (!isName(name) || !isRentedName(name) || known.size) return known.get(name);'], tests: [QUEUE_RENTS] },
   { what: 'nobody is told that renting has stopped', at: TELLS_RENT, swap: [`  if (stopped) return [{ what: 'renting-stopped', computer: null, since: stopped.since }];\n`, ''], tests: [TOLD_RENT] },
