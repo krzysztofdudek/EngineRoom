@@ -205,7 +205,7 @@ async function outOrIn(what: Extract<Typed, { do: 'out' | 'in' }>, shown: Show, 
   return DONE;
 }
 /** A program knows only the codes of `lease status --json`. All others say that nothing was done, as when the queue cannot be asked. */
-const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group', 'no-other-computer': 'unknown-group' };
+const REFUSAL: Readonly<Partial<Record<Refusal['refused'], Parameters<typeof refusalForm>[0]>>> = { 'may-not-steer': 'may-not-steer', 'connection-ended': 'connection-ended', 'unknown-computer': 'unknown-group', 'gives-no-cores': 'unknown-group', 'no-other-computer': 'no-other-computer' };
 /** What the queue is asked for. It hears whether the folder is that of the project, because a computer speaks for the projects whose code lies on it. */
 async function orderOf(what: ByHandTyped, until: number | null, parts: Parts): Promise<ByHand> {
   const liesHere = async (project: Name) => !parts.mine.lone && await projectHere(parts) === project;

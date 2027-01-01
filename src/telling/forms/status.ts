@@ -2,7 +2,7 @@
 import type { HeldTo, LastResort, Mode, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { ENDS_OF, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
+import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
 import type { SeenAvoid, SeenRuns, SeenStands, SeenWord } from '../domain/status.ts';
 
@@ -163,4 +163,4 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
 }
 
 /** What a program hears in place of the state when nothing was done. */
-export const refusalForm = (refused: Refusal): { readonly form: number; readonly refused: Refusal } => ({ form: FORM, refused });
+export const refusalForm = (refused: Refusal): { readonly form: number; readonly refused: Refusal; readonly can?: Can } => ({ form: FORM, refused, ...refused === 'no-other-computer' && { can: 'anyway' } });

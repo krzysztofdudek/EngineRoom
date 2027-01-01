@@ -84,7 +84,7 @@ test('a project that keeps off a computer says until when, what still runs there
 test('when no other computer could run its jobs, that is said before the word holds', async () => {
   const order = { refused: 'no-other-computer' } as const;
   assert.deepEqual(await says(WORDS, { order }), [1, [avoids()], 'lease: jobs of brook/harbour would then wait until 18:00, because no other computer that is there can run them. Nothing changed. To say it all the same, add --anyway\n']);
-  assert.equal((await types([...WORDS, '--json'], { order })).screen.out, '{"form":1,"refused":"unknown-group"}\n', 'the nearest code that programs know');
+  assert.equal((await types([...WORDS, '--json'], { order })).screen.out, '{"form":1,"refused":"no-other-computer","can":"anyway"}\n');
   assert.match((await says(WORDS, { order: { refused: 'may-not-steer' } }))[2], /^lease: a computer says this only for a project whose code lies on it\./);
 });
 test('lease status says which project keeps off which computer, and only how many of those that it may not name', async () => {

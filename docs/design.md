@@ -1811,7 +1811,15 @@ The program keeps the key in a file that only its account can read, and names th
 
 That is the answer to a key made with `--may look`. The other refusals are `connection-ended`, when the key was taken away, and `unknown-group`.
 
-`lease pause`, `lease go on`, `lease full`, `lease shared`, `lease first --project` and `lease avoid` (part 9) answer with `--json` in the same way. What cannot be told apart by these codes comes as the nearest one: `unknown-group` for a computer that gives no cores and when `lease avoid` would leave no other computer (with `--anyway` it is done), and `connection-ended` when the queue does not answer or could not keep the word. The queue may also have kept it and only its answer came too late. Then the pause or the mode holds all the same, so after `connection-ended` a program asks for the state again before it says anything of the pause.
+`lease pause`, `lease go on`, `lease full`, `lease shared`, `lease first --project` and `lease avoid` (part 9) answer with `--json` in the same way. What cannot be told apart by these codes comes as the nearest one: `unknown-group` for a computer that gives no cores, and `connection-ended` when the queue does not answer or could not keep the word. The queue may also have kept it and only its answer came too late. Then the pause or the mode holds all the same, so after `connection-ended` a program asks for the state again before it says anything of the pause.
+
+When `lease avoid` would leave no other computer, the refusal says too what can be done. With `--anyway` the same command holds all the same:
+
+```json
+{ "form": 1, "refused": "no-other-computer", "can": "anyway" }
+```
+
+No other refusal has the field `can`.
 
 `lease status --json` prints the state: with `--key <file>` what the key may see, and without it what this computer may see. When the queue does not answer, the command ends with 1. This is the answer at 14:10, without Heron and Skiff, which look like these two:
 

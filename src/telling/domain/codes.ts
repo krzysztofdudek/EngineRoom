@@ -21,7 +21,9 @@ export type StandsStill = typeof STANDS_STILL[number];
 /** Who ends it. `project`: its settings do. */
 export const ENDS_BY = ['by-itself', 'person', 'project'] as const;
 export type EndsBy = typeof ENDS_BY[number];
-export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group'] as const;
+export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group', 'no-other-computer'] as const;
+/** What does it all the same, for a refusal that somebody may pass over: `--anyway`. */
+export const CAN = ['anyway'] as const;
 
 /** How all of it is. */
 export const ARE = ['well', 'slow', 'paused', 'broken'] as const;
@@ -51,6 +53,7 @@ export type WhyNotMore = typeof WHY_NOT_MORE[number];
 export type What = typeof UNUSUAL[number];
 export type Ends = typeof ENDS[number];
 export type Refusal = typeof REFUSED[number];
+export type Can = typeof CAN[number];
 
 /** Whether something unusual goes by itself, or somebody has to do something about it. A computer that is silent comes back or not, and jobs go elsewhere. */
 export const ENDS_OF: Readonly<Record<What, Ends>> = {
