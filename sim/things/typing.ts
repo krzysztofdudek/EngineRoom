@@ -1,7 +1,7 @@
 import type { Code, Found, Picture, Refused, Step } from '../../src/code/offers.ts';
 import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type CommandWord, type Mark, type WholePath } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
-import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
+import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, Repeats, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
 import { heldLines, lease, say, showing, type Checked, type Mine, type Own } from '../../src/words/offers.ts';
 import { settled } from '../pace.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
@@ -57,6 +57,8 @@ export type Evening = {
   /** What is wrong in the settings of this computer. */
   readonly faults?: readonly Fault[];
   /** What is said about renting, one time after the other. Without it the form is said. */
+  /** What the receiver says to `lease --red`. */
+  readonly repeats?: Repeats | Refusal;
   readonly rents?: readonly (Refusal | Unsure | 'no answer' | { readonly form: Uint8Array })[];
   /** The queue is kept here, and answers with `rents` itself. */
   readonly keepsQueue?: boolean;
@@ -148,6 +150,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
     async follow(which, _from, hears) { asked.push(which); const came = await plays(hears); return typeof came === 'object' && 'unsure' in came ? 'no answer' : came; },
     async order(what) { orders.push(what); return order === 'never' ? new Promise<never>(() => {}) : order; },
     async rent(what) { rents.push(what); return evening.rents?.[rents.length - 1] ?? formed(); },
+    red: async (which) => { asked.push(which); return evening.repeats ?? { refused: 'unknown-job' }; },
     guard: formed, status: formed, report: async (since) => { evening.reports?.push(since); return formed(); },
   };
   const queue: ToOwnQueue = { async rent(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.rent(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },

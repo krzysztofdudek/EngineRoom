@@ -119,7 +119,7 @@ test('a receiver that is there is asked how it stands and whether its queue answ
   let queue = true;
   const no = async () => assert.fail('a check only asks');
   await openHere(doorway.receiver(holder), clock, {
-    handIn: no, follow: no, order: no, rent: no, guard: no, guardEnded: no, makeWay: no,
+    handIn: no, follow: no, order: no, rent: no, guard: no, red: no, guardEnded: no, makeWay: no,
     status: async () => ({ form: new Uint8Array(), own: [], trouble: null, waits_to_change: false }),
     report: async () => queue ? { form: new Uint8Array() } : { refused: 'connection-ended' },
   });

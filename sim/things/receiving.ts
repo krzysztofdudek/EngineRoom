@@ -209,7 +209,9 @@ export function computerIn({ net }: Pick<Place, 'net'>, clock: Clock, name: Name
     types(job: HandIn, command?: Life) {
       const heard = hearing();
       const over = (command ? toReceiver(doorIn(command), clockIn(command)) : toReceiver(doorway.command, port)).handIn(job, heard.hears);
-      return { ...heard, over: over.then((its) => { const [ran, loses] = [typeof its === 'object' && 'how' in its && its.how === 'ran', suffers === 'loss']; const odd = [...loses ? [] : oddIn(its, isDisturbed ? [] : heard.said), ...strayIn(heard.said, (run) => everywhere.get(run)?.printed, ran && !loses)]; if (odd.length) throw new Error(`a job of ${name} that ran says what no good one does: ${odd.join(', ')}`); return its; }) };
+      return { ...heard, over: over.then((its) => { const [ran, loses] = [typeof its === 'object' && 'how' in its && its.how === 'ran', suffers === 'loss']; // What shares have printed stands together as no run has printed it, so whoever cuts a job in a test looks at that.
+      const inShares = typeof its === 'object' && 'shares' in its && its.shares !== undefined;
+      const odd = [...loses ? [] : oddIn(its, isDisturbed ? [] : heard.said), ...inShares ? [] : strayIn(heard.said, (run) => everywhere.get(run)?.printed, ran && !loses)]; if (odd.length) throw new Error(`a job of ${name} that ran says what no good one does: ${odd.join(', ')}`); return its; }) };
     },
     /** The same door for whoever only looks. */
     door: doorway.command,

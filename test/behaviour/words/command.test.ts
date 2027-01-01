@@ -21,7 +21,7 @@ test('a job is handed in with a new mark, with what was typed, and without what 
   const [job] = handed;
   assert.equal(handed.length, 1);
   assert.match(job?.mark ?? '', /^[0-9a-f]{26}$/);
-  assert.deepEqual(job?.typed, { resource: 'cpu', folder: '/Users/alice/tidebook', whole: 'npm test', title: 'Tides page', what: 'the tides', landing: true, short: false, alone: false, again: false, now: false, pair: null, no_job: false, agent: null, session: null });
+  assert.deepEqual(job?.typed, { resource: 'cpu', folder: '/Users/alice/tidebook', whole: 'npm test', title: 'Tides page', what: 'the tides', landing: true, short: false, alone: false, again: false, now: false, pair: null, no_job: false, agent: null, session: null, words: ['cpu', '--landing', '--minutes', '40', '--what', 'the tides', '--', 'npm', 'test'] });
   assert.deepEqual(words, [['npm', 'test']]);
   for (const part of ['stays', 'notes', 'settings']) assert.ok(!(part in (job?.found ?? {})) && !(part in (job?.picture ?? {})), part);
   assert.equal((await types(['cpu', '--as', 'Somebody else', '--', 'npm', 'test'], { own: own(false), says: [over('412')] })).handed[0]?.typed.title, 'Somebody else');
