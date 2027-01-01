@@ -20,7 +20,7 @@ import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, staysHome, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
+import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
 import { endedOf, expectedOf, latelyIn, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
@@ -46,7 +46,7 @@ export type Around = {
   /** The programs of this account, for the guard and for the memory that is kept. */
   readonly heavy: Heavy;
   /** The programs of the person for which memory is kept. */
-  owns?(): readonly OwnProgram[];
+  owns?(): ComputerSettings['own_programs'];
   /** Whether the settings of the project in this folder name a command. */
   isNamed(folder: WholePath, words: readonly string[]): Promise<boolean>;
   /** What a person or the system says of this computer now. */
@@ -209,7 +209,7 @@ export async function receiverAt({ name: called, system, arm, home, temporary, m
       return false;
     },
     own() { const { cores, group, last, of_others } = now.settings; return { system, arm, cores, group, last, of_others, areas: areas && areas.all }; },
-    owns: () => now.settings.own_programs.map(({ program, with: words, memory_gb }) => ({ program, with: words, memory: memory_gb * 1_073_741_824 })),
+    owns: () => now.settings.own_programs,
     only_here: () => areas?.only_here ?? [], mayTell: async () => (await code.areas()).tells,
   });
 }
@@ -358,6 +358,9 @@ export async function receiver(around: Around): Promise<Stopped> {
   const ran: Map<Mark, Ran> = rows('ran', readRan);
   /** What was ordered here about this computer or its group and the queue has not heard. */
   let ordered: readonly OutOrIn[] = readOrdered(JSON.parse(line.beside.get('ordered') ?? 'null'))?.orders ?? [];
+  /** What the queue has said last of this computer. It goes before what stands in the settings here, which the queue hears as they are. */
+  let heard_ = queue && readHeard(JSON.parse(line.beside.get('heard') ?? 'null')) || { group: null, own_programs: null };
+  const groupHere = () => heard_.group ?? around.own().group;
   /** The name behind each mark that the queue has in place of one. */
   const unnamed = new Map((readUnnamed(JSON.parse(line.beside.get('unnamed') ?? 'null'))?.names ?? []).map(({ mark, name: its }) => [mark, its] as const));
   function markOf(its: Name): Name {
@@ -411,7 +414,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const endFor = (end: RunEnd, isHome: boolean): RunEnd => isHome && end.how === 'lacks' ? { ...end, program: markOf(end.program) } : end;
   const typed = typedHere(rows('typed', readTyped), {
     left, name, queue: far, shelf, disk, clock, results: around.results, came: () => { void fitsNow(); }, isLed, isFull, order,
-    silent: () => line.state.queue?.silent ? { runs_on: around.own().group?.alone ?? null, trouble: far.trouble() } : null,
+    silent: () => line.state.queue?.silent ? { runs_on: groupHere()?.alone ?? null, trouble: far.trouble() } : null,
     again,
     measured: (asks) => line.measured(asks, facts, [...taken.values()].filter((one) => !one.row.now.over).map(thereOf)),
     isInLine: (mark) => line.state.jobs.some(({ asks }) => asks.mark === mark),
@@ -929,7 +932,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     const cores = usedBetween(load?.counted, counted, processors);
     const outside_memory = Math.max(0, memory_held - held);
     // For people: each computer of a group shows its own.
-    const shown = (cores.outside ?? 0) - (around.own().group ? cores.inside ?? 0 : 0);
+    const shown = (cores.outside ?? 0) - (groupHere() ? cores.inside ?? 0 : 0);
     const beside = {
       load_percent: Math.round(shown / processors * 100), outside_cores: tenths(cores.outside), outside_memory_mb: mb(outside_memory),
       inside_cores: tenths(cores.inside), inside_memory_mb: inside && mb(Math.min(outside_memory, inside.memory_held)),
@@ -992,7 +995,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   let kept: readonly Takes[] = [];
   /** Without a program that is named nobody asks for the list. When the system does not answer, what it said last still holds. */
   async function keptNow(): Promise<Facts['kept_memory']> {
-    const owns = around.owns?.() ?? [];
+    const owns = (heard_.own_programs ?? around.owns?.() ?? []).map(({ program, with: words = [], memory_gb }): OwnProgram => ({ program, with: words, memory: memory_gb * 1_073_741_824 }));
     const seen = !owns.length ? [] : listed && clock.awake() - listed.at < SECOND ? listed.seen : await heavy.look();
     const now = seen === 'could not ask' ? seen : await takenBy(seen, owns);
     if (now !== 'could not ask') kept = now;
@@ -1040,7 +1043,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     // Whatever the line knows already and is not in this list is lost for it, so nothing may come between the list and the line.
     while (arrives.size) await Promise.all(arrives);
     const there = [...taken.values()].filter(({ run, row: { now: { over, told_at } } }) => !over || untold.has(run) || (unheard && told_at === null)).map(thereOf);
-    await moves({ what: 'said', computer: name, facts, there, open: typed.open(), highest: 0, knows: [], changes: null, had: null });
+    await moves({ what: 'said', computer: name, facts: { ...facts, group: groupHere() }, there, open: typed.open(), highest: 0, knows: [], changes: null, had: null });
   }
   /** The queue says nothing any more. What it has given to this computer goes on, and nothing of it is given out again. */
   async function goesAlone(): Promise<void> {
@@ -1205,6 +1208,8 @@ export async function receiver(around: Around): Promise<Stopped> {
       if (heard === 'no answer' || 'refused' in heard) { await Promise.race([rest(SECOND), news.after(rung)]); continue; }
       for (const { run } of mine.ended) { const one = taken.get(run); if (one && await one.row.change({ told_at: clock.now() })) void letsGo(one); }
       nobodyAfter = heard.nobody_after ?? PERSON_MINUTES;
+      const now = writtenHeard({ group: heard.group ?? null, own_programs: heard.own_programs ?? null });
+      if (JSON.stringify(now) !== JSON.stringify(writtenHeard(heard_)) && await keeps({ heard: now })) heard_ = now;
       const wasLed = isLed();
       for (const tell of heard.tells) if (tell.tell === 'look-for') for (const one of tell.programs) askedFor.add(one);
       const { tells } = named(heard, unnamed);
@@ -1243,7 +1248,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   }
   /** Whether it is about this computer, or about the group for which it stands. A name that both have means the group. */
   function isOurs(asked: Exclude<Order, Leave>): asked is OutOrIn {
-    const { group } = around.own();
+    const group = groupHere();
     return (asked.do === 'out' || asked.do === 'in') && (asked.of === null || (asked.of === group?.name ? group.alone === name : asked.of === name));
   }
   let turn: Promise<unknown> = Promise.resolve();

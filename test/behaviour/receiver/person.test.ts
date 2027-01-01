@@ -67,7 +67,7 @@ test('a computer says only whether the minutes have passed that the queue has fo
   const told: unknown[] = [];
   const { clock, place } = await two({ anvil: { machine: () => ({ untouched: minutes * 60_000 }), tells: ({ untouched_minutes }) => { told.push(untouched_minutes); } } });
   const says = async (is: number) => { minutes = is; await passes(clock, 90_000); return told.at(-1); };
-  const tunes = (person: number | 'never') => place.tunes(JSON.stringify({ form: 1, computers: { Anvil: { person } } }));
+  const tunes = (person: number | 'never') => place.sets(JSON.stringify({ form: 1, computers: { Anvil: { person } } }));
   assert.deepEqual([await says(9), await says(12), await says(700)], [0, 10, 10]);
   tunes(15);
   assert.deepEqual([await says(12), await says(16)], [0, 15]);

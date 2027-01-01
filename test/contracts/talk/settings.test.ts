@@ -26,6 +26,13 @@ function contract(side: string, open: (t: TestContext) => Promise<Lies>) {
     assert.deepEqual(await file.read(), { text: '{"form":1}\n' });
     assert.equal(await unreadable.write('{}'), 'could not ask');
   });
+  test(`${side} settings: a new file is made only where none lies`, async (t) => {
+    const { file, unreadable } = await open(t);
+    assert.equal(await file.make('{"form":1}\n'), 'kept');
+    assert.equal(await file.make('{}'), 'could not ask');
+    assert.deepEqual(await file.read(), { text: '{"form":1}\n' });
+    assert.equal(await unreadable.make('{}'), 'could not ask');
+  });
 }
 contract('simulated', async () => { let now = 'absent'; return { file: inventedSettings(() => now, (text) => { now = text; }), async put(text) { now = text; }, unreadable: inventedSettings(() => 'could not ask') }; });
 contract('real', async (t) => {

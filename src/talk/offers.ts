@@ -20,6 +20,7 @@ export { readRan, writtenRan, type Ran } from './forms/ran.ts';
 export { orderedAlso, readOrdered, writtenOrdered } from './forms/ordered.ts';
 export { isUnnamed, named, namedForm, newUnnamed, type Unnamed } from './domain/unnamed.ts';
 export { readUnnamed, writtenUnnamed } from './forms/unnamed.ts';
+export { readHeard, writtenHeard } from './forms/said-there.ts';
 export { newTaken, readTaken, writtenTaken, type Brought, type Taken as TakenRun } from './forms/taken.ts';
 // What they say.
 export type { AllPrinted, ByHand, CodeDown, CodeUp, FileDown, FileUp, GuardOrder, Kept, Leave, Order, OutOrIn, OutputDown, OutputUp, Parcel, RentOrder } from './domain/asked.ts';

@@ -35,6 +35,18 @@ test('while it runs no job begins that does not fit beside it, the job says why,
   const over = await passing(clock, job.over);
   assert.equal(typeof over === 'object' && 'how' in over && over.how, 'ran');
 });
+test('what the queue says of these programs holds here in place of the own list, and the own list again once it says nothing', async () => {
+  const { clock, place, anvil } = await two({ anvil: { facts: COMPUTES, lies: () => file({ own_programs: [{ program: 'other-model', memory_gb: 27 }], server: { address: 'kettle.example.com:4600' } }), machine, heavy: counted([RUNS]).heavy } });
+  const kept = async () => { const said = await passing(clock, anvil.command.status()); return typeof said === 'object' && 'form' in said ? (said.kept_for ?? []).map(({ program }) => program) : said; };
+  await passes(clock, 20_000);
+  assert.deepEqual(await kept(), []);
+  place.sets('{"form":1,"computers":{"Anvil":{"own_programs":[{"program":"image-model","memory_gb":27}]}}}');
+  await passes(clock, 30_000);
+  assert.deepEqual(await kept(), ['image-model']);
+  place.sets('{"form":1}');
+  await passes(clock, 30_000);
+  assert.deepEqual(await kept(), []);
+});
 test('without the setting nobody asks for the programs, and with it the receiver takes the list that its guard has just made', async () => {
   const [clock, plain] = [inventedClock(), counted([RUNS])];
   const anvil = computerIn(networkless, clock, ANVIL, { facts: COMPUTES, script: SCRIPT, lies: () => file({}), machine, heavy: plain.heavy });

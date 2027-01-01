@@ -2,7 +2,7 @@
 import { isMark, isName, type Mark } from '../../shared/domain/texts.ts';
 import {
   REFUSED, RESULTS, readFacts as readAllFacts, readInVain, readLastResort, readMeanwhile, readNoResult, readNote, readRanShares, readResult, readThere, readUsed, readWhy,
-  type Facts, type Had, type Happened, type Meanwhile, type Over, type Reason, type RunEnd, type Tell, type There, type Used,
+  type Facts, type Group, type Had, type Happened, type Meanwhile, type Over, type OwnPrograms, type Reason, type RunEnd, type Tell, type There, type Used,
 } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readFewer, readFiles, readNever, readReason, readRenting, readSmaller, readFirst, readPaused, readStarts, readYes, type Files } from './told.ts';
@@ -49,7 +49,10 @@ const over: Read<Over> = either(
 export type Beside = Extract<Happened, { what: 'told' }>['beside'];
 export const readBeside: Read<Beside> = listOf(record<Beside[number]>({ run: mark, cores: amount, gpu: orUnsaid(yesOrNo), alone: orUnsaid(yesOrNo), seconds: amount }));
 /** How often the jobs of the queue have changed, the highest number that it has given, and after how many minutes nobody is at this computer. `null`: an earlier version does not say it. */
-export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'> & { readonly nobody_after: number | null };
+export type HowFar = Pick<Extract<Happened, { what: 'told' }>, 'changes' | 'highest'> & { readonly nobody_after: number | null } & Partial<SaidThere>;
+/** What `computers.json` says of this computer: its group, which it needs while the queue is silent, and the programs of the person for which it keeps memory. */
+export type SaidThere = { readonly group: Omit<Group, 'placed'>; readonly own_programs: OwnPrograms };
+export const readSaidThere = { group: record<SaidThere['group']>({ name, cores: count, alone: name }), own_programs: listOf(withLater(record<Pick<OwnPrograms[number], 'program' | 'memory_gb'>>({ program: name, memory_gb: count }), { with: listOf(name) })) };
 /** What goes to a computer. That a job ended, what the brake would do, or what a person said by hand is for the keeper of the record alone. */
 export type ToComputer = Exclude<Tell, { tell: 'ended' | 'brake' | 'memory' | 'last-resort' | 'said' }>;
 export type Start = Extract<Tell, { tell: 'start' }>;

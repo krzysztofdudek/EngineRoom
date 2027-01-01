@@ -1,0 +1,4 @@
+[
+{"form":1,"group":{"name":"Desk","cores":8,"alone":"Anvil"},"own_programs":[{"program":"modeller","memory_gb":24},{"program":"/opt/tide/bin/tide","with":["serve"],"memory_gb":6}]},
+{"form":1,"group":null,"own_programs":null}
+]

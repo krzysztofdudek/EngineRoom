@@ -3,7 +3,7 @@ import { readAllPrinted, readCodeDown, readCodeUp, readFileDown, readFileUp, rea
 import { amount, count, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { readHandUp, readWork, type HandUp } from '../domain/handed.ts';
 import { readPlace, type Place } from '../domain/latest.ts';
-import { readLook, readBeside, readTells, type Look, type ToComputer, type Beside, type HowFar } from '../domain/said.ts';
+import { readLook, readBeside, readSaidThere, readTells, type SaidThere, type Look, type ToComputer, type Beside, type HowFar } from '../domain/said.ts';
 import { readPiece, readRefusal, readWhom } from '../domain/told.ts';
 
 /** The number of the talk between a receiver and the queue. */
@@ -37,7 +37,7 @@ export const QUESTIONS = {
 } as const;
 /** What the queue says. */
 export const ANSWERS = {
-  look: record<{ readonly now: Place; readonly tells: readonly ToComputer[]; readonly beside: Beside } & HowFar>({ now: readPlace, tells: readTells, beside: readBeside, changes: orUnsaid(count), highest: orUnsaid(count), nobody_after: orUnsaid(count) }),
+  look: withLater(record<{ readonly now: Place; readonly tells: readonly ToComputer[]; readonly beside: Beside } & Omit<HowFar, keyof SaidThere>>({ now: readPlace, tells: readTells, beside: readBeside, changes: orUnsaid(count), highest: orUnsaid(count), nobody_after: orUnsaid(count) }), readSaidThere),
   kept: readKept,
   work: readWork,
   /** An order alone says `whom` and `instead`, and only whoever could send several files at once hears that it may. */
