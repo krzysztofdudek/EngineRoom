@@ -98,6 +98,8 @@ export type NoResult =
   | { readonly how: 'lost' }
   | { readonly how: 'not-prepared'; readonly exit: number }
   | { readonly how: 'no-code' | 'no-docker' | 'no-room' | 'no-memory' }
+  /** The queue itself could not give the code: its disk was full, or the code did not lie there. An older version reads that the code did not come. */
+  | { readonly how: 'no-code'; readonly at_queue: 'full' | 'gone' }
   /** There was no room for a second copy of its folder there, and these runs had the first one. An older version reads that the disk was full. */
   | { readonly how: 'no-room'; readonly behind: readonly Mark[] }
   /** Its worker broke the rules of the passage. */
@@ -156,7 +158,7 @@ export type Over =
   /** `by` is the number of the job that took its place. */
   | { readonly how: 'replaced'; readonly by: Name }
   /** `stays`: why its code goes nowhere. It says more than `because`, which an older version reads. `null`: nobody refused the code, or an older version has not said why. */
-  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null; /** It began so many times and never got further. An older version reads that no computer may run it. */ readonly in_vain?: InVain; /** A share of it did not run, and none was red. */ readonly shares?: RanShares };
+  | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null; /** It was started so many times, and each time it got no further for this reason. An older version reads that it was lost. */ readonly in_vain?: InVain; /** A share of it did not run, and none was red. */ readonly shares?: RanShares; /** Under this run the output and the files of its green shares stand together. */ readonly gathered?: Mark };
 
 /** `not_run`: those of `ks` that ended without a result. A job with one of them is never green. */
 export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[]; readonly not_run: readonly number[] };
@@ -293,7 +295,7 @@ export type Reason = { readonly on: Name } & (
 export const BARS = {
   never: ['system', 'lacks', 'chip', 'memory', 'gpu', 'may-not-go', 'no-jobs', 'lost-twice', 'not-prepared', 'takes-no-others', 'rented-in-vain', 'over-the-limit'],
   away: ['out', 'silent', 'just-back', 'no-tools', 'docker', 'old-version', 'on-battery', 'hot', 'short-disk', 'only-own-jobs', 'group-waits', 'kept-off'],
-  busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'with-its-pair', 'not-heard-yet'],
+  busy: ['cores', 'one-at-a-time', 'gpu-busy', 'short-memory', 'enough-of-others', 'enough-copies', 'copy-in-use', 'only-landings', 'others-can', 'went-silent', 'needs-quiet', 'kept-for-another', 'busy-beside', 'looks-for-program', 'looks-for-card', 'code-on-its-way', 'queue-full', 'with-its-pair', 'not-heard-yet'],
 } as const;
 export type Bar = Exclude<(typeof BARS)[keyof typeof BARS][number], 'system' | 'lacks' | 'kept-off' | 'out' | 'silent' | 'cores' | 'busy-beside' | 'gpu-busy' | 'short-memory' | 'only-own-jobs' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another' | 'no-jobs'>;
 export type KeptOff = { readonly why: 'kept-off'; readonly project: Name; readonly until: number; readonly because: Name };

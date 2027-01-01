@@ -155,15 +155,25 @@ export function missesClean(told: Told, asker: Asker): Next {
 const isRed = ({ how, exit }: Over, gap: number | null) => how !== 'ran' || (exit !== null && exit !== 0 && exit !== gap);
 /** Less is not worth a line. */
 const STILL_LEAST = 1;
+function broughtBack({ files, number, on, lacks }: Over, isLargeSaid: boolean): readonly Shows[] {
+  const shows: Shows[] = [{ held: 'files' }];
+  if (files && 'left' in files) { if (!isLargeSaid || files.left !== 'too-large') shows.push({ say: 'files-left', number, why: files.left, on }); }
+  else if (files?.count) {
+    shows.push({ say: 'files', folder: files.folder });
+    if (files.behind) shows.push({ say: 'files-left', number, why: files.behind, on: null, some: true });
+  }
+  if (lacks) shows.push({ say: 'lacks', what: lacks, on });
+  return shows;
+}
 /** The end, and the code with which the command ends too. */
 export function ends(over: Over, asker: Asker, now: number, isLargeSaid = false): { readonly shows: readonly Shows[]; readonly exit: number } {
-  const { how, on, files, minutes, quiet_minutes, number } = over;
+  const { how, on, minutes, quiet_minutes, number } = over;
   const said = asker.here === null && !over.elsewhere ? null : on;
   if (how === 'withdrawn') return { shows: [{ say: 'withdrawn' }], exit: NO_RESULT };
   if (how === 'replaced') return { shows: [{ say: 'replaced', by: over.by }], exit: NO_RESULT };
   if (how === 'not-now') return { shows: [{ say: 'not-now', number, reasons: over.reasons, now }], exit: NOT_NOW };
   if (how === 'did-not-run') {
-    return { shows: [...over.why === 'not-prepared' ? [{ held: 'prepare' } as const] : [], { say: 'did-not-run', over, now }], exit: NO_RESULT };
+    return { shows: [...over.why === 'not-prepared' ? [{ held: 'prepare' } as const] : [], ...over.shares ? broughtBack(over, isLargeSaid) : [], { say: 'did-not-run', over, now }], exit: NO_RESULT };
   }
   const shows: Shows[] = [];
   if (how === 'hung') shows.push({ held: 'programs' }, { say: 'hung', minutes: quiet_minutes });
@@ -173,13 +183,7 @@ export function ends(over: Over, asker: Asker, now: number, isLargeSaid = false)
   if (how === 'full-queue') shows.push({ say: 'full-disk', of: 'queue' });
   if (how !== 'ran' && asker.in_container) shows.push({ say: 'goes-on-inside' });
   if (!asker.copies) shows.push({ ifHeld: 'no-door' });
-  shows.push({ held: 'files' });
-  if (files && 'left' in files) { if (!isLargeSaid || files.left !== 'too-large') shows.push({ say: 'files-left', number, why: files.left, on }); }
-  else if (files?.count) {
-    shows.push({ say: 'files', folder: files.folder });
-    if (files.behind) shows.push({ say: 'files-left', number, why: files.behind, on: null, some: true });
-  }
-  if (over.lacks) shows.push({ say: 'lacks', what: over.lacks, on });
+  shows.push(...broughtBack(over, isLargeSaid));
   if (over.had_company) shows.push({ say: 'had-company' });
   if (over.still_seconds !== null && over.still_seconds >= STILL_LEAST && isRed(over, asker.gap)) shows.push({ say: 'stood-still', seconds: over.still_seconds, on: said });
   if (over.missing) shows.push({ say: 'not-found', program: over.missing, lone: said === null });

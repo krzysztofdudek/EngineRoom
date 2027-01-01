@@ -111,7 +111,7 @@ export function wholeOver(line: Line, job: Job): Over | 'torn' | null {
   const found = inTurn.find(({ over }) => over.exit !== 0);
   const [its] = [...red, ...failed ? [] : [found ?? inTurn.at(-1)]].filter((one) => one !== undefined);
   const shares = { n: split.n, ks: split.ks, red: red.map(({ k }) => k).sort((a, b) => a - b), not_run };
-  if (!its) return failed?.how === 'did-not-run' ? { ...failed, shares } : 'torn';
+  if (!its) return failed?.how === 'did-not-run' ? { ...failed, shares, ...split.got.length > 0 && { gathered: split.run } } : 'torn';
   const still = Math.max(0, ...inTurn.map(({ over }) => over.still_seconds ?? 0));
   return { ...its.over, run: split.run, of: null, from_memory: false, had_company: null, still_seconds: still || its.over.still_seconds, shares };
 }

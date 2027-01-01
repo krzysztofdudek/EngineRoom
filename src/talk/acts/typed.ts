@@ -263,18 +263,21 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const its = tell.over;
     const hasRun = 'run' in its;
     if (hasRun && its.from_memory) one.notes.set(FROM_MEMORY, { what: 'same', number: tell.number, how: 'from-memory', of: its.of ?? tell.number, title: null, on: its.on, at: null, exit: its.exit });
-    const run = hasRun ? its.run : one.run;
+    // Of a job in shares those that did run have brought what they have.
+    const gathered = 'gathered' in its ? its.gathered : undefined;
+    const isHere = hasRun || gathered !== undefined;
+    const run = hasRun ? its.run : gathered ?? one.run;
     let [files, lacks]: [Over['files'], Over['lacks']] = [null, null];
     // What was to run here and never began has printed nothing.
-    if (run && (hasRun || one.on !== name || around.own(run))) {
+    if (run && (isHere || one.on !== name || around.own(run))) {
       if (one.run !== run) { one.run = run; one.news.ring(); }
       const pull = pulls(one, run);
-      pull.ends(hasRun && !(one.full && its.how !== 'ran') ? 'whole' : 'as it is');
+      pull.ends(isHere && !(one.full && its.how !== 'ran') ? 'whole' : 'as it is');
       const own = around.own(run);
       // Without a result nothing but the last words are missing, and nobody waits for them longer than for a queue that begins again.
-      const all = hasRun ? await pull.files : own ? null : await Promise.race([pull.files, rest(one.late || around.silent() ? 0 : LATE_AFTER).then(() => null)]);
-      if (!hasRun) pull.stops();
-      if (hasRun) files = await home(one, run, tell.number, all);
+      const all = isHere ? await pull.files : own ? null : await Promise.race([pull.files, rest(one.late || around.silent() ? 0 : LATE_AFTER).then(() => null)]);
+      if (!isHere) pull.stops();
+      if (isHere) files = await home(one, run, tell.number, all);
       // Whatever ran to its end has a word of its files, also when it brought none.
       if (pull.isShort || (its.how === 'ran' && !all)) lacks = 'output';
       else if (all && 'count' in all && !(files && 'left' in files) && (files?.count ?? 0) < all.count) lacks = 'files';

@@ -167,6 +167,25 @@ test('the files of the other shares come home when one has left its own behind',
   assert.deepEqual(files && 'count' in files && [files.count, files.behind], [4, 'no-room']);
 });
 
+test('the files of green shares come home when other shares did not run', async () => {
+  let isFull = false;
+  // Its disk is full once four shares have their copies, so the last two get none.
+  const script = { ...GREEN, get notReady() { return isFull ? 'no-room' : undefined; } } as Script;
+  const { clock, heron, anvil } = await two({ script: GREEN, heron: { vanishes: [Infinity] }, anvil: { facts: { ...COMPUTES, cores: 8 }, script } });
+  await passes(clock, 5_000);
+  const may_go = { computers: [name('Anvil')], rented: false } as const;
+  const handed = large('j1', { may_go }, { only: { n: 6, ks: [1, 2, 3, 4, 5, 6] } });
+  const job = heron.types({ ...handed, picture: handed.picture && { ...handed.picture, may_go } });
+  while (![...anvil.really.values()].some(({ began }) => began)) await passes(clock, 500);
+  isFull = true;
+  const over = isOver(await passing(clock, job.over));
+  const ran = 6 - (over.shares?.not_run.length ?? 0);
+  assert.ok(over.how === 'did-not-run' && ran > 0 && ran < 6, JSON.stringify(over));
+  assert.deepEqual([over.in_vain?.how, over.shares?.red, over.files && 'count' in over.files && over.files.count], ['no-room', [], 2 * ran]);
+  const folder = over.files && 'count' in over.files ? over.files.folder : '';
+  assert.equal([...heron.disk.keys()].filter((path) => path.startsWith(`${folder}/share-`)).length, 2 * ran);
+});
+
 test('the output of shares waits while the disk of the queue is almost full, and comes as soon as there is room', async () => {
   const { clock, place, heron } = await world();
   const job = heron.types(large('j1'));

@@ -66,7 +66,7 @@ const isTooBig = (one: Reason) => one.why === 'short-memory' && one.card != null
 
 /** In this order they end: by themselves, unheard, away, once somebody has done something, when no other one can, never. The order is written down here anew. */
 const ENDS = [
-  ['code-on-its-way'], ['cores', 'one-at-a-time', 'enough-of-others', 'enough-copies', 'kept-for-another', 'busy-beside', 'short-memory', 'gpu-busy', 'copy-in-use', 'needs-quiet'],
+  ['code-on-its-way', 'queue-full'], ['cores', 'one-at-a-time', 'enough-of-others', 'enough-copies', 'kept-for-another', 'busy-beside', 'short-memory', 'gpu-busy', 'copy-in-use', 'needs-quiet'],
   ['looks-for-program', 'looks-for-card', 'not-heard-yet'], ['out', 'silent', 'group-waits', 'just-back', 'kept-off'], ['on-battery', 'hot', 'docker', 'no-tools', 'old-version', 'short-disk', 'only-own-jobs'],
   ['with-its-pair', 'others-can', 'only-landings', 'went-silent'],
 ] as const satisfies readonly (readonly Reason['why'][])[];

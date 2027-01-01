@@ -211,7 +211,6 @@ test('a job that an older queue has held begins anew when one of its shares is m
   assert.deepEqual([job.over, job.split?.run === queue.job('check').split?.run], [null, false]);
 });
 
-const { shares: _, ...WHOLE } = large();
 const reds = (n: number, ...ks: readonly number[]): Asks => ({ shares: { ...SHARES, only: { n, ks } } });
 /** The code of a job is given to nobody, and its own computer may run it. */
 const refuses = (queue: ReturnType<typeof yard>, mark: string) => queue.move({ what: 'code-refused', mark: queue.job(mark).asks.mark, because: 'card-keeps-it' });
@@ -241,30 +240,12 @@ test('a job in shares whose code is lost and then refused begins anew as a whole
   assert.equal(queue.job('other').with, null);
 });
 
-test('a job whose runs end at once for the same reason, again and again, ends with that reason', () => {
-  for (const in_shares of [false, true]) {
-    const queue = yard({ Anvil: { cores: 3 } });
-    queue.hands('check', in_shares ? large(reds(8, 3)) : WHOLE);
-    let runs = 0;
-    for (; runs < 40 && !queue.job('check').over; runs += 1) {
-      queue.ends(in_shares ? queue.markOf('check', 3) : 'check', { how: 'no-code' });
-      queue.move({ what: 'code-here', mark: queue.job('check').asks.mark });
-      queue.pass(3); queue.says_all();
-    }
-    const { over } = queue.job('check');
-    assert.deepEqual(over?.how === 'did-not-run' && [over.because, over.in_vain, runs], ['nobody-can', { how: 'no-code', times: 5 }, 5]);
-  }
-});
-
-test('runs that end at once for different reasons, or after a while, do not end the job', () => {
+test('a share whose code does not get to the only computer ends with that reason, and the whole says it', () => {
   const queue = yard({ Anvil: { cores: 3 } });
-  queue.hands('check', WHOLE);
-  for (let nth = 0; nth < 12; nth += 1) {
-    if (nth % 3 === 2) queue.waits(2);
-    queue.ends('check', { how: 'no-code' });
-    queue.move({ what: 'code-here', mark: queue.job('check').asks.mark });
-  }
-  assert.equal(queue.job('check').over, null);
+  queue.hands('check', large(reds(8, 3)));
+  for (let nth = 0; nth < 2; nth += 1) { queue.ends(queue.markOf('check', 3), { how: 'no-code' }); queue.move({ what: 'code-here', mark: queue.job('check').asks.mark }); queue.pass(3); queue.says_all(); }
+  const { over } = queue.job('check');
+  assert.deepEqual(over?.how === 'did-not-run' && [over.because, over.in_vain, over.shares?.not_run], ['lost-twice', { how: 'no-code', times: 2 }, [3]]);
 });
 
 test('a share that did not run is named beside the red ones, and alone it keeps the whole from being green', () => {

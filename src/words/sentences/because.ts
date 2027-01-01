@@ -18,7 +18,7 @@ const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' |
   'group-waits': 'shares its processor with a silent computer', 'one-at-a-time': 'runs one job at a time', 'gpu-busy': 'has another job on its graphics card',
   'enough-of-others': 'has enough jobs from elsewhere', 'enough-copies': 'has enough jobs of this project', 'copy-in-use': 'has too little free disk for a second copy of this folder, and another job has the first',
   'only-landings': 'takes only landings now', 'others-can': 'takes a job only when no other computer can', 'went-silent': 'went silent twice with this job, so another computer is first', 'needs-quiet': 'cannot run this job beside what runs there', 'kept-for-another': 'is kept for a job that waits longer',
-  'looks-for-program': 'still looks whether it has a program', 'looks-for-card': 'still looks whether it has a graphics card', 'code-on-its-way': 'waits for the code, which is not in the queue yet',
+  'looks-for-program': 'still looks whether it has a program', 'looks-for-card': 'still looks whether it has a graphics card', 'code-on-its-way': 'waits for the code, which is not in the queue yet', 'queue-full': 'waits for the code, and the disk of the queue has no room to hand it out',
   'with-its-pair': 'did not run the other half of the pair', 'not-heard-yet': 'has not been heard yet',
 };
 export const NEVER_RENTED: Readonly<Record<NeverRented, string>> = {

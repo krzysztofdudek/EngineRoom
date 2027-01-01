@@ -82,6 +82,8 @@ const GAP_MS = 60_000;
  */
 const CLIENTS_STAY_MS = 2 * MINUTE_MS;
 const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
+/** The run whose output and files belong to an end. */
+const readIn = (over: NonNullable<Job['over']>): Mark | null => 'run' in over ? over.run : 'gathered' in over ? over.gathered ?? null : null;
 const jobOf = (line: Line, mark: Mark) => line.jobs.find(({ asks }) => asks.mark === mark);
 /** The job that somebody typed, for one of its shares too. */
 const wholeOf = (line: Line, job: Job) => job.share ? jobOf(line, job.share.of) : job;
@@ -276,7 +278,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   }
   /** A run whose output this job may read: its own, or the one whose result it gets. */
   function readBy(job: Job, run: Mark): 'goes on' | 'is over' | undefined {
-    if (job.over && 'run' in job.over && job.over.run === run) return 'is over';
+    if (job.over && readIn(job.over) === run) return 'is over';
     const main = job.with === null ? undefined : jobOf(holding.state, job.with);
     if (job.split?.run === run || main?.split?.run === run) return job.over ? 'is over' : 'goes on';
     const its = [...runsOf(job), ...main ? runsOf(main) : []].find((one) => one.run === run);
@@ -315,7 +317,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     // Its files go to whoever gets those of all shares.
     if (job.share) { const split = wholeOf(holding.state, job)?.split; return !split || isHome(split.run); }
     if (!over || over_at === null || missed < HOME_AFTER) return false;
-    if (!('run' in over) || over.run !== run || !holding.state.computers.some(({ name }) => name === typed_on)) return true;
+    if (readIn(over) !== run || !holding.state.computers.some(({ name }) => name === typed_on)) return true;
     const { at, going } = asked.get(run)?.get(typed_on) ?? { at: 0, going: 0 };
     return going === 0 && heardAt(typed_on) - Math.max(over_at, at, heardSince.get(typed_on) ?? Infinity) >= (client ? CLIENTS_STAY_MS : FILES_STAY);
   }
@@ -336,8 +338,16 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     if (!isMark(place)) throw fault('a store is called by no mark');
     return place;
   }
-  const began = clock.awake();
+  const [began, began_at] = [clock.awake(), clock.now()];
   const mayCome = () => clock.awake() - began < MAY_COME_MS;
+  /** Runs for which this queue could not give the code, and why. */
+  const notGiven = new Map<Mark, 'full' | 'gone'>();
+  /** The end of a run as it counts. Of one from before this start nobody knows any more what it was given here. */
+  const endFor = ({ run, given_at }: Run, end: Ended['end']): Ended['end'] => {
+    const at_queue = notGiven.get(run) ?? (given_at < began_at ? 'gone' : undefined);
+    notGiven.delete(run);
+    return end.how === 'no-code' ? { how: 'no-code', ...at_queue && { at_queue } } : end;
+  };
   let isFull = false;
   const noRoom = () => { isFull = true; return no('no-room'); };
   /** Code on its way into a store. Whoever says it again meanwhile waits for the same answer. */
@@ -457,7 +467,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
           continue;
         }
         const all: AllPrinted = { printed: one.printed, files: one.files };
-        const refused = await move({ what: 'over', computer: from, run: one.run, end: one.end, used: one.used }, counts ? written(beside.end(one.run), all) : undefined);
+        const refused = await move({ what: 'over', computer: from, run: one.run, end: endFor(its, one.end), used: one.used }, counts ? written(beside.end(one.run), all) : undefined);
         if (refused) return refused;
         stirReaders(one.run);
         if (job.share) void gathers(job.share.of);
@@ -499,7 +509,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       const job = its && jobOf(holding.state, its);
       const whole = job && wholeOf(holding.state, job);
       const all = whole && lies<Kept>(beside.work(whole.asks.mark))?.work;
-      if (!all) return no('unknown-job');
+      if (!all) { if (job?.run) notGiven.set(job.run.run, 'gone'); return no('unknown-job'); }
       const { share } = job, { shares } = whole.asks;
       const work: Work = share && shares ? { ...all, job: { ...all.job, command: [...all.job.command, ...wordsOf(shares, share.k, share.n)] } } : all;
       if (!isRentedName(from)) return work;
@@ -539,6 +549,8 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (isRentedName(from) && (what === 'packages' || !await letsRentNow(jobOf(holding.state, now)))) return no('not-there');
       const place = packagesAt(its);
       const bytes = what === 'code' ? await store.give(its.place, cameOf(its), has) : place ? await shelf.get(place) : 'nothing';
+      const run = job.run?.run;
+      if (run && typeof bytes === 'string') notGiven.set(run, bytes === 'no room' ? 'full' : 'gone'); else if (run) notGiven.delete(run);
       return bytes === 'nothing' ? no('not-there') : bytes === 'no room' ? noRoom() : { bytes };
     },
     outputUp: (from, piece, bytes) => inTurn(`run ${piece.run}`, async () => {
@@ -564,7 +576,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (piece !== 'nothing') return { what: 'printed', run, ...piece };
       if (end) return { what: 'end', ...end };
       // It ended with all of its output here, so some of what lay here is lost.
-      if (job.over && 'run' in job.over && job.over.run === run) return no('not-there');
+      if (job.over && readIn(job.over) === run) return no('not-there');
       return its === 'is over' ? { what: 'end', printed: await shelf.length(shelved.output(run)), files: null } : { what: 'nothing yet' };
     },
     fileUp: (from, file, bytes) => inTurn(`run ${file.run}`, async () => {
@@ -742,8 +754,9 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     for (const all of [asked, weighed]) for (const run of all.keys()) if (!kept.has(run) && !ofClients.has(run) && !holding.state.jobs.some((job) => readBy(job, run) === 'goes on')) all.delete(run);
     const home = new Map<Mark, number>(), waits = new Set<Mark>();
     for (const job of holding.state.jobs) {
-      if (!job.over || !('run' in job.over) || !kept.has(job.over.run)) continue;
-      const { over: { run }, over_at } = job;
+      const run = job.over && readIn(job.over);
+      if (!run || !kept.has(run)) continue;
+      const { over_at } = job;
       if (isWith(job, run)) home.set(run, Math.max(home.get(run) ?? 0, over_at ?? 0)); else waits.add(run);
     }
     for (const run of waits) home.delete(run);

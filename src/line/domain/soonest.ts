@@ -22,7 +22,7 @@ export const isTooBig = ({ why, card }: Pick<Some, 'why' | 'card'>) => why === '
 /** Merely busy comes before held back, that before away, and away before never. */
 export function rankOf(one: Some): number {
   const { why } = one;
-  if (why === 'code-on-its-way') return 0;
+  if (why === 'code-on-its-way' || why === 'queue-full') return 0;
   if (why === 'may-not-go') return 8;
   if (TO_MEND.includes(why)) return 5;
   if (isTunedOut(one)) return 4;

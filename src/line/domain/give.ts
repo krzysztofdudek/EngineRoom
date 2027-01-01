@@ -1,6 +1,6 @@
 // Gives places to those that wait, and says of the others what they wait for.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { afterLanding, BEYOND_SECONDS, busy, closed, holdsUp, isBusy, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
+import { afterLanding, BEYOND_SECONDS, busy, closed, holdsUp, isBusy, isForCode, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Measured, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
@@ -27,7 +27,7 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
   if (!best || job.code_here || !isTypedOn(job, best) || view.now.awake - job.code_since >= CODE_MS) return best;
   // A share takes its code from the queue, also on the computer where the job was typed.
   if (mayShare(job)) return 'wait';
-  return view.line.computers.some((one) => !one.facts.last && !closed(view, job, one) && busy(view, job, one)?.why === 'code-on-its-way') ? 'wait' : best;
+  return view.line.computers.some((one) => !one.facts.last && !closed(view, job, one) && [busy(view, job, one)].some((reason) => reason && isForCode(reason))) ? 'wait' : best;
 }
 
 const mayShare = ({ asks: { shares, may_go, runs, alone, pair }, refused, before, share }: Job) => !!shares && !share && runs === 'copy' && may_go !== 'home' && refused === null && !alone && pair === null && !before.some(({ begun }) => begun !== null);
@@ -153,7 +153,7 @@ function oneCode({ view, kept }: Given, job: Job, reasons: readonly Reason[]): O
   // Those that step back for one without memory wait for it too.
   const short = soon.filter(({ why }) => why === 'short-memory');
   if (short.length > 0 && soon.every(({ why }) => why === 'short-memory' || STEPS_BACK.includes(why))) return { why: 'no-free-memory', on: short.length === 1 ? short[0]?.on ?? null : null };
-  if (soon.some(({ why }) => why === 'code-on-its-way') || soon.length === 0) return { why: job.asks.alone ? 'needs-quiet' : 'code-on-its-way', on: null };
+  if (soon.some(isForCode) || soon.length === 0) return { why: job.asks.alone ? 'needs-quiet' : 'code-on-its-way', on: null };
   if (job.asks.alone) return { why: 'needs-quiet', on: null };
   if (soon.every(({ why }) => why === 'kept-for-another')) return { why: 'after-other-work', on: null };
   const [only] = soon;

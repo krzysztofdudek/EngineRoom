@@ -1,5 +1,5 @@
 // How each part of a line is read again, from the disk or from another computer.
-import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Name } from '../../shared/domain/texts.ts';
+import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
 import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
@@ -46,7 +46,8 @@ export const readNoResult: Read<NoResult> = either<NoResult>(
   shape<Extract<NoResult, { how: 'withdrawn' }>>({ how: one('withdrawn') }), shape<Extract<NoResult, { how: 'lost' }>>({ how: one('lost') }),
   shape<Extract<NoResult, { how: 'not-prepared' }>>({ how: one('not-prepared'), exit: whole }),
   shape<Extract<NoResult, { behind: unknown }>>({ how: one('no-room'), behind: list(mark) }),
-  shape<Exclude<Extract<NoResult, { how: 'no-code' | 'no-docker' | 'no-room' | 'no-memory' }>, { behind: unknown }>>({ how: one('no-code', 'no-docker', 'no-room', 'no-memory') }), shape<Extract<NoResult, { how: 'not-believed' }>>({ how: one('not-believed') }),
+  shape<Extract<NoResult, { at_queue: unknown }>>({ how: one('no-code'), at_queue: one('full', 'gone') }),
+  shape<Exclude<Extract<NoResult, { how: 'no-code' | 'no-docker' | 'no-room' | 'no-memory' }>, { behind: unknown } | { at_queue: unknown }>>({ how: one('no-code', 'no-docker', 'no-room', 'no-memory') }), shape<Extract<NoResult, { how: 'not-believed' }>>({ how: one('not-believed') }),
   shape<Extract<NoResult, { how: 'lacks' }>>({ how: one('lacks'), program: name, exit: whole }),
 );
 export const readUsed = shape<Used>({ core_seconds: amount, memory_mb: amount, still_seconds: orUnsaid(amount) });
@@ -96,14 +97,14 @@ const readNotNow: Read<Over> = (some) => {
   return over && reasons ? { ...over, reasons } : over;
 };
 type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order' | 'shares'>;
-type NotRun = Omit<Extract<Over, { how: 'did-not-run' }>, 'in_vain' | 'shares'>;
+type NotRun = Omit<Extract<Over, { how: 'did-not-run' }>, 'in_vain' | 'shares' | 'gathered'>;
 export const readRanShares = shape<RanShares>({ n: count, ks, red: ks, not_run: ks });
 export const readInVain = shape<InVain>({ how: one('no-code', 'no-room'), times: count });
 export const readOver: Read<Over> = either<Over>(
   withLater<OnePlain & Resort & { readonly in_order?: boolean }, { readonly shares: RanShares }>(withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag), 'shares', readRanShares),
   shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
-  withLater<NotRun & { readonly in_vain?: InVain }, { readonly shares: RanShares }>(withLater<NotRun, { readonly in_vain: InVain }>(
-    shape<NotRun>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }), 'in_vain', readInVain), 'shares', readRanShares),
+  withLater<NotRun & { readonly in_vain?: InVain; readonly shares?: RanShares }, { readonly gathered: Mark }>(withLater<NotRun & { readonly in_vain?: InVain }, { readonly shares: RanShares }>(withLater<NotRun, { readonly in_vain: InVain }>(
+    shape<NotRun>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }), 'in_vain', readInVain), 'shares', readRanShares), 'gathered', mark),
 );
 export const readWhy = one<Why>('no-free-cores', 'no-free-mac', 'no-free-memory', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-can', 'listens', 'code-on-its-way');
 const readWaited = shape<Waited>({ why: readWhy, on: orNull(name), since: whole });

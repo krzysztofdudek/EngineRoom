@@ -47,7 +47,7 @@ function isSameBrakes(before: Line, after: Line): boolean {
 const computerOf = ({ name, heard_at, facts, outs, ended }: Line['computers'][number]): OneComputer => ({ name, heard_at, facts: lasting(facts), outs, ended });
 
 /** 0.2.0 does not know these. It would lay the whole job aside for one of them, and a person can go back to it. */
-const SINCE: readonly Reason['why'][] = ['kept-off', 'no-tools', 'just-back', 'went-silent', 'only-own-jobs', 'rented-in-vain', 'over-the-limit', 'looks-for-card', 'copy-in-use'];
+const SINCE: readonly Reason['why'][] = ['kept-off', 'no-tools', 'just-back', 'went-silent', 'only-own-jobs', 'rented-in-vain', 'over-the-limit', 'looks-for-card', 'copy-in-use', 'queue-full'];
 function keptOf(job: Job): KeptJob {
   if (job.over?.how !== 'did-not-run' || !job.over.reasons.some(({ why }) => SINCE.includes(why))) return job;
   const { reasons } = job.over;

@@ -134,6 +134,7 @@ function held(state: Waits, reason: Reason | null, now: number): { readonly says
     case 'needs-quiet': return open(reason.alone ? `waits: ${aJob(reason.alone.number)} on ${reason.alone.on ?? 'the same processor'} measures time, and nothing may run beside it.${rented}`
       : state.alone ? `waits until nothing else runs on ${its}, because it was typed with --alone.${rented}` : `waits: a job on ${its} measures time, and nothing may run beside it.${rented}`);
     case 'code-on-its-way': return whole('waits until its code has reached the queue');
+    case 'queue-full': return open('waits until the disk of the queue has room to hand out its code.');
     case 'looks-for-program': case 'looks-for-card': case 'not-heard-yet': return whole(`waits until ${its} has said what it can run`);
     case 'out': case 'silent': case 'group-waits': case 'just-back': return whole(forOneThatIsAway(state, reason, now));
     case 'kept-off': return open(`waits for ${KIND[state.system]}. ${keptOff(state.reasons, now)}.${rented}`);

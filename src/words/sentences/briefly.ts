@@ -38,6 +38,7 @@ function what({ reasons, system, why, not_rented, never_rented }: Waits, isRenti
   if (one.why === 'short-memory') return `waits for memory on ${one.on}`;
   if (one.why === 'copy-in-use') return `waits for room for its copy on the disk of ${one.on}`;
   if (one.why === 'code-on-its-way') return 'waits until its code has reached the queue';
+  if (one.why === 'queue-full') return 'waits until the disk of the queue has room to hand out its code';
   if (rankOf(one) === 3) return `waits until ${one.on} has said what it can run`;
   if (one.why === 'gpu-busy') return `waits for the graphics card of ${one.on}`;
   if (one.why === 'needs-quiet') return 'waits, because nothing may run beside a job that measures time';

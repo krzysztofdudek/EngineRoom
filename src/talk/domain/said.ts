@@ -43,7 +43,7 @@ const over: Read<Over> = either(
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
   withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
-  withLater(record<Omit<OverOf<'did-not-run'>, 'in_vain' | 'shares'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }), { in_vain: readInVain, shares: readRanShares }),
+  withLater(record<Omit<OverOf<'did-not-run'>, 'in_vain' | 'shares' | 'gathered'>>({ how: oneOf('did-not-run'), because: oneOf('nobody-can', 'lost-twice', 'not-prepared', 'in-own-folder', 'not-believed', 'stays-home', 'looks-like-password'), reasons, stays: readStays }), { in_vain: readInVain, shares: readRanShares, gathered: mark }),
 );
 /** What the others with the processor of a computer run, and for how long at the most. */
 export type Beside = Extract<Happened, { what: 'told' }>['beside'];

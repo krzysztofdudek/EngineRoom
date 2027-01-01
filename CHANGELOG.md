@@ -14,7 +14,7 @@ The computer that keeps the queue needs 0.15.0 for shares, and so does each comp
 
 - A large test can run in shares, on several computers at once. The project says in `lease.json` how its command does a share, such as `"shares": { "words": "--share {k}/{n}", "most": 10 }`. Whoever types the command gets one job, one number and one result. The queue picks the number of shares from the places that are free and from how long earlier runs took.
 - The output of each share stands together under one line, such as `lease: share 3 of 8, on Anvil, 2 min 10 s, red`. It comes as soon as that share is over, so the first red one is known while the others go on. The files of each share lie in a folder of their own, such as `share-3`.
-- A share that could not run keeps the job from being green. The last line names it beside the red ones, such as `Red: share 1 of 3. Did not run: share 2.`
+- A share that could not run keeps the job from being green. The last line names it beside the red ones, such as `Red: share 1 of 3. Did not run: share 2.` The output and files of the other shares come back all the same.
 - `lease --red <number>` runs once more what was red in a job, on your files as they are now. Of a job in shares only those run that were red or did not run.
 - `lease status` shows a job in shares as one job, with how many shares are over, red, running and waiting, and how many did not run. In `lease status --json` that is `shares`, in `runs` and in `waiting`. In `lease report --json` the line of the job has `shares`, and each of its `runs` has `share`.
 - `lease project try` says into how many shares a command may be cut.
@@ -22,7 +22,8 @@ The computer that keeps the queue needs 0.15.0 for shares, and so does each comp
 ### Changed
 
 - A check that was cut by hand into many jobs no longer holds up another project until all of them are over. Jobs of one project on the same files whose commands differ only in the first number of one `3/10`, as in `--share 3/10`, count as parts of one work. When one of them begins or ends, another job that has waited for half an hour comes before the next one, when it was handed in at most half an hour after them. What each part has waited still counts.
-- A job that was started five times in a row, and each time ended within a minute for the same reason before its command began, ends with that reason. Until now the queue started it again without end, for example when its code could not be fetched.
+- When the code of a job did not get to a computer twice, the job goes to another one or waits for it. It ends with that reason when no other computer can ever run it. Until now the queue started it there again without end.
+- When the disk of the queue is full, a job whose code it cannot hand out keeps its place, and the queue tries again after a pause that grows from 5 seconds to 5 minutes. `lease` says that the job waits for room there. Until now it was started again every few seconds.
 - `lease help agents` says that `ran` is green. Until now it said `ran on`.
 
 ## 0.14.0 (2027-01-01)

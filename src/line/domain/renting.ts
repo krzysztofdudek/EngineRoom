@@ -1,6 +1,6 @@
 // What whoever rents computers has to know of the line: the jobs that wait, and what the rented ones do.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
-import { closed, isBusy, programsOf, reasonsOf, waitsShortly } from './bars.ts';
+import { closed, isBusy, programsOf, reasonsOf, restsFor, waitsShortly } from './bars.ts';
 import type { Facts } from './computer.ts';
 import { KILLED, type Job, type Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
@@ -25,7 +25,7 @@ export type Rentable = {
   readonly not: NotThere | null;
 };
 const isSpared = ({ ends, end }: Run) => ends !== null || end?.how === 'withdrawn' || end?.how === 'not-prepared';
-const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job) ?? (job.code_here ? null : 'code-on-its-way');
+const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job) ?? (job.code_here && !restsFor(view, job) ? null : 'code-on-its-way');
 
 /** All that wait for a place and for no other job, the next one first. One that only a guess or the brake for memory holds back starts soon, so none is rented for it. */
 export function toRent(line: Line, now: Moment, settings: Settings): readonly Rentable[] {

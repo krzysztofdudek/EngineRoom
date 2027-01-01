@@ -26,8 +26,8 @@ const BACK_MS = 120_000;
 const NO_CARD_MS = 180_000;
 const isStuck = (view: View, job: Job) => !job.code_here && view.now.awake - job.code_since >= CODE_MOST_MS;
 /** What a computer has done with a job that it did not bring to an end. Silence is not among it: a laptop that naps has done nothing to the job. */
-const LOST = ['lost', 'no-room', 'no-memory', 'no-docker'];
-const timesOn = (job: Job, name: Name, hows: readonly string[]) => job.before.filter((run) => run.on === name && run.end !== null && hows.includes(run.end.how) && !('behind' in run.end)).length;
+const LOST = ['lost', 'no-code', 'no-room', 'no-memory', 'no-docker'];
+const timesOn = (job: Job, name: Name, hows: readonly string[]) => job.before.filter((run) => run.on === name && run.end !== null && hows.includes(run.end.how) && !('behind' in run.end) && !('at_queue' in run.end)).length;
 export const silentOn = (job: Job, name: Name) => timesOn(job, name, ['silent']);
 /** A job that has waited for long takes what it can get. */
 const wentSilent = (view: View, job: Job, name: Name) => silentOn(job, name) >= 2 && !isAged(view, job);
@@ -40,6 +40,22 @@ function isCopyInUse(view: View, job: Job, { name, there }: Computer): boolean {
   const { behind } = last.end;
   return view.now.awake - (last.ended ?? 0) < LETS_GO_MS || [...there, ...heldOn(view, name).map((one) => one.run)].some(({ run }) => behind.includes(run));
 }
+const [PAUSE_MS, PAUSE_MOST_MS] = [5_000, 300_000];
+const atQueue = ({ end }: Run) => end && 'at_queue' in end ? end.at_queue : null;
+/** Why a job rests whose code the queue itself could not give just now. Each pause is twice the last one, so it waits no longer than that has lasted already. */
+export function restsFor({ now }: View, { before }: Job): 'queue-full' | 'code-on-its-way' | null {
+  const last = before.at(-1);
+  const why = last && atQueue(last);
+  if (!why) return null;
+  // Code that was gone comes whole the next time, so it rests only when that did not help.
+  const times = before.length - 1 - before.findLastIndex((run) => !atQueue(run)) - (why === 'gone' ? 1 : 0);
+  if (times < 1 || now.awake - (last.ended ?? 0) >= Math.min(PAUSE_MS * 2 ** (times - 1), PAUSE_MOST_MS)) return null;
+  return why === 'full' ? 'queue-full' : 'code-on-its-way';
+}
+/** Whether whoever runs it there gets the code from the queue. Where it was typed only a share does, or a job whose picture is gone. */
+const takesFromQueue = (job: Job, name: Name) => job.asks.typed_on !== name || job.share !== undefined || job.before.some((run) => run.on === name && atQueue(run));
+/** It has all else that the job needs. */
+export const isForCode = ({ why }: Pick<Reason, 'why'>) => why === 'code-on-its-way' || why === 'queue-full';
 const endedOn = (job: Job, name: Name, how: 'not-prepared' | 'lacks') => job.before.find((run) => run.on === name && run.end?.how === how);
 
 /** Compares versions number by number, `10.2` with `9.12`. */
@@ -400,7 +416,7 @@ function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   return line.jobs.some((one) => {
     if (!isWaiting(one) || one.asks.alone || one.asks.project === job.asks.project || afterLanding(view, one) || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
     const reason = onceEmpty(view, one, computer);
-    return !reason || reason.why === 'code-on-its-way';
+    return !reason || isForCode(reason);
   });
 }
 /** Whether a job there would take the last place that a limit leaves for the one that waits. */
@@ -430,7 +446,7 @@ export function isSpared(view: View, job: Job, on: Computer, { job: first, compu
   const its = { run: job.asks.mark, mark: job.asks.mark, begun: true, cores: coresFor(view, job, on), alone: job.asks.alone, gpu: job.asks.gpu, most_seconds: 0, core_seconds: null, memory_mb: null };
   const then = later.with({ line: { ...later.line, computers: later.line.computers.map((one) => one.name === on.name ? { ...one, there: [...one.there, its] } : one) } });
   const reason = busy(then, first, then.line.computers.find((one) => one.name === name) ?? computer);
-  return reason === null || reason.why === 'code-on-its-way';
+  return reason === null || isForCode(reason);
 }
 /** Whether it would hold up a place that is kept in its group. `but`: those of which it is known that it does not. */
 export const holdsUp = (...its: Parameters<typeof heldUpBy>) => heldUpBy(...its).length > 0;
@@ -529,6 +545,8 @@ export function lacksRoom(view: View, job: Job, computer: Computer, kept: readon
   if (up.length > 0) return { on: name, why: 'kept-for-another', alone: first ? aloneOf(first.job, first.computer.name, null) : null, ...up[0] && { by: (first ?? up[0]).job.number } };
   // Last, so that nothing else stands in the way of a job that only waits for one of these three.
   if (!job.code_here && guest) return bar(computer, 'code-on-its-way');
+  const rests = restsFor(view, job);
+  if (rests && takesFromQueue(job, name)) return bar(computer, rests);
   return isBraked(view, computer) ?? isT3Late(view, job, computer) ?? lacksBesideGuesses(view, job, computer);
 }
 /** The computer of the last run that was measured under the same name. */

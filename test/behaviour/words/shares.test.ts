@@ -55,13 +55,19 @@ test('shares that did not run are named in the last line, beside red ones and al
   const [line, exit] = await last({ ...NO_RUN, why: 'lost-twice', shares: shares([], [2, 3]) });
   assert.deepEqual([line, exit === 0], ['lease: share 2 of job 418 can never run: Anvil has lost it twice, and no other computer can run it. Did not run: shares 2 and 3 of 3. To run only what did not run once more: lease --red 418', false]);
 });
-test('a job whose runs all ended at once says how often, why, and what to do', async () => {
-  const does = 'It does not start again by itself. Type it again, or run it in your own folder: lease --here cpu -- <command>';
-  assert.equal((await last({ ...NO_RUN, why: 'nowhere', in_vain: { how: 'no-code', times: 5 } }))[0], `lease: job 418 was started 5 times, and each time its code did not get to the computer. ${does}`);
-  assert.equal((await last({ ...NO_RUN, why: 'nowhere', in_vain: { how: 'no-room', times: 5 } }))[0], `lease: job 418 was started 5 times, and each time there was no room for its copy. ${does}`);
+test('a job whose code or copy got to no computer says how often, why, and what to do', async () => {
+  const does = 'No other computer can run it. Type it again, or run it in your own folder: lease --here cpu -- <command>';
+  assert.equal((await last({ ...NO_RUN, why: 'lost-twice', in_vain: { how: 'no-code', times: 4 } }))[0], `lease: job 418 was started 4 times, and each time its code did not get to the computer. ${does}`);
+  assert.equal((await last({ ...NO_RUN, why: 'lost-twice', in_vain: { how: 'no-room', times: 4 } }))[0], `lease: job 418 was started 4 times, and each time there was no room for its copy. ${does}`);
+  assert.equal((await last({ ...NO_RUN, why: 'lost-twice', in_vain: { how: 'no-room', times: 2 }, shares: { n: 3, ks: [1, 2, 3], red: [], not_run: [2] } }))[0],
+    'lease: share 2 of job 418 was started 2 times, and each time there was no room for its copy. No other computer can run it. Did not run: share 2 of 3. To run only what did not run once more: lease --red 418');
 });
 test('files of some shares that stayed behind are told beside the folder of the others', async () => {
   const files = { count: 4, folder: given(isWholePath, '/Users/alice/results/418'), behind: 'no-room' } as const;
   const { screen } = await types(WORDS, { says: [begun('418', { shares: 3 }), over('418', { files, shares: { n: 3, ks: [1, 2, 3], red: [], not_run: [] } })] });
   assert.match(screen.shown, /^lease: the files it brought back are in \/Users\/alice\/results\/418\nlease: the files of some shares of job 418 did not come back, because the disk there is full\. The result stands$/m);
+});
+test('when some shares did not run the command still says where the files of the others are', async () => {
+  const { screen } = await types(WORDS, { says: [begun('418', { shares: 3 }), over('418', { ...NO_RUN, why: 'lost-twice', files: { count: 4, folder: given(isWholePath, '/Users/alice/results/418') }, shares: { n: 3, ks: [1, 2, 3], red: [], not_run: [2] } })] });
+  assert.match(screen.shown, /^lease: the files it brought back are in \/Users\/alice\/results\/418\nlease: share 2 of job 418 can never run: .*$/m);
 });

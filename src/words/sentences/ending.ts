@@ -79,7 +79,7 @@ export function didNotRun({ over, now }: Of<'did-not-run'>): string {
 function noResult(over: Ran, job: string, now: number, end: string): string {
   const { on, why, in_vain, reasons: all } = over;
   const where = on === null ? '' : ` on ${on}`;
-  if (in_vain) return `lease: ${job} was started ${in_vain.times} times, and each time ${IN_VAIN[in_vain.how]}. It does not start again by itself. Type it again, or run it in your own folder: lease --here cpu -- <command>`;
+  if (in_vain) return `lease: ${job} was started ${in_vain.times} times, and each time ${IN_VAIN[in_vain.how]}. No other computer can run it${over.shares ? '' : '. Type it again, or run it in your own folder: lease --here cpu -- <command>'}`;
   switch (why) {
     case 'nowhere': return `lease: ${job} can never run: ${neverRuns(all, now)}${end}`;
     case 'lost-twice': switch (over.no_worker) {

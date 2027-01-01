@@ -11,7 +11,7 @@ import { heldNow } from './held.ts';
 import { falls, isLed, isUnheard, measured, told } from './follow.ts';
 import { give, whyOf, withJob, type Given } from './give.ts';
 import type { Because, Handed, Job, Measured, NoResult, Over, Reason, Result, Run, Waited } from './job.ts';
-import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, gathered, refused, stayed, unsplit, whoHas } from './life.ts';
+import { cameOver, ended, failed, handedIn, has, isResult, jobOf, noted, parted, putBack, gathered, inVain, refused, stayed, unsplit, whoHas } from './life.ts';
 import type { Happened, Line, Meanwhile, Moment, NoLeave, Refusal, Step, Tell, Whom } from './line.ts';
 import { mayBeRented, noneRented } from './rents.ts';
 import { sharesOf } from './shares.ts';
@@ -500,6 +500,10 @@ function forGood(job: Job, reasons: readonly Reason[]): Because {
   const whys = reasons.map(({ why }) => why);
   return whys.includes('lost-twice') ? 'lost-twice' : whys.includes('not-prepared') || job.before.filter(({ end }) => end?.how === 'not-prepared').length >= 2 ? 'not-prepared' : 'nobody-can';
 }
+function lostFor(line: Line, job: Job, because: Because, reasons: readonly Reason[], now: Moment): Line {
+  const in_vain = because === 'lost-twice' ? inVain(job) : null;
+  return ended(line, job, { how: 'did-not-run', because, reasons, stays: null, ...in_vain && { in_vain } }, now);
+}
 /** Ends those that no computer will ever take, and those that do not wait. */
 function sorted(view: View): Line {
   const { line, now } = view;
@@ -522,7 +526,7 @@ function sorted(view: View): Line {
         had_company: null, still_seconds: lacked.still_seconds,
       }, now)
         : job.refused !== null && forGood(job, reasons) === 'nobody-can' ? stayed(next, job, job.refused, reasons.filter(({ on }) => on === job.asks.typed_on), now)
-          : failed(next, job, forGood(job, reasons), [...reasons, ...noneRented(view, job)], now);
+          : lostFor(next, job, forGood(job, reasons), [...reasons, ...noneRented(view, job)], now);
     }
   }
   return next;
