@@ -66,9 +66,9 @@ export const isTypedOn = (job: Job, computer: Computer) => job.asks.typed_on ===
 export const isOwn = (job: Job) => job.asks.runs !== 'copy';
 
 const isIn = (names: readonly Name[], name: Name) => names.some((one) => one.toLowerCase() === name.toLowerCase());
-/** In the place of a computer: every one that works for the area of the job. An older version reads it as the name of none. */
+/** In the place of a computer: every one that works for the area of the job. An older version reads it as the name of none, and so does this one where the code is a client's. */
 export const EVERY = '*' as Name;
-const goesToEvery = ({ may_go }: Handed) => may_go !== 'home' && may_go.computers.includes(EVERY);
+const goesToEvery = ({ may_go, client }: Handed) => !client && may_go !== 'home' && may_go.computers.includes(EVERY);
 /** Its card names the computers, and nothing else keeps it from them. A card that names none leaves it where it was typed. Of a name alone nobody can tell for whom it works. */
 export const mayRunOn = (asks: Handed, name: Name): boolean => asks.may_go === 'home' || asks.may_go.computers.length === 0 ? asks.typed_on === name : isIn(asks.may_go.computers, name) || goesToEvery(asks);
 /** The same of a computer that is known: one works for an area when a card of that area lies on it, and lets jobs run there. */

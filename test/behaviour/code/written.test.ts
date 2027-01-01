@@ -97,6 +97,8 @@ test('whose code it is, and where it may go: every doubt ends at home', () => {
     ['no cards', at([BROOK]), [], 'home', 'no-card'],
     ['a computer that two cards name', at([BROOK]), [OWN, { ...CLIENT, heavy_on: ['anvil'] }], [['Anvil', 'Heron'], false]],
     ['only rented ones', at([BROOK]), [{ ...free, heavy_on: [] }], [[], true]],
+    ['a star on an own card', at([BROOK]), [{ ...OWN, heavy_on: ['*', 'Gable'] }], [['Gable', '*', 'Heron'], false]],
+    ['a star on the card of a client', at([BROOK]), [{ ...OWN, kind: 'client', heavy_on: ['*'] }], 'home', 'names-no-computer'],
   ];
   for (const [what, place, cards, goes, why] of table) {
     const got = whose(place, laid(...cards), HERE);
@@ -163,6 +165,12 @@ test('two pieces of code in one job may do only what both cards allow', () => {
 test('a computer sees the jobs of the areas whose cards name it', () => {
   const only = (...heavy_on: readonly string[]) => ({ ...OWN, heavy_on });
   for (const [cards, sees] of [[[], []], [[only('Anvil', 'heron')], ['Own work']], [[only('Anvil')], []], [[only('Heron'), { ...CLIENT, heavy_on: ['Heron'] }], ['Own work', 'Osprey']], [[only('Anvil'), CLIENT], ['Osprey']]] as const) assert.deepEqual(areasHere(laid(...cards), HERE), sees, JSON.stringify(cards));
+  const { heavy_on: _, ...silent } = OWN, star = only('*');
+  const client = (heavy_on?: unknown) => ({ ...CLIENT, ...heavy_on !== undefined && { heavy_on } });
+  for (const mine of [silent, star]) for (const [others, sees] of [
+    [[], ['Own work']], [[client(['Anvil'])], ['Own work']], [[client()], ['Own work']], [[client(['heron'])], ['Osprey']], [[client(['*'])], ['Own work']], [[client('Heron')], []], [[''], []],
+  ] as const) assert.deepEqual(areasHere(laid(mine, ...others), HERE), sees, JSON.stringify([mine, others]));
+  assert.deepEqual(areasHere(laid(only('*', 'Heron'), client(['Heron'])), HERE), ['Own work', 'Osprey'], 'an own card that names it by its name still does');
   assert.deepEqual(areasHere('could not ask', HERE), []);
 });
 

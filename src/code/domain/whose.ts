@@ -17,14 +17,20 @@ export type Laid = { readonly file: WholePath; readonly card: Card | Broken };
 const isBroken = (card: Card | Broken): card is Broken => 'broken' in card;
 const addressesOf = (all: readonly string[]) => all.map(addressOf).filter((one) => one !== null);
 const lower = (name: string) => name.toLowerCase();
-/** In the place of a computer: every one on which a card of this area lies. */
+/** In the place of a computer, and on a card of the person's own work alone: every one on which a card of this area lies and that no card of a client there names as its own. */
 const EVERY = '*' as Name;
 /**
  * The computers to which a card lets its jobs go. One of the person's own work that names none means every one. The computer itself stands
  * beside that, because a queue of before reads no more than names. A card of anybody else that names none keeps them where they were typed.
  */
-const computersOf = ({ heavy_on, kind }: Card, here: Name): readonly Name[] => heavy_on ?? (kind === 'own' ? [EVERY, here] : []);
+function computersOf(card: Card, here: Name): readonly Name[] {
+  const named = card.heavy_on?.filter((one) => one !== EVERY) ?? [];
+  return meansEvery(card) ? [...named, EVERY, ...isNamed(named, here) ? [] : [here]] : named;
+}
+const meansEvery = ({ heavy_on, kind }: Card) => kind === 'own' && (heavy_on === null || heavy_on.includes(EVERY));
 const isNamed = (computers: readonly Name[], name: Name) => computers.some((one) => lower(one) === lower(name));
+/** Whether the card of a client that lies here names this computer. One that nobody can read may do so. */
+const isOfClient = (cards: readonly Laid[], here: Name) => cards.some(({ card }) => isBroken(card) || (card.kind !== 'own' && (isNamed(card.heavy_on ?? [], here) || card.wrong.some(({ field }) => field === 'heavy_on'))));
 
 /** Files that somebody took out of a repository often lie under its name. So `letters` in a path keeps what a card keeps as `…/letters`. */
 const liesUnderNameOf = (path: WholePath, patterns: readonly string[]) => patterns.some((one) => { const last = one.split('/').at(-1) as string; return !last.includes('*') && path.toLowerCase().split('/').includes(last); });
@@ -203,11 +209,12 @@ export function areasOnlyHere(cards: readonly Laid[] | 'could not ask', here: Na
 /** Whether what a person types here about no job may leave: only when each card is good and lets jobs go. Nobody says for which area it was typed. */
 export const mayTell = (cards: readonly Laid[] | 'could not ask', here: Name): boolean => cards !== 'could not ask' && cards.length > 0 && cards.every(({ card }) => !isBroken(card) && letsGo(card, here));
 
-/** The areas whose jobs this computer may see. Where no card names it, that is the one whose card names no computer at all. The person's own work without a name means every computer, so this one too. */
+/** The areas whose jobs this computer may see. Where no card names it, that is the one whose card names no computer at all. The person's own work without a name means every computer but those of a client. */
 export function areasHere(cards: readonly Laid[] | 'could not ask', here: Name): readonly Name[] {
   if (cards === 'could not ask') return [];
   const good = cards.map(({ card }) => card).filter((card): card is Card => !isBroken(card));
-  const naming = good.filter(({ heavy_on, kind }) => heavy_on ? isNamed(heavy_on, here) : kind === 'own');
-  const [silent, ...more] = good.filter(({ heavy_on }) => heavy_on === null);
+  const ofClient = isOfClient(cards, here);
+  const naming = good.filter((card) => isNamed(card.heavy_on ?? [], here) || (meansEvery(card) && !ofClient));
+  const [silent, ...more] = good.filter(({ heavy_on, kind }) => heavy_on === null && kind !== 'own');
   return naming.length ? naming.map(({ name }) => name) : silent && !more.length ? [silent.name] : [];
 }
