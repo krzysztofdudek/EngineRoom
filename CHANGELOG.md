@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0
+## 0.13.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.13.0 for all of this. Each other computer needs it so that the queue knows whether somebody is there.
 
