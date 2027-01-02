@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.21.1
+## 0.21.1 (2027-01-02)
 
 Update each Mac that runs jobs. Nothing else needs 0.21.1.
 
