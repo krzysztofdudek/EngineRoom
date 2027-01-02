@@ -201,8 +201,9 @@ async function liesIn(folder: string, below = ''): Promise<Lies> {
   }
   return out;
 }
-/** The repository of the person, made once for all tests. */
-async function repository(form = 'sha1'): Promise<{ readonly folder: string; readonly one: Code; readonly other: Code; readonly module: Code }> {
+const inBytes = (bytes: Uint8Array): Bytes => ({ size: bytes.length, async *pieces() { for (let from = 0; from < bytes.length; from += 700) yield bytes.subarray(from, from + 700); } });
+/** The repository of the person with its bundles, made once for all tests. Each bundle sets the same refs, so they are made one after the other. */
+async function repository(form = 'sha1'): Promise<{ readonly folder: string; readonly one: Code; readonly other: Code; readonly module: Code; readonly bundles: ReadonlyMap<string, Bytes> }> {
   const folder = await mkdtemp(join(tmpdir(), 'person-'));
   await git(folder, ['init', '-q', '-b', 'main', `--object-format=${form}`]);
   async function commit(files: Lies, parent?: string, module?: string): Promise<CommitNumber> {
@@ -219,7 +220,16 @@ async function repository(form = 'sha1'): Promise<{ readonly folder: string; rea
   const brought = await commit(BROUGHT);
   const holds = await commit(FIRST, first, 'module');
   const branch = (name: string) => ({ name: given(isFolderName, name), commit: first });
-  return { folder, one: { store: STORE, work: first, head: first, brought: null, branches: [branch('main'), branch('old/one')] }, other: { store: STORE, work, head: second, brought, branches: [branch('main')] }, module: { store: STORE, work: holds, head: holds, brought: null, branches: [] } };
+  const one: Code = { store: STORE, work: first, head: first, brought: null, branches: [branch('main'), branch('old/one')] };
+  const other: Code = { store: STORE, work, head: second, brought, branches: [branch('main')] };
+  const module: Code = { store: STORE, work: holds, head: holds, brought: null, branches: [] };
+  const bundles = new Map<string, Bytes>();
+  for (const [of, after] of [[one, undefined], [other, undefined], [other, one], [module, undefined]] as const) {
+    const refs = [of.work, ...of.brought ? [of.brought] : []].map((commit, at) => [`refs/sent/${at}`, commit] as const);
+    for (const [ref, commit] of refs) await git(folder, ['update-ref', ref, commit]);
+    bundles.set(`${of.work} ${after?.work}`, inBytes(await git(folder, ['bundle', 'create', '-q', '-', ...refs.map(([ref]) => ref), ...after ? [`^${after.work}`] : []])));
+  }
+  return { folder, one, other, module, bundles };
 }
 const made = new Map<string, ReturnType<typeof repository>>();
 /** Goes after the last test of the file. */
@@ -229,7 +239,7 @@ export async function putAway(): Promise<void> { for (const one of made.values()
 export async function onDisk(t: TestContext, sideOf: typeof copiesIn, form = 'sha1'): Promise<Computer & { readonly home: string; readonly module: Code; /** An archive as `tar` makes it, with a second name for a file, a long name, and one that leads up. */ odd(): Promise<Bytes> }> {
   const person = made.get(form) ?? repository(form);
   made.set(form, person);
-  const { folder, one, other, module } = await person;
+  const { one, other, module, bundles } = await person;
   const home = await mkdtemp(join(tmpdir(), 'jobs-'));
   let [now, free] = [Date.now(), Infinity];
   const tmps: string[] = [];
@@ -237,13 +247,7 @@ export async function onDisk(t: TestContext, sideOf: typeof copiesIn, form = 'sh
   const measure = async (folder: string) => weights.get(folder) ?? takenBy(folder);
   t.after(async () => { for (const path of [home, ...tmps]) await rm(path, { recursive: true, force: true }); });
   const clock = { now: () => now, awake: () => now, ring: realClock.ring };
-  const fileAt = async (write: (path: string) => Promise<unknown>): Promise<Bytes> => { const at = join(home, `sent-${now += 1}`); await write(at); const bytes = await readFile(at); await rm(at); return { size: bytes.length, async *pieces() { for (let from = 0; from < bytes.length; from += 700) yield bytes.subarray(from, from + 700); } }; };
-  const bundles = new Map<string, Bytes>();
-  for (const [of, after] of [[one, undefined], [other, undefined], [other, one], [module, undefined]] as const) {
-    const refs = [of.work, ...of.brought ? [of.brought] : []].map((commit, at) => [`refs/sent/${at}`, commit] as const);
-    for (const [ref, commit] of refs) await git(folder, ['update-ref', ref, commit]);
-    bundles.set(`${of.work} ${after?.work}`, await fileAt((at) => git(folder, ['bundle', 'create', '-q', at, ...refs.map(([ref]) => ref), ...after ? [`^${after.work}`] : []])));
-  }
+  const fileAt = async (write: (path: string) => Promise<unknown>): Promise<Bytes> => { const at = join(home, `sent-${now += 1}`); await write(at); const bytes = await readFile(at); await rm(at); return inBytes(bytes); };
   /** The `tar` of a Mac puts a second file beside each that carries something of the system, unless it hears this word. */
   const packs = (args: readonly string[]) => fileAt((at) => new Promise<void>((resolve, reject) => { spawn('tar', ['-czf', at, ...args], { stdio: 'ignore', env: { ...process.env, COPYFILE_DISABLE: '1' } }).once('close', (exit) => exit === 0 ? resolve() : reject(new Error('tar'))); }));
   const inCopy = (copy: Mark, ...names: string[]) => join(home, 'copies', copy, ...names);
