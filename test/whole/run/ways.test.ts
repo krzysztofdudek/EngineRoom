@@ -16,7 +16,7 @@ const [HERE, NAME, OTHER] = IS_MAC ? ['macos', 'macOS', 'linux'] as const : ['li
 const TYPED = ['$HOME', "it's; echo no", '*', ''];
 
 test('real way: the way of its system runs on the other computer, with the words as they were typed, and the other way runs nowhere', { skip: NOT_REAL }, async (t) => {
-  const homes = await twoHomes(t, { files, heavyOn: ['Heron', 'Anvil'] });
+  const homes = await twoHomes(t, { files, heavyOn: ['Heron', 'Anvil'], faster: 1 });
   const [heron, anvil] = [await homes.computer('Heron', 0), await homes.computer('Anvil', cpus().length)];
   await homes.queue();
   await heron.receiver();
