@@ -37,6 +37,8 @@ export function partsOf(word: string): { readonly before: string; readonly path:
 }
 /** Another computer has these of its own. */
 export const isOfSystem = (path: string): boolean => /^\/(bin|sbin|lib\d*|usr|opt|etc|dev|proc|sys|run|nix|System|Library|Applications)(\/|$)/.test(path);
+/** What the running system shows there can lead anywhere, also into any folder. */
+export const isOfRunning = (path: string): boolean => /^\/(dev|proc)(\/|$)/.test(path);
 /** Only what no shell and no program takes for more than a name, a path or an option. Anything else can hide a path. */
 export const isPlain = (word: string): boolean => /^[\p{L}\d._+/-]*(=[\p{L}\d._+/-]*)?$/u.test(word) && !/\.\.|\/\//.test(word);
 /** The paths that a plain word names, or nothing when one is glued to an option. */
@@ -45,8 +47,8 @@ export function pathsOf(word: string): readonly string[] | null {
   if (!name.startsWith('-')) return [name, value].filter((one) => one !== '');
   return name.includes('/') ? null : value === '' ? [] : [value];
 }
-/** An option that holds a command (`sh -c`, `env -S`) or begins in another folder (`env -C`), also among others or with more behind it. */
-export const turnsWords = (word: string): boolean => /^-([A-Za-z]*c$|[A-Za-z]*[CS]|-(ch|sp))/.test(word);
+/** An option that holds a command (`sh -c`, `env -S`) or begins in another folder (`env -C`, `--directory`), also among others or with more behind it. */
+export const turnsWords = (word: string): boolean => /^-([A-Za-z]*c$|[A-Za-z]*[CS]|-(ch|sp|dir|cwd|pref))/.test(word);
 /** A program in the home of the person, by its whole path. A job gets a copy, which it finds by the name alone. */
 export const isProgram = (path: string): boolean => /\/bin\/[^/]+$/.test(path);
 

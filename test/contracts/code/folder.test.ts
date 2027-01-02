@@ -540,6 +540,13 @@ real('the program that looks comes after all others, and nobody can read in the 
   assert.deepEqual(mine.map(([, nice]) => nice), ['19']);
   assert.ok(!JSON.stringify(mine).includes('harbour-19'));
 });
+real('the program that looks where names lead ends itself when a folder never answers and nobody is left to end it', async ({ path }) => {
+  const silent = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; fs.lstatSync = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0); fs.promises.lstat = () => new Promise(() => {}); syncBuiltinESMExports(); process.stdin.resume();`;
+  const stays = join(import.meta.dirname, '../../../src/code/adapters/folder/stays.ts');
+  const program = spawn(process.execPath, [...process.execArgv.filter((one) => !one.startsWith('--test')), '--import', `data:text/javascript,${encodeURIComponent(silent)}`, stays, JSON.stringify([path('x'), [path('x/a')], []])], { stdio: ['pipe', 'ignore', 'ignore'], timeout: 10_000, killSignal: 'SIGTERM' });
+  const [, signal] = await once(program, 'exit');
+  assert.equal(signal, 'SIGKILL');
+});
 real('a folder is found also where a repository above it says that its files lie in this very folder', async (computer) => {
   const { folder, path, git } = computer;
   await base(computer);

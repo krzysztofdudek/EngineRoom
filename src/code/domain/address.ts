@@ -94,6 +94,8 @@ export function canMean(pattern: string, address: string): boolean {
 }
 /** `brook/letters` out of a pattern that names one repository: what a text says that names it, on whichever host. */
 export const namesIn = (pattern: string): readonly string[] => pattern.includes('*') ? [] : withoutHost(pattern);
+/** Each name in a pattern, without its host. Of one with a star it is what stands around the star, and nothing of a star alone. */
+export const partsNamed = (pattern: string): readonly string[] => withoutHost(pattern).flatMap((one) => one.split('/')).filter((one) => one !== '*' && one !== '');
 
 /** The host of an address that goes over SSH. Only that can be a name out of somebody's settings. */
 export function hostOf(url: string): string | null {

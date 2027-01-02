@@ -1,5 +1,5 @@
 import type { Address, Name, WholePath } from '../../shared/domain/texts.ts';
-import { addressOf, canMean, means, namesIn } from './address.ts';
+import { addressOf, canMean, means, namesIn, partsNamed } from './address.ts';
 import type { Broken, Card } from './cards.ts';
 import { below, holds, isIn, names } from './folders.ts';
 import type { MayGo, Stays } from './found.ts';
@@ -63,10 +63,23 @@ export function whose(place: Place, cards: readonly Laid[] | 'could not ask', he
 /** `brook/letters` for each repository that a card keeps by its whole name. What lies in no repository and says such a name may be a copy of it. */
 export const keptNames = (cards: readonly Laid[] | 'could not ask'): readonly string[] => cards === 'could not ask' ? [] : cards.flatMap(({ card }) => isBroken(card) ? [] : card.stays)
   .flatMap(namesIn);
-/** Whether the name of a project or of its folder says one of a repository that a card keeps, or whose that is, unless both are of the same. */
-export function saysKept(name: string, cards: readonly Laid[], project: string): boolean {
-  const own = project.toLowerCase().split('/').slice(0, -1);
-  return says(name, keptNames(cards).flatMap((one) => one.split('/')).filter((one) => one.length > 1 && !own.includes(one.toLowerCase())));
+/** `deep-sea`, `deep_sea` and `DeepSea` are one name to whoever reads it. Of one with a star, each piece counts, and one letter says nothing. */
+const pieces = (part: string): readonly string[] => part.split('*').map(bare).filter((one) => one.length > 1);
+const bare = (text: string) => text.replace(/[^\p{L}\d/]/gu, '');
+/** What a card keeps, by each name in it. Where stars leave none, all that the card names may be kept. */
+const partsKept = ({ stays, repositories, folders }: Card): readonly string[] => stays.flatMap((pattern) => {
+  const parts = partsNamed(pattern);
+  return parts.some((one) => pieces(one).length) ? parts : [...repositories.flatMap(partsNamed), ...folders.map((one) => one.split('/').findLast((name) => name !== '' && !/^\*+$/.test(name)) ?? '')];
+});
+/**
+ * Whether the name of a project or of its folder says one of what the card of another area keeps, also a common one such as `tools`. The
+ * owner of the project says nothing when the card of its own area names that one too.
+ */
+export function saysKept(name: string, cards: readonly Laid[], project: string, area: Card): boolean {
+  const named = area.repositories.flatMap(partsNamed);
+  const own = project.toLowerCase().split('/').slice(0, -1).filter((one) => named.includes(one));
+  const kept = cards.flatMap(({ card }) => isBroken(card) || card === area ? [] : partsKept(card)).filter((one) => !own.includes(one.toLowerCase()));
+  return says(bare(name), kept.flatMap(pieces));
 }
 /** The same question where only `brook/letters` is known, or the name of a folder. */
 export function keepsProject(cards: readonly Laid[], project: string): boolean {

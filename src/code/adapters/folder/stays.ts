@@ -1,25 +1,29 @@
 // The program that looks where names lead. A folder on the network can keep whoever looks at it for ever, also from ending, so nobody else does it.
 // It ends with 0 when all names stay in the folder and all other folders lie in no repository. Any error ends it with another code.
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstat, realpath } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { isIn } from '../../domain/folders.ts';
 
+/** Whoever asks ends it after one second, unless that one was ended itself. A look that hangs holds back every other way to end. */
+AbortSignal.timeout(1_500).addEventListener('abort', () => process.kill(process.pid, 'SIGKILL'));
 const [top, names, folders] = JSON.parse(process.argv[2] ?? '') as readonly [string, readonly string[], readonly string[]];
 /** Nothing can lie below a file. */
-function isThere(path: string): boolean {
-  try { return lstatSync(path, { throwIfNoEntry: false }) !== undefined; } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') return false; throw error; }
+async function isThere(path: string): Promise<boolean> {
+  try { await lstat(path); return true; } catch (error) { if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false; throw error; }
 }
 /** Where nothing lies, the folder above it says where it would. A link to nothing is an error. */
-function staysIn(name: string): boolean {
+async function staysIn(name: string): Promise<boolean> {
   let at = name;
-  while (!isThere(at)) at = dirname(at);
-  return isIn(realpathSync(at), top);
+  while (!await isThere(at)) at = dirname(at);
+  return isIn(await realpath(at), top);
 }
 /** Nothing of Git lies in it or above it, a repository without files of its own included. */
-function isInNone(folder: string): boolean {
-  for (let at = realpathSync(folder); ; at = dirname(at)) {
-    if (isThere(join(at, '.git')) || (isThere(join(at, 'HEAD')) && isThere(join(at, 'objects')))) return false;
+async function isInNone(folder: string): Promise<boolean> {
+  for (let at = await realpath(folder); ; at = dirname(at)) {
+    if (await isThere(join(at, '.git')) || (await isThere(join(at, 'HEAD')) && await isThere(join(at, 'objects')))) return false;
     if (at === '/') return true;
   }
 }
-process.exit(names.every(staysIn) && folders.every(isInNone) ? 0 : 1);
+for (const name of names) if (!await staysIn(name)) process.exit(1);
+for (const folder of folders) if (!await isInNone(folder)) process.exit(1);
+process.exit(0);

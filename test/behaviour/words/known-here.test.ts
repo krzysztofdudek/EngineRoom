@@ -176,6 +176,8 @@ const BY_PROJECT: Readonly<Record<string, readonly [Case, (readonly string[])?]>
   ...Object.fromEntries([['env', 'MINUTES=15', '/home/alice/.local/share/found-things/tools/part1a.sh', '17b'], ['/home/alice/.local/share/small-things/tools/run-four.sh']]
     .map((words) => [`beside a client whose card has no words: ${words.length > 1 ? 'behind env with a variable' : 'a program alone'}`, [beside(words, { recognise: { folders: ['/home/alice/osprey/**'] } })]] as const)),
   'a hidden folder with a Python of hers, to which her own environment leads': [hidden('/home/alice/.python/bin/py')],
+  'its own card keeps something with its name': [named({ project: 'letters-fork', own: { stays: ['example.com/brook/letters', 'example.com/brook/fork-*'] } })],
+  'a client keeps all of its own owner, and hers names the same one': [named({ stays: ['example.net/brook/*'] })],
   'neither its name nor its folder says anything of a client': [named({ stays: ['example.com/osprey/booking', 'example.com/brook/letters'] })],
 };
 for (const [what, [one, says]] of Object.entries(BY_PROJECT)) test(`a script that no job gets leaves the job its project: ${what}`, () => onlyItsProject(one, says));
@@ -204,9 +206,9 @@ function hidden(python: string): Case { const words = ['.venv/bin/python', '*'];
   return its;
 } }; }
 /** A repository of hers under another name or in another folder, beside a client with a word and with what its card keeps. */
-function named({ project = 'tidebook', folder = 'work/tidebook', stays = [], words = ['wader'] as unknown }: { readonly project?: string; readonly folder?: string; readonly stays?: unknown; readonly words?: unknown }): Case { return { async lays(computer) {
-  await lays(computer, { own: OWN, client: { ...CLIENT, stays, recognise: { ...CLIENT.recognise, words } } });
-  await computer.repository(folder, { origin: `git@example.com:brook/${project}.git` });
+function named({ project = 'tidebook', folder = 'work/tidebook', stays = [], words = ['wader'] as unknown, recognise = {}, own = {}, at = 'example.com:brook' }: { readonly project?: string; readonly folder?: string; readonly stays?: unknown; readonly words?: unknown; readonly recognise?: object; readonly own?: object; readonly at?: string }): Case { return { async lays(computer) {
+  await lays(computer, { own: { ...OWN, ...own }, client: { ...CLIENT, stays, recognise: { ...CLIENT.recognise, words, ...recognise } } });
+  await computer.repository(folder, { origin: `git@${at}/${project}.git` });
   await computer.puts({ [`${folder}/a.ts`]: 'a', [SCRIPT]: 'draw()' });
   await computer.commits(folder);
   return { words: ['node', computer.path(SCRIPT)], at: folder };
@@ -229,6 +231,14 @@ const DOUBTS: Readonly<Record<string, Case>> = {
   'more words than anybody looks at': beside(['node', '*', ...Array.from({ length: 50 }, (_, nth) => `w${nth}`)]),
   'the project says a word of a client': named({ project: 'wader-fork' }), 'the folder of the repository says one': named({ folder: 'work/wader-old' }), 'the project has the name of what a card keeps': named({ project: 'booking', stays: ['example.com/osprey/booking'] }), 'its folder has': named({ folder: 'work/booking-copy', stays: ['example.com/osprey/booking'] }),
   'the project says whose work a card keeps': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'] }), 'the same when the card has no words': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'], words: undefined }), 'nobody can read what a client keeps': named({ stays: 7 }), 'nobody can read the words of a client': named({ words: 7 }),
+  ...Object.fromEntries(Object.entries({
+    'all of an owner': { project: 'osprey-fork', stays: ['example.com/osprey/*'] }, 'the same without the host': { project: 'osprey-fork', stays: ['osprey/*'] }, 'everything': { project: 'osprey-fork', stays: ['*'] }, 'everything, said with stars alone': { project: 'osprey-fork', stays: ['example.net/*/*'] },
+    'everything behind one letter': { project: 'osprey-fork', stays: ['example.com/o*/*'] }, 'everything, and it is known by its folder alone': { project: 'osprey-fork', stays: ['*'], words: undefined, recognise: { repositories: [], folders: ['/home/alice/osprey/**'] } }, 'a name that goes on behind a star': { project: 'osprey-fork', stays: ['example.com/gull/osprey-*'] }, 'a name between stars': { project: 'osprey-fork', stays: ['example.com/gull/*-osprey-*'] },
+    'an owner who writes the name with a line': { project: 'deepsea_fork', stays: ['example.com/deep-sea/*'] }, 'a name that the folder says': { folder: 'work/osprey-old', stays: ['example.com/osprey/*'] }, 'a common word': { project: 'toolshed', stays: ['example.com/tools/*'] },
+    'an owner of the same name on another host': { at: 'example.net:osprey', project: 'nest', stays: ['example.com/osprey/*'], recognise: { repositories: ['example.com/osprey/*'] }, own: { recognise: { repositories: ['example.net/*/*'] } } },
+  }).map(([what, one]) => [`a card of a client keeps ${what}`, named(one)] as const)),
+  ...Object.fromEntries([['--directory=parts'], ['--directory', 'parts'], ['--cwd=parts'], ['--cwd', 'parts'], ['--prefix=parts'], ['--prefix', 'parts']].map((words) => [`begun elsewhere with ${words.join(' ')}`, beside(['node', ...words, '*'])] as const)),
+  ...Object.fromEntries([['node', '*', '/proc/self/cwd/data'], ['node', '*', '--in=/dev/fd/3'], ['node', '*', '/proc'], ['/proc/self/root/usr/bin/node', '*']].map((words) => [`a place of the running system in ${words.join(' ')}`, beside(words)] as const)),
   'a link of a client to the script': beside(['node', '/home/alice/booking/mine.js']), 'a link of a client to a program': beside(['/home/alice/booking/bin/drawn', '*']), 'a file elsewhere in her home': beside(['node', '*', '/home/alice/Notes/other.js']),
 };
 for (const [what, one] of Object.entries(DOUBTS)) test(`a doubt about anything that the command names ends without a name: ${what}`, () => nothing(one));

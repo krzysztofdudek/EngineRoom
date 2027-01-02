@@ -3,7 +3,7 @@ import { isTask } from '../domain/command.ts';
 import { isIn } from '../domain/folders.ts';
 import type { Card } from '../domain/cards.ts';
 import type { MayGo, Refused, Stays, Word } from '../domain/found.ts';
-import { folderOf, isOfMany, isOfSystem, isPlain, isProgram, isTemporary, joined, nameOf, partsOf, pathsIn, pathsOf, relative, turnsWords } from '../domain/paths.ts';
+import { folderOf, isOfMany, isOfRunning, isOfSystem, isPlain, isProgram, isTemporary, joined, nameOf, partsOf, pathsIn, pathsOf, relative, turnsWords } from '../domain/paths.ts';
 import { says } from '../domain/strangers.ts';
 import { besides, both, saysKept, whose, type Laid } from '../domain/whose.ts';
 import type { Along } from '../ports/folder.ts';
@@ -87,12 +87,15 @@ export async function goesAlong({ folder, here, clock }: Around, words: readonly
    */
   async function isOurs(file: WholePath, place: number, project: string, folders: readonly WholePath[]): Promise<boolean> {
     if (cards === 'could not ask') return false;
-    const others = wordsSaid(cards, may.area?.name ?? null);
-    if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || words.length > WORDS_MOST) return false;
+    const { area } = may;
+    const others = wordsSaid(cards, area?.name ?? null);
+    if (!area || !at.isRepository || may_go === 'home' || along.length || isUnclear || !others || words.length > WORDS_MOST) return false;
     const called = [project, ...folders.map((one) => isIn(one, here.home) ? one.slice(here.home.length) : one)];
-    if (says([words.join(' '), ...called].join('\n'), others) || called.some((one) => saysKept(one, cards, project))) return false;
+    // What the card of this area keeps says nothing against its own project.
+    const ofOthers = wordsSaid(cards.filter(({ card }) => card !== area), area.name);
+    if (!ofOthers || says(words.join(' '), others) || says(called.join('\n'), ofOthers) || called.some((one) => saysKept(one, cards, project, area))) return false;
     const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others);
-    if (!isFree(file) || !unasked.every(isFree) || words[place]?.includes('..')) return false;
+    if (!isFree(file) || !unasked.every(isFree) || isOfRunning(joined(at.folder, words[0] ?? '')) || words[place]?.includes('..')) return false;
     const names = new Set<WholePath>();
     for (const [its, word] of words.entries()) {
       if (its === 0 || its === place) continue;
@@ -102,7 +105,7 @@ export async function goesAlong({ folder, here, clock }: Around, words: readonly
         const whole = joined(at.folder, path);
         if (!isWholePath(whole) || !isFree(whole)) return false;
         if (isIn(whole, at.top)) names.add(whole);
-        else if (!isOfSystem(whole) || isIn(whole, here.home) || isTemporary(whole, here)) return false;
+        else if (!isOfSystem(whole) || isOfRunning(whole) || isIn(whole, here.home) || isTemporary(whole, here)) return false;
       }
     }
     if (!names.size && !unasked.length) return true;
