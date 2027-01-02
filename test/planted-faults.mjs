@@ -1082,7 +1082,7 @@ export const FAULTS = [
   { what: 'those with one processor count each for itself', at: VIEW, swap: ['  for (const one of besides(view.line, computer)) used += usedOn(view, one);', '  used += usedOn(view, computer);'], tests: [CHOOSING] },
   { what: 'a card that does not name a computer lets it compute', at: VIEW, swap: [': isIn(asks.may_go.computers, name) || goesToEvery(asks);', ': true;'], tests: [CHOOSING] },
   { what: 'the name on a card counts letter by letter', at: VIEW, swap: ['one.toLowerCase() === name.toLowerCase()', 'one === name'], tests: [CHOOSING] },
-  { what: 'a computer that was lost twice gets the job again', at: BAR, swap: ['if (timesOn(its_own, name, LOST) >= 2)', 'if (timesOn(its_own, name, LOST) >= 200)'], tests: ['test/behaviour/line/naps.test.ts'] },
+  { what: 'a computer that was lost twice gets the job again', at: BAR, swap: ['name, LOST) >= 2)', 'name, LOST) >= 200)'], tests: ['test/behaviour/line/naps.test.ts'] },
   { what: 'a laptop that napped twice with a job does not get it again', at: BAR, swap: ["const LOST = ['lost', 'no-code', 'no-room',", "const LOST = ['lost', 'silent', 'no-code', 'no-room',"], tests: ['test/behaviour/line/naps.test.ts'] },
   { what: 'a computer that has just come back gets a job at once', at: BAR, swap: ['const BACK_MS = 120_000;', 'const BACK_MS = 0;'], tests: ['test/behaviour/line/naps.test.ts'] },
   { what: 'a laptop that sleeps again gets a job before anybody has missed it', at: BAR, swap: ['(computer.heard ?? 0) - computer.back < BACK_MS', 'view.now.awake - computer.back < BACK_MS'], tests: ['test/behaviour/line/naps.test.ts'] },

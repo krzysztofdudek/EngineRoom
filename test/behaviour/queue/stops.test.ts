@@ -72,12 +72,21 @@ const CASES: readonly Case[] = [
     [`${id} for less`, id, [sets(id, high, 5)], sets(id, low, 2)], [`the end of ${id}`, id, [sets(id, high, 5)], goes(5)],
   ]),
 ];
-/** Each write of one change in turn. It gives how often what was before held, and how often what was after. */
-async function tries([what, id, before, change]: Case, then: 'stops' | 'fails' | 'full') {
+/** What holds without the change, and what holds with all of it, when nothing goes wrong. */
+async function bothOf([, id, before, change]: Case) {
   const old = await plays(before), next = await plays([...before, change]);
   // An end that came is the same moment for both, and what was before goes on to it with the next start.
   if (next.queue.clock.now() > old.queue.clock.now()) await goes((next.queue.clock.now() - old.from - 1_000) / HOUR)(old.queue, old.from);
-  const [was, is] = [await course(old.queue, id, old.from), await course(next.queue, id, next.from)];
+  return [await course(old.queue, id, old.from), await course(next.queue, id, next.from)] as const;
+}
+/** The same for whatever goes wrong afterwards, so it is worked out once. */
+const courses = new Map<Case, ReturnType<typeof bothOf>>();
+/** Each write of one change in turn. It gives how often what was before held, and how often what was after. */
+async function tries(one: Case, then: 'stops' | 'fails' | 'full') {
+  const [what, id, before, change] = one;
+  const both = courses.get(one) ?? bothOf(one);
+  courses.set(one, both);
+  const [was, is] = await both;
   const found = { before: 0, after: 0 };
   for (let left = 0; left < 40; left += 1) {
     const { queue, from } = await plays(before);

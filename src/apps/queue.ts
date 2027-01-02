@@ -421,6 +421,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     if (refused === 'another-holder') isOver = true;
     return refused && NOT_DONE[refused];
   }
+  let setLies: { readonly text: string | undefined; readonly set: readonly Setting[] | undefined } = { text: undefined, set: undefined };
   const moment = (): Moment => ({ now: clock.now(), awake: holding.state.awake, key: '' });
   const writeOwed = () => inTurn('record', async () => {
     while (owed[0]) {
@@ -432,7 +433,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   /** What was set when this was last looked at, so that a change is seen also when it was made while no queue ran. */
   const writesSettings = (word: (name: string) => Word | undefined = endedBy) => inTurn('record', async () => {
     // The names of some are new in the new file, and what they say is not.
-    const [last, at] = [isMade ? undefined : lies<readonly Setting[]>(SET), clock.now()];
+    const [last, at] = [isMade ? undefined : setLast(), clock.now()];
     const now = settingsSet({ entries: tuned.entries, rent: rentTuned.tuning, limits: renter.state.limits, size: renter.state.wanted, computers: holding.state.computers.filter(({ name }) => !isRentedName(name)), on: { is: renter.state.on, until: renter.state.until }, ends: new Map(Object.keys(ends()).length ? [...holdsNow().ends].flatMap(([key, { until }]) => namesOf(key).map((name) => [name, until] as const)) : []) }, last ?? [], at);
     // The first look has nothing to compare with, and only what somebody sets just then is a change.
     const changes = changedIn(last ?? [], now, at, word).filter(({ name }) => last || word(name));
@@ -523,6 +524,12 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   }
   const isHome = (run: Mark) => holding.state.jobs.every((job) => isWith(job, run));
   const stirReaders = (run: Mark) => { for (const job of holding.state.jobs) if (!job.share && readBy(job, run)) stir(job.asks.typed_on, 'output'); };
+  /** What was set last. Every look at the settings asks for it, and it seldom changes. */
+  function setLast(): readonly Setting[] | undefined {
+    const text = holding.beside.get(SET);
+    if (text !== setLies.text) setLies = { text, set: lies<readonly Setting[]>(SET) };
+    return setLies.set;
+  }
   function lies<T>(name: string): T | undefined { const text = holding.beside.get(name); return text === undefined ? undefined : JSON.parse(text) as T; }
   function workOf(mark: Mark): Lies | undefined {
     const its = lies<Kept>(beside.work(mark));
@@ -871,7 +878,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const money = limits && renter.now(tuning.everywhere.minutes);
     const idle = limits === null;
     const own = holding.state.computers.filter(({ name }) => !isRentedName(name));
-    const known = new Map((lies<readonly Setting[]>(SET) ?? []).flatMap(({ name, set }) => set ? [[name, set]] : []));
+    const known = new Map((setLast() ?? []).flatMap(({ name, set }) => set ? [[name, set]] : []));
     const saidUntil = (...path: readonly string[]) => tuned.entries.find((one) => one.path.join('\n') === path.join('\n'))?.until ?? null;
     const saidEnd = (id: SettingId, of: Name, until: number | null) => ({ until, then: until === null || !good ? null : inFile(good.text, id, of, until) });
     const ofOne = (one: InLine) => {
