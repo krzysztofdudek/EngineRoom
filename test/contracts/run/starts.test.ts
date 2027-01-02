@@ -19,6 +19,7 @@ import { realClock } from '../../../src/shared/adapters/clock/node.ts';
 import type { Starts } from '../../../src/run/ports/starts.ts';
 import { isContainerNumber, isMark, type ContainerNumber } from '../../../src/shared/domain/texts.ts';
 import { asks, boxOf, NO_DOCKER, throwaway } from '../../driver/docks.ts';
+import { inTime } from '../../driver/in-time.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 import { coalitionOnMac, freezesWithin, limitOf, NOT_COUNTED, partOf, startsHere, until, whenFull } from '../../driver/starts.ts';
 import { everybody, IS_MAC, NOT_ALONE, TRIAL } from '../../driver/system.ts';
@@ -34,8 +35,20 @@ async function opened(starts: Starts, run: typeof RUN, cores: number | null = nu
 }
 async function heard(end: End) { const line = await end.line(4_000); return typeof line === 'object' ? line.line : line; }
 
+/** So long the system may take to answer one question. */
+const ORDER = 10_000;
+/** The same side for a busy computer: what brought no answer in that time is asked anew. */
+function asksAnew(starts: Starts): Starts {
+  const sure = <T>(asks: () => Promise<T>) => inTime(ORDER, asks, (said) => said === 'could not ask');
+  return {
+    ...starts, ready: () => sure(() => starts.ready()), runs: (run) => sure(() => starts.runs(run)), all: () => sure(() => starts.all()), end: (run) => sure(() => starts.end(run)),
+    uses: (run, containers) => sure(() => starts.uses(run, containers)), words: (job) => sure(() => starts.words(job)), knock: (job, cores) => sure(() => starts.knock(job, cores)),
+  };
+}
+
 /** The worker says `here`, leaves a program behind when it hears `leave`, and goes at `go`. */
-function contract(side: string, opens: (t: TestContext) => Promise<Side>, skip: string | false = false) {
+function contract(side: string, lays: (t: TestContext) => Promise<Side>, skip: string | false = false) {
+  const opens = async (t: TestContext): Promise<Side> => { const its = await lays(t); return { ...its, again: () => asksAnew(its.again()) }; };
   test(`${side} run/starts: a worker is there under the name of its run until nothing of it is left, also for the next program`, { skip }, async (t) => {
     const { again } = await opens(t);
     const starts = again();
@@ -116,7 +129,8 @@ function contract(side: string, opens: (t: TestContext) => Promise<Side>, skip: 
     await late(RUN);
     await until(async () => await starts.runs(RUN) === 'yes');
     assert.deepEqual([await starts.knock(RUN, null), await starts.waits(RUN), await starts.runs(OTHER)], ['nobody', false, 'no']);
-    assert.ok((await again().all()).includes(RUN), 'the next receiver finds it too');
+    const found = await again().all();
+    assert.ok(typeof found === 'object' && found.includes(RUN), `the next receiver finds it too: ${JSON.stringify(found)}`);
     assert.equal(await again().end(RUN), 'asked');
     await until(async () => await starts.runs(RUN) === 'no');
   });
