@@ -357,10 +357,19 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
 };
 const HELD = 0.75;
 const knownBy = onceFor((known: Line['known']) => Map.groupBy(known, ({ command }) => command));
-const shownBy = once((view, asks: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
-  if (asks.on) return shownBy(view, latestWay([asks.command, asks.entry].flatMap((words) => words === null ? [] : knownBy(view.line.known).get(words) ?? []), asks));
+/** The same for every look until a run brings something new. */
+const shownIn = onceFor((known: Line['known']) => {
+  const all = new WeakMap<Handed, ReturnType<typeof shownOnce>>();
+  return (asks: Handed) => {
+    let its = all.get(asks);
+    if (!its) all.set(asks, its = shownOnce(known, asks));
+    return its;
+  };
+});
+function shownOnce(known: Line['known'], asks: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } {
+  if (asks.on) return shownOnce(known, latestWay([asks.command, asks.entry].flatMap((words) => words === null ? [] : knownBy(known).get(words) ?? []), asks));
   const { project, command, entry, gpu, needs: { arm }, way } = asks;
-  const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(view.line.known).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
+  const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(known).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
   const find = (words: Handed['command']) => all(words).find(({ system }) => system === way);
   const own = find(command);
   const sure = own ? byItself(own) : null;
@@ -376,10 +385,10 @@ const shownBy = once((view, asks: Handed): { readonly sure: Shown | null; readon
     const [same, like] = [latest(command), latest(entry)];
     return same ? byItself(same) : like ? byOthers(like, gpu) : null;
   }
-});
+}
 /** Those of its own words. Only when there is none, those of the entry that named it, which are a guess about this command. `sure`: no guess. */
 function shownOf(view: View, asks: Handed, sure = false): Shown | null {
-  const its = shownBy(view, asks);
+  const its = shownIn(view.line.known)(asks);
   return sure ? its.sure : its.shown;
 }
 /**
@@ -656,12 +665,13 @@ export function mostFor(view: View, all: Handed, computer: Computer): number {
   return Math.max(1, Math.min(cores, limitOf(view.settings, computer) || computer.facts.processors, groupLimit(view, computer)));
 }
 /** Those to set aside for it now. That a command which still grows can use twice as many is a guess, so it waits for no more than it had. */
-export function wantsFor(view: View, all: Handed, computer: Computer): number {
+export const wantsFor = (view: View, all: Handed, computer: Computer): number => wantsBy(view)(all, computer);
+const wantsBy = once((view, _: void) => forBoth((all: Handed, computer: Computer): number => {
   const asks = asksOn(all, computer.facts.system);
   const [most, shown] = [mostFor(view, asks, computer), shownOf(view, asks)];
   if (!shown?.grows || setFor(view, asks, computer.name) !== undefined) return most;
   return Math.min(most, Math.max(whole(shownCores(view, shown, computer.name) ?? 0), shown.grows.had, freeOn(view, computer)));
-}
+}));
 /** Seconds until a run is usually over, less than none when it is late, or nothing when nobody knows it. */
 const leftOf = once((view, { job, run }: Held): number | null => {
   const usual = usualSeconds(view, asksOfRun(view.line, job.asks, run));

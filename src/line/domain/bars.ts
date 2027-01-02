@@ -137,8 +137,8 @@ function bars(view: View, job: Job, computer: Computer, hasCores: boolean): Reas
   if (facts.memory_mb !== null && facts.memory_mb < memory && view.line.computers.some((one) => one.facts.memory_mb !== null && one.facts.memory_mb >= memory)) return bar(computer, 'memory');
   // An older computer of the same name has lost nothing here.
   const came = isRented ? cameAt(view.settings, name, view.now.now) : -Infinity;
-  const its_own = { ...job, before: job.before.filter(({ end, given_at }) => end?.how !== 'no-docker' || given_at >= came) };
-  if (timesOn(its_own, name, LOST) >= 2) return bar(computer, 'lost-twice');
+  const counts = ({ end, given_at }: Run) => end?.how !== 'no-docker' || given_at >= came;
+  if (timesOn(job.before.every(counts) ? job : { ...job, before: job.before.filter(counts) }, name, LOST) >= 2) return bar(computer, 'lost-twice');
   if (endedOn(job, name, 'not-prepared')) return bar(computer, 'not-prepared');
   // Asked before the programs, because the tools bring some of them.
   if (!facts.tools) return bar(computer, 'no-tools');

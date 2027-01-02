@@ -2,7 +2,7 @@
 import { isMark, isName, type CommandWord, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Kind } from '../../shared/domain/ways.ts';
 import { MODES, type Avoid, type ByHand, type First, type ModeOf, type Pause, type Span } from '../domain/by-hand.ts';
-import { NO_USE, type Ended, type Facts, type Out } from '../domain/computer.ts';
+import { NO_USE, NOTHING_KNOWN, type Ended, type Facts, type Out } from '../domain/computer.ts';
 import type { Job, Reason } from '../domain/job.ts';
 import type { AtQueue, Known, Line, RunBeside } from '../domain/line.ts';
 import { amount, count, flag, list, one, orNull, orUnsaid, shape, sift, text, whole } from '../domain/read.ts';
@@ -36,7 +36,7 @@ export type Row = { readonly kind: 'line'; readonly key: null; readonly holds: H
 /** What changes with every word of a computer is not kept. It says it again before anybody asks for it. */
 const PASSING = { memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, untouched_minutes: null, t3: null, load_percent: null, load: null, outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null, asleep: false };
 const lasting = ({ blind: _, ...facts }: Facts): Facts => ({ ...facts, ...PASSING });
-const lastingIn = (facts: object) => Object.keys(facts).filter((name) => name !== 'blind' && !(name in PASSING));
+const LASTING = Object.keys(NOTHING_KNOWN).filter((name) => !(name in PASSING));
 const headOf = ({ holder, of, count: highest, changes, awake, jobs, queue, pause, modes, pauses, first, avoids, shortages }: Line): Head => ({
   form: FORM, holder, of, count: highest, changes, awake, jobs: jobs.map(({ asks }) => asks.mark),
   queue: queue && { silent: queue.silent, jobs: queue.jobs.map(({ mark, kept, on, agreed }) => ({ mark, kept, on, agreed })), beside: queue.beside, changes: queue.changes, highest: queue.highest },
@@ -67,10 +67,8 @@ function rowOf(holds: Known): Extract<Row, { readonly kind: 'known' | 'known-on'
 /** The rows that a move has changed, and the names of those that it took away. */
 export function changed(before: Line | null, after: Line): { readonly puts: readonly Row[]; readonly drops: readonly Exclude<Row, { kind: 'line' }>[] } {
   // Every word of a computer comes here, so only what is another thing than before is written out.
-  const same = (a: { readonly [name: string]: unknown }, b: { readonly [name: string]: unknown }, namesOf: (its: object) => readonly string[] = Object.keys) => {
-    const names = namesOf(a);
-    return names.length === namesOf(b).length && names.every((name) => a[name] === b[name] || JSON.stringify(a[name]) === JSON.stringify(b[name]));
-  };
+  const same = (a: { readonly [name: string]: unknown }, b: { readonly [name: string]: unknown }, names: readonly string[] = Object.keys(a)) =>
+    names.every((name) => a[name] === b[name] || JSON.stringify(a[name]) === JSON.stringify(b[name]));
   const [puts, drops]: [Row[], Exclude<Row, { kind: 'line' }>[]] = [[], []];
   if (before?.jobs !== after.jobs) {
     const [were, are] = [new Map(before?.jobs.map((one) => [one.asks.mark, one])), new Set(after.jobs.map(({ asks }) => asks.mark))];
@@ -80,7 +78,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   if (before?.computers !== after.computers) for (const one of after.computers) {
     const was = before?.computers.find(({ name }) => name === one.name);
     if (was === one) continue;
-    if (!was || Math.floor(one.heard_at / HEARD_MS) !== Math.floor(was.heard_at / HEARD_MS) || !same(was.facts, one.facts, lastingIn) || !same({ outs: was.outs, ended: was.ended }, { outs: one.outs, ended: one.ended })) puts.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
+    if (!was || Math.floor(one.heard_at / HEARD_MS) !== Math.floor(was.heard_at / HEARD_MS) || !same(was.facts, one.facts, LASTING) || !same({ outs: was.outs, ended: was.ended }, { outs: one.outs, ended: one.ended })) puts.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
   }
   if (before?.known !== after.known) for (const one of after.known) if (!before?.known.includes(one)) puts.push(rowOf(one));
   if (before && before.computers !== after.computers) for (const one of before.computers) if (!after.computers.some(({ name }) => name === one.name)) drops.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
