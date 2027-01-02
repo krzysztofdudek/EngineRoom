@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { called, hand } from '../../../sim/things/queued.ts';
 import { endedOf } from '../../../src/telling/offers.ts';
-import { DEFAULTS, sharesOf, type Facts, type Handed, type NoResult, type Result } from '../../../src/line/offers.ts';
+import { DEFAULTS, newLine, sharesOf, type Facts, type Handed, type Line, type NoResult, type Result } from '../../../src/line/offers.ts';
 import type { CommandWord, CommitNumber } from '../../../src/shared/domain/texts.ts';
 
 type Asks = NonNullable<Parameters<ReturnType<typeof hand>['hands']>[1]>;
@@ -13,8 +13,8 @@ const GREEN = { how: 'ran', exit: 0 } as const, RED = { how: 'ran', exit: 1 } as
 const needs = (cores: number, seconds: number, memory_mb: number | null = null) => ({ measured: { cores, memory_mb, seconds } });
 
 /** Invented computers that say every half minute what they have. */
-function yard(its: Readonly<Record<string, Partial<Facts>>>, settings = DEFAULTS) {
-  const queue = hand(settings);
+function yard(its: Readonly<Record<string, Partial<Facts>>>, settings = DEFAULTS, start = newLine(null)) {
+  const queue = hand(settings, start);
   const away = new Set<string>();
   const says = () => { for (const [name, one] of Object.entries(its)) if (!away.has(name)) queue.says(name, one, queue.state.jobs.flatMap(({ asks, run }) => run?.on === name && run.heard && !run.gone ? [queue.there(asks.mark)] : [])); };
   queue.begins(...Object.keys(its));
@@ -83,19 +83,13 @@ test('a share is no smaller than a minute of work, and of two numbers that end a
   }
 });
 
-/** The command has run as a whole, with so many seconds of work. */
-const measures = (queue: ReturnType<typeof yard>, seconds: number, cores = 1, used = 0.8) => {
-  queue.hands('whole', { command: 'npm run check', ...needs(cores, seconds) });
-  queue.starts('whole');
-  for (let left = seconds + 20; left > 0; left -= 30) { queue.pass(Math.min(30, left)); queue.says_all(); }
-  queue.ends('whole', GREEN, { core_seconds: seconds * cores * used, memory_mb: 500 }); queue.waits(4);
-};
+/** What the line knows of the command once it has run as a whole, with so many seconds of work on so many cores. */
+const ranFor = (seconds: number, cores = 1, used = 0.7): Line => ({ ...newLine(null), known: [{ project: called('brook/tidebook'), command: 'npm run check' as CommandWord, arm: false, at: 1_000_000_000, seconds: [seconds + 20], red_seconds: [], cores: [cores * used], given: [cores], memory_mb: [500] }] });
 
 test('a job that finds one free place is cut for those that come free while it runs, and its shares take them', () => {
   // One that has used all of its cores is tried on twice as many, and neither the whole nor a share waits for those.
   for (const [seconds, used] of [[3_000, 0.7], [3_000, 1]] as const) {
-    const queue = yard(PLACES);
-    measures(queue, seconds, 1, used);
+    const queue = yard(PLACES, DEFAULTS, ranFor(seconds, 1, used));
     for (let nth = 0; nth < 5; nth += 1) queue.hands(`other ${nth}`, { project: nth % 2 ? 'brook/other' : 'brook/third', command: `other ${nth}`, limits: { minutes: 600, quiet_minutes: null }, ...needs(1, 30) });
     queue.allStart();
     // They are late, so nobody knows any more when they end.
@@ -110,8 +104,7 @@ test('a job that finds one free place is cut for those that come free while it r
 
 test('when no other place comes free the shares cost at most a tenth of the time, and never more than two minutes', () => {
   for (const [seconds, n] of [[150, 1], [600, 4], [1_000, 6], [3_000, 7]] as const) {
-    const queue = yard({ Anvil: { cores: 1 }, ...Object.fromEntries(['Gable', 'Skiff', 'Kettle'].map((name) => [name, { cores: 3 }])) });
-    measures(queue, seconds);
+    const queue = yard({ Anvil: { cores: 1 }, ...Object.fromEntries(['Gable', 'Skiff', 'Kettle'].map((name) => [name, { cores: 3 }])) }, DEFAULTS, ranFor(seconds));
     for (let nth = 0; nth < 9; nth += 1) queue.hands(`other ${nth}`, { project: `brook/other${nth}`, command: `other ${nth}`, may_go: ['Gable', 'Skiff', 'Kettle'], limits: { minutes: 600, quiet_minutes: null }, ...needs(1, 30) });
     queue.allStart(); queue.waits(2);
     queue.hands('check', large());
@@ -122,8 +115,7 @@ test('when no other place comes free the shares cost at most a tenth of the time
 });
 
 test('where a job would begin on half of its cores, because it is over sooner so, its first share does too', () => {
-  const queue = yard({ Anvil: { cores: 2 }, Gable: { cores: 4 } });
-  measures(queue, 1_200, 2);
+  const queue = yard({ Anvil: { cores: 2 }, Gable: { cores: 4 } }, DEFAULTS, ranFor(1_200, 2));
   for (const [mark, cores, on] of [['long', 1, 'Anvil'], ['wide', 4, 'Gable']] as const) queue.hands(mark, { project: 'brook/other', command: mark, may_go: [on], limits: { minutes: 600, quiet_minutes: null }, ...needs(cores, 20_000) });
   queue.allStart(); queue.waits(3);
   queue.hands('check', large());
@@ -140,9 +132,6 @@ test('a job gets no more shares than could ever run side by side on its computer
   }
 });
 
-/** One that nobody knows the end of, for as long as the test lasts. */
-const endless = (queue: ReturnType<typeof yard>, mark: string, on: string, cores: number) => { queue.hands(mark, { project: 'brook/third', command: mark, may_go: [on], limits: { minutes: 600, quiet_minutes: null }, measured: null }); assert.equal(queue.on(mark), on); queue.starts(mark); assert.ok(queue.runOf(mark).cores >= cores); };
-
 test('of work that nobody has measured there are as many shares as free places, and a red run that came to its end measures it', () => {
   const queue = yard(PLACES);
   for (let nth = 0; nth < 5; nth += 1) queue.hands(`other ${nth}`, { project: `brook/other${nth}`, command: `other ${nth}`, limits: { minutes: 600, quiet_minutes: null }, ...needs(1, 30) });
@@ -156,8 +145,7 @@ test('of work that nobody has measured there are as many shares as free places, 
 
 test('the places that are known to come free count, and a number that could never run side by side does not', () => {
   for (const [minutes, n] of [[1, 2], [200, 2]] as const) {
-    const queue = yard({ Anvil: { cores: 2 } });
-    measures(queue, 1_200, 1, 0.7);
+    const queue = yard({ Anvil: { cores: 2 } }, DEFAULTS, ranFor(1_200, 1, 0.7));
     queue.hands('busy', { project: 'brook/other', command: 'busy', ...needs(1, minutes * 60) });
     queue.allStart(); queue.says_all();
     queue.hands('check', large());
@@ -166,8 +154,7 @@ test('the places that are known to come free count, and a number that could neve
 });
 
 test('the next share takes the last place of its job before any other job, and every other place goes by turns', () => {
-  const queue = yard({ Anvil: { cores: 1 }, Gable: { cores: 1 } });
-  measures(queue, 900, 1, 0.7);
+  const queue = yard({ Anvil: { cores: 1 }, Gable: { cores: 1 } }, DEFAULTS, ranFor(900, 1, 0.7));
   queue.hands('before', { project: 'brook/third', command: 'before', ...needs(1, 30) });
   queue.starts('before'); queue.waits(2);
   queue.hands('check', large({ shares: { ...SHARES, only: { n: 4, ks: [1, 2, 3, 4] } } }));
@@ -230,8 +217,7 @@ test('a share is reckoned with at least the memory that one of the same job hold
 });
 
 test('a job whose shares could not begin where it may itself runs as a whole', () => {
-  const queue = yard(PLACES);
-  measures(queue, 3_000, 1, 0.7);
+  const queue = yard(PLACES, DEFAULTS, ranFor(3_000, 1, 0.7));
   // Each share of this number has held more than any computer has free.
   for (const n of [2, 3, 4, 5, 6]) { queue.hands(`share of ${n}`, { command: `npm run check --share {k}/${n}`, ...needs(1, 600) }); queue.starts(`share of ${n}`); queue.pass(30); queue.says_all(); queue.ends(`share of ${n}`, GREEN, { core_seconds: 20, memory_mb: 30_000 }); queue.waits(1); }
   queue.hands('check', large({ shares: { ...SHARES, most: 6 } }));

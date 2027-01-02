@@ -83,7 +83,7 @@ const hasPlace = (all: readonly Job[]) => all.some(({ run }) => run !== null && 
 /** Whether another share of the same job runs, or has a place. */
 export const isBesideOthers = (line: Line, { share, asks: { mark } }: Job): boolean => share !== undefined && hasPlace(line.jobs.filter((one) => one.share?.of === share.of && one.asks.mark !== mark));
 /** The jobs in shares of which the last one that ran has come to its end while others wait, and where that was. In one piece the job would still be there, so the place is theirs. */
-export const heirs = (line: Line): readonly { readonly of: Mark; readonly on: Name }[] => openIn(line.jobs).flatMap((job) => {
+export const heirs = (line: Line): readonly { readonly of: Mark; readonly on: Name }[] => openIn(line.jobs).filter(({ split }) => split).flatMap((job) => {
   const all = sharesOf(line, job);
   if (!all.some(isWaiting) || hasPlace(all)) return [];
   const last = all.flatMap(({ run, before, over }) => [...run ? [{ run, isOver: over !== null && 'exit' in over }] : [], ...before.map((one) => ({ run: one, isOver: false }))]).reduce<{ readonly run: Run; readonly isOver: boolean } | null>((so, one) => so && (so.run.ended ?? 0) >= (one.run.ended ?? 0) ? so : one, null);
