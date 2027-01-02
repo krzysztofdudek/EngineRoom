@@ -804,6 +804,90 @@ A project needs no settings. With them its agents type less, its files come back
 | `remember` | `false`: a green result is not given again, because it depends on more than the code |
 | `gap` | an exit code that does not count as red: "it did its work and found something" |
 | `rent` | `false`: this command cannot work on a rented computer, for example because it needs your own network or a file outside the repository. It says nothing of who may see the code: the card of the area does. In the entry `*` it counts for nothing. `"large"`: a rented computer with 8 cores, at twice the price. `true` in an older file says no more than the card does (part 13) |
+| `on` | what differs on `linux` and on `macos`, for an entry with `"system": "any"`. See [below](#one-command-and-another-way-on-each-system) |
+
+### One command, and another way on each system
+
+(not built yet)
+
+The check of `brook/harbour` runs directly on a Mac, with the compiler there. On Linux it runs in a container, and needs nothing but Git and Docker. It is one check, and its entry says both ways:
+
+```json
+{ "command": "npm run check *",
+  "name": "The whole check",
+  "system": "any",
+  "minutes": 20,
+  "on": {
+    "linux": { "command": "sh tools/in-container.sh check *",
+               "programs": ["git", "docker"],
+               "volumes": ["harbour-npm"] },
+    "macos": { "programs": ["node>=24", "swift"],
+               "prepare": "npm ci",
+               "prepareAgainFor": ["package-lock.json"],
+               "keep": ["node_modules"] } } }
+```
+
+The agent types what it always typed, and the first computer that can take the job in its own way gets it:
+
+```
+$ lease cpu -- npm run check --only tides
+lease: job 418 is handed in. If this command breaks off, type: lease wait 418
+lease: job 418 runs on Anvil (Linux), on commit b27e04f1 of main with no uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)
+…
+lease: job 418 ran on Anvil (Linux)
+[0]
+```
+
+- **What may stand there:** `command`, `programs`, `prepare`, `prepareAgainFor`, `keep`, `env`, `volumes` and `bring` under both systems, and `rent` only under `linux`, because no Mac is ever rented. All else is said of the command, not of a system, and stands in the entry.
+- **What a system leaves out holds from the entry,** field by field. A field that stands there replaces that of the entry and is not added to it: `"keep": []` keeps nothing. A system that is missing in `on` runs as the entry says.
+- **Each way is judged as an entry of its own.** The same rules hold for it as for the entry: no password, no command that acts outside, and volumes only with `docker`. Docker under `macos` is a mistake, also when it comes from the entry. Without `on`, `docker` in an entry means Linux, and with `on` it means that for `linux` alone.
+- **The words that the agent typed go over as they were typed.** When `command` of the entry ends with `*`, that of each way has to as well, and the other way round. What stood for the star is put behind the other command word by word, each as one argument, and no shell reads it again: `--only "high tide"` stays two words. A way with `*` alone runs what was typed.
+- **The command of a way is split into words at its blanks, and no shell reads it.** Quotes hold a word together. What only a shell understands, such as `&&`, `>`, `$HOME` or `CI=1` before the command, is a mistake in the file. Whoever needs it writes the shell down: `sh -c 'npm run build && npm test -- "$@"' sh *`.
+- **Each way is prepared, kept and measured by itself.** The copies that stay for the next job differ for each system. So do the cores, the memory and the time that earlier runs have shown, and what was red last (`LEASE_RED_LAST`). What one system has shown counts on the other only as a guess, while nothing is known there. The first run there replaces it.
+- **Nothing of one way reaches the other.** When a job goes back to the queue, because its computer is gone or its memory was too little, it may begin on the other system. It gets a fresh copy there with the other preparation, variables and files. What it lacked in memory was learned on one system, so the other starts with what is known of it there.
+- **The words that are typed decide first.** `--system linux` or `--system macos` takes only that way, and `--here` takes that of the computer where it is typed. Code that may not leave its computer runs in the way of that computer. The guard (part 8) looks at what was typed, as before.
+
+**What has passed already** is asked for the same words and the same files. Whoever types the command without `--system` has said that either system will do, so a green of either counts: `lease: nothing ran: this is the result of job 418, which ran on Anvil (Linux) at 10:31 …`. With `--system macos` only a green that was asked for with `--system macos` counts. So whoever needs to know of the Mac can ask for it, and never hears of Linux.
+
+**In shares** each share goes to either system, and is prepared for the one that it gets. Its line says which: `lease: share 3 of 8, on Anvil (Linux), 2 min 10 s, red`. The result is one. `lease --red` runs each red share again on the system where it was red, and a share that did not run on either. A job without shares runs again on the system where it was red.
+
+**While it waits** the job says what it waits for, as any job does. Each computer is judged by the way of its own system: `it has no swift` is said of a Mac, and never of Anvil. That a computer of the other system is free (part 3) is not said of such a job, because that computer may take it.
+
+**A rented computer** takes the way of Linux. Its `rent` counts, and without one that of the entry.
+
+**An older Engine Room never runs the wrong way.** An older `lease` calls `lease.json` wrong for the field `on` and runs nothing. So a project adds it only when every computer where its commands are typed has 0.19.0. A computer that is older gets no such job, and the command names it:
+
+```
+lease: job 418 waits: Gable has an older Engine Room, which does not know "on" in lease.json. Whoever looks after Gable has to update it; tell the person if nobody does.
+lease: job 418 waits: Kettle keeps the queue with an older Engine Room, which does not know "on" in lease.json. Whoever looks after Kettle has to update it. With --system linux or --system macos it can begin before that. No longer needed: lease cancel 418
+```
+
+**Both ways can be looked at** before anything runs:
+
+```
+$ lease project try -- npm run check --only tides
+Project brook/harbour, job "npm run check *", settings in lease.json
+  runs on a copy of your code
+  runs on Linux and on a Mac, and may go to Anvil, Heron or a rented computer
+  is ended after 20 min
+  on Linux:
+    runs "sh tools/in-container.sh check --only tides"
+    needs git and docker
+    shares the Docker volume harbour-npm
+  on a Mac:
+    runs as it was typed, prepared with "npm ci"
+    needs node 24 or newer and swift
+Nothing ran
+```
+
+A mistake is named with its place:
+
+```
+lease: /Users/alice/harbour/lease.json is wrong:
+  job 1 (npm run check *), on linux: "command" has to end with * as the command of the entry does
+  job 1 (npm run check *), on macos: "programs" names docker, and no job has Docker on a Mac
+Mend it there and type the command again. Nothing ran
+```
 
 **A repository that may not get a file of yours,** such as a client's, has the same file on your computer, under its address: `~/.oma/engine-room/config/projects/example.com/osprey/booking.json`. When there are both, the one in the repository counts. `lease project try` names the one that it read: `Project osprey/booking, job "npm run check", settings in ~/.oma/engine-room/config/projects/example.com/osprey/booking.json`.
 

@@ -290,6 +290,22 @@ So `nice` changes the number that the system shows and nothing else, because eac
 
 **The volumes that jobs share** travel among the variables of a job, and a computer that gets such a job has to know them. So an older one never gets it.
 
+**One job for either system** (`on` in `lease.json`; not built yet) stays one job with one mark and one picture. What differs goes beside it, in a field `on` with one part for each system that may run it. `code` makes them, because only it has the file and the folder:
+
+| Where | What `on` holds for a system |
+|---|---|
+| `Found`, from the command to its receiver | the programs, Docker, the mark of the copy and the `job` of the passage: command, preparation, `keep`, variables, `bring` |
+| `Handed`, in a line | the programs and Docker, by which a computer is judged |
+| `Work`, for the computer that runs it | the `job` and the mark of the copy |
+
+- **One rule takes a way.** `asksOn` in `line/domain/ways.ts` gives for a job and a system what the job asks there: the same object without `on`, and a copy with the needs of that way and its name (`way`) otherwise. It makes that copy once for each job, because a `View` knows its answers by identity. Each function that is asked about a job on a computer asks it first. So no rule has a second form, and a job without `on` costs one look at a field that is not there. `way` is never sent or stored.
+- **What was learned** lies in the same rows (`Known`), with `system` in the rows of a job with `on`. `shownBy` looks first for the words on that system, and then, as a guess, for the entry on that system, for the words on the other one or from before there was an `on`, and for their entry. Where no computer is meant, for the order of the line and the usual time, the system counts whose row is the newest.
+- **A program that a run found missing** is asked for again only of computers with that system.
+- **The computer that runs it gets one way.** `work` of the queue, and the receiver for a job that was typed on its own computer, take that of the system and leave `on` out. So a worker never hears of two, and nothing of a first try can reach a second one on the other system. Each way has a copy of its own, whose mark is made of the system, the command, the preparation and `keep`.
+- **The words behind the star** stay a list of arguments from the command line to `exec`. `code/domain/ways.ts` splits the command of a way at its blanks and at quotes alone, and refuses what a shell would read in any other way.
+- **Nobody older gets such a job.** Two names of programs that nobody can have stand among what it needs, as for the volumes. The first stands in each way, and a computer that knows `on` says that it has it. The second stands where an older line looks, and nobody ever has it, so a queue that passes over `on` gives the job to nobody. The command makes one sentence of each.
+- **Shares** are jobs of their own, so each takes its way as any job does. The result notes in `on` of `shares` which share ran on which system. By that `--red` narrows a share to its system: it has then only that part of `on`.
+
 **Of an area whose card keeps its jobs on the computer where they are typed** the queue hears no name: not of the area, not of a program, and not the words of a pause typed there. How many jobs, their cores and when each was typed, began and ended is all that others see. A computer is asked for a program only when it may run the job that needs it. This computer makes a mark for each and keeps it, the queue only compares marks, and the person reads the names again. No answer shows a mark: the receiver puts the name in its place, an area that it cannot read is only counted, and any other field is `null`.
 
 **It gets few variables:** `HOME`, `PATH`, `LANG` and the like, the name of the account, its shell, and where the person's systemd listens. Whatever else the receiver was started with may be a key. A job gets the same list, a `TMPDIR` of its own, `LEASE_CORES`, and what `lease.json` sets.
