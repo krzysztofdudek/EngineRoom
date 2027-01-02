@@ -2061,7 +2061,7 @@ With `--json` each entry has all that a page needs:
 
 ```json
 { "form": 1, "at": "2027-04-14T12:10:00Z", "hidden": 0, "settings": [
-  { "id": "rent.month", "of": { "kind": "rented", "name": null }, "label": "Money for rented computers in a month", "says": "No other computer is rented once this is used up.",
+  { "id": "rent.month", "of": { "kind": "rented", "name": null }, "label": "Money for rented computers in a month", "says": "No other computer is rented once this is used up, until the month of the bill ends.",
     "value": 40, "default": null, "kind": "number", "min": 0, "max": 1000, "step": 0.5, "unit": "money", "currency": "USD", "decimals": 2, "used": 21.4,
     "spends": true, "daily": true, "can": true, "why_not": null, "why_says": null,
     "set": { "by": "person", "on": "Anvil", "since": "2027-04-12T07:30:00Z", "from": "page" }, "until": null } ] }
