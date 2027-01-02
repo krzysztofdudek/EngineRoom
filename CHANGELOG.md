@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.1
+
+### Fixed
+
+- A job typed with `lease gpu` whose entry in `lease.json` has `shares` could stop the queue, for every computer, when it could begin beside a job of which the queue knew how long it takes. The queue then began anew and stopped again each time it came to that job. Such a job now runs as a whole, as one job. Only the computer that keeps the queue needs 0.19.1 for this.
+- With about 190 jobs waiting, the queue needs 15 to 24 % less processor time for each job that is handed in or ends and for each word of a computer.
+
 ## 0.19.0 (2027-01-02)
 
 One command can now be done in another way on Linux and on a Mac. A check that runs directly on a Mac and in a container on Linux is one job, and the first computer that can take it gets it. A project that does not use this has nothing to do.
