@@ -22,22 +22,25 @@ type Seen = {
  */
 export class View implements Seen {
   readonly line: Seen['line']; readonly now: Seen['now']; readonly settings: Seen['settings']; readonly held: Seen['held'];
-  readonly #answers = new Map<unknown, Map<unknown, unknown>>();
+  readonly #answers: Map<unknown, unknown>[] = [];
   constructor({ line, now, settings, held }: Seen) { this.line = line; this.now = now; this.settings = settings; this.held = held; }
   with(other: Partial<Seen>): View { return new View({ line: this.line, now: this.now, settings: this.settings, held: this.held, ...other }); }
   /** The same moment of a line that may have changed since. While it has not, this very look, with all that is known. */
   of(line: Line): View { return line === this.line ? this : line.jobs === this.line.jobs ? this.with({ line, settings: settingsFor(line, this.now, this.settings) }) : viewOf(line, this.now, this.settings); }
-  /** `about` is compared by identity. */
-  answer<About, Answer>(work: (view: View, about: About) => Answer, about: About): Answer {
-    let known = this.#answers.get(work);
-    if (!known) this.#answers.set(work, known = new Map());
+  /** `nth`: the number of the work among all that is asked `once`. `about` is compared by identity. */
+  answer<About, Answer>(nth: number, work: (view: View, about: About) => Answer, about: About): Answer {
+    const known = this.#answers[nth] ??= new Map();
     let answer = known.get(about) as Answer | undefined;
     if (answer === undefined) known.set(about, answer = work(this, about));
     return answer;
   }
 }
+let works = -1;
 /** The same function, which works out its answer once for each view and what it is asked about. */
-export const once = <About, Answer>(work: (view: View, about: About) => Answer) => (view: View, about: About): Answer => view.answer(work, about);
+export function once<About, Answer>(work: (view: View, about: About) => Answer): (view: View, about: About) => Answer {
+  const nth = works += 1;
+  return (view, about) => view.answer(nth, work, about);
+}
 /** The same for two things together. Whoever holds it is an answer of a view, and goes with that. */
 export function forBoth<One, Other, Answer>(work: (one: One, other: Other) => Answer): (one: One, other: Other) => Answer {
   const known = new Map<One, Map<Other, Answer>>();

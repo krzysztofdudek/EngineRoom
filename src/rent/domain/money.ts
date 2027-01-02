@@ -15,7 +15,10 @@ export const costOf = ({ from, to, per_minute }: Spell, within: Period = { from:
 export const costOfAll = (spells: readonly Spell[], within?: Period): Millionths => Math.max(0, Math.ceil(spells.reduce((sum, one) => sum + costOf(one, within), 0) - 1e-6));
 
 /** By the clock on the wall of the computer that keeps the queue. */
-export function dayOf(at: number): Period {
+export const dayOf = (at: number): Period => at >= day.from && at < day.to ? day : day = dayAt(at);
+/** Every look at the money asks for the day and the month again, and nearly always for the same ones. */
+let day: Period = { from: 0, to: 0 };
+function dayAt(at: number): Period {
   const day = new Date(at);
   const from = (more: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + more).getTime();
   return { from: from(0), to: from(1) };
@@ -28,6 +31,11 @@ function monthsLater(at: number, months: number): number {
 }
 /** The month that the service bills, when it has said when one ends. Otherwise that of the calendar. */
 export function monthOf(at: number, ends_at: number | null): Period {
+  if (ends_at !== month.ends_at || at < month.its.from || at >= month.its.to) month = { ends_at, its: monthAt(at, ends_at) };
+  return month.its;
+}
+let month: { readonly ends_at: number | null; readonly its: Period } = { ends_at: null, its: { from: 0, to: 0 } };
+function monthAt(at: number, ends_at: number | null): Period {
   if (ends_at === null) { const day = new Date(at); return { from: new Date(day.getFullYear(), day.getMonth(), 1).getTime(), to: new Date(day.getFullYear(), day.getMonth() + 1, 1).getTime() }; }
   let months = 0;
   while (monthsLater(ends_at, months) <= at) months += 1;

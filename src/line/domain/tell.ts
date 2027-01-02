@@ -20,8 +20,8 @@ const avoidsKey = ({ avoids }: Line, { asks }: Job) => avoids.length === 0 ? '' 
 
 export type Saying = { readonly key: string; readonly tell: () => Tell };
 
-/** `of`: the jobs of which it is said how they stand. `looks`: for the status, which says of a job in shares why it waits while none of them runs. */
-export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonly Job[] = view.line.jobs, looks = false): readonly Saying[] {
+/** `keeps`: the places that are kept. Only what is said of a job that waits needs them. `of`: the jobs of which it is said how they stand. `looks`: for the status, which says of a job in shares why it waits while none of them runs. */
+export function sayings(view: View, to: Name, keeps: () => readonly Kept[], of: readonly Job[] = view.line.jobs, looks = false): readonly Saying[] {
   const { line, settings } = view;
   const all: Saying[] = [];
   const say = (key: string, tell: () => Tell) => { all.push({ key, tell }); };
@@ -53,6 +53,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
   if (led && line.of === to) for (const order of line.queue?.orders ?? []) say(keyOf(order), () => order);
   let counted: Together | null = null;
   const together = () => counted ??= smallTogether(view);
+  let held: readonly Kept[] | null = null;
   const places = new Map<Mark, readonly [place: number, after: Name | null]>();
   let order: readonly Job[] = [];
   const placeOf = (job: Job) => {
@@ -93,6 +94,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
     const stands = waiting ?? job;
     const last = stands.waited.at(-1);
     say(`waits ${mark} ${job.before.length} ${last?.why ?? ''} ${last?.on ?? ''} ${job.refused ?? ''}${pausedKey(line.pause)}${avoidsKey(line, job)}`, () => {
+      const kept = held ??= keeps();
       const [place, before] = placeOf(stands);
       const lone = line.of !== null || line.computers.length === 1;
       // The version that typed it knows its own rule under this name.

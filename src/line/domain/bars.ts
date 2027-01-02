@@ -103,7 +103,11 @@ export function isMeantFor(view: View, job: Job, computer: Computer): boolean {
 /** The graphics card counts for itself where what is used decides: when only the tuning keeps the cores of a computer from jobs, its card still takes them. */
 const takesCard = (view: View, { asks }: Job, { name, facts }: Computer) => asks.gpu && view.settings.rooms?.has(name) === true && facts.cores !== 0;
 /** What stands in the way whatever else runs: the job and the computer do not go together, or it is not there. */
-export function closed(view: View, job: Job, computer: Computer, hasCores = false): Reason | null {
+export const closed = (view: View, job: Job, computer: Computer): Reason | null => closedBy(view)(job, computer);
+/** Each look at a line asks it several times of the same two. */
+const closedBy = once((view, _: void) => forBoth((job: Job, computer: Computer) => bars(view, job, computer, false)));
+/** `hasCores`: as if the computer gave cores to jobs. */
+function bars(view: View, job: Job, computer: Computer, hasCores: boolean): Reason | null {
   const { facts, name } = computer;
   const asks = asksOn(job.asks, facts.system);
   const own = isOwn(job);
@@ -120,7 +124,7 @@ export function closed(view: View, job: Job, computer: Computer, hasCores = fals
       const tuned = noCoresOn(view.settings, computer);
       const said: Reason = { on: name, why: 'no-jobs', ...tuned && { tuned } };
       // Nobody waits for an hour that would not help.
-      const behind = isForGood(said) ? null : closed(view, job, computer, true);
+      const behind = isForGood(said) ? null : bars(view, job, computer, true);
       return behind && isForGood(behind) ? behind : said;
     }
     if (guest && isForOthers(view.settings, name, asks)) return bar(computer, 'may-not-go');

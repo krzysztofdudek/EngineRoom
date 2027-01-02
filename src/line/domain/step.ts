@@ -1,5 +1,5 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { openIn, waitingIn } from './among.ts';
+import { heldIn, openIn, waitingIn, type Held } from './among.ts';
 import { closed, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
@@ -43,7 +43,9 @@ export const newLine = (of: Name | null, queue: Line['queue'] = null): Line =>
 
 type Moved = Line | Refusal;
 const withComputer = (line: Line, computer: Computer): Line => ({ ...line, computers: line.computers.map((one) => one.name === computer.name ? computer : one) });
-const findRun = (line: Line, computer: Name, run: Mark): { readonly job: Job; readonly run: Run } | undefined => {
+const findRun = (line: Line, computer: Name, run: Mark): Held | undefined => {
+  const there = heldIn(line.jobs).get(computer)?.find((one) => one.run.run === run);
+  if (there) return there;
   for (const job of line.jobs) for (const one of job.run ? [job.run, ...job.before] : job.before) if (one.run === run && one.on === computer) return { job, run: one };
   return undefined;
 };
@@ -161,7 +163,7 @@ function said(line: Line, { computer: name, facts: said_of_itself, there, open, 
   // One that ended before an older copy of the state was put back is asked for once more, and its computer answers with the end.
   const mayAsk = (job: Job, run: Run) => run === job.run && run.heard && !run.end && !run.ends && !job.over && !isOwn(job);
   const names = new Set<Mark>(there.map(({ run }) => run));
-  for (const job of line.jobs) for (const run of job.run ? [job.run, ...job.before] : job.before) if (run.on === name && !run.gone && !names.has(run.run) && (run.heard || run !== job.run || run.end !== null || isFirst))
+  for (const job of new Set(heldIn(line.jobs).get(name)?.map((one) => one.job))) for (const run of job.run ? [job.run, ...job.before] : job.before) if (run.on === name && !run.gone && !names.has(run.run) && (run.heard || run !== job.run || run.end !== null || isFirst))
     next = isFirst && mayAsk(job, run) ? withRun(next, { job: jobOf(next, job.asks.mark) ?? job, run }, { heard: false, asked: now.awake }) : isGone(next, name, run.run, now);
   if (!open) return next;
   const still = new Set(open);
@@ -564,16 +566,17 @@ function notNow({ view, kept }: Given, job: Job): Over {
 function waited(given: Given, now: Moment): Line {
   const { line } = given.view;
   if (isLed(line)) return line;
-  const jobs = line.jobs.map((job) => {
-    if (job.over || job.run || job.split) return job;
+  const changes = new Map<Job, Job>();
+  for (const job of openIn(line.jobs)) {
+    if (job.run || job.split) continue;
     const because = whyOf(given, job);
     const { why, on } = because;
     const last = job.waited.at(-1);
     const held = heldNow(given, job, because, now);
-    if (last?.why === why && last.on === on) return held === job.held ? job : { ...job, held };
-    return { ...job, held, waited: [...job.waited, { why, on, since: now.awake } satisfies Waited] };
-  });
-  return jobs.every((job, at) => job === line.jobs[at]) ? line : { ...line, jobs };
+    if (last?.why !== why || last.on !== on) changes.set(job, { ...job, held, waited: [...job.waited, { why, on, since: now.awake } satisfies Waited] });
+    else if (held !== job.held) changes.set(job, { ...job, held });
+  }
+  return changes.size === 0 ? line : { ...line, jobs: line.jobs.map((job) => changes.get(job) ?? job) };
 }
 
 /**
@@ -609,16 +612,16 @@ function news(before: Line, after: Line, given: Given): readonly Tell[] {
   const [old, view] = [given.view.of(before), given.view.of(after)];
   const tells: Tell[] = [];
   // What stands of a job follows from the job itself and from what the queue or a person said, so the others say nothing new.
-  const onlyIn = (its: readonly Job[], theirs: readonly Job[]) => { if (its === theirs) return []; const those = new Set(theirs); return its.filter((job) => !those.has(job)); };
+  const onlyIn = (its: readonly Job[], theirs: readonly Job[]) => { return its === theirs ? [] : its.filter((job, at) => theirs[at] !== job && !theirs.includes(job)); };
   /** What is told of a share is told of its job. */
   const withWhole = (its: readonly Job[], all: Line) => [...new Set(its.map((job) => job.share ? jobOf(all, job.share.of) ?? job : job))];
   const others = onlyIn(after.jobs, before.jobs);
   const [first, then] = before.queue === after.queue && before.avoids === after.avoids && before.pause === after.pause ? [withWhole(onlyIn(before.jobs, after.jobs), before), withWhole(others, after)] : [before.jobs, after.jobs];
   // A computer hears what the queue orders before it has said anything to its own line.
   for (const name of new Set([...after.computers.map((one) => one.name), ...after.of === null ? [] : [after.of], ...then.map(({ asks }) => asks.typed_on)])) {
-    const says = sayings(view, name, given.kept, then);
+    const says = sayings(view, name, () => given.kept, then);
     if (says.length === 0) continue;
-    const had = new Set(sayings(old, name, [], first).map(({ key }) => key));
+    const had = new Set(sayings(old, name, () => [], first).map(({ key }) => key));
     for (const { key, tell } of says) if (!had.has(key)) tells.push(tell());
   }
   for (const job of others) if (isDone(job) && !job.share) { const was = jobOf(before, job.asks.mark); if (!was || !isDone(was)) tells.push({ tell: 'ended', to: null, job, ...job.split && { shares: sharesOf(after, job) } }); }
@@ -632,5 +635,5 @@ function news(before: Line, after: Line, given: Given): readonly Tell[] {
 export const standing = (state: Line, computer: Name, now: Moment, settings: Settings, looks = false): readonly Tell[] => {
   const view = viewOf(state, now, settings);
   // Only what is kept counts, so a place that would be given just now is not told.
-  return sayings(view, computer, give(view).kept, view.line.jobs, looks).map(({ tell }) => tell());
+  return sayings(view, computer, () => give(view).kept, view.line.jobs, looks).map(({ tell }) => tell());
 };

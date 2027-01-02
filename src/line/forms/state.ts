@@ -71,22 +71,20 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
     const names = namesOf(a);
     return names.length === namesOf(b).length && names.every((name) => a[name] === b[name] || JSON.stringify(a[name]) === JSON.stringify(b[name]));
   };
-  const computers = new Map(before?.computers.map((one) => [one.name, one]));
   const [puts, drops]: [Row[], Exclude<Row, { kind: 'line' }>[]] = [[], []];
   if (before?.jobs !== after.jobs) {
     const [were, are] = [new Map(before?.jobs.map((one) => [one.asks.mark, one])), new Set(after.jobs.map(({ asks }) => asks.mark))];
     for (const job of after.jobs) if (were.get(job.asks.mark) !== job) puts.push({ kind: 'job', key: job.asks.mark, holds: keptOf(job) });
     for (const [mark, job] of were) if (!are.has(mark)) drops.push({ kind: 'job', key: mark, holds: job });
   }
-  for (const one of after.computers) {
-    const was = computers.get(one.name);
+  if (before?.computers !== after.computers) for (const one of after.computers) {
+    const was = before?.computers.find(({ name }) => name === one.name);
     if (was === one) continue;
     if (!was || Math.floor(one.heard_at / HEARD_MS) !== Math.floor(was.heard_at / HEARD_MS) || !same(was.facts, one.facts, lastingIn) || !same({ outs: was.outs, ended: was.ended }, { outs: one.outs, ended: one.ended })) puts.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
   }
-  for (const one of after.known) if (!before?.known.includes(one)) puts.push(rowOf(one));
-  const names = new Set(after.computers.map(({ name }) => name));
-  for (const one of before?.computers ?? []) if (!names.has(one.name)) drops.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
-  for (const one of before?.known ?? []) if (!after.known.some(({ project, command, arm, system }) => project === one.project && command === one.command && arm === one.arm && system === one.system)) drops.push(rowOf(one));
+  if (before?.known !== after.known) for (const one of after.known) if (!before?.known.includes(one)) puts.push(rowOf(one));
+  if (before && before.computers !== after.computers) for (const one of before.computers) if (!after.computers.some(({ name }) => name === one.name)) drops.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
+  if (before && before.known !== after.known) for (const one of before.known) if (!after.known.some(({ project, command, arm, system }) => project === one.project && command === one.command && arm === one.arm && system === one.system)) drops.push(rowOf(one));
   // Jobs that came, went or changed their order are among the rows above, or the lists differ.
   const isSame = before !== null && puts.length === 0 && drops.length === 0 && Math.floor(before.awake / STEP_MS) === Math.floor(after.awake / STEP_MS) && before.holder === after.holder && before.count === after.count && before.changes === after.changes && before.pause === after.pause && before.modes === after.modes && before.first === after.first && before.avoids === after.avoids
     && isSameBrakes(before, after)

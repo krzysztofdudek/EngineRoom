@@ -75,10 +75,12 @@ export function told(line: Line, { tells, beside, changes, highest }: Extract<Ha
   if (!line.queue) return line;
   let next = notTaken(line, now);
   const jobs: AtQueue[] = [];
-  for (const { asks: { mark } } of line.jobs) {
-    const job = jobOf(next, mark);
+  const tellsOf = Map.groupBy(tells.filter((one) => one.tell !== 'start'), (one) => 'mark' in one ? one.mark : null);
+  for (const one of line.jobs) {
+    const { asks: { mark } } = one;
+    const job = next === line ? one : jobOf(next, mark);
     if (!job) continue;
-    const said = tells.filter((one) => 'mark' in one && one.mark === mark && one.tell !== 'start');
+    const said = tellsOf.get(mark) ?? [];
     const place = said.find((one) => one.tell === 'given' || one.tell === 'begun');
     const over = said.find((one) => one.tell === 'over');
     const number = said.flatMap((one) => 'number' in one ? [one.number] : [])[0];
@@ -91,7 +93,7 @@ export function told(line: Line, { tells, beside, changes, highest }: Extract<Ha
     }
     // What it began while the queue was silent keeps its number, because somebody has read it.
     if (number && !job.run && number !== job.number) next = withJob(next, { ...job, number });
-    const its = jobOf(next, mark);
+    const its = next === line ? job : jobOf(next, mark);
     if (over && its && !its.over) { next = ended({ ...next, jobs: next.jobs.map((one) => one.with === mark ? { ...one, with: null } : one) }, its, over.over, now); continue; }
     jobs.push({ mark, kept: said.length > 0, on: place?.on ?? null, agreed, said });
   }
