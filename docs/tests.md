@@ -15,6 +15,10 @@ The times were taken with 2 cores of a busy computer. On a calm one they are sho
 
 **No more than that.** Nobody plants faults, and nobody repeats long runs of random days.
 
+**How the time is counted:** all tests together may take 25 s of processor time, and `BUDGET_MS` in `test/run.mjs` holds that limit. A second is not worth the same everywhere, so each process also does a small fixed piece of work, `test/measure.mjs`, four times at its start and then once after each second of work. The time of the tests is multiplied by `PIECE_MS` and divided by what the piece took, and the last lines of a run say the result. A change to the piece needs a new `PIECE_MS`, measured on the same code with the old piece and the new one in turn, so that the limit stays where it is.
+
+**A landing that is red for its time alone** may be run once more, when the computer is not crowded, before anybody mends a test. Beside much other work the tests slow down more than the piece does, and the same code then counts as more.
+
 **On a slow or busy computer** no limit has to be raised. A test counts as hung only when nothing at all is on its way any more, and that is seen at once. In `test/real.mjs` a test may take 40 s on a calm computer, and as much longer as this one is slower just then: `test/warm/pace.mjs` measures that all through the run, with a small piece of work that starts Git and writes to the disk. The last lines say how slow the computer was at most.
 
 A program that a test starts has no limit of its own beside that one: `ran` and `endsWith` in `test/driver/ends-with-test.ts` end it with its test.
