@@ -107,3 +107,23 @@ test('work that lost its ways at a queue that went back to an older version is d
   };
   assert.deepEqual([await lost({}), await lost({ job: typed('a1').found.job })], [0, 1]);
 });
+test('of a job with ways that stays at home nobody elsewhere reads a way or a system, and no answer shows a mark', async () => {
+  const missing: Script = { ...SCRIPT, steps: [{ print: 'err', text: 'sh: 1: spy-missing: not found\n' }], exit: 127, made: [] };
+  const world = await two({ script: missing, heron: on('macos'), anvil: on('linux') });
+  const job = both('h1', { may_go: 'home' });
+  const typing = world.heron.types({ ...job, picture: job.picture && { ...job.picture, may_go: 'home' } });
+  const over = await passing(world.clock, typing.over);
+  await passes(world.clock, 60_000);
+  assert.match(JSON.stringify(over), /spy-missing/);
+  const answers: string[] = [JSON.stringify([typing.said, over])];
+  for (const one of [world.heron, world.anvil]) for (const ask of [one.command.status(), one.command.report(0)]) {
+    const said = await passing(world.clock, ask);
+    assert.ok(typeof said === 'object' && 'form' in said, JSON.stringify(said));
+    answers.push(new TextDecoder().decode(said.form));
+  }
+  for (const text of answers) assert.doesNotMatch(text, /unnamed-|engine-room-with/);
+  assert.doesNotMatch(answers.slice(1).join(), /on_system|in-container/);
+  const rows = [...world.place.state.rows].filter(([, row]) => row.includes('"h1"')).map(([, row]) => row).join();
+  assert.match(rows, /h1/);
+  assert.doesNotMatch(rows, /engine-room-with|in-container|spy-missing|LEASE_WAYS|"on":\{/);
+});
