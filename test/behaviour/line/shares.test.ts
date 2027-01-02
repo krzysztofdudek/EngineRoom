@@ -177,6 +177,32 @@ test('the next share takes the last place of its job before any other job, and e
   assert.equal(queue.on('old'), on);
 });
 
+for (const how of TYPED) test(`when several places come free at once, all parts of a check take theirs before jobs that came a quarter of an hour later, ${how}`, () => {
+  const queue = yard({ Anvil: { cores: 3 } });
+  queue.hands('wide', { project: 'brook/third', command: 'wide', ...needs(3, 2_700) });
+  queue.allStart(); queue.waits(1);
+  if (how === 'in shares') queue.hands('check', large({ shares: { ...SHARES, only: { n: 3, ks: [1, 2, 3] } } }));
+  else for (const k of [1, 2, 3]) queue.hands(`check ${k}`, { command: `npm run check -- --share ${k}/3`, tree: TREE, ...needs(1, 600) });
+  for (const nth of [1, 2]) { queue.waits(15, 60); queue.hands(`newer ${nth}`, { project: `brook/newer${nth}`, command: `newer ${nth}`, ...needs(1, 3_000) }); }
+  queue.says_all();
+  queue.ends('wide');
+  assert.deepEqual([1, 2].map((nth) => queue.on(`newer ${nth}`)), [null, null]);
+  assert.equal(queue.state.jobs.filter(({ asks, run }) => asks.project === 'brook/tidebook' && run).length, 3);
+});
+
+test('the place that a job keeps goes to its first share that may run there, also when one for another system waits before it', () => {
+  const ways = { programs: [], docker: false };
+  const queue = yard({ Anvil: { cores: 1, system: 'linux' }, Gable: { cores: 1, system: 'macos' } });
+  queue.hands('mac', { project: 'brook/third', command: 'mac', system: 'macos', ...needs(1, 9_000) });
+  queue.allStart();
+  queue.hands('check', large({ on: { linux: ways, macos: ways }, shares: { ...SHARES, only: { n: 3, ks: [1, 2, 3], on: { macos: [1], linux: [2, 3] } } } }));
+  queue.allStart(); queue.pass(30); queue.says_all();
+  assert.deepEqual(queue.running('check'), [2]);
+  queue.hands('landing', { project: 'brook/other', command: 'landing', system: 'linux', landing: true, ...needs(1, 1_500) });
+  queue.over('check', 2, RED);
+  assert.deepEqual([queue.running('check'), queue.on('landing')], [[3], null]);
+});
+
 test('a place that is lost with its computer is no longer that of the job, which then waits as any other one', () => {
   const queue = yard({ Anvil: { cores: 1 } });
   queue.hands('check', large({ shares: { ...SHARES, only: { n: 3, ks: [1, 2, 3] } } }));

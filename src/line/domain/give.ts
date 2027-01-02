@@ -4,6 +4,7 @@ import { waitingIn } from './among.ts';
 import { afterLanding, BEYOND_SECONDS, busy, closed, holdsUp, isBusy, isForCode, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Measured, Note, Reason, Run, Waited } from './job.ts';
+import { jobOf } from './life.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
@@ -146,10 +147,11 @@ export function give(from: View, cuts = 0): Given {
     }
   };
   for (const { of, on } of heirs(view.line)) {
-    const job = order.find(({ share }) => share?.of === of);
+    const there = view.line.computers.find(({ name }) => name === on);
+    const job = there && order.find((one) => one.share?.of === of && !closed(view, one, there));
     if (job) serve(job, ({ name }) => name === on, true);
   }
-  for (const job of order) if (!isPatient(from, job) && view.line.jobs.includes(job)) {
+  for (const job of order) if (!isPatient(from, job) && jobOf(view.line, job.asks.mark)?.run === null) {
     serve(job, () => true);
     // Its shares stand in the line now, and each has the place there that its project has left to it.
     if (next) return give(next, cuts + 1);
