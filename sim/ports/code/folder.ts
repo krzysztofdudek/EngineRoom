@@ -102,14 +102,19 @@ export function folderOn(person: Person): Folder {
   return {
     sum: markOf,
     where: async (at) => where(at),
-    async staysIn(top, path) {
-      for (let at: string = path; at === top || at.startsWith(`${top}/`); at = at.slice(0, at.lastIndexOf('/'))) {
-        const real = isNoPath(person, at) ? null : leadsTo(person, at);
-        if (real !== null) return real === top || real.startsWith(`${top}/`) ? 'yes' : 'no';
-        const above = leadsTo(person, at.slice(0, at.lastIndexOf('/')));
-        if (above !== null && person.files.get(`${above}/${nameOf(at)}`)?.leads !== undefined) return 'no';
-      }
-      return 'no';
+    async staysIn(top, names, folders) {
+      const isInNone = (at: string) => { const its = where(path(at)); return typeof its !== 'string' && its.kind === 'folder'; };
+      const stays = (name: string) => {
+        for (let at = name; at === top || at.startsWith(`${top}/`); at = at.slice(0, at.lastIndexOf('/'))) {
+          if (nameOf(at).length > 255) return false;
+          const real = isNoPath(person, at) ? null : leadsTo(person, at);
+          if (real !== null) return real === top || real.startsWith(`${top}/`);
+          const above = leadsTo(person, at.slice(0, at.lastIndexOf('/')));
+          if (above !== null && person.files.get(`${above}/${nameOf(at)}`)?.leads !== undefined) return false;
+        }
+        return false;
+      };
+      return names.every(stays) && folders.every(isInNone);
     },
     async lies(at) {
       if (isNoPath(person, at)) return 'no path';

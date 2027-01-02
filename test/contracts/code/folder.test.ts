@@ -479,15 +479,17 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.folder.tidy(later, []);
     assert.equal(await lies(), 'gone');
   });
-  about('says whether a name stays in its folder, also when nothing lies there', async (computer) => {
+  about('says whether names stay in their folder, also when nothing lies there, and whether folders lie in no repository', async (computer) => {
     const { folder, path } = computer;
-    await computer.puts({ 'x/a.ts': 'a', 'x/deep/b.ts': 'b', 'y/c.ts': 'c' });
-    for (const [name, to] of [['x/near', 'deep'], ['x/out', path('y')], ['x/file', path('y/c.ts')], ['x/later', path('y/none')], ['x/deep/later', path('y/none')], ['x/round', path('x/again')], ['x/again', path('x/round')]] as const) await computer.links(name, to);
-    const stays = (names: readonly string[]) => Promise.all(names.map(async (name) => `${name.slice(0, 20)} ${await folder.staysIn(path('x'), path(name))}`));
-    const inside = ['x/a.ts', 'x/deep', 'x/deep/b.ts', 'x/near', 'x/near/b.ts', 'x/none', 'x/none/at/all', 'x/near/none', 'x/a.ts/b', `x/${'q'.repeat(300)}`];
-    assert.deepEqual(await stays(inside), inside.map((name) => `${name.slice(0, 20)} yes`));
-    const outside = ['x/out', 'x/out/c.ts', 'x/out/none', 'x/out/none/at/all', 'x/file', 'x/file/b', 'x/later', 'x/later/none', 'x/near/later', 'x/round', 'y/c.ts'];
-    assert.deepEqual(await stays(outside), outside.map((name) => `${name} no`));
+    await computer.puts({ 'x/a.ts': 'a', 'x/deep/b.ts': 'b', 'y/c.ts': 'c', 'z/in/d.ts': 'd' });
+    for (const [name, to] of [['x/near', 'deep'], ['x/nearly', 'deep/b.ts'], ['x/out', path('y')], ['x/file', path('y/c.ts')], ['x/later', path('y/none')], ['x/deep/later', path('y/none')], ['x/round', path('x/again')], ['x/again', path('x/round')], ['y/way', path('z/in')]] as const) await computer.links(name, to);
+    await computer.repository('z');
+    const stays = (names: readonly string[], folders: readonly string[] = []) => folder.staysIn(path('x'), names.map(path), folders.map(path));
+    const inside = ['x/a.ts', 'x/deep', 'x/deep/b.ts', 'x/near', 'x/near/b.ts', 'x/nearly', 'x/none', 'x/none/at/all', 'x/near/none', 'x/a.ts/b'];
+    assert.deepEqual([await stays(inside), await stays([]), await stays(inside, ['y'])], [true, true, true]);
+    const outside = ['x/out', 'x/out/c.ts', 'x/out/none', 'x/file', 'x/later', 'x/later/none', 'x/near/later', 'x/round', 'y/c.ts', `x/${'q'.repeat(300)}`];
+    assert.deepEqual(await Promise.all(outside.map((one) => stays(['x/a.ts', one]))), outside.map(() => false));
+    assert.deepEqual(await Promise.all(['z', 'z/in', 'z/.git', 'y/way', 'none'].map((one) => stays([], ['y', one]))), [false, false, false, false, false]);
   });
   about('says what stands at a path, and whether a folder is light', async (computer) => {
     const { folder, path } = computer;

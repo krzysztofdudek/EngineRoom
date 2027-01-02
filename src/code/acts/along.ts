@@ -3,9 +3,9 @@ import { isTask } from '../domain/command.ts';
 import { isIn } from '../domain/folders.ts';
 import type { Card } from '../domain/cards.ts';
 import type { MayGo, Refused, Stays, Word } from '../domain/found.ts';
-import { folderOf, isOfMany, isOfSystem, hidesPath, isProgram, isTemporary, joined, movesFolder, nameOf, namesNothing, partsOf, pathsIn, relative, variableIn } from '../domain/paths.ts';
+import { folderOf, isOfMany, isOfSystem, isPlain, isProgram, isTemporary, joined, nameOf, partsOf, pathsIn, pathsOf, relative, turnsWords } from '../domain/paths.ts';
 import { says } from '../domain/strangers.ts';
-import { besides, both, whose, type Laid } from '../domain/whose.ts';
+import { besides, both, saysKept, whose, type Laid } from '../domain/whose.ts';
 import type { Along } from '../ports/folder.ts';
 import type { Around } from './code.ts';
 import { wordsFor, wordsSaid } from './kept.ts';
@@ -13,7 +13,7 @@ import { wordsFor, wordsSaid } from './kept.ts';
 /** `areas` are the cards of the repositories from which something goes along. */
 export type Went = { readonly words: readonly Word[]; readonly along: readonly Along[]; readonly ignored: readonly FileName[]; readonly plain: readonly Plain[]; readonly may_go: MayGo; readonly stays: Stays | null; readonly areas: readonly (Card | null)[] };
 /** A file in the home of the person and in no repository, so no job gets it. `isOurs` looks whether nothing that the command names can be of another area. */
-export type Outside = { readonly outside: Refused; isOurs(): Promise<boolean> };
+export type Outside = { readonly outside: Refused; isOurs(project: string, folders: readonly WholePath[]): Promise<boolean> };
 /** A folder that a word names without a `/`, by its place in the repository and as it was typed. */
 export type Plain = { readonly name: FileName; readonly typed: FileName };
 export type At = { readonly top: WholePath; readonly folder: WholePath; readonly isRepository: boolean };
@@ -21,12 +21,14 @@ export type At = { readonly top: WholePath; readonly folder: WholePath; readonly
 /** What goes along for one command. A script brings the folder it lies in, because it mostly needs what lies beside it. */
 const LIGHT = { files: 2_000, bytes: 20_000_000 };
 const SCRIPT_MOST = 1_000_000;
+/** For the name of a project nobody waits longer, or looks at more words. */
+const [LOOKS_MOST_MS, WORDS_MOST] = [1_000, 50];
 
 /**
  * Reads each word of a command as the person's own shell would find it, and says what has to go along: files that Git ignores,
  * and files from outside. Whatever lies in the home of the person and in no repository is refused.
  */
-export async function goesAlong({ folder, here }: Around, words: readonly string[], at: At, cards: readonly Laid[] | 'could not ask', may: { readonly may_go: MayGo; readonly stays: Stays | null; readonly area: Card | null }): Promise<Went | Refused | Outside> {
+export async function goesAlong({ folder, here, clock }: Around, words: readonly string[], at: At, cards: readonly Laid[] | 'could not ask', may: { readonly may_go: MayGo; readonly stays: Stays | null; readonly area: Card | null }): Promise<Went | Refused | Outside> {
   let { may_go, stays } = may;
   const along: Along[] = [];
   const areas: (Card | null)[] = [];
@@ -80,29 +82,35 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
   }
 
   /**
-   * Whether all that the command names is of this area. A name in the repository is looked for once, because a link can lead to the code of
-   * somebody else. A path outside of it behind the file leaves a doubt, and nobody looks for it.
+   * Whether nothing speaks against saying whose work this is: not the name and the folder of the repository, and not a word of the command. Each word has to
+   * be plain, and each path in it has to stay in the repository or be one of the system. The file itself and the program go their own way.
    */
-  async function isOurs(file: WholePath, place: number): Promise<boolean> {
-    const others = cards === 'could not ask' ? null : wordsSaid(cards, may.area?.name ?? null);
-    if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || says(file, others) || says(words.join(' '), others)) return false;
+  async function isOurs(file: WholePath, place: number, project: string, folders: readonly WholePath[]): Promise<boolean> {
+    if (cards === 'could not ask') return false;
+    const others = wordsSaid(cards, may.area?.name ?? null);
+    if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || words.length > WORDS_MOST) return false;
+    const called = [project, ...folders.map((one) => isIn(one, here.home) ? one.slice(here.home.length) : one)];
+    if (says([words.join(' '), ...called].join('\n'), others) || called.some((one) => saysKept(one, cards, project))) return false;
     const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others);
-    if (!isFree(file) || !unasked.every(isFree)) return false;
+    if (!isFree(file) || !unasked.every(isFree) || words[place]?.includes('..')) return false;
     const names = new Set<WholePath>();
     for (const [its, word] of words.entries()) {
-      if (hidesPath(word) || (its < place && movesFolder(word))) return false;
-      const variable = variableIn(word);
-      if (variable !== null && !/^[\w.%+-]*$/.test(variable)) return false;
-      const path = variable ?? partsOf(word).path, whole = joined(at.folder, path);
-      if (path === '' || namesNothing(path) || namesNothing(word)) continue;
-      if (!isWholePath(whole) || !isFree(whole)) return false;
-      if (path.startsWith('/') && isOfSystem(whole) && !isIn(whole, here.home) && !isTemporary(whole, here)) continue;
-      // What stands before the file was looked at on the way to it, and the first word is a program.
-      if (isIn(whole, at.top)) { if (its > 0) names.add(whole); } else if (its > place) return false;
+      if (its === 0 || its === place) continue;
+      const paths = isPlain(word) && !(its < place && turnsWords(word)) ? pathsOf(word) : null;
+      if (!paths) return false;
+      for (const path of paths) {
+        const whole = joined(at.folder, path);
+        if (!isWholePath(whole) || !isFree(whole)) return false;
+        if (isIn(whole, at.top)) names.add(whole);
+        else if (!isOfSystem(whole) || isIn(whole, here.home) || isTemporary(whole, here)) return false;
+      }
     }
-    for (const one of names) if (await folder.staysIn(at.top, one) !== 'yes') return false;
-    for (const one of new Set(unasked)) { const where = await folder.where(one); if (typeof where === 'string' || where.kind !== 'folder') return false; }
-    return true;
+    if (!names.size && !unasked.length) return true;
+    // Nobody waits longer for a folder that does not answer.
+    const { promise, resolve } = Promise.withResolvers<boolean>(), calm = clock.ring(LOOKS_MOST_MS, () => resolve(false));
+    // Whatever goes wrong in a look only leaves the job without a name, and never ends the command.
+    folder.staysIn(at.top, [...names], [...new Set(unasked)]).then(resolve, () => resolve(false));
+    try { return await promise; } finally { calm(); }
   }
 
   for (const [place, word] of words.entries()) {
@@ -128,7 +136,7 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
     // The Python of an environment is mostly a link to that of the system. Where the environment is made anew, it has its own.
     if (place === 0 && isIn(whole, at.top) && !isIn(lies.path, at.top) && isProgram(whole) && typeof await folder.lies(`${folderOf(folderOf(whole))}/pyvenv.cfg` as WholePath) !== 'string') {
       const name = whole.slice(at.top.length + 1);
-      if (!isOfSystem(lies.path) && !isOfMany(lies.path, here)) isUnclear = true;
+      if (!isOfSystem(lies.path)) unasked.push(folderOf(lies.path) as WholePath);
       if (isFileName(name)) inside.push(name);
       out.push(isWhole ? text(relative(at.folder, whole)) ?? keeps : keeps);
       continue;
@@ -152,7 +160,7 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
       const file = alone;
       if (file === null) return brought;
       if (whole !== lies.path) unasked.push(folderOf(whole) as WholePath);
-      return { outside: brought, isOurs: () => isOurs(file, place) };
+      return { outside: brought, isOurs: (project, folders) => isOurs(file, place, project, folders) };
     }
     if (first && lies.kind === 'file' && lies.bytes <= SCRIPT_MOST) {
       const script = await folder.text(lies.path, SCRIPT_MOST);

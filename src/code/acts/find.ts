@@ -96,7 +96,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'default' || to_rented === 'large' ? theirs : unrented(theirs, here.name);
   const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
   if ('refused' in went) return went;
-  if ('outside' in went) return { no_job: went.outside, known: async () => area && await went.isOurs() ? { project: what.project, area: area.name, seen_outside: what.seen_outside } : null };
+  if ('outside' in went) return { no_job: went.outside, known: async () => area && await went.isOurs(what.project, [from.top, ...repository ? [repository.main] : []]) ? { project: what.project, area: area.name, seen_outside: what.seen_outside } : null };
   const ignored = repository ? await ignoredOf(around, repository, went.ignored, prepared.keep) : [];
   if ('refused' in ignored) return ignored;
   const plain = went.plain.filter(({ name }) => isBrought(name, prepared.keep));

@@ -53,9 +53,9 @@ export function wordsFor(cards: readonly Laid[], area: Name | null): NonNullable
   const words = wordsOfOthers(cards, area);
   return words && { all: [...words, ...keptNames(cards)], packed: words.length > 0 };
 }
-/** What a command may not say when others hear only whose work it is. A card without words hides nothing here, because nothing of the command leaves. Nothing when nobody can read the words of one. */
+/** What a command may not say when others hear only whose work it is. A card without words hides nothing here, because nothing of the command leaves. Nothing when nobody can read the words of one, or what it keeps. */
 export const wordsSaid = (cards: readonly Laid[], area: Name | null): readonly string[] | null =>
-  cards.some(({ card }) => 'broken' in card || (card.name !== area && card.wrong.some(({ field }) => field === 'recognise.words'))) ? null : wordsKnown(cards, area).all;
+  cards.some(({ card }) => 'broken' in card || (card.name !== area && card.wrong.some(({ field }) => field === 'recognise.words' || field === 'stays'))) ? null : wordsKnown(cards, area).all;
 /** The same for a repository without an address, as far as the cards say. One without words hides nothing here: the card of the repository names its folder. */
 export function wordsKnown(cards: readonly Laid[], area: Name | null): NonNullable<Forbidden['words']> {
   const words = cards.flatMap((one) => wordsOfOthers([one], area) ?? []);

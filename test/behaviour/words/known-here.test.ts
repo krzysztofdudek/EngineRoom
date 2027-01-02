@@ -169,12 +169,14 @@ const BY_PROJECT: Readonly<Record<string, readonly [Case, (readonly string[])?]>
     'a program of hers by its whole path, behind env with a variable': ['env', 'MINUTES=15', '/home/alice/.local/share/found-things/tools/part1a.sh', '17b'],
     'a program of hers by its whole path alone': ['/home/alice/.local/share/small-things/tools/run-four.sh'],
     'a program of hers in a folder for programs, which runs the script': ['/home/alice/tools/bin/draw', '*'],
-    'a word behind the script that is the name of nothing': ['node', '*', 'flux', '--out=out.png', 'new/one.png', 'a tower at dusk'],
+    'a word behind the script that is the name of nothing': ['node', '*', 'flux', '--out=out.png', 'new/one.png', 'C++', '20', '--', '--top'],
     'a word that is a file or a folder of the repository': ['node', '*', 'here.txt', 'parts', './parts/one.txt', '/home/alice/tidebook/parts'],
     'a word that is a link within the repository': ['node', '*', 'near'],
   }).map(([what, words]) => [what, [beside(words)]] as const)),
   ...Object.fromEntries([['env', 'MINUTES=15', '/home/alice/.local/share/found-things/tools/part1a.sh', '17b'], ['/home/alice/.local/share/small-things/tools/run-four.sh']]
     .map((words) => [`beside a client whose card has no words: ${words.length > 1 ? 'behind env with a variable' : 'a program alone'}`, [beside(words, { recognise: { folders: ['/home/alice/osprey/**'] } })]] as const)),
+  'a hidden folder with a Python of hers, to which her own environment leads': [hidden('/home/alice/.python/bin/py')],
+  'neither its name nor its folder says anything of a client': [named({ stays: ['example.com/osprey/booking', 'example.com/brook/letters'] })],
 };
 for (const [what, [one, says]] of Object.entries(BY_PROJECT)) test(`a script that no job gets leaves the job its project: ${what}`, () => onlyItsProject(one, says));
 
@@ -191,7 +193,23 @@ function beside(words: readonly string[], client: object = { recognise: { folder
   await computer.links('tidebook/later', '/home/alice/booking/later.png');
   await computer.links('booking/mine.js', '/home/alice/Notes/compare.js');
   await computer.links('booking/bin/drawn', '/home/alice/tools/bin/draw');
-  return { words: words.map((word) => word === '*' ? computer.path(SCRIPT) : word), swaps: { folder: { ...computer.folder, staysIn: async (top, path) => path.endsWith('/shut') ? 'could not ask' : computer.folder.staysIn(top, path) } } };
+  return { words: words.map((word) => word === '*' ? computer.path(SCRIPT) : word), swaps: { folder: { ...computer.folder, staysIn: async (top, names, folders) => !names.some((one) => one.endsWith('/shut')) && computer.folder.staysIn(top, names, folders) } } };
+} }; }
+/** Her own environment leads to this Python. A card of a client names `~/.osprey`, and `~/.tools` is a repository that none names. */
+function hidden(python: string): Case { const words = ['.venv/bin/python', '*']; return { async lays(computer) {
+  const its = await beside(words, { recognise: { folders: ['/home/alice/.osprey/**'], words: ['wader'] } }).lays(computer);
+  await computer.repository('.tools', { origin: 'git@example.com:gull/tools.git' });
+  await computer.puts({ 'tidebook/.venv/pyvenv.cfg': '', [python]: '' });
+  await computer.links('tidebook/.venv/bin/python', python);
+  return its;
+} }; }
+/** A repository of hers under another name or in another folder, beside a client with a word and with what its card keeps. */
+function named({ project = 'tidebook', folder = 'work/tidebook', stays = [], words = ['wader'] as unknown }: { readonly project?: string; readonly folder?: string; readonly stays?: unknown; readonly words?: unknown }): Case { return { async lays(computer) {
+  await lays(computer, { own: OWN, client: { ...CLIENT, stays, recognise: { ...CLIENT.recognise, words } } });
+  await computer.repository(folder, { origin: `git@example.com:brook/${project}.git` });
+  await computer.puts({ [`${folder}/a.ts`]: 'a', [SCRIPT]: 'draw()' });
+  await computer.commits(folder);
+  return { words: ['node', computer.path(SCRIPT)], at: folder };
 } }; }
 const DOUBTS: Readonly<Record<string, Case>> = {
   'the script lies in the folder of a client': beside(['node', '/home/alice/osprey/run.js']), 'a link leads to a script of a client': beside(['node', '../Notes/link.js']),
@@ -203,25 +221,44 @@ const DOUBTS: Readonly<Record<string, Case>> = {
   'a word of one client, beside another whose card has no words': { async lays(computer) { const its = await beside(['node', '*', '--wader']).lays(computer); await lays(computer, { other: { ...CLIENT, name: 'Gull', recognise: { repositories: ['example.com/gull/*'] } } }); return its; } }, 'something else that it takes along': beside(['sh', '/tmp/x/probe.sh', '*']), 'a password behind the script': beside(['node', '*', `--key=${KEY}`]),
   'a link to what does not lie there yet': beside(['node', '*', 'later']), 'such a link before the script': beside(['node', 'later', '*']), 'a way through a link': beside(['node', '*', 'data/new.png']), 'a way back behind a link': beside(['node', '*', 'data/../booking/a.ts']),
   'a link in an option': beside(['node', '*', '--in=data']), 'a name that nobody can look at': beside(['node', '*', 'shut']), 'a link in a variable': beside(['env', 'IN=data', 'node', '*']), 'a path in a variable': beside(['env', 'IN=../booking', 'node', '*']), 'a folder to begin in': beside(['env', '-C', 'parts', 'node', '*']),
+  ...Object.fromEntries(['@data', 'in:data/a.ts', 'a.ts,/home/alice/osprey/a.ts', 'file:///home/alice/osprey/a.ts', '--in=a.ts,/home/alice/osprey', 'a=b=data', '~/osprey/a.ts', '$HOME/osprey', 'cat</home/alice/osprey/a.ts', '>data', 'd*/a.ts', 'dat?', '{data,parts}/a.ts', '(data)', '"data"', "'data'", '`data`', 'a tower', 'data//a.ts', 'parts//one.txt', 'parts/../here.txt', '..', 'data/x=1', '--in/home=parts']
+    .map((word) => [`the word ${word}`, beside(['node', '*', word])] as const)),
+  ...Object.fromEntries([['sh', '-c', 'cat', '*'], ['bash', '-lc', 'cat', '*'], ['env', '-S', 'node', '*'], ['env', '-Snode', '*'], ['env', '-Cparts', 'node', '*'], ['env', '--chdir=parts', 'node', '*'], ['env', '--split-string=node', '*'], ['node', 'data/../../Notes/compare.js']]
+    .map((words) => [`typed as ${words.join(' ')}`, beside(words)] as const)),
+  'a program of a client in a hidden folder, to which her own environment leads': hidden('/home/alice/.osprey/bin/py'), 'an environment that leads into a repository': hidden('/home/alice/.tools/bin/py'),
+  'more words than anybody looks at': beside(['node', '*', ...Array.from({ length: 50 }, (_, nth) => `w${nth}`)]),
+  'the project says a word of a client': named({ project: 'wader-fork' }), 'the folder of the repository says one': named({ folder: 'work/wader-old' }), 'the project has the name of what a card keeps': named({ project: 'booking', stays: ['example.com/osprey/booking'] }), 'its folder has': named({ folder: 'work/booking-copy', stays: ['example.com/osprey/booking'] }),
+  'the project says whose work a card keeps': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'] }), 'the same when the card has no words': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'], words: undefined }), 'nobody can read what a client keeps': named({ stays: 7 }), 'nobody can read the words of a client': named({ words: 7 }),
   'a link of a client to the script': beside(['node', '/home/alice/booking/mine.js']), 'a link of a client to a program': beside(['/home/alice/booking/bin/drawn', '*']), 'a file elsewhere in her home': beside(['node', '*', '/home/alice/Notes/other.js']),
 };
 for (const [what, one] of Object.entries(DOUBTS)) test(`a doubt about anything that the command names ends without a name: ${what}`, () => nothing(one));
 
-test('for the project of a job somebody looks once at each word that may be a name, and the refusal of the same command without --here looks at nothing more', async () => {
-  const looked: string[] = [];
+/** What the look does when a folder on the network is dead or silent. The clock rings at once. */
+const LOOKS: Readonly<Record<string, () => Promise<boolean>>> = { 'never answers': () => new Promise(() => {}), 'fails with an error that nobody knows': async () => { throw Object.assign(new Error('the other end is gone'), { code: 'ENOTCONN' }); } };
+for (const [what, staysIn] of Object.entries(LOOKS)) test(`a look for a name that ${what} leaves the job without one, and it is handed in`, async () => {
+  const rings: number[] = [];
+  await nothing({ async lays(computer) {
+    const its = await beside(['node', '*', 'net/x']).lays(computer);
+    return { ...its, swaps: { folder: { ...computer.folder, staysIn }, clock: { now: () => 0, awake: () => 0, ring: (after, does) => { rings.push(after); let isOff = false; void Promise.resolve().then(() => { if (!isOff) does(); }); return () => { isOff = true; }; } } } };
+  } });
+  assert.deepEqual(rings, [1_000]);
+});
+test('for the project of a job somebody looks once for all its names, and the refusal of the same command without --here looks at nothing more', async () => {
+  const [looked, names]: [string[], string[]] = [[], []];
   const counted: Case = { async lays(computer) {
     const its = await withScript(withCard({}), ['--steps', '20', '17b', '--out=new/one.png', '/usr/share/dict/words']).lays(computer);
-    const counts = ([name, its]: readonly [string, unknown]) => [name, (...what: unknown[]) => { const does = its as (...all: unknown[]) => unknown; looked.push([name, ...what.filter((one) => typeof one === 'string')].join(' ')); return does(...what); }] as const;
+    const counts = ([name, its]: readonly [string, unknown]) => [name, (...what: unknown[]) => { const does = its as (...all: unknown[]) => unknown; looked.push([name, ...what.filter((one) => typeof one === 'string')].join(' ')); if (name === 'staysIn') names.push(...what[1] as string[]); return does(...what); }] as const;
     const folder = Object.fromEntries(Object.entries(computer.folder).map(counts)) as unknown as typeof computer.folder;
     return { ...its, swaps: { folder } };
   } };
   const isSum = (one: string) => one.startsWith('sum') || one.startsWith('stamp');
   await onlyItsProject(counted);
+  assert.deepEqual(names.splice(0), ['20', '17b', 'new/one.png'].map((one) => `/home/alice/tidebook/${one}`));
   const here = looked.splice(0).filter((one) => !isSum(one));
   assert.equal((await typed(counted, false)).job, undefined);
   const plain = looked.splice(0).filter((one) => !isSum(one));
   const first = ['where /home/alice/tidebook', 'text /home/alice/tidebook/lease.json'];
-  const words = ['17b', 'new/one.png'].map((one) => `staysIn /home/alice/tidebook /home/alice/tidebook/${one}`);
+  const words = ['staysIn /home/alice/tidebook'];
   const forStamp = ['where /home/alice/tidebook'];
   assert.deepEqual(here, [...first, ...plain, ...words, ...forStamp]);
   assert.deepEqual([plain.at(-1), plain.filter((one) => one.startsWith('lies') && !one.includes('lock')).length], ['where /home/alice/Notes', 2], 'it ends at the script');

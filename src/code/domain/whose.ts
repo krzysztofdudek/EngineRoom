@@ -3,6 +3,7 @@ import { addressOf, canMean, means, namesIn } from './address.ts';
 import type { Broken, Card } from './cards.ts';
 import { below, holds, isIn, names } from './folders.ts';
 import type { MayGo, Stays } from './found.ts';
+import { says } from './strangers.ts';
 
 /**
  * `remotes` are the addresses of the repository, the one that counts first, and `around` those of a repository in whose folder it lies.
@@ -62,6 +63,11 @@ export function whose(place: Place, cards: readonly Laid[] | 'could not ask', he
 /** `brook/letters` for each repository that a card keeps by its whole name. What lies in no repository and says such a name may be a copy of it. */
 export const keptNames = (cards: readonly Laid[] | 'could not ask'): readonly string[] => cards === 'could not ask' ? [] : cards.flatMap(({ card }) => isBroken(card) ? [] : card.stays)
   .flatMap(namesIn);
+/** Whether the name of a project or of its folder says one of a repository that a card keeps, or whose that is, unless both are of the same. */
+export function saysKept(name: string, cards: readonly Laid[], project: string): boolean {
+  const own = project.toLowerCase().split('/').slice(0, -1);
+  return says(name, keptNames(cards).flatMap((one) => one.split('/')).filter((one) => one.length > 1 && !own.includes(one.toLowerCase())));
+}
 /** The same question where only `brook/letters` is known, or the name of a folder. */
 export function keepsProject(cards: readonly Laid[], project: string): boolean {
   return cards.some(({ card }) => !isBroken(card) && card.stays.some((pattern) => pattern === '*' ? card.repositories.some((one) => canMean(one, project)) : canMean(pattern, project)));

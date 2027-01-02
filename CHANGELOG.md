@@ -6,7 +6,7 @@ The computer that keeps the queue needs 0.15.1 for this, and so does each comput
 
 ### Fixed
 
-- A job with `--here` whose script or program lies in your home folder and in no repository had no name in `lease status` and `lease report` on your other computers. They now show its project, under the same conditions as for other jobs of its area. They show no command and no title: in `--json` these are `null`.
+- A job with `--here` whose script or program lies in your home folder and in no repository had no name in `lease status` and `lease report` on your other computers. They now show its project, under the same conditions as for other jobs of its area. They show no command and no title: in `--json` these are `null`. `lease first --project` and `lease avoid` with that project hold for such a job too.
 
 ## 0.15.0 (2027-01-01)
 

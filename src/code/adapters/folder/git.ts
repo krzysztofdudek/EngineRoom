@@ -2,6 +2,7 @@
 // puts what it makes into a repository of its own, which lives for one picture. From there the store takes what it lacks.
 import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, readlink, realpath, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { copyOne, folder as makes, isNoRoom, move, remove, touch, wholeFolder, write } from '../../../careful/files.ts';
 import { lock } from '../../../careful/kept.ts';
 import { behind, endsTogether, prints, start, together, type Ended } from '../../../careful/programs.ts';
@@ -26,6 +27,8 @@ const NOTHING = { around: [], outside: [] } as const;
 const GIT_MOST = 10 * 60_000;
 /** A folder that still changes after so many looks belongs to a program at work. */
 const LOOKS_MOST = 5;
+const STAYS = fileURLToPath(new URL('stays.ts', import.meta.url));
+const STAYS_MOST = 1_000;
 const STORES_STAY = 7 * 24 * 3_600_000;
 /** So many names go to Git at once. The system takes about two million signs. */
 const NAMES_AT_ONCE = 500;
@@ -39,8 +42,6 @@ const COUNTED_STAYS = 7 * 24 * 3_600_000;
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
 const isShut = (error: unknown) => ['EACCES', 'EPERM', 'ELOOP', 'EIO', 'ENAMETOOLONG', 'EISDIR', 'EINVAL'].includes(codeOf(error));
-/** Nothing can ever stand at such a path. */
-const orNoPath = (error: unknown): null => { if (['ENAMETOOLONG', 'ENOTDIR', 'ELOOP'].includes(codeOf(error))) return null; throw error; };
 async function there<T>(ask: Promise<T>): Promise<T | 'not there' | 'could not ask'> {
   try { return await ask; } catch (error) { if (isMissing(error)) return 'not there'; if (isShut(error)) return 'could not ask'; throw error; }
 }
@@ -467,19 +468,12 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   return {
     sum(text) { const sum = createHash('sha256').update(text).digest('hex').slice(0, 24); if (!isMark(sum)) throw fault('a sum has a sign that no mark has'); return sum; },
     where,
-    async staysIn(top, path) {
-      for (let at: string = path; isIn(at, top); at = folderOf(at)) {
-        const real = await there(realpath(at).catch(orNoPath));
-        if (real === 'could not ask') return real;
-        if (real !== null && real !== 'not there') return isIn(real, top) ? 'yes' : 'no';
-        const link = await there(lstat(at).catch(orNoPath));
-        if (link === 'could not ask') return link;
-        if (link !== null && link !== 'not there') return 'no';
-      }
-      return 'no';
+    async staysIn(top, names, folders) {
+      const { code } = await start(process.execPath, [...process.execArgv, STAYS, JSON.stringify([top, names, folders])], STAYS_MOST, {}, undefined, those);
+      return code === 0;
     },
     async lies(path) {
-      const real = await there(realpath(path).catch(orNoPath));
+      const real = await there(realpath(path).catch((error: unknown) => { if (['ENAMETOOLONG', 'ENOTDIR', 'ELOOP'].includes(codeOf(error))) return null; throw error; }));
       if (real === null) return 'no path';
       if (real === 'not there' || real === 'could not ask') return real;
       const it = await there(stat(real));

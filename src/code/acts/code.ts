@@ -19,7 +19,7 @@ export type Kept = Pick<Picture, 'mark' | 'store' | 'may_go'>;
 export type Code = {
   /** What a typed command is, before anything leaves. Never changes the folder. */
   find(folder: WholePath, words: readonly string[], asked: Asked): Promise<Found | Refused>;
-  /** Whose work this refusal of `find` is about, when others may know that. Only for a file that no job gets, and nothing in any doubt. Looks once at each word that may be a name in the repository. */
+  /** Whose work this refusal of `find` is about, when others may know that. Only for a file that no job gets, and nothing in any doubt. Looks where the names in the command lead, for a second at most. */
   knownBy(refused: Refused): Promise<KnownBy | null>;
   /**
    * The picture of the folder at this moment, for what `find` of this same program gave out as a `copy`. It is kept under `~/.oma/engine-room/cache` until it is dropped.

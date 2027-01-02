@@ -1382,16 +1382,16 @@ Heron cpu (2 of 8 cores given): runs, 2 cores: job 452 of Heron "Tides page" bro
 Heron gpu: runs: job 453 of Heron brook/tidebook since 11:24
 ```
 
-A word of the command such as `data` or `out.png` can be the name of a link. So `lease` looks once where each such name leads, and reads nothing. A name of nothing, a file or a folder of the repository leaves no doubt, and neither do options, numbers and paths of the system. Every doubt leaves the job without a name:
+A word of the command such as `data` or `out.png` can be the name of a link. So `lease` looks where each such name leads, and reads nothing. The job has a name only when everything in the command is harmless, and every doubt leaves it without one:
 
-- The command takes something else along, or names a path into the folder of another area, a word of one, or a text with a path in it.
-- Behind the script stands a path outside of the repository, such as `/Users/alice/Notes/other.js` or `/tmp/out.png`.
-- A name is a link that leads out of the repository or to nothing, or `lease` cannot look at it.
-- A variable holds a path, or `env` begins in another folder with `-C`.
-- The script or the program is a link that lies in a repository, or a program in a folder `bin` that runs the script lies in one.
-- Nobody can read a card, or the `words` of another area under `recognise`.
+- **A word is harmless** when it has only letters, digits and `.`, `_`, `+`, `-`, `/` and one `=`, without `..` and `//`. A path in it leads into the repository, to nothing there, or to a place of the system. That holds for `17b`, `--steps 20`, `out.png` and `--in=data/a.ts`, and not for `@data`, `"a tower"`, `*.png` or `/tmp/out.png`.
+- **A link may not lead out** of the repository, or to nothing.
+- **The command has 50 words at most,** and the look is over within a second. A folder on the network that is dead or silent holds nobody up: the job goes on without a name.
+- **Before the script stands no option that takes a command or another folder,** as in `sh -c`, `env -S` and `env -C`.
+- **The script lies in no repository,** and the command takes nothing else along. The same holds for a program in a folder `bin` that runs the script, and for the place to which a `.venv` leads.
+- **Nothing says anything of another area:** not the command, the name of the project or the folder of the repository. They are compared with the folders and `words` of the other cards, and with the names of what a card keeps. When nobody can read a card, its `words` or what it keeps, the job has no name. A card without `words` is no doubt, because no command, title or path leaves.
 
-A card of another area without `words` leaves no doubt here, because no command, title or path leaves. Nobody reads the script, or compares the code of the repository with what a card keeps. The card that names the repository speaks for it. `lease first` and `lease avoid` with that project hold for such a job too.
+Two things are not seen: a copy of kept code under an address of your own, whose name says nothing of it, shows that name, because its files are not compared for this; and a path glued to the letter of an option, as in `-Idata`, is not looked at. `lease first` and `lease avoid` with that project hold for such a job too.
 
 When anything else keeps the command here, or `lease` cannot tell, the others get a number, cores and times. That holds when no card or two cards name the code, when a card is broken or keeps the code, when something looks like a password, and for a command that cannot be a job at all, such as `docker exec`. It also holds when the command or the queue's computer has a version before 0.13.0, or before 0.15.1 for the project alone. Another computer cannot take such a job back by its number, even when it sees the name.
 
