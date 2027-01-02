@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0
+## 0.20.0 (2027-01-02)
 
 A fault in Engine Room itself no longer stops the queue for everybody. Only the computer that keeps the queue needs 0.20.0 for this. An older computer in the queue goes on as before, but a job typed there waits without the sentence that says why.
 
