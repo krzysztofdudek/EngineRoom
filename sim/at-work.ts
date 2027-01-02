@@ -62,7 +62,7 @@ export type AskAtWork = Omit<Ask, 'workers'> & {
 };
 
 const OWN: Variables = { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', SECRET_OF_THE_PERSON: 'never seen', LEASE_CORES: '96' };
-const NEVER = new Promise<never>(() => {});
+const never = () => new Promise<never>(() => {});
 
 /** The commits of the job, with the files that its command needs. */
 function commitsOf({ job, notReady }: Script): Bundle {
@@ -186,8 +186,8 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
     const heard: Programs = {
       ...programs,
       begin(name, folders) { run = name; if (ask.tidied) visits(ask.tidied); return programs.begin(name, folders); },
-      write: (bytes) => hangs === 'disk' ? NEVER : programs.write(bytes),
-      running: () => hangs === 'programs' && given.length > 0 ? NEVER : ask.unseen ? Promise.resolve([]) : programs.running(),
+      write: (bytes) => hangs === 'disk' ? never() : programs.write(bytes),
+      running: () => hangs === 'programs' && given.length > 0 ? never() : ask.unseen ? Promise.resolve([]) : programs.running(),
       async start(what, folder, variables, prints, measures = false) {
         isMeasured = measures;
         const { exit, silent, reads } = await programs.start(what, folder, variables, (from, bytes) => {
@@ -207,7 +207,7 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
           // It hangs in the folder of its run, as on a real computer.
           if (!shelf.runs.has(name)) return 'could not ask';
           around.hang(name, life, (one) => {
-            if (ask.crowded) { waiting += 1; comes({ line: () => NEVER, some: () => NEVER, write: () => NEVER, close() { waiting -= 1; } }); }
+            if (ask.crowded) { waiting += 1; comes({ line: () => never(), some: () => never(), write: () => never(), close() { waiting -= 1; } }); }
             comes(heldBy(life, one));
           });
           return () => {};
@@ -227,12 +227,12 @@ export async function liveAtWork(ask: AskAtWork): Promise<AtWork> {
           await Promise.race([stopped.promise, around.clock.until(around.clock.now() + ask.unpacks).then(() => { done = true; })]);
           return done ? copy.take(...all) : 'no-code';
         },
-        hasPackages(sum) { wantsPackages = true; return copy.hasPackages(sum); }, pack: (...all) => hangs === 'pack' ? NEVER : script.noRoom ? Promise.resolve('no-room') : copy.pack(...all), 
+        hasPackages(sum) { wantsPackages = true; return copy.hasPackages(sum); }, pack: (...all) => hangs === 'pack' ? never() : script.noRoom ? Promise.resolve('no-room') : copy.pack(...all), 
         lay: async (name, what) => script.notReady === 'no-room' ? 'no-room' : copy.lay(name, what),
       }, ['where', 'stop']),
       programs: steps(life, heard),
       docker: steps(life, {
-        ...docker, carries: async () => around.clock.now() >= shutUntil && docker.carries(), clear: async () => hangs === 'clear' ? NEVER : docker.clear(),
+        ...docker, carries: async () => around.clock.now() >= shutUntil && docker.carries(), clear: async () => hangs === 'clear' ? never() : docker.clear(),
         async door(...all) {
           const hung = await docker.door(...all);
           if (hung === 'no door' && all[1].copy === null) around.really({ from: 'prepare', bytes: new TextEncoder().encode('no-door\n') });

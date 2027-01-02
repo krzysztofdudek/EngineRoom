@@ -16,7 +16,8 @@ export type Life = {
   /** What the system does when the program is gone. */
   atEnd(what: () => void): void;
 };
-const NEVER = new Promise<never>(() => {});
+/** A new one each time: whoever waits for the same one is held by it, and so is the whole world around it, until the process ends. */
+const never = () => new Promise<never>(() => {});
 const AT_ONCE = Promise.resolve();
 
 /** `still` lasts for as long as the program stands still. What came meanwhile it hears only after that. Without `now` each step is a moment of its own. */
@@ -32,7 +33,7 @@ export function lifeOf(name: string, vanishesAt = Infinity, still?: () => Promis
   };
   const last: (() => void)[] = [];
   /** Hears what came of a step, unless the program has vanished meanwhile. */
-  const heard = <T>(out: T) => alive ? out : NEVER;
+  const heard = <T>(out: T) => alive ? out : never();
   const heardLate = async <T>(out: T) => { for (let wait = still?.(); wait; wait = still?.()) await wait; return heard(out); };
   const hears = still ? heardLate : heard;
   const end = () => { if (!alive) return; alive = false; for (const what of last) what(); };
@@ -44,7 +45,7 @@ export function lifeOf(name: string, vanishesAt = Infinity, still?: () => Promis
     atEnd: (what) => { if (alive) last.push(what); else what(); },
     step<T>(what: () => T | Promise<T>, looks = false): Promise<T> {
       if (alive) { steps += 1; notes(looks); if (steps === vanishesAt) end(); }
-      if (!alive) return NEVER;
+      if (!alive) return never();
       const does = what();
       return does instanceof Promise ? does.then(hears<T>) : AT_ONCE.then(() => hears(does));
     },
