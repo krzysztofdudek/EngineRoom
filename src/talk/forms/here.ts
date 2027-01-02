@@ -1,6 +1,6 @@
 import { amount, count, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { isName, type Name } from '../../shared/domain/texts.ts';
-import { readGuardOrder, readOrder, readRentOrder, readSettingOrder, type GuardOrder, type Order, type RentOrder, type SettingOrder } from '../domain/asked.ts';
+import { readGuardOrder, readOrder, readRentOrder, readSettingAsked, type GuardOrder, type Order, type RentOrder, type SettingAsked } from '../domain/asked.ts';
 import { readHandIn, type HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
 import { readFrom, readKeptFor, readOver, readOwn, readPiece, readRefusal, readRepeats, readState, readTrouble, readWhich, readWhom, type From, type KeptFor, type OwnJob, type Which } from '../domain/told.ts';
@@ -20,7 +20,7 @@ export const QUESTIONS = {
   /** Asks how renting stands, after the order when there is one. */
   rent: record<{ readonly order: RentOrder | null }>({ order: orNull(readRentOrder) }),
   /** Asks what can be set, or sets one of it. A receiver from before 0.18 does not know the word and closes the door. */
-  settings: record<{ readonly order: SettingOrder | null }>({ order: orNull(readSettingOrder) }),
+  settings: record<{ readonly order: SettingAsked | null }>({ order: orNull(readSettingAsked) }),
   guard: record<{ readonly how: GuardOrder }>({ how: readGuardOrder }),
   /** A command of this session has failed: whether the guard has just ended it. A receiver that does not know the word closes the door. */
   'guard-ended': record<{ readonly session: Name }>({ session: text(isName) }),

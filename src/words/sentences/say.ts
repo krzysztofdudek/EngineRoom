@@ -8,7 +8,7 @@ import { agents, fault, help, session, trust } from './help.ts';
 import { format, report, tried } from './report.ts';
 import { asksKey, noKey, onlyQueueRents, rentAlone, rented, rentLimit, rentNotKept, rentNotWritten, rentOff, rentOn, rentSize } from './rented.ts';
 import { back, beganOnKept, fewerCores, files, filesLeft, lacks, notClean, olderRuns, runs, share, filesChanged, runsAgain, runsInFolder, same, usualSize, withoutItsPair } from './run.ts';
-import { noSettingsHere, settingNotSet, settings, settingSet, settingTried, settingWords } from './settings.ts';
+import { noSettingsHere, settingChoice, settingNotSet, settings, settingSet, settingTried, settingWords } from './settings.ts';
 import { briefly } from './briefly.ts';
 import { status } from './status.ts';
 import { goesFirst, goesOn, hasMode, isPaused, keepsOff, noOtherComputer } from './by-hand.ts';
@@ -17,7 +17,7 @@ import { anHour, cut, cutBetween, cutEarly, cutTied, handedIn, looksLater, notHa
 
 type Lines = { readonly [S in Says['say']]: (facts: Extract<Says, { say: S }>) => string };
 const LINES: Lines = {
-  settings, 'setting-words': settingWords, 'no-settings-here': noSettingsHere, 'setting-set': settingSet, 'setting-tried': settingTried, 'setting-not-set': settingNotSet,
+  settings, 'setting-words': settingWords, 'setting-choice': settingChoice, 'no-settings-here': noSettingsHere, 'setting-set': settingSet, 'setting-tried': settingTried, 'setting-not-set': settingNotSet,
   'clean-in-folder': cleanInFolder, 'no-settings': noSettings, 'no-such-command': noSuchCommand, stays, refused, 'says-not-what': saysNotWhat, 'wrong-setting': wrongSetting, note,
   'looks-later': looksLater, 'not-handed-in': notHandedIn, 'not-now-here': notNowHere, 'handed-in': handedIn, stands, 'waits-for': waitsFor, 'other-system': otherIsFree, 'code-stays': codeStays, 'own-line': ownLine, 'queue-silent': queueSilent, 'queue-trouble': queueTrouble, 'queue-answers': queueAnswers, 'output-late': outputLate, 'an-hour': anHour, cut, 'cut-early': cutEarly, 'cut-between': cutBetween, 'cut-tied': cutTied,
   runs, share, 'runs-in-folder': runsInFolder, 'fewer-cores': fewerCores, 'usual-size': usualSize, 'began-on-kept': beganOnKept, 'not-clean': notClean, 'files-changed': filesChanged, 'runs-again': runsAgain, 'without-its-pair': withoutItsPair, back, same, 'older-runs': olderRuns, files, 'files-left': filesLeft, lacks, 'not-found': notFound,

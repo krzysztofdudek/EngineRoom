@@ -3,7 +3,7 @@ import { isMark, type Bytes, type Mark, type Name } from '../../shared/domain/te
 import { fault } from '../../shared/domain/fault.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { AllPrinted, CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder, SettingOrder } from '../domain/asked.ts';
+import type { AllPrinted, CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder, SettingAsked } from '../domain/asked.ts';
 import { writeHandUp, type HandUp, type Work } from '../domain/handed.ts';
 import type { Read } from '../domain/fields.ts';
 import type { Trouble } from '../domain/key.ts';
@@ -54,7 +54,7 @@ export type ToQueue = {
   order(order: Order): Promise<Done | No>;
   /** An order takes its turn among the others. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | No>;
-  settings(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | No>;
+  settings(order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | No>;
   status(): Promise<{ readonly form: Uint8Array } | No>;
   report(since: number): Promise<{ readonly form: Uint8Array } | No>;
 };

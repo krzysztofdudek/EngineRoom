@@ -1,5 +1,5 @@
 // Both ends in memory, for whoever builds one of them: a receiver that plays a script to a command, and a queue that only remembers.
-import type { AtQueue, AtReceiver, FileUp, From, HandIn, HandUp, HowFar, KeptHere, Look, Order, Over, Printed, Refusal, RentOrder, SettingOrder, State, ToComputer } from '../../src/talk/offers.ts';
+import type { AtQueue, AtReceiver, FileUp, From, HandIn, HandUp, HowFar, KeptHere, Look, Order, Over, Printed, Refusal, RentOrder, SettingAsked, State, ToComputer } from '../../src/talk/offers.ts';
 import { follows } from '../../src/talk/offers.ts';
 import type { Bytes, Mark, Name } from '../../src/shared/domain/texts.ts';
 import type { Clock } from './clock.ts';
@@ -24,7 +24,7 @@ export const inPieces = (bytes: Uint8Array, piece = 1_000, lacks = 0): Bytes => 
 /** What an invented receiver says of each job, in its order. A number is a rest of so many milliseconds. */
 export type Play = readonly (State | { readonly prints: string; readonly run: Mark } | Over | Refusal | number)[];
 type Live = { state: State | undefined; over: Over | undefined; refusal: Refusal | undefined; readonly printed: { readonly run: Mark; readonly at: number; readonly bytes: Uint8Array }[]; changed: PromiseWithResolvers<void> };
-export type Remembered = { readonly jobs: HandIn[]; readonly orders: Order[]; readonly rents: (RentOrder | null)[]; readonly settings: (SettingOrder | null)[]; readonly froms: (From | null)[]; handIns: number; readonly lives: Map<Mark, Live> };
+export type Remembered = { readonly jobs: HandIn[]; readonly orders: Order[]; readonly rents: (RentOrder | null)[]; readonly settings: (SettingAsked | null)[]; readonly froms: (From | null)[]; handIns: number; readonly lives: Map<Mark, Live> };
 /** Its jobs live on when a receiver is gone: give the same one to the next. */
 export const receivingDisk = (): Remembered => ({ jobs: [], orders: [], rents: [], settings: [], froms: [], handIns: 0, lives: new Map() });
 
@@ -140,7 +140,7 @@ export function strayIn(said: readonly (KeptHere | State | Printed)[], really: (
 export function rememberingQueue() {
   const kept = {
     rents: [] as (RentOrder | null)[],
-    settings: [] as (SettingOrder | null)[],
+    settings: [] as (SettingAsked | null)[],
     looks: [] as { readonly from: Name; readonly look: Look }[], jobs: new Map<Mark, HandUp>(), code: new Map<string, Uint8Array>(), output: new Map<Mark, Uint8Array>(),
     files: new Map<string, { readonly file: FileUp; readonly bytes: Uint8Array }>(), orders: [] as Order[], half: 0,
     /** What each computer has to know now. */

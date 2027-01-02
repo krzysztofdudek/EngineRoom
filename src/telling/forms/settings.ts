@@ -13,6 +13,8 @@ export type SettingForm = {
   readonly value: SettingValue | null; readonly default: SettingValue | null; readonly kind: SettingKind;
   /** Of a number alone. */
   readonly min?: number; readonly max?: number; readonly step?: number; readonly unit?: Unit;
+  /** Of a choice alone. The command puts the label beside each value. */
+  readonly choices?: readonly { readonly value: Name }[];
   /** With `money` alone. */
   readonly currency?: Currency; readonly decimals?: number;
   readonly used: number | null; readonly spends: boolean; readonly daily: boolean; readonly can: boolean; readonly why_not: WhyFixed | null;
@@ -24,13 +26,13 @@ export type SettingForm = {
 export type SettingsForm = { readonly form: number; readonly at: Instant; readonly settings: readonly SettingForm[]; readonly hidden: number };
 /** What came of an order. `setting`: how it stands now, also beside a refusal when the reader may see it. */
 export type SetForm = { readonly form: number; readonly at: Instant; readonly setting: SettingForm } | { readonly form: number; readonly refused: NotSet; readonly setting?: SettingForm } | TriedForm;
-/** What would follow. Money is in whole units of the currency. `until`: when the month of the bill ends. `then`: the value that would come back at the end of the order, and `null` when it has none. */
+/** What would follow. Money is in whole units of the currency. `until`: when the month of the bill ends. `then`: the value that would come back at the end of the order, and `null` when it has none, or when several were tried. */
 export type TriedForm = { readonly form: number; readonly at: Instant; readonly ends_at: Instant | null; readonly costs_at_most: number | null; readonly until: Instant | null; readonly currency: Currency | null; readonly then: SettingValue | null };
 
 const DECIMALS = 2;
 const settingForm = ({ row, id, of, value, max, used, whyNot, set, until, then }: Standing): SettingForm => ({
   id, of: { kind: row.of, name: of }, value, default: row.default, kind: row.kind,
-  ...row.unit && { min: row.min ?? 0, ...max !== null && { max }, step: row.step ?? 1, unit: row.unit }, ...row.unit === 'money' && { currency: 'USD', decimals: DECIMALS },
+  ...row.unit && { min: row.min ?? 0, ...max !== null && { max }, step: row.step ?? 1, unit: row.unit }, ...row.choices && { choices: row.choices.map((one) => ({ value: one })) }, ...row.unit === 'money' && { currency: 'USD', decimals: DECIMALS },
   used, spends: row.spends, daily: row.daily, can: whyNot === null, why_not: whyNot, set: set && { by: set.by, on: set.on, since: instant(set.since), from: set.from }, until: orNull(until), then,
 });
 export const settingsForm = ({ settings, hidden }: { readonly settings: readonly Standing[]; readonly hidden: number }, at: number): SettingsForm => ({ form: FORM, at: instant(at), settings: settings.map(settingForm), hidden });

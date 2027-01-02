@@ -1,6 +1,6 @@
 // The end of a command at the queue that the same account keeps on the same computer.
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { Order, RentOrder, SettingOrder } from '../domain/asked.ts';
+import type { Order, RentOrder, SettingAsked } from '../domain/asked.ts';
 import type { Refusal } from '../domain/told.ts';
 import { ANSWERS, FORM, LARGEST, QUESTIONS } from '../forms/here.ts';
 import type { Here } from '../ports/here.ts';
@@ -10,7 +10,7 @@ import { clean, gathered, hear, patient, say, within, type Heard } from './messa
 export type ToOwnQueue = {
   /** Asked once. `nobody`: no queue was ever kept here. `connection-ended`: it has not heard the order. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
-  settings(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
+  settings(order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
   order(order: Order): Promise<'done' | Refusal | Unsure | 'nobody'>;
   /** A queue before 0.20.0 refuses it. */
   status(): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;

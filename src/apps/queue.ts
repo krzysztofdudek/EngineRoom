@@ -11,7 +11,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { From, Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workOn, workThere } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsTried, type SettingsFile, type Wire, type Work, type Wrong, workOn, workThere } from '../talk/offers.ts';
 import { changedIn, courseOf, dueIn, endedOf, expectedOf, firstIn, heldOf, judged, keyOf, latelyIn, listed, notSetForm, outUntil, piled, setForm, settingsForm, settingsSet, triedForm, withSets, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Change, type Holds, type HoldsNow, type Lately, type NotSet, type Pile, type Record as Ends, type Sees, type SetForm, type Setting, type SettingId, type SettingValue, type Standing, type Stands, type Word } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects' | 'release'> & {
@@ -875,7 +875,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     async settings(from, order) {
       if (isRentedName(from) || hasLeft(from)) return no('may-not-steer');
       await readsAreas();
-      return { form: formOf(order ? await inTurn(SET, () => sets(from, order)) : settingsForm(listed(seesOf(from), holdsNow()), clock.now())) };
+      return { form: formOf(order ? await inTurn(SET, () => 'together' in order ? triesAll(from, order) : sets(from, order)) : settingsForm(listed(seesOf(from), holdsNow()), clock.now())) };
     },
     // What runs on a rented computer has its key too, so that one hears nothing of others here.
     status: async (from) => isRentedName(from) ? no('may-not-steer') : statusFor(from),
@@ -988,30 +988,49 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const beside = besideOf(Object.fromEntries(Object.entries(ends()).filter(([key]) => its.includes(key)).map(([key, pile]) => [key, order.as === null ? [] : pile.map((one) => 'outs' in one.back ? { ...one, back: { outs: one.back.outs.filter(({ as }) => as !== order.as) } } : one)])));
     return beside && renter.owes ? no('not-kept') : orderNow(from, order, beside && { puts: beside.puts ?? new Map() });
   }
+  /** Brings up to date what a change is judged by. Whatever somebody has said since the last look at the clock ends what was set until an hour. */
+  async function readies(): Promise<void> {
+    await looksAtFile();
+    await endsDue();
+    await writesSettings();
+  }
+  const standingOf = (from: Name, { id, of }: Pick<SettingOrder, 'id' | 'of'>) => listed(seesOf(from), holdsNow()).settings.find((some) => id === some.id && some.of === (of ?? (some.row.of === 'computer' ? from : null)));
+  /** What a change would leave, or why it is none. */
+  function wouldBe(from: Name, order: Pick<SettingOrder, 'id' | 'of' | 'value' | 'was' | 'until'>): { readonly one: Standing; readonly key: string; readonly value: SettingValue; readonly pile: Pile<Back> } | { readonly refused: SetForm } {
+    const one = standingOf(from, order);
+    const may = judged(one, order, clock.now());
+    if (!one || 'refused' in may) return { refused: notSetForm('refused' in may ? may.refused : 'unknown-setting', one) };
+    const key = keyOf(one.id, one.of);
+    return { one, key, value: may.value, pile: piled(ends()[key] ?? [], { value: may.value, until: order.until, back: backOf(one.id, one) }) };
+  }
+  /** What would follow if all of them were set at once. */
+  async function triesAll(from: Name, { together, until }: SettingsTried): Promise<SetForm> {
+    if (isClosed) return notSetForm('not-kept');
+    await readies();
+    const all: Exclude<ReturnType<typeof wouldBe>, { readonly refused: SetForm }>[] = [];
+    for (const order of together) {
+      const its = wouldBe(from, { ...order, until });
+      if ('refused' in its) return its.refused;
+      all.push(its);
+    }
+    return triedForm(all.some(({ one }) => one.row.of === 'rented') ? renter.expected(phasesWith(new Map(all.map(({ key, value, pile }) => [key, { value, pile }])))) : null, clock.now());
+  }
   /** Sets one, in the turn of all that is set here, so that what was judged still holds. */
   async function sets(from: Name, order: SettingOrder): Promise<SetForm> {
     if (isClosed) return notSetForm('not-kept');
-    const sees = seesOf(from);
-    await looksAtFile();
-    // Whatever somebody has said since the last look at the clock ends what was set until an hour.
-    await endsDue();
-    await writesSettings();
-    const look = () => listed(sees, holdsNow()).settings.find((some) => order.id === some.id && some.of === (order.of ?? (some.row.of === 'computer' ? from : null)));
-    const one = look();
-    const may = judged(one, order, clock.now());
-    if (!one || 'refused' in may) return notSetForm('refused' in may ? may.refused : 'unknown-setting', one);
-    const { value } = may, { id } = one, { until } = order;
-    const [key, back] = [keyOf(id, one.of), backOf(id, one)];
-    const pile = piled(ends()[key] ?? [], { value, until, back });
+    await readies();
+    const its = wouldBe(from, order);
+    if ('refused' in its) return its.refused;
+    const { one, key, value, pile } = its, { id } = one, { until } = order;
     if (order.tries) {
       const stays = pile.at(-1)?.back;
-      return triedForm(one.row.of === 'rented' ? renter.expected(phasesWith(id, value, pile)) : null, clock.now(), until === null || !stays ? null : thenOf(id, one.of, stays, until));
+      return triedForm(one.row.of === 'rented' ? renter.expected(phasesWith(new Map([[key, { value, pile }]]))) : null, clock.now(), until === null || !stays ? null : thenOf(id, one.of, stays, until));
     }
     if (value === one.value && until === one.until && isInFile(id, value)) return setForm(one, clock.now());
-    const refused = await puts(one, value, until, sees.steers ? null : from, { [key]: pile });
-    if (refused) return notSetForm(refused, look());
+    const refused = await puts(one, value, until, seesOf(from).steers ? null : from, { [key]: pile });
+    if (refused) return notSetForm(refused, standingOf(from, order));
     await writesSettings((name) => namesOf(key).includes(name) || (id === 'in_queue' && name.endsWith('.in_queue')) ? { by: 'person', on: from, from: order.through } : endedBy(name));
-    return setForm(look() ?? one, clock.now());
+    return setForm(standingOf(from, order) ?? one, clock.now());
   }
   /** Whether the file says the number that holds too. A higher one there holds for nobody, and a lower one can have been set without it. */
   function isInFile(id: SettingId, value: SettingValue): boolean {
@@ -1019,10 +1038,10 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     if (!its || (id !== 'rent.most' && id !== 'rent.day' && id !== 'rent.month')) return true;
     return value === (id === 'rent.most' ? its.most ?? TUNING.most : its.money?.[id === 'rent.day' ? 'day' : 'month']);
   }
-  /** What would hold of renting one after the other, each with its own ends, if this were set. */
-  function phasesWith(id: SettingId, value: SettingValue, pile: Pile<Back>): Parameters<HoldingRent['expected']>[0] {
+  /** What would hold of renting one after the other, each with its own ends, if these were set. */
+  function phasesWith(changed: ReadonlyMap<string, { readonly value: SettingValue; readonly pile: Pile<Back> }>): Parameters<HoldingRent['expected']>[0] {
     const all = allNow();
-    const courses = new Map((['rent.on', 'rent.most', 'rent.day', 'rent.month'] as const).map((one) => [one, courseOf(one === id ? pile : ends()[one] ?? [], one === id ? value : all.get(one)?.value ?? null, (back, until) => thenOf(one, null, back, until))]));
+    const courses = new Map((['rent.on', 'rent.most', 'rent.day', 'rent.month'] as const).map((one) => [one, courseOf(changed.get(one)?.pile ?? ends()[one] ?? [], changed.get(one)?.value ?? all.get(one)?.value ?? null, (back, until) => thenOf(one, null, back, until))]));
     const cuts = [...new Set([...courses.values()].flat().flatMap(({ until }) => until ?? [])), Infinity].toSorted((a, b) => a - b);
     return cuts.map((to) => {
       const at = (one: SettingId) => courses.get(one as 'rent.on')?.find(({ until }) => until === null || until >= to)?.value ?? null;

@@ -21,7 +21,7 @@ import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, foundOn, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work, type SettingOrder } from '../talk/offers.ts';
+import { askedOfQueue, foundOn, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work, type SettingAsked, type SettingOrder } from '../talk/offers.ts';
 import { endedOf, expectedOf, latelyIn, readHere, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
@@ -418,9 +418,10 @@ export async function receiver(around: Around): Promise<Stopped> {
     return refused ?? done;
   }
   /** The queue knows an area that stays here only by its mark, so an order about it has to name that one. */
-  async function settingsHere(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal> {
+  async function settingsHere(order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | Refusal> {
     const known = unnamed.size;
-    const asked = order?.id === 'rented' && order.of !== null && around.only_here().includes(order.of) ? { ...order, of: markOf(order.of) } : order;
+    const marked = <T extends Pick<SettingOrder, 'id' | 'of'>>(one: T): T => one.id === 'rented' && one.of !== null && around.only_here().includes(one.of) ? { ...one, of: markOf(one.of) } : one;
+    const asked = order && ('together' in order ? { ...order, together: order.together.map(marked) } : marked(order));
     if (unnamed.size > known) await keepsUnnamed();
     const said = namedForm(orEnded(await far.settings(asked)), unnamed);
     return 'form' in said ? formOf(readHere(JSON.parse(new TextDecoder().decode(said.form)))) : said;

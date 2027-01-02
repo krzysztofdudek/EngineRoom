@@ -6,11 +6,14 @@ import type { MendedWhy, NotSet, SettingKind, SettingOf, Unit, WhyFixed } from '
 import { seesArea, seesComputer, seesMoney, type Sees } from './sees.ts';
 import type { Mended } from './stands.ts';
 
-export type SettingValue = number | boolean;
+/** A text is one of the values of a `choice`. */
+export type SettingValue = number | boolean | Name;
 /** `spends`: more of it raises the most that can be spent. `daily`: it is changed from day to day. `default`: nothing where nobody but a person may say a value. */
 type Row = {
   readonly of: SettingOf; readonly kind: SettingKind; readonly default: SettingValue | null; readonly daily: boolean; readonly spends: boolean;
   readonly min?: number; readonly max?: number; readonly step?: number; readonly unit?: Unit;
+  /** Words of their own, and none that reads as a number or as a switch. */
+  readonly choices?: readonly Name[];
 };
 const MONEY = { of: 'rented', kind: 'number', default: null, daily: true, spends: true, min: 0, max: 1000, step: 0.5, unit: 'money' } as const;
 const SWITCH = { kind: 'switch', spends: false } as const;
@@ -27,6 +30,8 @@ export const SETTINGS = [
   { id: 'rented', of: 'area', ...SWITCH, default: false, daily: false },
 ] as const satisfies readonly (Row & { readonly id: string })[];
 export type SettingId = typeof SETTINGS[number]['id'];
+/** Nothing for one that only a newer queue knows. */
+export const kindOf = (id: string): SettingKind | undefined => SETTINGS.find((one) => one.id === id)?.kind;
 
 /** What holds of one setting. `until`: when it ends by itself. `used`: what there is of it. */
 export type Holds = { readonly value: SettingValue | null; readonly until?: number | null; /** What holds after that. */ readonly then?: SettingValue | null; readonly used?: number | null; /** It would change nothing. */ readonly idle?: boolean };
@@ -75,7 +80,7 @@ export function judged(one: Standing | undefined, { value: said, until, was }: W
   const { row, max } = one;
   const value = said ?? row.default;
   const isNumber = (some: number) => some >= (row.min ?? 0) && some <= (max ?? Infinity) && (row.unit === 'money' ? Math.abs(some * CENTS - Math.round(some * CENTS)) < 1e-6 : Number.isInteger(some));
-  const fits = value !== null && (typeof value === 'number' ? row.kind === 'number' && isNumber(value) : row.kind === 'switch');
+  const fits = value !== null && (typeof value === 'number' ? row.kind === 'number' && isNumber(value) : typeof value === 'string' ? row.choices?.includes(value) === true : row.kind === 'switch');
   return fits && (until === null || until > now) ? { value } : { refused: 'out-of-bounds' };
 }
 const CENTS = 100;

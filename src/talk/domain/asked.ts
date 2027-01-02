@@ -39,16 +39,21 @@ export type RentOrder =
   /** So many rented computers at once. */
   | { readonly do: 'size'; readonly most: number };
 
-/** What a setting can be: a switch or a number. Money is in dollars there, as people type it. */
-export type SettingValue = number | boolean;
+/** What a setting can be: a number, a switch or one of a few words. Money is in dollars there, as people type it. */
+export type SettingValue = number | boolean | Name;
 /** One setting to change. `value`: `null` puts back what holds without a word. `until` is a moment of the wall clock. `was`: only while this holds. `tries`: nothing changes. `through`: what the program calls itself that asks. */
 export type SettingOrder = { readonly id: Name; readonly of: Name | null; readonly value: SettingValue | null; readonly until: number | null; readonly was: SettingValue | null; readonly tries: boolean; readonly through: Name | null };
+/** What would follow if all of these were set as one change. Nothing changes. */
+export type SettingsTried = { readonly together: readonly Pick<SettingOrder, 'id' | 'of' | 'value' | 'was'>[]; readonly until: number | null };
+export type SettingAsked = SettingOrder | SettingsTried;
 
 /** What a person types about the guard of this computer. `only-says`: it notes what it would end, and ends nothing. Nothing: it only asks. */
 export type GuardOrder = 'on' | 'only-says' | 'off' | null;
 
 /** More than anybody rents, so a slip of the finger is caught. */
 export const SIZE_MOST = 100;
+/** A list with something in it. */
+const someOf = <T>(read: Read<T>): Read<readonly T[]> => (some) => { const all = listOf(read)(some); return all?.length ? all : undefined; };
 const size: Read<number> = (some) => { const its = count(some); return its !== undefined && its <= SIZE_MOST ? its : undefined; };
 
 export type Parcel = 'code' | 'packages';
@@ -84,8 +89,10 @@ export const readRentOrder: Read<RentOrder> = either(
   record<Extract<RentOrder, { do: 'off' }>>({ do: oneOf('off'), now: yesOrNo }),
   record<Extract<RentOrder, { do: 'size' }>>({ do: oneOf('size'), most: size }),
 );
-const settingValue: Read<SettingValue> = either(amount, yesOrNo);
-export const readSettingOrder: Read<SettingOrder> = record<SettingOrder>({ id: name, of, value: orNull(settingValue), until: orNull(amount), was: orNull(settingValue), tries: yesOrNo, through: orNull(name) });
+const settingValue: Read<SettingValue> = either(amount, yesOrNo, name);
+const wish = { id: name, of, value: orNull(settingValue), was: orNull(settingValue) };
+export const readSettingAsked: Read<SettingAsked> = either(record<SettingOrder>({ ...wish, until: orNull(amount), tries: yesOrNo, through: orNull(name) }),
+  record<SettingsTried>({ together: someOf(record<SettingsTried['together'][number]>(wish)), until: orNull(amount) }));
 export const readGuardOrder: Read<GuardOrder> = orNull(oneOf('on', 'only-says', 'off'));
 const what = oneOf('code', 'packages');
 export const readKept = record<Kept>({ number: name, wants: listOf(what), has });

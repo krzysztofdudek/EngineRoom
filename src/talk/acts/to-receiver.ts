@@ -1,7 +1,7 @@
 import type { End } from '../../passage/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { GuardOrder, Order, RentOrder, SettingOrder } from '../domain/asked.ts';
+import type { GuardOrder, Order, RentOrder, SettingAsked } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
 import { follows } from '../domain/output.ts';
@@ -28,7 +28,7 @@ export type ToReceiver = {
   red(which: Which): Promise<Repeats | Refusal | 'no answer'>;
   /** Says how renting stands, after the order when there is one. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
-  settings(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
+  settings(order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
   /** Says how the guard of this computer stands, after the order when there is one. */
   guard(how: GuardOrder): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'no answer'>;
   /** The forms of `telling`, as it wrote them. `since` is a moment of the wall clock. */
@@ -54,7 +54,7 @@ const unsureOf = (before: boolean, no: No): No | Unsure => !before ? no : no ===
 /** For whoever only asks: nothing changes by it, heard or not. */
 const sure = <T extends object | string>(came: T | Unsure): T | No => typeof came === 'object' && 'unsure' in came ? came.unsure ?? 'no answer' : came;
 
-type Said = { readonly job: HandIn } | { readonly which: Which; readonly from: From | null } | { readonly order: Order | RentOrder | SettingOrder | null } | { readonly how: GuardOrder } | { readonly since: number } | Record<never, never>;
+type Said = { readonly job: HandIn } | { readonly which: Which; readonly from: From | null } | { readonly order: Order | RentOrder | SettingAsked | null } | { readonly how: GuardOrder } | { readonly since: number } | Record<never, never>;
 
 export function toReceiver(here: Here, clock: Clock): ToReceiver {
   /** Whether it was awake for so long since then. An alarm can ring a moment early. */

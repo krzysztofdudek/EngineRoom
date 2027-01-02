@@ -2195,6 +2195,8 @@ With `--json` each entry has all that a page needs:
 
 **`lease set <id> <value>`** answers with the setting as it stands then, in the field `setting`. A switch takes `on` and `off`.
 
+**A `choice`** is the third kind of setting, for one of a few words. None of them is there yet. Its entry has `choices`, such as `[{ "value": "fast", "label": "As fast as it can" }]`, and `lease set` takes one `value` out of them. A value is a word of its own, never a number or one of those for a switch, such as `on`. Any other is `out-of-bounds`. Like all words, the `label` comes from the command, and a command that does not know it says the `value`.
+
 | Option | What it does |
 |---|---|
 | `--of "<name>"` | the computer; without it the one where it is typed |
@@ -2214,6 +2216,10 @@ $ lease set rent.month 60 --was 30 --json
 [1]
 ```
 
+**Several at once** go only with `--try`, and count as one change: `lease set rent.day 4 rent.month 20 --try --json`. For money that is often more than each of them alone says, because the lower of two limits holds back what the other one would allow. There is one answer, of the same form. `--was` stands either not at all or once for each, in the same order. `--until` and `--of` stand once and hold for all of them, and `--default` goes only with one. `then` is `null`, because each has its own. The first that is refused refuses all of them, and `setting` says which one it is. The same `id` twice is no command.
+
+Without `--try` each is a change of its own. Some stand in `computers.json`, some in the state of the queue and some in that of renting, and no single write reaches all of them. So several could not be kept all or none when the queue stops halfway. A page that raises two limits sends one after the other, each with its `--was`. Until the second one is there, the lower one still holds.
+
 **`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already and with what comes back at each `--until`: the limit of the month, or less when the limits of its days that are left come to less, and never less than what is spent and set aside already. `until` is when that month ends. `then` is the value that would come back at the end of the order, and `null` when it has no `--until`. `ends_at` is the first moment at which the money of a day or of the month ends if as many work then as jobs need now, also on a later day of this month. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
 
 | `refused` | When |
@@ -2224,7 +2230,7 @@ $ lease set rent.month 60 --was 30 --json
 | `unknown-setting` | there is none of that `id` and name, or this reader may not see it |
 | `not-kept` | the disk is full, or `computers.json` is not there, cannot be read or cannot be written, or somebody has changed it by hand while this was being written. What held holds, and the file says it |
 | `may-still-hold` | the disk took one part of the change and not the other, and what was written could not be taken back. It may hold now or later. Make room, and read the list again |
-| `too-old` | the queue, or the receiver of this computer, is from before 0.18.0 |
+| `too-old` | the queue, or the receiver of this computer, is from before 0.18.0, or from before 0.20.0 when several are tried at once or the value is a word of a `choice` |
 | `connection-ended` | no answer came. Read the list again before you try once more |
 
 `setting` stands beside a refusal when this reader may see it.
@@ -2621,7 +2627,7 @@ lease: heavy commands take turns
 * lease rent size <n>               how many there may be, 0 to 100
 * lease rent limit <day> <month>    how much they may cost
   lease settings [--json]           what can be set here, and what holds
-  lease set <id> <value> [--of "<computer>"] [--until <hour or weekday>] [--try]   changes one of them; --default in place of the value puts back what holds without a word
+  lease set <id> <value> [--of "<computer>"] [--until <hour or weekday>] [--try]   changes one of them, and with --try says what several <id> <value> would do together; --default in place of the value puts back what holds without a word
 * lease key "<program>" ...         a key for a program that shows or steers the queue; with the name of a computer of the queue: whether it may steer the others
   lease share [--cores <n>] [--last] this computer keeps a queue for several; --last: it runs a job only when nobody else can
   lease join <address> <word>       this computer goes into a queue; lease join --cores <n>: so many cores for jobs

@@ -1,7 +1,7 @@
 import type { Code, Found, Picture, Refused, Step } from '../../src/code/offers.ts';
 import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type CommandWord, type Mark, type WholePath } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
-import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, Repeats, RentOrder, SettingOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
+import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, Repeats, RentOrder, SettingAsked, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
 import { heldLines, lease, say, showing, type Checked, type Mine, type Own } from '../../src/words/offers.ts';
 import { settled } from '../pace.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
@@ -92,7 +92,7 @@ export type Typed = {
   /** What was asked about rented computers. */
   readonly rents: readonly (RentOrder | null)[];
   /** What was asked about the settings. */
-  readonly settings: readonly (SettingOrder | null)[];
+  readonly settings: readonly (SettingAsked | null)[];
   /** Milliseconds from the first letter to the end. */
   readonly took: number; readonly words: readonly (readonly string[])[];
   /** What ran in the folder, without a queue. */
@@ -122,7 +122,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   screen.gives(evening.given ?? '');
   const sessions: string[] = [];
   const [handed, asked, orders, words]: [HandIn[], Which[], Order[], (readonly string[])[]] = [[], [], [], []];
-  const rents: (RentOrder | null)[] = [], settings: (SettingOrder | null)[] = [];
+  const rents: (RentOrder | null)[] = [], settings: (SettingAsked | null)[] = [];
   const forgot: number[] = [];
   for (const { at, does } of then) world.ring(at, () => does(screen));
 

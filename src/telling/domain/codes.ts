@@ -68,7 +68,7 @@ export const ENDS_OF: Readonly<Record<What, Ends>> = {
 // The codes of `lease settings` and `lease set`. A new one may come.
 /** What a setting is of. */
 export const SETTING_OF = ['rented', 'computer', 'area'] as const;
-export const SETTING_KINDS = ['number', 'switch'] as const;
+export const SETTING_KINDS = ['number', 'switch', 'choice'] as const;
 export const UNITS = ['cores', 'computers', 'minutes', 'percent', 'money'] as const;
 /** Why a setting is only shown. */
 export const WHY_FIXED = ['card-says-no', 'may-not-steer', 'no-effect-now'] as const;

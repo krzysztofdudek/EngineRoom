@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LONE, types, type Evening } from '../../../sim/things/typing.ts';
 import { NOT_SET } from '../../../src/telling/domain/codes.ts';
-import { listed, SETTINGS, type HoldsNow } from '../../../src/telling/domain/settings.ts';
+import { judged, listed, SETTINGS, type HoldsNow } from '../../../src/telling/domain/settings.ts';
 import { notSetForm, setForm, settingsForm, triedForm, type SetForm } from '../../../src/telling/forms/settings.ts';
 import { typed } from '../../../src/words/offers.ts';
 import { at, name } from '../../driver/alice.ts';
@@ -104,4 +104,38 @@ test('a computer without a queue says so, and has nothing to set', async () => {
   const set = await says('set rent.month 60', [], { mine: LONE });
   assert.equal(set.exit, 1);
   assert.match(set.err, /there is no setting rent\.month here/);
+});
+test('several are typed with --try alone, and count as one', async () => {
+  const set = (line: string) => { const what = typed(['set', ...line.split(' ')]); return what.do === 'set' ? what.set : what; };
+  const NONE = { of: null, until: null, tries: true, from: null, json: false };
+  assert.deepEqual(set('rent.day 4 rent.month 20 --try'), { id: 'rent.day', value: 4, was: null, more: [{ id: 'rent.month', value: 20, was: null }], ...NONE });
+  assert.deepEqual(set('--was 3 rent.day 4 rent.month 20 --try --was 10 --json'), { id: 'rent.day', value: 4, was: 3, more: [{ id: 'rent.month', value: 20, was: 10 }], ...NONE, json: true });
+  for (const line of ['rent.day 4 rent.month 20', 'rent.day 4 rent.month --try', 'rent.day rent.month --default --try', 'rent.day 4 rent.day 5 --try', 'rent.day 4 rent.month 20 --try --was 3', 'rent.day 4 --was 3 --was 4', 'rent.day 4 rent.month many --try'])
+    assert.deepEqual(set(line), { do: 'wrong', wrong: { why: 'usage', of: 'set' } }, line);
+  const line = 'set rent.day 4 rent.month 20 --was 3 --was 10 --try';
+  const { exit, out, asked } = await says(`${line} --json`, [bytes(triedForm({ ends_at: null, costs_at_most: 20_000_000, until: null }, NOW))]);
+  assert.deepEqual([exit, (JSON.parse(out) as { costs_at_most: number }).costs_at_most], [0, 20]);
+  assert.deepEqual(asked, [{ together: [{ id: 'rent.day', of: null, value: 4, was: 3 }, { id: 'rent.month', of: null, value: 20, was: 10 }], until: null }]);
+  assert.match((await says(line, [bytes(notSetForm('changed-meanwhile', standing('rent.month')))])).err, /^lease: somebody has changed rent\.month meanwhile\. It stands at \$40\.00\. Nothing changed\n$/);
+  assert.match((await says(line, [bytes(notSetForm('unknown-setting'))])).err, /^lease: there is no setting rent\.day or rent\.month here\./);
+});
+test('a version that knows the settings and not several at once, or no word as a value, is named', async () => {
+  for (const line of ['set rent.day 4 rent.month 20 --try', 'set rent.pace fast']) {
+    assert.match((await says(line, [{ refused: 'connection-ended' }, list()])).err, /^lease: the queue is older than 0\.20\.0 and does not know such a change\. .* on the computer that keeps the queue\. Nothing changed\n$/);
+    assert.match((await says(line, ['no answer', list()])).err, /^lease: the part of Engine Room that keeps the jobs of this computer is older than 0\.20\.0 .* here\. Nothing changed\n$/);
+  }
+  assert.match((await says('set rent.pace fast', [{ unsure: null }, list()])).err, /^lease: no answer came\./);
+});
+test('one of a few words is taken, shown and refused with the words that it can be', async () => {
+  const pace = { ...standing('rent.most'), id: 'rent.pace', value: 'slow', row: { of: 'rented', kind: 'choice', default: 'slow', daily: true, spends: false, choices: ['slow', 'fast'] }, max: null, used: null } as unknown as ReturnType<typeof standing>;
+  const wish = { until: null, was: null };
+  assert.deepEqual([judged(pace, { ...wish, value: name('fast') }, NOW), judged(pace, { ...wish, value: null, was: name('slow') }, NOW)], [{ value: 'fast' }, { value: 'slow' }]);
+  for (const value of [name('quick'), name('FAST'), 2, true]) assert.deepEqual(judged(pace, { ...wish, value }, NOW), { refused: 'out-of-bounds' });
+  assert.deepEqual(judged(pace, { ...wish, value: name('fast'), was: name('fast') }, NOW), { refused: 'changed-meanwhile' });
+  for (const [id, value] of [['rent.month', name('40')], ['rent.on', name('on')]] as const) assert.deepEqual(judged(standing(id), { ...wish, value }, NOW), { refused: 'out-of-bounds' }, id);
+  const { asked, out } = await says('set rent.pace fast --was slow --json', [bytes(setForm({ ...pace, value: name('fast') }, NOW))]);
+  assert.deepEqual(asked.map((one) => one && 'id' in one && [one.id, one.value, one.was]), [['rent.pace', 'fast', 'slow']]);
+  const { setting } = JSON.parse(out) as { setting: Record<string, unknown> };
+  assert.deepEqual([setting['kind'], setting['value'], setting['choices']], ['choice', 'fast', [{ value: 'slow', label: 'slow' }, { value: 'fast', label: 'fast' }]]);
+  assert.match((await says('set rent.pace quick', [bytes(notSetForm('out-of-bounds', pace))])).err, /^lease: rent\.pace takes slow or fast, and --until .* Nothing changed\n$/);
 });

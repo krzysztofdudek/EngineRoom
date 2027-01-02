@@ -1,9 +1,9 @@
 // Asks the queue what can be set, or has it set one of them, and says what came of it to a person or to a program.
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { Refusal, SettingOrder, ToOwnQueue, ToReceiver } from '../../talk/offers.ts';
+import type { Refusal, SettingAsked, ToOwnQueue, ToReceiver } from '../../talk/offers.ts';
 import { notSetForm, type NotSet, type SetForm, type SettingForm, type SettingsForm } from '../../telling/offers.ts';
 import type { Mine, Says } from '../domain/says.ts';
-import { settingOrder, type SetTyped } from '../domain/settings.ts';
+import { settingAsked, type SetTyped } from '../domain/settings.ts';
 import type { Speaks } from '../domain/speaks.ts';
 import type { Show } from './show.ts';
 
@@ -13,9 +13,12 @@ const [DONE, NOT_DONE] = [0, 1];
 const formOf = <T>({ form }: { readonly form: Uint8Array }) => JSON.parse(new TextDecoder().decode(form)) as T;
 const REFUSED: Readonly<Partial<Record<Refusal['refused'], NotSet>>> = { 'may-not-steer': 'may-not-steer', 'not-kept': 'not-kept' };
 
+/** What a version before 0.20.0 does not know, though it knows the settings. */
+const isSince20 = (order: SettingAsked) => 'together' in order || isWord(order);
+const isWord = ({ value, was }: Pick<SetTyped, 'value' | 'was'>) => typeof value === 'string' || typeof was === 'string';
 /** What came, or why nothing did. An older program closes the door at a word that it does not know, so whoever answers a word that it knows is older. */
-async function asks<T>(order: SettingOrder | null, { receiver, queue, mine: { lone } }: Parts): Promise<{ readonly came: T } | 'nobody' | { readonly why: NotSet; readonly lacks: Lacks }> {
-  const ask = (some: SettingOrder | null) => lone ? queue.settings(some) : receiver.settings(some);
+async function asks<T>(order: SettingAsked | null, { receiver, queue, mine: { lone } }: Parts): Promise<{ readonly came: T } | 'nobody' | { readonly why: NotSet; readonly lacks: Lacks }> {
+  const ask = (some: SettingAsked | null) => lone ? queue.settings(some) : receiver.settings(some);
   const came = await ask(order);
   if (came === 'nobody') return came;
   if (typeof came === 'object' && 'form' in came) return { came: formOf<T>(came) };
@@ -24,6 +27,8 @@ async function asks<T>(order: SettingOrder | null, { receiver, queue, mine: { lo
   if (why) return { why, lacks: null };
   const list = order ? await ask(null) : came;
   const knows = typeof list === 'object' && 'form' in list;
+  // The own door of an older queue only closes, and then nobody can say of a change whether it was done. Trying changes nothing.
+  if (knows && order && isSince20(order) && (isRefused || typeof came === 'string' || (lone && ('together' in order || order.tries)))) return { why: 'too-old', lacks: lone || isRefused ? 'queue' : 'receiver' };
   const older = knows ? 'no answer' : await (lone ? queue.rent(null) : receiver.status());
   return typeof older === 'object' && 'form' in older ? { why: 'too-old', lacks: lone || isRefused ? 'queue' : 'receiver' } : { why: 'connection-ended', lacks: null };
 }
@@ -39,7 +44,7 @@ export async function settings(json: boolean, shown: Show, parts: Parts): Promis
 }
 export async function set(typed: SetTyped, shown: Show, parts: Parts): Promise<number> {
   const { speaks, clock } = parts, { json } = typed;
-  const its = await asks<SetForm>(settingOrder(typed, clock.now()), parts);
+  const its = await asks<SetForm>(settingAsked(typed, clock.now()), parts);
   if (its === 'nobody') return refuses(notSetForm('unknown-setting'), typed, null, json, shown, parts);
   if ('why' in its) return refuses(notSetForm(its.why), typed, its.lacks, json, shown, parts);
   const { came } = its;
@@ -52,12 +57,13 @@ const writes = (some: object, shown: Show) => shown.form(new TextEncoder().encod
 async function refuses(came: SetForm, typed: SetTyped | null, lacks: Lacks, json: boolean, shown: Show, { speaks }: Parts): Promise<number> {
   if (!('refused' in came)) return NOT_DONE;
   const { setting, refused } = came;
+  const ids = setting ? [setting.id] : typed ? [typed, ...typed.more ?? []].map(({ id }) => id) : [];
   if (json) await writes({ ...came, ...setting && { setting: withWords(setting, speaks) } }, shown);
-  else await shown.lines([{ say: 'setting-not-set', why: refused, id: typed?.id ?? null, of: typed?.of ?? null, setting: setting ?? null, lacks }]);
+  else await shown.lines([{ say: 'setting-not-set', why: refused, ids, since: typed && (typed.more || isWord(typed)) ? '0.20.0' : '0.18.0', of: typed?.of ?? null, setting: setting ?? null, lacks }]);
   return NOT_DONE;
 }
 /** The words stand before the value, where a person who reads the form looks for them. */
-function withWords({ id, of, why_not, set, until, then, ...rest }: SettingForm, { say }: Speaks): object {
+function withWords({ id, of, why_not, set, until, then, choices, ...rest }: SettingForm, { say }: Speaks): object {
   const part = (what: 'label' | 'says' | 'why') => say({ say: 'setting-words', id, part: what, why: why_not });
-  return { id, of, label: part('label'), says: part('says'), ...rest, why_not, why_says: part('why') || null, set, until, then };
+  return { id, of, label: part('label'), says: part('says'), ...rest, ...choices && { choices: choices.map(({ value }) => ({ value, label: say({ say: 'setting-choice', id, value }) })) }, why_not, why_says: part('why') || null, set, until, then };
 }

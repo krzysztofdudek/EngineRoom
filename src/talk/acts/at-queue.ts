@@ -4,7 +4,7 @@ import { isMark, type Bytes, type Mark, type Name } from '../../shared/domain/te
 import { partsOf } from '../../shared/domain/together.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder, SettingOrder } from '../domain/asked.ts';
+import type { CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder, SettingAsked } from '../domain/asked.ts';
 import type { HandUp, Work } from '../domain/handed.ts';
 import type { Beside, HowFar, Look, ToComputer } from '../domain/said.ts';
 import { newer, type Latest, type Place } from '../domain/latest.ts';
@@ -40,7 +40,7 @@ export type AtQueue = {
   /** Says how renting stands, after the order when there is one. */
   rent(from: Name, order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** What can be set, or what came of an order to set one. A refusal of the order itself stands in the form. */
-  settings(from: Name, order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
+  settings(from: Name, order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   status(from: Name): Promise<{ readonly form: Uint8Array } | Refusal>;
   report(from: Name, since: number): Promise<{ readonly form: Uint8Array } | Refusal>;
 };

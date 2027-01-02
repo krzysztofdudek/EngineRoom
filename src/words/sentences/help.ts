@@ -43,7 +43,7 @@ const HELP: readonly (readonly [line: string, among?: typeof SEVERAL])[] = [
   ['  lease rent size <n>               how many there may be, 0 to 100', SEVERAL],
   ['  lease rent limit <day> <month>    how much they may cost', SEVERAL],
   ['  lease settings [--json]           what can be set here, and what holds'],
-  ['  lease set <id> <value> [--of "<computer>"] [--until <hour or weekday>] [--try]   changes one of them; --default in place of the value puts back what holds without a word'],
+  ['  lease set <id> <value> [--of "<computer>"] [--until <hour or weekday>] [--try]   changes one of them, and with --try says what several <id> <value> would do together; --default in place of the value puts back what holds without a word'],
   ['  lease leave ["<computer>"]        this computer goes out of the queue for good; on the one that keeps it, with a name: one that is silent for good', SEVERAL],
   ['What a job can do, and what leaves this computer: lease help trust'],
   ['When Engine Room itself does something wrong: lease help fault'],

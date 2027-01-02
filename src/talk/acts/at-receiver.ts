@@ -1,7 +1,7 @@
 import type { End } from '../../passage/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { GuardOrder, Order, RentOrder, SettingOrder } from '../domain/asked.ts';
+import type { GuardOrder, Order, RentOrder, SettingAsked } from '../domain/asked.ts';
 import type { HandIn } from '../domain/handed.ts';
 import type { Trouble } from '../domain/key.ts';
 import { isDone, type DoneHere, type From, type KeptFor, type Over, type OwnJob, type Refusal, type Repeats, type State, type Which } from '../domain/told.ts';
@@ -27,7 +27,7 @@ export type AtReceiver = {
   red(which: Which): Promise<Repeats | Refusal>;
   /** Says how renting stands, after the order when there is one. */
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
-  settings(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
+  settings(order: SettingAsked | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** Says how the guard of this computer stands, after the order when there is one. */
   guard(how: GuardOrder): Promise<{ readonly form: Uint8Array } | Refusal>;
   /** What the guard has just ended of this session and could not say there, in the form of `guard`. Only the first who asks hears it. */

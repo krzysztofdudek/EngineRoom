@@ -6,7 +6,7 @@ import { money } from './rented.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 /** `label`: at most 40 signs. `says`: one sentence of at most 140. */
-type Words = { readonly label: string; readonly says: string; /** Only where the code is not enough. */ readonly why?: Readonly<Partial<Record<WhyFixed, string>>> };
+type Words = { readonly label: string; readonly says: string; /** Only where the code is not enough. */ readonly why?: Readonly<Partial<Record<WhyFixed, string>>>; /** By the values of a choice. */ readonly choices?: Readonly<Record<string, string>> };
 const NO_LIMIT = { 'no-effect-now': 'Nothing is rented before somebody types on the computer that keeps the queue: lease rent limit <day> <month>' } as const;
 const WORDS: Readonly<Record<SettingId, Words>> = {
   'rent.on': { label: 'Rent computers', says: 'When it is off, no new computer is rented, and those that are there finish their jobs.', why: NO_LIMIT },
@@ -26,10 +26,13 @@ export const settingWords = ({ id, part, why }: Of<'setting-words'>): string => 
   return part === 'why' ? why ? its?.why?.[why] ?? '' : '' : its?.[part] ?? (part === 'label' ? id : '');
 };
 
+export const settingChoice = ({ id, value }: Of<'setting-choice'>): string => wordsOf(id)?.choices?.[value] ?? value;
+
 const labelOf = ({ id, of }: Pick<SettingForm, 'id' | 'of'>) => `${settingWords({ say: 'setting-words', id, part: 'label', why: null })}${of.name === null ? '' : ` (${of.name})`}`;
-function shown(value: number | boolean | null, { unit }: Pick<SettingForm, 'unit'>): string {
+function shown(value: SettingForm['value'], { id, unit }: Pick<SettingForm, 'id' | 'unit'>): string {
   if (value === null) return 'nothing yet';
   if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'string') return settingChoice({ say: 'setting-choice', id, value });
   return unit === 'money' ? money(value) : unit === 'percent' ? `${value} %` : unit === 'minutes' ? value === 0 ? 'never anybody' : `${value} min` : `${value}`;
 }
 const end = ({ until }: SettingForm, now: number) => untilTime(until, now);
@@ -48,14 +51,14 @@ export function settingTried({ tried, now }: Of<'setting-tried'>): string {
   const lasts = ends_at === null ? [] : [`with as many at work as jobs need now the money lasts until ${atTime(Date.parse(ends_at), now).replace(/^at /, '')}`];
   return `nothing changed${[...cost, ...lasts].map((one) => `. ${one.slice(0, 1).toUpperCase()}${one.slice(1)}`).join('')}`;
 }
-export function settingNotSet({ why, id, of, setting, lacks }: Of<'setting-not-set'>): string {
-  const what = `${id ?? 'this'}${of === null ? '' : ` of ${of}`}`;
+export function settingNotSet({ why, ids, since, of, setting, lacks }: Of<'setting-not-set'>): string {
+  const what = `${ids.length ? ids.join(' or ') : 'this'}${of === null ? '' : ` of ${of}`}`;
   const now = setting ? `. It stands at ${shown(setting.value, setting)}` : '';
   const more = setting?.why_not ? settingWords({ say: 'setting-words', id: setting.id, part: 'why', why: setting.why_not }) : '';
   const says = (): string => {
     switch (why) {
       case 'out-of-bounds': {
-        const bounds = setting?.kind === 'number' ? `${what} takes ${shown(setting.min ?? 0, setting)} to ${shown(setting.max ?? 0, setting)}${setting.unit === 'money' ? ', to the cent' : ', in whole numbers'}` : `${what} takes on or off`;
+        const bounds = setting?.kind === 'number' ? `${what} takes ${shown(setting.min ?? 0, setting)} to ${shown(setting.max ?? 0, setting)}${setting.unit === 'money' ? ', to the cent' : ', in whole numbers'}` : setting?.choices ? `${what} takes ${setting.choices.map(({ value }) => value).join(' or ')}` : `${what} takes on or off`;
         return `${bounds}${setting?.default === null ? ', has no default' : ''}, and --until takes only a time that is still to come`;
       }
       case 'changed-meanwhile': return `somebody has changed ${what} meanwhile${now}`;
@@ -64,7 +67,7 @@ export function settingNotSet({ why, id, of, setting, lacks }: Of<'setting-not-s
       case 'unknown-setting': return `there is no setting ${what} here. All of them: lease settings`;
       case 'not-kept': return `${what} could not be kept. The disk is full, or computers.json is not there, cannot be read or cannot be written. Look with: lease check`;
       case 'may-still-hold': return `${what} could not be kept, because the disk is full or takes no change, and it may hold all the same. Make room, then look with: lease settings`;
-      case 'too-old': return `${lacks === 'receiver' ? 'the part of Engine Room that keeps the jobs of this computer' : 'the queue'} is older than 0.18.0 and knows no settings. Update Engine Room ${lacks === 'receiver' ? 'here' : 'on the computer that keeps the queue'}`;
+      case 'too-old': return `${lacks === 'receiver' ? 'the part of Engine Room that keeps the jobs of this computer' : 'the queue'} is older than ${since} and ${since === '0.18.0' ? 'knows no settings' : 'does not know such a change'}. Update Engine Room ${lacks === 'receiver' ? 'here' : 'on the computer that keeps the queue'}`;
       case 'connection-ended': return 'no answer came. If you changed something, nobody can say whether that was done. Look with: lease settings';
     }
   };

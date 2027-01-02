@@ -162,12 +162,13 @@ export type Says =
   | { readonly say: 'rent-not-written'; readonly why: 'computers-not-there' | 'computers-unread' | 'computers-not-written' }
   /** One text of a setting, for a program. `why`: why it cannot be changed. */
   | { readonly say: 'setting-words'; readonly id: Name | SettingId; readonly part: 'label' | 'says' | 'why'; readonly why: WhyFixed | null }
+  | { readonly say: 'setting-choice'; readonly id: Name | SettingId; readonly value: string }
   | { readonly say: 'settings'; readonly form: SettingsForm; readonly now: number }
   | { readonly say: 'no-settings-here' }
   | { readonly say: 'setting-set'; readonly setting: SettingForm; readonly now: number }
   | { readonly say: 'setting-tried'; readonly tried: TriedForm; readonly now: number }
   /** `setting`: how it stands, when whoever asks may see it. `lacks`: what is too old. */
-  | { readonly say: 'setting-not-set'; readonly why: NotSet; readonly id: Name | null; readonly of: Name | null; readonly setting: SettingForm | null; readonly lacks: 'queue' | 'receiver' | null }
+  | { readonly say: 'setting-not-set'; readonly why: NotSet; /** `since`: the version that first took such a change. */ readonly ids: readonly (Name | SettingId)[]; readonly since: string; readonly of: Name | null; readonly setting: SettingForm | null; readonly lacks: 'queue' | 'receiver' | null }
   | { readonly say: 'rent-alone' | 'only-queue-rents' | 'asks-key' }
   | { readonly say: 'no-key'; readonly why: 'nobody' | 'no-key' | 'cut' }
   | { readonly say: 'wrong-words'; readonly wrong: WrongWords }

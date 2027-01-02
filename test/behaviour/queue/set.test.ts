@@ -177,6 +177,27 @@ test('to try one says what would follow, and changes nothing at all', async () =
   assert.equal(lies(queue), before);
 });
 
+test('several that are tried at once are judged as one change, and cost more than each of them alone', async () => {
+  const queue = await kettle({ service: (now) => invented({ now, bills_at: 10 * 24 * HOUR }) });
+  await queue.later(HOUR);
+  const tried = async (together: readonly (readonly [string, SettingOrder['value'], SettingOrder['was']?, Name?])[], until: number | null = null): Promise<SetForm> => {
+    const said = await queue.asks.settings(KETTLE, { together: together.map(([id, to, was = null, of = null]) => ({ id: name(id), of, value: to, was })), until });
+    if ('refused' in said) throw new Error(said.refused);
+    return JSON.parse(read(said.form));
+  };
+  const costs = async (...all: Parameters<typeof tried>) => { const form = await tried(...all); return 'costs_at_most' in form ? form.costs_at_most : form; };
+  // Six dollars a day for eleven days, and forty in the month.
+  assert.deepEqual([await costs([['rent.day', 9]]), await costs([['rent.month', 80]]), await costs([['rent.day', 9], ['rent.month', 80]])], [40, 66, 80]);
+  const at = queue.clock.now() + HOUR, before = lies(queue);
+  assert.equal(await costs([['rent.month', 80, 40], ['rent.day', 9, 6]]), 80, 'in any order, each with its own value of before');
+  assert.equal(await costs([['person', 5, null, ANVIL], ['in_queue', false, null, ANVIL]]), null);
+  assert.ok(Number(await costs([['rent.day', 9], ['rent.month', 80]], at)) <= 40, 'what comes back at the end holds too');
+  const late = await tried([['rent.day', 9, 6], ['rent.month', 80, 30]]);
+  assert.deepEqual([refused(late), 'setting' in late && late.setting?.id], ['changed-meanwhile', 'rent.month']);
+  assert.deepEqual([refused(await tried([['rent.day', 9], ['rent.month', 5_000]])), refused(await tried([['rent.weekly', 9], ['rent.month', 50]]))], ['out-of-bounds', 'unknown-setting']);
+  assert.equal(lies(queue), before);
+});
+
 test('what is set until an hour goes back to what stood there, each in its own way', async () => {
   const queue = await kettle();
   await sets(queue, 'person', 25, { of: ANVIL });
