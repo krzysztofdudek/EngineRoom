@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.20.0
+
+A fault in Engine Room itself no longer stops the queue for everybody. Only the computer that keeps the queue needs 0.20.0 for this. An older computer in the queue goes on as before, but a job typed there waits without the sentence that says why.
+
+### Added
+
+- A job that the queue cannot work out because of a fault in Engine Room is set aside, and all other jobs go on. The command says so and names `lease cancel <number>`. The job is tried again when the queue gets another version, or when a computer of the queue comes, goes or changes.
+- `lease status` says under `unusual` when a fault keeps every job from getting a place, or when something is missing in the list. Jobs that run go on.
+- `lease check`, on the computer that keeps the queue, names the place of such a fault in the program and the number of the job. Somebody can report it with that.
+- `lease status --json` has the new fields `set_aside` for a job, and `in_itself` and `faults` for the queue.
+- `lease set` with `--try` takes several settings at once, such as `lease set rent.day 4 rent.month 20 --try`, and says what they would cost together. `--was` then stands once for each, in the same order. Without `--try` the command still changes one setting at a time. The queue and the computer where it is typed both need 0.20.0 for it.
+- `lease settings --json` can have a setting of the kind `choice`, with its values and their labels in `choices`. There is none yet.
+
+### Fixed
+
+- A job for the graphics card waited beside three jobs of its own project when the queue did not know how long it takes. One that was known to take 50 minutes did not wait. Now neither waits for that reason, because such a job takes no cores from others.
+- `lease check --json` had other lines in the `say` of an entry than the one that belongs to it.
+
 ## 0.19.1 (2027-01-02)
 
 ### Fixed
