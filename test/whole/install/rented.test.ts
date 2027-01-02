@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, readFileSync, statSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import test, { type TestContext } from 'node:test';
 import { HERE, home } from '../../driver/installing.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 import { pictureIn } from '../../../src/rent/adapters/renting/service.ts';
 
 const COMES = { ENGINE_ROOM_NAME: 'Rented 1', ENGINE_ROOM_KEY: '00ff0a25'.repeat(8), ENGINE_ROOM_QUEUE: '127.0.0.1:4520' };
+/** Within a job that may use only some of the cores, one `nproc` counts all of them and another only those, so a real one says nothing sure. */
+const CORES = 12;
 function opened(t: TestContext) {
   const at = home('linux');
   t.after(at.leaves);
@@ -17,6 +18,7 @@ function opened(t: TestContext) {
   // Nobody here becomes the administrator: it only notes what it was asked for.
   at.put('stands-in/sudo', '#!/bin/sh\necho "$*" >>"$HOME/sudo"\n[ "$1" != tee ] || cat >"$HOME/ssh"\n', 0o755);
   at.put('begin', readFileSync('rented/begin', 'utf8').replace(/^FROM=.*$/m, `FROM='file://${at.path('newest')}'`));
+  at.put('stands-in/nproc', `#!/bin/sh\necho ${CORES}\n`, 0o755);
   // For so many looks the home lies on a FUSE mount. Each second somebody notes whether anything of Engine Room was there, and from which folder it was asked.
   at.put('stands-in/stat', `#!/bin/bash
 [ "$1" = -f ] || exec /usr/bin/stat "$@"
@@ -39,7 +41,7 @@ test('real installer: a new rented computer gets its name, its key and its servi
   const { status, stderr } = begins(COMES);
   assert.equal(status, 0, stderr);
   const settings = JSON.parse(readFileSync(at.path('.oma/engine-room/config/computer.json'), 'utf8')) as { server: { key_file: string } };
-  assert.deepEqual(settings, { form: 1, name: 'Rented 1', cores: availableParallelism(), server: { address: '127.0.0.1:4520', key_file: settings.server.key_file } });
+  assert.deepEqual(settings, { form: 1, name: 'Rented 1', cores: CORES, server: { address: '127.0.0.1:4520', key_file: settings.server.key_file } });
   assert.deepEqual([...readFileSync(settings.server.key_file)], Array.from({ length: 8 }, () => [0, 255, 10, 37]).flat());
   assert.equal(statSync(settings.server.key_file).mode & 0o777, 0o600);
   assert.ok(at.has(at.service('engine-room.receiver')));
