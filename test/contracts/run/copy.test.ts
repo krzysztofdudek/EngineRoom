@@ -667,8 +667,8 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await other.begin(NEXT);
     const asked: string[] = [];
     const tidied = async (shows: 'yes' | 'no' | 'could not ask') => { await other.tidy(now(), async () => {}, async (run, its) => { asked.push(`${run} ${its === tmp}`); return shows; }); return [await tmps(), (await other.has(one.store, 9)).length]; };
-    assert.deepEqual([await tidied('yes'), await tidied('could not ask')], [[2, 1], [2, 1]]);
-    assert.deepEqual(await tidied('no'), [1, 0], 'and nobody else needs its history');
+    assert.deepEqual([await tidied('could not ask'), await tidied('yes')], [[2, 1], [2, 0]], 'a program that is left keeps the folder of its run, and no history');
+    assert.deepEqual(await tidied('no'), [1, 0]);
     assert.deepEqual(asked, Array(3).fill(`${RUN} true`));
     assert.deepEqual(await tidied('no'), [1, 0]);
     assert.equal(asked.length, 3, 'nothing of it is left to ask for');

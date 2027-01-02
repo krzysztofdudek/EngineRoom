@@ -11,7 +11,7 @@ import { programsOn } from '../../../src/run/adapters/programs/linux.ts';
 import { programsOnMac } from '../../../src/run/adapters/programs/macos.ts';
 import { unitOf } from '../../../src/run/domain/group.ts';
 import type { Running, Started } from '../../../src/run/ports/programs.ts';
-import { DOES, HIDES, HIDING, invented, LETS_GO, ODDLY_NAMED, onThis, SHEDS, STAYS, UNASKED, type Computer, type Kind, type Stands } from '../../driver/programs.ts';
+import { BEGINS_LATE, DOES, HIDES, HIDING, invented, LETS_GO, ODDLY_NAMED, onThis, SHEDS, STAYS, UNASKED, type Computer, type Kind, type Stands } from '../../driver/programs.ts';
 import { NO_NAMESPACE, NOT_REAL } from '../../driver/real.ts';
 import { APART, childrenOf, everybody, IS_MAC, NOT_ALONE, printed } from '../../driver/system.ts';
 import { given } from '../../../sim/worlds/one-job.ts';
@@ -251,17 +251,31 @@ for (const alone of [true, false]) test(`real run/programs: ${alone ? 'alone in 
   assert.deepEqual([await computer.neighbour(), await next.neighbour()], [true, true]);
 });
 
+real('waits at the last look for the first file of a program that has only just begun', async (computer, t) => {
+  const { programs, tmp, variables, until } = computer;
+  const its = async () => (await everybody()).filter(({ command }) => command.includes(BEGINS_LATE.kid) && command.includes(tmp));
+  t.after(async () => { for (const { number } of await its()) process.kill(number, 'SIGKILL'); });
+  const one = await programs.start({ words: ['sh', '-c', BEGINS_LATE.text] }, tmp, variables, () => {});
+  assert.equal(await one.exit, 0);
+  await until(async () => (await its()).some(({ command }) => command.startsWith('/bin/sh')));
+  const asked = left(computer);
+  await writeFile(join(tmp, 'go'), 'go\n');
+  assert.ok((await asked).some(({ command }) => command.includes(BEGINS_LATE.kid)));
+  for (const program of await left(computer)) await programs.end(program, 'force');
+  await until(async () => !(await left(computer)).length);
+});
+
 for (const alone of [true, false]) test(`real run/programs: ${alone ? 'alone in its group' : 'in a group with others'} it leaves whoever looks into the folder of the job alone`, { skip: NOT_REAL || (alone && NOT_ALONE) }, async (t) => {
   const computer = await onThis(t, { alone }, here);
   const { programs, tmp, variables, until } = computer;
   const theirs = spawn(process.execPath, ['-e', 'console.log("here"); process.stdin.resume()'], { cwd: tmp, env: variables, stdio: ['pipe', 'pipe', 'inherit'] });
   t.after(() => theirs.kill('SIGKILL'));
   await new Promise((resolve) => { theirs.stdout.once('data', resolve); });
-  // Three that look into it from elsewhere, and whose starter has gone: who follows what is printed, who reads it by its input, and an editor with its swap file.
+  // Four from elsewhere whose starter has gone: who follows what is printed, who reads it by its input, an editor with its swap file, and who saves a file there without naming the folder.
   await writeFile(join(tmp, 'log'), 'one\n');
-  const looks = `cd /; /usr/bin/tail -f "$1/log" >/dev/null 2>&1 & echo $!; ${APART} sleep 1011 <"$1/log" >/dev/null 2>&1 & echo $!; ${APART} sleep 1012 >"$1/.log.swp" 2>/dev/null & echo $!`;
+  const looks = `cd /; /usr/bin/tail -f "$1/log" >/dev/null 2>&1 & echo $!; ${APART} sleep 1011 <"$1/log" >/dev/null 2>&1 & echo $!; ${APART} sleep 1012 >"$1/.log.swp" 2>/dev/null & echo $!; ${APART} sleep 1013 >"$1/saved" 2>/dev/null & echo $!`;
   const lookers = (await printed('/bin/sh', '-c', looks, 'sh', tmp)).trim().split('\n').map(Number);
-  assert.equal(lookers.length, 3);
+  assert.equal(lookers.length, 4);
   t.after(() => { for (const number of lookers) try { process.kill(number, 'SIGKILL'); } catch { /* it has ended by itself */ } });
   await programs.start({ words: ['sh', '-c', `exec ${STAYS.parent}`] }, tmp, variables, () => {});
   await until(async () => (await commands(computer)).includes(STAYS.parent));

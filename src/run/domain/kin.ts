@@ -79,16 +79,24 @@ export function letGo(all: readonly Told[], everybody: readonly Line[]): readonl
   const lines = new Map(everybody.map((one) => [one.start, one]));
   return all.filter((one) => isLetGo(one, lines));
 }
-/** Those of them that may be of this job: younger than its worker, in its coalition, and nobody knows yet whose they are. */
-export function mayBeOurs(all: readonly Told[], everybody: readonly Line[], worker: Worker, known: ReadonlySet<number>): readonly Told[] {
+/** Whether a word names one of these folders or something in it, also behind the name of an option. */
+const names = (words: readonly string[], folders: readonly string[]) => words.some((word) => folders.some((folder) => {
+  for (let at = word.indexOf(folder); at >= 0; at = word.indexOf(folder, at + 1)) if (!/[\w./-]/.test(word[at - 1] ?? '') && !/[\w.-]/.test(word[at + folder.length] ?? '')) return true;
+  return false;
+}));
+/**
+ * Those of them that may be of this job: younger than its worker, in its coalition, with a temporary folder of the run in their own words, and nobody knows yet
+ * whose they are. The words have to name it, because a browser of somebody else can be told by a test of the job to save a file there.
+ */
+export function mayBeOurs(all: readonly Told[], everybody: readonly Line[], worker: Worker, { known, tmpdirs }: Pick<OfAJob, 'known' | 'tmpdirs'>): readonly Told[] {
   const lines = new Map(everybody.map((one) => [one.start, one]));
-  return all.filter((one) => one.coalition === worker.coalition && !known.has(one.start) && isLetGo(one, lines) && lineOf(one, worker, known, lines) === 'unknown');
+  return all.filter((one) => one.coalition === worker.coalition && !known.has(one.start) && names(one.words, tmpdirs) && isLetGo(one, lines) && lineOf(one, worker, known, lines) === 'unknown');
 }
 /** What Vim holds open beside a file that somebody looks at in it. */
 const BESIDE_A_TEXT = /\/\.[^/]*\.sw[a-p]$/;
 /**
- * Whether one of these files, all open for writing, shows a program of the run with this temporary folder. To look into it takes only reading, and so
- * neither a command that names the folder nor a file open for reading says anything.
+ * Whether one of these files, all open for writing, lies in a temporary folder of the run. To look into it takes only reading, and so a command that names
+ * the folder is not enough, and a file open for reading says nothing.
  */
 export const writesInto = (files: readonly string[], tmpdirs: readonly string[]): boolean => files.some((file) => !BESIDE_A_TEXT.test(file) && tmpdirs.some((folder) => isBelow(file, folder)));
 

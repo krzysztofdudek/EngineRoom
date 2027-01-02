@@ -65,12 +65,21 @@ test('on a Mac only a program that its starter has let go of is asked what it wr
     ['one that shows the temporary folder of somebody else', told(70, 60, { tmpdir: '/tmp/theirs' }), false],
     ['one of another coalition', told(70, 60, { coalition: 8 }), false],
   ];
-  for (const [what, one, expected, others = []] of table) {
+  const words = ['browser', `--user-data-dir=${TMP}/profile`];
+  for (const [what, plain, expected, others = []] of table) {
+    const one = { ...plain, words };
     const all = [...around, ...others, one];
-    assert.equal(mayBeOurs(all, all, worker, new Set()).includes(one), expected, what);
+    assert.equal(mayBeOurs(all, all, worker, job).includes(one), expected, what);
   }
-  const one = told(70, 60);
-  assert.deepEqual(mayBeOurs([...around, one], [...around, one], worker, new Set([70])), [], 'it is known already');
+  for (const [said, expected] of [
+    [[TMP], true], [['/tmp/j-abc123/x'], true], [['-c', 'echo >/tmp/j-abc123; wait'], true], [[`${TMP}:/bin`], true], [[`--a=/srv${TMP}`, TMP], true],
+    [[], false], [['browser', '--user-data-dir=/tmp/theirs'], false], [[`${TMP}4/x`], false], [[`${TMP}.old`], false], [[`/srv/ada${TMP}/x`], false], [['j-abc123'], false],
+  ] as const) {
+    const one = told(70, 60, { words: said });
+    assert.equal(mayBeOurs([...around, one], [...around, one], worker, job).includes(one), expected, said.join(' '));
+  }
+  const one = told(70, 60, { words });
+  assert.deepEqual(mayBeOurs([...around, one], [...around, one], worker, { ...job, known: new Set([70]) }), [], 'it is known already');
   assert.deepEqual(letGo([...around, one, told(71, 40)], [...around, one]).map(({ start }) => start), [1, 40, 70], 'nobody knows a worker that has gone, so only the starter counts');
 });
 

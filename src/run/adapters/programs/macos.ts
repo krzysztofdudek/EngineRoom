@@ -20,6 +20,8 @@ const ANSWERS = 10_000;
 /** When the job is looked at while it runs, in milliseconds after a start. What starts and lets go at once is gone from the line soon. */
 const LOOKS = [50, 150, 300, 600, 1_000];
 const LOOKS_EVERY = 2_000;
+/** A program that has only just begun has no file open yet. So long, and so often, the last look waits for the first one, once for each such program. */
+const [OPENS, OPENS_LOOKS] = [250, 4];
 const HOLDS_MOST = 20_000;
 const [HDIUTIL, MOUNT, UMOUNT] = ['/usr/bin/hdiutil', '/sbin/mount', '/sbin/umount'];
 /** The `sh` of a Mac says 126 of a program that is not there when it should `exec` it, and 127, as every other shell, when it should start it. */
@@ -46,6 +48,9 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
   const known = new Set<number>();
   let noted: readonly Program[] = [];
   let watched = 0;
+  /** Those that only lack a file open for writing, at the last look, and those for which somebody has waited. */
+  let lacking: readonly number[] = [];
+  const waitedFor = new Set<number>();
   /** What was there before the job, and services that were found to be somebody else's. */
   const others = new Set<string>();
   let images: readonly Image[] = [];
@@ -73,8 +78,10 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
     const now = await look();
     if (now === 'could not ask') return now;
     const { all, everybody, me } = now;
-    const writes = ends === 'only its own' ? await writing(mayBeOurs(all, everybody, me, known), tmpdirs) : [];
+    const may = ends === 'only its own' ? mayBeOurs(all, everybody, me, { known, tmpdirs }) : [];
+    const writes = await writing(may, tmpdirs);
     if (writes === 'could not ask') return writes;
+    lacking = may.flatMap(({ start }) => writes.includes(start) ? [] : [start]);
     for (const start of writes) known.add(start);
     const kin = kinOf(all, everybody, me, { known, noted, folders, tmpdirs });
     // It stood there alone, so everybody who came later came for the job.
@@ -142,7 +149,12 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
       return { exit: exit.then(({ code, signal }) => code ?? (signal ? 128 + constants.signals[signal] : DID_NOT_START)), silent, reads };
     },
     async running() {
-      const left = await ofTheJob();
+      let left = await ofTheJob();
+      for (let looks = 0; looks < OPENS_LOOKS && !left.length && lacking.some((start) => !waitedFor.has(start)); looks += 1) {
+        await new Promise<void>((resolve) => { clock.ring(OPENS, resolve); });
+        left = await ofTheJob();
+      }
+      if (!left.length) for (const start of lacking) waitedFor.add(start);
       return left === 'could not ask' ? left : left.map(({ number, start, words }): Running => ({ number, start, command: words.join(' ') }));
     },
     async shows(run, tmp) {

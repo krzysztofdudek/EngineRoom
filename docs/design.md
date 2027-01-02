@@ -741,7 +741,7 @@ A job finds the programs that you find on that computer, also those in your home
 | a number of cores | On Linux its programs together never use more, and no container does alone. Two busy containers can. A Mac cannot hold a program to a number. |
 | on Linux, your Docker | What the job makes there goes with it, but for the volumes that `volumes` names (part 7). |
 
-When a job ends, its programs, its containers and its temporary folder go. A service that it handed to the system may live on, and on a Mac so may a program that copies itself without end, or one that lets go of the job at once and writes nothing into its temporary folder. A development container is only stopped: it stays with the copy, so that the next run starts fast, and goes with it.
+When a job ends, its programs, its containers and its temporary folder go. A service that it handed to the system may live on, and on a Mac so may a program that copies itself without end, or one that lets go of the job at once and does not both name its temporary folder in its command and write into it. A development container is only stopped: it stays with the copy, so that the next run starts fast, and goes with it.
 
 **A token in a variable does not reach a job.** A test that needs one is mostly a mistake in the command, so look there first. A command that does need one runs without `lease` when it is light. A heavy one goes red as a job first, and then runs with `--here`, which keeps your variables. When all heavy work of a repository needs your own folder, a card names it under `as_you` (part 12).
 

@@ -50,6 +50,9 @@ export const SHEDS = `(cd / && exec env -i ${APART} sh -c 'ulimit -S -w unlimite
  * variables. The `:` keeps the shell of the job from being that starter itself. Only its words and the files that it has open still name the folder. `helper` is what it has started itself.
  */
 export const LETS_GO = { helper: 'sleep 1010', names: '--user-data-dir=', text: `mkdir "$TMPDIR/profile"; (cd / && exec env -i ${APART} /bin/sh -c 'sleep 1010 & wait' "--user-data-dir=$TMPDIR/profile" >"$TMPDIR/profile/log" 2>&1 &); :` } as const;
+/** The same in its first moment: it opens its file only when somebody has written into the pipe `go`. `kid` is in its words, and nobody else has it there. */
+const KID = 'read go <"$0/go"; exec >"$0/log"; sleep 1010 & wait';
+export const BEGINS_LATE = { kid: KID, text: `mkfifo "$TMPDIR/go"; (cd / && exec env -i ${APART} /bin/sh -c '${KID}' "$TMPDIR" >/dev/null 2>&1 &); :` } as const;
 /** It ends at once, and its parent never asks how. */
 export const UNASKED = `true & exec ${STAYS.parent}`;
 

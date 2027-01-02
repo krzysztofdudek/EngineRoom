@@ -401,8 +401,10 @@ export function copiesIn(home: string, clock: Clock, free: (path: string) => Pro
       const got = await roomFor(lock(`${atWork}/${run}.lock`));
       if (got === 'held' || got === 'no-room') { alive = true; return; }
       try {
-        const isOver = await shows(run, await tmpOf(run)) === 'no';
-        alive ||= !isOver;
+        const said = await shows(run, await tmpOf(run));
+        const isOver = said === 'no';
+        // Its worker is gone, so a program that it has left keeps only the folder of the run.
+        alive ||= said === 'could not ask';
         left ||= !isOver;
         if (!isOver || went >= many) return;
         const how = await forget(run, now, says, takesBack, ends, keeps);

@@ -72,11 +72,11 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
     else { one.own?.stores.clear(); one.own?.packages.clear(); }
     return isHeard;
   }
-  /** Those with somebody at work, and those of which nobody is left. */
-  async function runs(shows: Shows): Promise<readonly [readonly Mark[], readonly Mark[]]> {
-    const [alive, dead]: [Mark[], Mark[]] = [[], []];
-    for (const [run, { by, tmp }] of shelf.runs) if (by !== program) (by === null && await shows(run, tmp) === 'no' ? dead : alive).push(run);
-    return [alive, dead];
+  /** Those with somebody at work or of which nobody can say it, those of which nobody is left, and those whose worker has gone and has left a program. */
+  async function runs(shows: Shows): Promise<readonly [readonly Mark[], readonly Mark[], readonly Mark[]]> {
+    const [alive, dead, kept]: [Mark[], Mark[], Mark[]] = [[], [], []];
+    for (const [run, { by, tmp }] of shelf.runs) if (by !== program) (by !== null ? alive : { yes: kept, no: dead, 'could not ask': alive }[await shows(run, tmp)]).push(run);
+    return [alive, dead, kept];
   }
   return {
     async begin(run, alone = false) {
@@ -188,8 +188,8 @@ export function copyOf({ shelf, program, now, room, opens, step, free = () => In
       frees(shelf, program);
     },
     async clear(at, goes, shows, ends = async () => 'done') {
-      const [alive, dead] = await runs(shows);
-      let left = alive.some((run) => shelf.runs.get(run)?.by === null);
+      const [alive, dead, kept] = await runs(shows);
+      let left = kept.length > 0 || alive.some((run) => shelf.runs.get(run)?.by === null);
       for (const run of dead) left = !await forget(run, at, goes, ends) || left;
       return left ? 'left' : 'cleared';
     },

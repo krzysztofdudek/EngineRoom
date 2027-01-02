@@ -537,7 +537,7 @@ export const FAULTS = [
   { what: 'a store never goes', at: GIT, swap: ['< STORES_STAY &&', '< Infinity &&'], tests: [COPY], real: true },
   { what: 'packages go in their week although they were just asked for', at: GIT, swap: ["      await roomFor(there(uses(`${packages}/${sum}/used`)));\n", ''], tests: [COPY], real: true },
   { what: 'whoever tidies takes a run for dead that a worker holds', at: GIT, swap: ["if (got === 'held' || got === 'no-room') { alive = true; return; }", "if (got === 'held' || got === 'no-room') { await forget(run, now, says, takesBack, ends, keeps); return; }"], tests: [COPY], real: true },
-  { what: 'a run goes when nobody could ask for its programs', at: GIT, swap: ["await tmpOf(run)) === 'no';", "await tmpOf(run)) !== 'yes';"], tests: [COPY], real: true },
+  { what: 'a run goes when nobody could ask for its programs', at: GIT, swap: ["const isOver = said === 'no';", "const isOver = said !== 'yes';"], tests: [COPY], real: true },
   { what: 'a program of a run is known only by its mark', at: LINUX, swap: [' || stands?.includes(group)', ''], tests: [OF_A_JOB], real: true },
   { what: 'a program of a run is known only by its group', at: LINUX, swap: ['MARK.exec(limits as string)?.[1] === theirs || ', ''], tests: [OF_A_JOB], real: true },
   { what: 'a file whose name is no text ends the worker', at: GIT, swap: ['const lies = await unlessShut(there(lstat(path)));', 'const lies = await lstat(path);'], tests: [COPY], real: true },
