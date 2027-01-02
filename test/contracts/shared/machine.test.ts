@@ -18,10 +18,17 @@ import { NOT_REAL } from '../../driver/real.ts';
 import { until } from '../../driver/starts.ts';
 import { IS_MAC, printed, TRIAL } from '../../driver/system.ts';
 
+/** The first look that knows about the card. On a busy Mac some come before it, and they say so. */
+async function withCard(machine: Machine): Promise<Exclude<Awaited<ReturnType<Machine['now']>>, string>> {
+  for (;;) {
+    const now = await machine.now();
+    if (now === 'could not ask') return assert.fail(now);
+    if (now.gpu !== 'could not ask') return now;
+  }
+}
 function contract(side: string, open: (lie?: readonly string[]) => Machine, skip: string | false = false) {
   test(`${side} shared/machine: says what there is, and how much of it is free`, { skip }, async () => {
-    const now = await open().now();
-    if (now === 'could not ask') return assert.fail(now);
+    const now = await withCard(open());
     assert.ok(Number.isInteger(now.processors) && now.processors > 0 && now.memory > 1e8);
     assert.ok(now.memory_held > 0 && now.memory_held < now.memory && now.memory_free > 0 && now.memory_free <= now.memory && (now.disk_free === null || now.disk_free >= 0), JSON.stringify(now));
     assert.ok(now.inside === null || (now.inside.busy >= 0 && now.inside.busy <= now.busy && now.inside.memory_held >= 0 && now.inside.memory_held < now.memory), JSON.stringify(now.inside));
@@ -97,7 +104,7 @@ test('real shared/machine: a Mac holds as much memory as its own program for tha
 });
 test('real shared/machine: a Mac has a graphics card for jobs when its own list of devices shows one', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
   const machine = machineOnMac(tmpdir(), own, realClock);
-  const [first, listed, second] = [await machine.now(), await printed('/usr/sbin/ioreg', '-r', '-d', '1', '-c', 'IOAccelerator'), await machine.now()];
+  const [first, listed, second] = [await withCard(machine), await printed('/usr/sbin/ioreg', '-r', '-d', '1', '-c', 'IOAccelerator'), await machine.now()];
   assert.deepEqual([first, second].map((now) => now !== 'could not ask' && now.gpu), Array(2).fill(listed.includes('+-o ')));
 });
 test('real shared/machine: a Mac says since when nobody has touched it as its own list of devices does, and a day while its screen is locked', { skip: NOT_REAL || (!IS_MAC && 'only a Mac has it') }, async () => {
@@ -177,6 +184,38 @@ test('real shared/machine: a Mac that answers late keeps its helper, and the nex
   await writeFile(join(root, 'way'), '600\n');
   assert.partialDeepStrictEqual(await anew, { memory_free: 400 }, 'an older answer serves nobody');
   assert.equal(await readFile(join(root, 'began'), 'utf8'), 'began\n');
+});
+/** It stands in for both programs that a Mac asks. The one for the card says what somebody writes into the way beside it, and ends. */
+const SLOW_CARD = `#!/bin/sh
+case "$3" in *macos-card.py) echo began >>"$(dirname "$0")/began"; read -r said <"$(dirname "$0")/way"; echo "$said"; exit;; esac
+while read -r _; do
+  echo '{"memory":1000,"pages":{"size":1,"internal":300,"purgeable":100,"wired":50,"compressor":50},"short":1,"battery":false,"heat":0,"state":null,"inside":null,"seat":null}'
+done
+`;
+test('real shared/machine: the first look at a Mac waits for its card a little, and a card that answers later is there for the looks after that', { skip: NOT_REAL }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'person-'));
+  t.after(() => rm(root, { recursive: true }));
+  await promisify(execFile)('mkfifo', [join(root, 'way')]);
+  await writeFile(join(root, 'helper'), SLOW_CARD, { mode: 0o755 });
+  const answers = () => writeFile(join(root, 'way'), '1\n');
+  /** The look waits for its card only once it has set this alarm. Every other alarm never comes. */
+  const opened = () => {
+    const waits = Promise.withResolvers<() => void>();
+    return { waits: waits.promise, mac: machineOnMac(root, own, { now: () => 0, ring: (after, what) => { if (after === 1_000) waits.resolve(what); return () => {}; } }, join(root, 'helper')) };
+  };
+  const calm = opened();
+  const first = calm.mac.now();
+  await calm.waits;
+  await answers();
+  assert.partialDeepStrictEqual(await first, { gpu: true });
+  const busy = opened();
+  const early = busy.mac.now();
+  (await busy.waits)();
+  assert.partialDeepStrictEqual(await early, { memory: 1000, gpu: 'could not ask' });
+  assert.partialDeepStrictEqual(await busy.mac.now(), { gpu: 'could not ask' }, 'no later look waits for it');
+  await answers();
+  assert.equal((await withCard(busy.mac)).gpu, true);
+  assert.equal(await readFile(join(root, 'began'), 'utf8'), 'began\nbegan\n', 'each was asked once');
 });
 
 /** The programs that ship, on a Mac whose `/usr/bin` and whose places for Apple's command line tools are folders of the test. Each program that stands in for one of them opens a window. */
