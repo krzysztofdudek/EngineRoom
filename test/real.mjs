@@ -1,7 +1,8 @@
 // Runs the real sides of a job on this computer: Git, the programs and the worker that ships. It needs Linux or a Mac and works in the account
 // of whoever types it, only in the temporary folder and with an invented repository. test/run.mjs leaves these tests out and says so,
 // because they start hundreds of programs.
-//   node test/real.mjs                 all of them, three at once for each core that LEASE_CORES gives, or on two cores
+//   node test/real.mjs                 all of them, three at once for each core that LEASE_CORES gives, or on two cores,
+//                                      and never more than twelve
 //                                      but for each file that was green here while all that it reads stood as it does now
 //   … --all                            these too
 //   node test/real.mjs <test file>…    these alone
@@ -27,6 +28,8 @@ import { lists, runs } from './warm/pool.mjs';
 const TEST_HANGS_MS = 40_000;
 /** These tests wait for programs most of the time, so more of them than there are cores go on at once. */
 const FOR_A_CORE = 3;
+/** LEASE_CORES can be twice what the job really gets. On one busy Mac 27 at once were done no sooner than 6, and each test took about three times as long. */
+const AT_ONCE_MOST = 12;
 /** Longer than any test lives. A worker makes its folder in `/tmp` whoever has started it, so nobody can see there whose a new one is, but for the jobs of the queue on this computer. */
 const GOES_MS = 60_000;
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -73,7 +76,7 @@ if (chosen) files = files.filter((file) => chosen.has(file));
 const green = greens(root, services ? 'services' : 'real');
 const asBefore = new Map(apart || given.length || process.argv.includes('--all') || process.env.PLANTED ? [] : files.flatMap((file) => { const its = green.told(file); return its ? [[file, its]] : []; }));
 const anew = files.filter((file) => !asBefore.has(file));
-const atOnce = Math.min(FOR_A_CORE * cores, anew.reduce((all, file) => all + (known[file]?.filter((ms) => ms > 0).length ?? Infinity), 0));
+const atOnce = Math.min(AT_ONCE_MOST, FOR_A_CORE * cores, anew.reduce((all, file) => all + (known[file]?.filter((ms) => ms > 0).length ?? Infinity), 0));
 const measured = await pace();
 let slowest = 1;
 const slow = () => { const now = measured.now(); slowest = Math.max(slowest, now); return now; };
