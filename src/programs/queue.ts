@@ -52,7 +52,7 @@ else {
   closes = ways.close;
   const held = store === 'no git' ? store : await queue({
     renting: (key) => rentingAt({ key, clock, starts_from: pictureIn(`${home}/.oma/engine-room/config/rented-from`), release: basename(program), ways }),
-    service_key: serviceKeyAt(service_key), tuning: settingsAt(tuning), computers: settingsAt(computers), moved: settingsAt(moved), says, computer: settingsAt(computer), keys: keyFiles, keys_in, clock, chance: realChance, keeper: sqliteKeeper(line), shelf: shelfIn(`${folder}/shelf`), store, code, record: recordIn(`${folder}/record`),
+    service_key: serviceKeyAt(service_key), tuning: settingsAt(tuning), computers: settingsAt(computers), moved: settingsAt(moved), says, computer: settingsAt(computer), keys: keyFiles, keys_in, clock, chance: realChance, release: basename(program) as Code['here']['name'], keeper: sqliteKeeper(line), shelf: shelfIn(`${folder}/shelf`), store, code, record: recordIn(`${folder}/record`),
     here: hereIn({ folder, endOf, began: process.platform === 'darwin' ? beganOnMac : beganOnLinux, own: process.pid }),
     wire: keyedWire({ host, port, endOf, chance: realChance, hangs: (at) => says({ hangs: at }) }),
   });

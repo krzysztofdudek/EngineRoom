@@ -127,6 +127,24 @@ A line of the job that would show as `lease:` gets the mark of the design, in th
 
 **What a person says by hand for a while** is part of that state: `pause`, `modes`, `first` and `avoids`, in `line/domain/by-hand.ts`. All hold moments of the wall clock, and each move looks first whether one has passed, so a restart or a sleep changes nothing about their end. The pause is one reason of its own for every computer (`out`) and stands before all others, so the rest of the decision does not know of it. A mode changes the settings and not the decision: `withModes` lays the ceilings of a full processor (`raised`) over them before anybody looks at the line. While nobody has said a word, both hand back the very same objects, and every decision is as before. `pauses` keeps the pauses of nine days that are over, the last 200 at most, only for `state` and what counts as slow (`waitedIn`); no decision reads them. `first` is read only by `inOrder` in `line/domain/order.ts`, which puts the jobs of that project behind those that have waited too long. It keeps the area of the project as it was known when the word was said, because its last job may be forgotten before the word ends. `avoids` gives `closed` one more reason, `kept-off`, before it looks whether the computer is there at all: its coming back would not help that job. `leavesNone` in `step.ts` answers whether a new word would leave a job without any computer, and only when such a word is said. An earlier version passes over all of these fields.
 
+### A job with which the line cannot reckon
+
+`step` is pure: whatever it throws, the state before it is whole, and nothing was told. So `hold` may catch every fault of it, and only there is it caught. `reckoned` in `line/domain/spare.ts` runs the move, and a move that does not throw takes the way it always took: one `try` more, and one look, kept for the same list of jobs (`onceFor`), whether any is set aside.
+
+**When it throws:**
+
+1. What was said is taken by itself (`moved`). When that is what throws, `plainly` takes the same in its plainest form, without looking at any other job: a job that is handed in, withdrawn or over, a run that is there, has begun or is gone, a word of a computer. Of any other kind the move is refused with `not-reckoned`, and nothing has changed.
+2. What follows (`follows`) is tried with no job at all. When that throws too, no job is the cause. The state then is what was said, and nobody gets a place. The next move tries again, for two tries more than before.
+3. Otherwise the jobs are put into a row: those that are over, those that wait or have shares that wait, those that run, the oldest first. Halving finds the shortest beginning of the row that throws, and its last job is the one. So a run is taken before a job that only waits beside it: a run that is set aside loses nothing. It is set aside, and the rest is tried again. Eight are found in one move at most. When it still throws then, this move gives no place, and the next one goes on from there. After the third that waits, the others that wait are tried one by one until one goes well. When none does, no job is the cause, as in step 2, and nobody stays set aside for it.
+
+**A job set aside** has `aside` in its row of the state: since when, where the fault was, and `tried`, the version of the program and the computers that are not rented, each with what it lastingly is and the programs that it has. Another `tried` at a later move takes the mark away. `spared` gives the line without it, without its shares and without those that wait with it, and that is what `follows` reads. Its runs stand there as runs that nobody knows, so their cores stay taken. Afterwards `rejoined` puts the jobs back at their places. What is told of it is made by `asideSayings`, from its own row alone. An earlier version passes over `aside`.
+
+**Whoever only looks at the line** goes through `looks` of `Holding`: the answer to a computer, what renting reads (`toRent`, `atRented`), and the status. It runs the look the same way, and a job that makes it throw is set aside with the next move, or for the status only left out of it, and tried again after a minute.
+
+**Where the fault was** is read from its stack by `placeOf`: the first place below `src/`, without the path before it. Its message is never kept or said, because it can hold a name.
+
+**What is not caught** ends the program as before (design 17): `keeper` and the rows that go to it, the first move, and all that the programs around the line do. Renting has its own border (part 11), behind which a fault rents nothing. The limits of money are not read by any of this: `holdRent` alone keeps them.
+
 ### Two jobs never run where only one may
 
 1. **One holder.** The lock is a file of its own beside the state, `line.lock`. The kernel gives it to one program and frees it when that program is gone. **Nobody ever reads that file:** a program that opens a locked file a second time loses the lock and gets no error.
@@ -527,7 +545,7 @@ Whatever is sent or stored is a `form` with a number of its own, apart from the 
 | `~/.oma/engine-room/program/` | the program, a folder for each version; `current`; `start` and `lease`, which start what `current` names; `before` (part 7) | the installer |
 | `~/.local/bin/lease` | a link to that `lease`. Another program of this name stays, and the installer says how to replace it. | the installer |
 | `~/.oma/engine-room/data/queue/`, the queue's folder | the shared line, the record, 90 days, output, files, packages, code on its way, money | the queue |
-| `~/.oma/engine-room/data/queue/here`, `here.json` | the door of the queue for its own computer, for orders about renting alone, and who stands behind it; only this account can open it | the queue |
+| `~/.oma/engine-room/data/queue/here`, `here.json` | the door of the queue for its own computer, for renting, for what can be set, and for how all stands, and who stands behind it; only this account can open it | the queue |
 
 Only the person's account can read these folders.
 

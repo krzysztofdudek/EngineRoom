@@ -1,4 +1,4 @@
-export { hold, type Beside, type Holding, type Holds as HoldsLine, type Moved } from './acts/hold.ts';
+export { hold, type Beside, type Holding, type Holds as HoldsLine, type Met, type Moved } from './acts/hold.ts';
 export { AVOID_MOST_MS, FIRST_MS, MODE_MS, MODES, processorOf, whoseIs, type Avoid, type First, type Mode, type ModeOf, type Pause, type Said, type Span } from './domain/by-hand.ts';
 export type { Brake, Braking } from './domain/brake.ts';
 export type { FreeOn, Lacking, Shortage } from './domain/shortage.ts';
@@ -10,10 +10,11 @@ export { NO_USE, NOTHING_KNOWN } from './domain/computer.ts';
 export { besideOf, meanwhileOf, newQueue, openOf, rememberedOf } from './domain/follow.ts';
 export { BARS, CEILING_BY, COMES_FIRST, type ComesFirst, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type CeilingBy, type Fewer, type Handed, type KnownAs, type HeldBy, type HeldTo, type Holds, type InVain, type KeptOff, type LastResort, type Resort, type Job, type Late, type Measured, type NoCores, type NoResult, type Note, type OnCard, type OtherSystem, type Over, type Program, type RanShares, type Reason, type Refused, type Result, type Run, type Share, type Shares, type Smaller, type Split, type Starts, type RunEnd, type System, type Used, type Waited, type Why, type ToRented } from './domain/job.ts';
 export { readFacts, readHanded, readInVain, readKnownAs, readLastResort, readMeanwhile, readMeasured, readNoResult, readNote, readOut, readOver, readReason, readResult, readRanShares, readRun, readShares, readThere, readUsed, readWhy, readToRented } from './domain/reads.ts';
-export type { AtQueue, Had, Happened, Known, Line, Meanwhile, Moment, NoLeave, Queue, Refusal, RunBeside, Step, Tell, Whom } from './domain/line.ts';
+export type { AtQueue, Fault, Had, Happened, Known, Line, Meanwhile, Moment, NoLeave, Queue, Refusal, RunBeside, Step, Tell, Whom } from './domain/line.ts';
 export { isRed, sharesOf, wordsOf } from './domain/shares.ts';
 export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from './domain/renting.ts';
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
+export { placeOf } from './domain/spare.ts';
 export { countsAgain, endOfOut, holdsFor, isForGroup, jobsWith, meant, mayNotLeave, namedBy, newLine, standing, step } from './domain/step.ts';
 export { isForGood, isTooBig, isTunedOut, rankOf, soonest, STEPS_BACK, TO_MEND, UNHEARD } from './domain/soonest.ts';
 export { asksOfRun, latestWay } from './domain/ways.ts';

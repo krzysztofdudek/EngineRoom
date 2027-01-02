@@ -1,6 +1,6 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { asksOfRun, latestWay, coresTogether, isRed, mayRunThere, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { asksOfRun, latestWay, coresTogether, isRed, mayRunThere, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Met, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import { isSign, KINDS } from '../../shared/domain/ways.ts';
@@ -186,7 +186,7 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
   // Of a job in shares the first that waits stands for all.
   const its = sharesOf(line, job).find(({ run, over }) => !run && !over) ?? job, { mark } = its.asks;
   const shares = inShares(line, job);
-  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, latestWay(line.known, job.asks)), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
+  return [{ ...jobOf(job), ...shares && { shares }, ...one.aside && { aside: one.aside }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, latestWay(line.known, job.asks)), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 /** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
@@ -227,12 +227,12 @@ const avoidsIn = (line: Line): readonly Avoids[] => line.avoids.map((one) => ({ 
 export const firstIn = (line: Line): OfProject | null => line.first && ofProject(line, line.first);
 
 /** `told` is what `standing` of the line says to every computer. */
-export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null, lately: Lately | null = null): Stands {
+export function standsOf(line: Line, told: readonly Tell[], now: Moment, settings: Settings, wrongTuning: Stands['wrongTuning'] = [], renting: Renting | null = null, lately: Lately | null = null, faults: readonly Met[] = []): Stands {
   const groups = groupsOf(line, now, settings);
   return {
     at: now.now, groups, runs: runsOf(line, now), waits: waitsOf(line, told, renting ? notRentedOf(renting) : new Map(), new Set(renting?.jobs.flatMap(({ mark, not }) => not === null ? [mark] : []))),
     pause: line.pause, pauses: line.pauses, first: firstIn(line), avoids: avoidsIn(line), lately, typed: line.jobs.filter(({ share }) => !share).map(({ asks }) => toldOf(asks)).map((asks) => ({ area: asks.area, outside: asks.seen_outside, typedOn: asks.typed_on, project: asks.project, typedAt: asks.typed_at })),
-    rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning,
+    rented: renting && moneyOf(line, renting), unusual: [...unusualOf(line, groups, now), ...renting ? unusualIn(renting, now.now) : []], wrongTuning, faults,
   };
 }
 

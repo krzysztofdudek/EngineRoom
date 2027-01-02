@@ -229,6 +229,8 @@ export type Tell =
       readonly alone?: true;
       /** A person has paused all work. */
       readonly paused?: Omit<Pause, 'because'>;
+      /** The line cannot reckon with it, or with the job whose run it waits for. Then all else of it says nothing. */
+      readonly aside?: true;
     }
   | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly shares?: number }
   /** `again`: a run of it had begun before. */
@@ -245,5 +247,8 @@ export type Tell =
   | { readonly tell: 'last-resort'; readonly to: null; readonly change: Resorted }
   /** What a person has said by hand, or what has ended of it. For the keeper of the record too, once for each. */
   | { readonly tell: 'said'; readonly to: null; readonly change: Said };
+
+/** Where the line met a fault of this program, and what it did then. `number`: the job that was the cause. */
+export type Fault = { readonly at: Name | null; readonly number: Name | null; readonly does: 'set-aside' | 'nothing-begins' | 'not-shown' | 'passed-over' };
 
 export type Step = { readonly state: Line; readonly tells: readonly Tell[]; readonly refused: Refusal | null };

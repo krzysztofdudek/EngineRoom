@@ -1,4 +1,4 @@
-import { BARS, CEILING_BY, NEVER_RENTED, type Braking, type Lacking, type Reason, type Said } from '../../line/offers.ts';
+import { BARS, CEILING_BY, NEVER_RENTED, type Braking, type Lacking, type Met, type Reason, type Said } from '../../line/offers.ts';
 import type { Rented, Stopped, WhyNot } from '../../rent/offers.ts';
 
 // What another program reads one by one. Each list is closed for number 1 of the form `status`; what fits no code is null there.
@@ -24,6 +24,10 @@ export type EndsBy = typeof ENDS_BY[number];
 export const REFUSED = ['connection-ended', 'may-not-steer', 'unknown-group', 'no-other-computer'] as const;
 /** What does it all the same, for a refusal that somebody may pass over: `--anyway`. */
 export const CAN = ['anyway'] as const;
+
+/** What a fault of Engine Room itself has done. */
+export const FAULT_DOES = ['set-aside', 'nothing-begins', 'not-shown', 'passed-over'] as const satisfies readonly Met['does'][];
+export type FaultDoes = typeof FAULT_DOES[number];
 
 /** How all of it is. */
 export const ARE = ['well', 'slow', 'paused', 'broken'] as const;

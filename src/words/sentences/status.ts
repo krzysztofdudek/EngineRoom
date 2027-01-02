@@ -36,7 +36,9 @@ function lacksCores({ reasons, why: whole }: Waits): string | null {
   const [soon] = reasons.flatMap(({ needs_cores: needs, free_cores: some, ...one }) => isFull(one) && needs != null && some != null ? [{ on: one.on, needs, some }] : []).sort((a, b) => a.needs - a.some - (b.needs - b.some));
   return soon ? `, needs ${many(soon.needs, 'free core')} on ${soon.on}, and ${soon.some === 0 ? 'none is' : soon.some === 1 ? '1 is' : `${soon.some} are`} free` : null;
 }
+const SET_ASIDE = ', set aside, because Engine Room has a fault in itself that it meets';
 function waitsFor(one: Waits): string {
+  if (one.set_aside) return SET_ASIDE;
   const { why, on, system, gpu } = one;
   // It has a computer with that system already, and only memory is missing there.
   const card = why === 'no-free-memory' && on !== null ? one.reasons.find((its) => its.on === on && its.memory)?.memory : undefined;
@@ -129,6 +131,15 @@ function moneyEnds(rented: Status['rented']): string {
   if (limit_month !== null && limit_month - spent_month <= limit_month / 10) return `unusual: only ${money(Math.max(0, limit_month - spent_month))} of the money for rented computers is left for this month`;
   return `unusual: the money for rented computers ends for today${ends_at === null ? ' soon' : ` at about ${clock(Date.parse(ends_at))}`}`;
 }
+const REPORT = 'Somebody has to report it: lease check, on the computer that keeps the queue, says where it is';
+/** Since 0.20.0. A fault of Engine Room itself of which no single job is the cause, or that only keeps something out of this list. */
+export function inItself({ in_itself: its }: Status, now: number): readonly string[] {
+  const from = (at: string) => sinceTime(Date.parse(at), now);
+  return !its ? [] : [
+    ...its.nothing_begins === null ? [] : [`unusual: no job gets a place${from(its.nothing_begins)}, because the queue has a fault in itself. Jobs that run go on, and nothing is lost. ${REPORT}`],
+    ...its.list_incomplete === null ? [] : [`unusual: something is missing in this list${from(its.list_incomplete)}, because the queue has a fault in itself. Jobs run and wait as before. ${REPORT}`],
+  ];
+}
 export function unusual({ what: code, computer, since }: Status['unusual'][number], rented: Status['rented'], now: number): string {
   const [on, from] = [computer ?? 'a computer of another area', sinceTime(Date.parse(since), now)];
   switch (code) {
@@ -170,7 +181,7 @@ function lone(form: Status, own: OwnJobs, now: number): string[] {
   const running = groups.flatMap(({ runs }) => runs);
   const rows = [
     ...running.map((one) => ({ one, how: `${one.state === 'starts' ? 'starts' : 'runs'} for ${long((now - Date.parse(one.since)) / 1000)}` })),
-    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${isAllPaused(form) ? ', until work goes on' : until(one, running, now)}` })),
+    ...waiting.map((one) => ({ one, how: `waits for ${long((now - Date.parse(one.since)) / 1000)}${one.set_aside ? SET_ASIDE : isAllPaused(form) ? ', until work goes on' : until(one, running, now)}` })),
   ].map(({ one, how }) => {
     const [mine, title] = [own.get(String(one.number)), titleOf(one, own)];
     const what = [title === null ? null : `"${title}"`, shownOf(mine?.whole ?? null) ?? mine?.folder ?? one.project];
@@ -183,7 +194,7 @@ function lone(form: Status, own: OwnJobs, now: number): string[] {
 export function status({ form, own: typedHere, lone: alone, now, trouble, faults, waits, keptFor, here, key }: Of<'status'>): string {
   const wrong = [...faults.map(faultIn), ...waits ? [WAITS_TO_CHANGE] : [], ...keptFor.length ? [`kept for your own work: ${joined(keptFor.map(({ program, with: words, memory_mb }) => `${Math.max(1, Math.round(memory_mb / 1024))} GB for ${program}${words.length ? ` with ${words.map(quoted).join(' ')}` : ''}`))}`] : []];
   const own: OwnJobs = new Map(typedHere.flatMap((one) => one.number === null ? [] : [[one.number, one]]));
-  if (alone) return [...wrong, lone(form, own, now).join('\n') || 'nothing runs, and nothing waits'].join('\n');
+  if (alone) return [...wrong, ...inItself(form, now), lone(form, own, now).join('\n') || 'nothing runs, and nothing waits'].join('\n');
   const { waiting, waiting_hidden, groups } = form;
   return [
     ...trouble === null ? [] : [whyNotIn(trouble, here, key)],
@@ -196,6 +207,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...groups.flatMap((one) => groupLines(form, one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),
+    ...inItself(form, now),
     ...form.unusual.map((one) => unusual(one, form.rented, now)),
   ].join('\n');
 }

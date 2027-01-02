@@ -1,13 +1,14 @@
 // Holds one line: runs each move through `step`, keeps it, and only then says what follows from it.
-import type { Name } from '../../shared/domain/texts.ts';
+import type { Mark, Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Keeper, Kept } from '../../shared/ports/keeper.ts';
 import { besideOf, movedTo } from '../domain/follow.ts';
+import { asideOf, placeOf, reckoned, searched, spared, standingStill, standingWith, type Blamed } from '../domain/spare.ts';
 import type { Facts, There } from '../domain/computer.ts';
 import type { Handed, Measured } from '../domain/job.ts';
-import type { Happened, Line, Moment, Refusal, Tell } from '../domain/line.ts';
-import { measuredAtHome, newLine, standing, step } from '../domain/step.ts';
+import type { Fault, Happened, Line, Moment, Refusal, Tell } from '../domain/line.ts';
+import { measuredAtHome, newLine } from '../domain/step.ts';
 import type { Settings } from '../domain/tuning.ts';
 import { changed, read, type Row } from '../forms/state.ts';
 
@@ -20,10 +21,16 @@ export type Holds = {
   readonly expects: readonly Name[];
   /** Hears the tells of every move, after it is kept and in the order of the moves. */
   tells(tells: readonly Tell[]): void;
+  /** The version of this program. With another one each job that was set aside is tried again. */
+  readonly release?: Name;
+  /** Hears of a fault once, for the log. */
+  faults?(fault: Fault): void;
 };
+/** A fault that the line has met, and since when, on the clock on the wall. */
+export type Met = Fault & { readonly since: number };
 /** What somebody else keeps beside the line: texts under names of their own, which the line never reads. */
 export type Beside = { readonly puts?: ReadonlyMap<string, string>; readonly drops?: readonly string[] };
-export type Moved = { readonly refused: Refusal | 'no-room' | 'another-holder' | null; readonly tells: readonly Tell[] };
+export type Moved = { readonly refused: Refusal | 'no-room' | 'another-holder' | 'not-reckoned' | null; readonly tells: readonly Tell[] };
 export type Holding = {
   readonly state: Line;
   readonly beside: ReadonlyMap<string, string>;
@@ -31,7 +38,7 @@ export type Holding = {
   readonly was: Kept['was']; readonly wrong: number;
   /**
    * One move, with what is kept beside it, all of it or nothing. `no-room`: it did not happen, and the same can be said again later.
-   * After `another-holder` this program ends.
+   * After `another-holder` this program ends. `not-reckoned`: a fault of this program, and it did not happen either.
    */
   move(happened: Happened, beside?: Beside): Promise<Moved>;
   /** Keeps something without a move. */
@@ -39,6 +46,17 @@ export type Holding = {
   /** Has nothing that is gone stay readable. `false`: it may still. */
   wipe(): Promise<boolean>;
   standing(computer: Name): readonly Tell[];
+  /** The same for whoever looks at all of them. */
+  stands(line: Line, computer: Name): readonly Tell[];
+  /**
+   * Looks at the line for something that is told or decided elsewhere. A job with which that cannot be done is left out. `reckons`: it is set aside too, and
+   * those that are set aside are left out from the beginning. `null`: it cannot be done, and no job is the cause.
+   */
+  looks<T>(at: (line: Line) => T, how: 'reckons' | 'shows'): { readonly is: T } | null;
+  /** Does something for one job that changes nothing. When it throws, `otherwise` is taken, and the fault is noted. */
+  passes<T>(does: () => T, otherwise: T, number?: Name | null): T;
+  /** The faults that it has met and that still hold, and those that it passed over since it began. */
+  readonly faults: readonly Met[];
   /** What the others with its processor run. It goes with `standing` in the answer to a computer. */
   neighbours(computer: Name): ReturnType<typeof besideOf>;
   /** What a job that stays at home may tell the queue of its earlier runs. */
@@ -50,6 +68,9 @@ export type Holding = {
 /** Longer than that between two moves the holder itself was asleep or stood still, and nobody else was late. */
 const MOST_STEP_MS = 15_000;
 const [HEAD, BESIDE] = ['line', 'beside '];
+/** So many faults that were passed over are remembered. */
+const REMEMBERS = 20;
+const SHOWS_AGAIN_MS = 60_000;
 
 /** Rows that could not be read stay under this name, for whoever wants to know what was in them. */
 const ASIDE = 'aside ';
@@ -75,6 +96,54 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
   let turn: Promise<unknown> = Promise.resolve();
   let isOver = false;
 
+  /** What somebody who only looked at the line has found, until the next move sets it aside. */
+  let blamed: readonly Blamed[] = [];
+  /** Those with which the status cannot be made. Now and then it is tried with them again. */
+  const unshown = new Map<Mark, Met>();
+  let [unseen, shown]: [Met | null, number] = [null, -Infinity];
+  /** What the log has heard. */
+  const noted = new Map<string, Met>();
+  let still: Met | null = null;
+  let passed: readonly Met[] = [];
+  const isSame = (a: Fault, b: Fault) => a.at === b.at && a.number === b.number && a.does === b.does;
+  function notes(fault: Fault): Met {
+    const key = JSON.stringify([fault.at, fault.number, fault.does]);
+    const met = noted.get(key) ?? { ...fault, since: clock.now() };
+    if (noted.has(key)) return met;
+    if (noted.size >= REMEMBERS * REMEMBERS) noted.clear();
+    noted.set(key, met);
+    holds.faults?.(fault);
+    return met;
+  }
+  function meets(faults: readonly Fault[]): void {
+    const now = faults.find(({ does }) => does === 'nothing-begins');
+    still = !now ? null : still && isSame(still, now) ? still : { ...notes(now), since: still?.since ?? clock.now() };
+    for (const one of faults) {
+      if (one.does === 'set-aside') notes(one);
+      if (one.does === 'passed-over' && !passed.some((its) => isSame(its, one))) passed = [...passed, notes(one)].slice(-REMEMBERS);
+    }
+  }
+  const moment = (): Moment => ({ now: clock.now(), awake: state.awake, key: '' });
+  const aside = (): ReadonlySet<Mark> => blamed.length ? new Set([...asideOf(state), ...blamed.map(({ mark }) => mark)]) : asideOf(state);
+  function blames<T>(does: (marks: ReadonlySet<Mark>) => T): ReturnType<typeof searched<T>> {
+    const came = searched(state, aside(), does);
+    blamed = [...blamed, ...came.blamed];
+    return came;
+  }
+  const passesOver = (fault: unknown, number: Name | null = null) => meets([...still ? [still] : [], { at: placeOf(fault), number, does: 'passed-over' }]);
+  function looks<T>(at: (line: Line) => T, how: 'reckons' | 'shows'): { readonly is: T } | null {
+    if (how === 'shows' && unshown.size && clock.awake() - shown >= SHOWS_AGAIN_MS) unshown.clear();
+    if (how === 'shows' && !unshown.size) shown = clock.awake();
+    const came = how === 'reckons' ? blames((marks) => at(spared(state, marks))) : searched(state, new Set(unshown.keys()), (marks) => at(marks.size ? { ...state, jobs: state.jobs.filter(({ asks, share }) => !marks.has(asks.mark) && !(share && marks.has(share.of))) } : state), false);
+    if (how === 'shows') {
+      for (const { mark, number, at: where } of came.blamed) unshown.set(mark, notes({ at: where, number, does: 'not-shown' }));
+      // What is shown says too what is missing.
+      if (came.blamed.length) return looks(at, how);
+      const now: Fault | null = 'is' in came ? null : { at: placeOf(came.fault), number: null, does: 'not-shown' };
+      unseen = now && (unseen && isSame(unseen, now) ? unseen : notes(now));
+    } else if ('fault' in came) passesOver(came.fault);
+    return 'is' in came ? came : null;
+  }
   // Whoever asked hears what went wrong. The next one in the row only waits for the end.
   const inTurn = <T>(does: () => Promise<T>): Promise<T> => { const mine = turn.then(does); turn = mine.then(() => undefined, () => undefined); return mine; };
   async function write(next: Line, more: Beside): Promise<'kept' | 'no-room' | 'another-holder'> {
@@ -102,11 +171,15 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
   const move = (happened: Happened, more: Beside = {}) => inTurn(async (): Promise<Moved> => {
     const awake = clock.awake();
     const now: Moment = { now: clock.now(), awake: state.awake + Math.min(Math.max(0, awake - last), MOST_STEP_MS), key: chance.key() };
-    const done = step(state, happened, now, settings());
-    if (done.refused) return { refused: done.refused, tells: [] };
+    const found = blamed;
+    const done = reckoned(state, happened, now, settings(), holds.release ?? null, found);
+    if (done.refused) { meets([...still ? [still] : [], ...done.faults]); return { refused: done.refused, tells: [] }; }
     const how = await write(done.state, more);
     if (how !== 'kept') return { refused: how, tells: [] };
     [state, last] = [done.state, awake];
+    for (const { at, number } of found) notes({ at, number, does: 'set-aside' });
+    blamed = blamed.filter((one) => !found.includes(one));
+    meets(done.faults);
     holds.tells(done.tells);
     return { refused: null, tells: done.tells };
   });
@@ -120,9 +193,33 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     move,
     keep: (more) => inTurn(() => write(state, more)),
     wipe: () => inTurn(async () => !isOver && await kept.wipe()),
-    standing: (computer) => standing(state, computer, { now: clock.now(), awake: state.awake, key: '' }, settings()),
-    neighbours: (computer) => besideOf(state, computer, { now: clock.now(), awake: state.awake, key: '' }, settings()),
-    measured: (asks, facts, there) => measuredAtHome(state, asks, facts, there, { now: clock.now(), awake: state.awake, key: '' }, settings()),
+    standing(computer) {
+      const came = blames((marks) => standingWith(state, marks, computer, moment(), settings()));
+      if ('is' in came) return came.is;
+      passesOver(came.fault);
+      return standingStill(state, computer, moment(), settings());
+    },
+    stands: (line, computer) => standingWith(line, asideOf(line), computer, moment(), settings(), true),
+    looks,
+    passes(does, otherwise, number = null) {
+      try { return does(); } catch (fault) { /* Nothing was changed by it, and the fault is noted for whoever mends it. */ passesOver(fault, number); return otherwise; }
+    },
+    get faults() {
+      const sets = state.jobs.flatMap(({ aside: its, number, over }): readonly Met[] => its && !over ? [{ at: its.at, number, does: 'set-aside', since: its.since }] : []);
+      return [...still ? [still] : [], ...unseen ? [unseen] : [], ...sets, ...[...unshown].flatMap(([mark, one]) => state.jobs.some(({ asks }) => asks.mark === mark) ? [one] : []), ...passed];
+    },
+    neighbours(computer) {
+      const came = blames((marks) => besideOf(spared(state, marks), computer, moment(), settings()));
+      if ('is' in came) return came.is;
+      passesOver(came.fault);
+      return [];
+    },
+    measured(asks, facts, there) {
+      const came = blames((marks) => measuredAtHome(spared(state, marks), asks, facts, there, moment(), settings()));
+      if ('is' in came) return came.is;
+      passesOver(came.fault);
+      return null;
+    },
     close: () => inTurn(async () => { isOver = true; await opened.close(); }),
   };
 }

@@ -400,13 +400,14 @@ test('a way that nobody can open again costs no more than was set aside, and the
   await falls();
 });
 
-test('the door for whoever sits at the queue opens for renting alone, and one that cannot be hung keeps no queue from its work', async () => {
+test('the door for whoever sits at the queue opens for renting and for how all stands, and one that cannot be hung keeps no queue from its work', async () => {
   const clock = inventedClock();
   const place = placeForQueue(clock);
   const queue = await place.begin();
   assert.ok(typeof queue !== 'string');
   const asks = toReceiver(place.here, place.port);
-  assert.deepEqual(await asks.status(), { refused: 'may-not-steer' });
+  const status = await asks.status();
+  assert.ok(typeof status === 'object' && 'form' in status && JSON.parse(read(status.form)).may_steer, 'there lease check finds a fault of the queue');
   assert.deepEqual(await asks.report(0), { refused: 'may-not-steer' });
   const stands = await asks.rent(null);
   assert.ok(typeof stands === 'object' && 'form' in stands);

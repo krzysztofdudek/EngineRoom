@@ -3,7 +3,7 @@
 import { holdLine, queue, startsWith, type Around, type AtDoor } from '../../src/apps/queue.ts';
 import type { Judge } from '../../src/code/offers.ts';
 import type { Facts } from '../../src/line/offers.ts';
-import { isMark, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../../src/shared/domain/texts.ts';
+import { isMark, isName, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../../src/shared/domain/texts.ts';
 import { asksOf, forQueue, toQueue, type AllPrinted, type Ended, type FileUp, type HandIn, type Kept, type KeyFiles, type Look, type No, type OpenWire, type Refusal, type ToComputer, type Work } from '../../src/talk/offers.ts';
 import { keysOf } from '../../src/talk/domain/key.ts';
 import { cardsIn } from '../ports/code/cards.ts';
@@ -47,6 +47,8 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   /** The next writes of the queue into its state and `computers.json`, counted. `stops`: the program is gone right after so many. `fails`: the one after them fails, and `full`: all after them. */
   let writes: { left: number; readonly then: 'stops' | 'fails' | 'full' } | null = null;
   let isGone = { now: false };
+  let release = given(isName, '1.0.0');
+  const logged: object[] = [];
   const counts = async <T>(program: typeof isGone, does: () => Promise<T>, gone: T, failed: T): Promise<T> => {
     if (program.now) return gone;
     if (!writes) return does();
@@ -70,12 +72,16 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   };
   /** Those that have lost their key with their place. */
   const dropped = new Set<Name>();
-  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: counted(isGone), clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), computers: countedFile(isGone, settingsAt(starts.computers)), moved: settingsAt(starts.moved), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
+  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: counted(isGone), release, says: (what) => { logged.push(what); }, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), computers: countedFile(isGone, settingsAt(starts.computers)), moved: settingsAt(starts.moved), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
   const atDoor = (): AtDoor => { const { expects: _, judge: __, self: ___, keyed: ____, ...more } = around(); return { ...more, code, wire: net.queue, here: doorway.receiver(doorway.next()), keys, keys_in: starts.keys_in, computer: settingsAt(starts.computer) }; };
   return { person, service, service_key, state, shelf, store, record, net, around, port, /** The file of before 0.18, and the one that holds since. */ tunes(written: string) { files.set(TUNING, written); }, sets(written: string) { files.set(starts.computers, written); }, /** The same after so many looks at the file, so between two steps of the queue. */ setsAfter(after: number, written: string) { byHand = { written, after }; }, lies: (name: 'computers' | 'moved' | 'tuning') => files.get(starts[name]), removes(name: 'computers' | 'moved' | 'tuning') { files.delete(starts[name]); }, /** From its next start on the queue cannot write into the folder of its settings. */ locks(is = true) { isLocked = is; },
+    /** The next program there is of this version. */
+    releases(next: string) { release = given(isName, next); },
+    /** What the log of the program says. */
+    logged: logged as readonly object[],
     /** Lets so many writes through. Nothing counts any more with `null`. */
     afterWrites(left: number | null, then: 'stops' | 'fails' | 'full' = 'stops') { writes = left === null ? null : { left, then }; },
     /** So many of those are still let through. Nothing when the one to fail has come, or when nothing counts. */

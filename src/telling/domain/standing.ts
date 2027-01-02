@@ -82,11 +82,12 @@ function doneAt(jobs: readonly Waits[], now: number): number | null {
   const each = jobs.map(({ startsAbout, usualSeconds }) => startsAbout === null || usualSeconds === null ? null : Math.max(startsAbout, now) + usualSeconds * 1_000);
   return each.length === 0 || each.includes(null) ? null : Math.max(...each.map((one) => one ?? 0));
 }
-/** `jobs`: all of which the reader may know that they are there, with or without a name. */
-export function stateOf(told: readonly Told[], beside: Beside, unusual: readonly Unusual[], lately: Lately | null, now: number): State {
+/** `nothingBegins`: since when a fault of Engine Room itself keeps all jobs from a place. `jobs`: all of which the reader may know that they are there, with or without a name. */
+export function stateOf(told: readonly Told[], beside: Beside, unusual: readonly Unusual[], lately: Lately | null, now: number, nothingBegins: number | null = null): State {
   const jobs = told.map(({ job }) => job);
   const paused = beside.pause && { until: beside.pause.until };
   const waitingSince = jobs.length ? Math.min(...jobs.map(({ sinceAt }) => sinceAt)) : null;
+  if (nothingBegins !== null) return { is: 'broken', why: null, since: nothingBegins, likelyDoneAt: null, endsBy: 'person', waitingSince, paused };
   const [broken] = unusual.filter(({ what }) => ENDS_OF[what] === 'needs-a-person');
   if (broken) return { is: 'broken', why: broken.what, since: broken.since, likelyDoneAt: null, endsBy: 'person', waitingSince, paused };
   if (beside.pause) return { is: 'paused', why: 'paused', since: beside.pause.since, likelyDoneAt: null, endsBy: 'person', waitingSince, paused };

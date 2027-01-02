@@ -20,6 +20,7 @@ export const computer = (called: string, area: Name | null, loadPercent = 71): C
 export const alone = (one: Computer, cores: number): Group => ({ name: one.name, cores, held: [], limits: [], onlyOwnJobs: false, brake: null, memoryBrake: null, lastResort: null, whole: { processors: 12, ceiling: cores, used: { of: one.name, cores: 9.7, jobs: 1.2, at: at('12:09:50') } }, mode: null, computers: [one] });
 
 export const STANDS: Stands = {
+  faults: [],
   at: at('12:10:00'),
   groups: [
     alone(computer('Anvil', OWN.area), 8), alone({ ...computer('Heron', OWN.area), gpu: 'free' }, 6), alone(computer('Gable', CLIENT.area), 4), alone(computer('Skiff', TILL.area), 4),

@@ -261,19 +261,23 @@ function mayRunHere(line: Line, asks: Handed, now: Moment) {
   });
 }
 
+/** The queue gives numbers and looks for the same work, unless it is silent. */
+const isLed = ({ queue }: Line) => queue !== null && !queue.silent;
+/** A job as it comes in, and the line with its number. */
+export function newIn(line: Line, asks: Handed, code_here: boolean, now: Moment): { readonly job: Job; readonly next: Line } {
+  const count = isLed(line) ? line.count : line.count + 1;
+  const number = (line.of === null ? `${line.count + 1}` : `${line.of}-${line.count + 1}`) as Name;
+  return { next: { ...line, count }, job: { number, asks, since: now.awake, code_here, code_since: now.awake, refused: null, first: null, with: null, run: null, missed: 0, before: [], also_needs: [], waited: [], notes: [], over: null, over_at: null, let_go: false } };
+}
 export function handedIn(line: Line, asks: Handed, code_here: boolean, now: Moment): Line {
   const old = jobOf(line, asks.mark);
   if (old) return code_here && !old.code_here ? withJob(line, { ...old, code_here }) : line;
-  // The queue gives numbers and looks for the same work, unless it is silent.
-  const led = line.queue !== null && !line.queue.silent;
-  const count = led ? line.count : line.count + 1;
-  const number = (line.of === null ? `${line.count + 1}` : `${line.of}-${line.count + 1}`) as Name;
-  let job: Job = { number, asks, since: now.awake, code_here, code_since: now.awake, refused: null, first: null, with: null, run: null, missed: 0, before: [], also_needs: [], waited: [], notes: [], over: null, over_at: null, let_go: false };
-  let next: Line = { ...line, count };
+  let { job, next } = newIn(line, asks, code_here, now);
+  const { number } = job;
   const enter = (one: Job): Line => ({ ...next, jobs: [...next.jobs, one] });
 
   if (!mayRunHere(line, asks, now)) return ended(enter(job), job, { how: 'not-for-here' }, now);
-  if (led) return enter(job);
+  if (isLed(line)) return enter(job);
   if (!asks.again && !asks.alone) {
     const ran = line.jobs.filter((one) => isTwin(asks, one.asks) && one.over !== null && 'exit' in one.over && one.over.of === null && now.now - (one.over_at ?? 0) < DAY).reverse();
     const [last] = ran;

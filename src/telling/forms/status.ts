@@ -1,10 +1,10 @@
 // What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
 import type { Kind } from '../../shared/domain/ways.ts';
 import type { HeldTo, LastResort, Mode, NeverRented } from '../../line/offers.ts';
-import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
+import { isInstant, isName, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type MendedWhy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
-import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
+import { ENDS_OF, FAULT_DOES, type FaultDoes, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type MendedWhy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
+import { isNumber, numberOf, type Currency, type Job, type JobNumber, type MoreMoney, type System, type WrongValue } from '../domain/stands.ts';
 import type { SettingId } from '../domain/settings.ts';
 import type { OtherIsFree } from '../domain/standing.ts';
 import type { SeenAvoid, SeenRuns, SeenShares, SeenStands, SeenWord } from '../domain/status.ts';
@@ -37,6 +37,8 @@ export type RunForm = Common & {
   readonly expected_seconds?: number | null; readonly fewer_cores?: boolean;
 };
 type WaitForm = Common & {
+  /** Engine Room has a fault in itself that this job meets, so it gets no place. Then `why` is `null` and `reasons` are empty. */
+  readonly set_aside?: true;
   /** None of its shares runs, and some wait. Only for a job in shares. */
   readonly shares?: SharesForm;
   readonly number: JobNumber; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly why: WhyWaiting | null; readonly on: Name | null;
@@ -115,7 +117,13 @@ export type Status = {
   readonly first?: WordForm | null;
   /** The projects that keep off a computer until an hour, and how many more there are of which the reader may not see the project or the computer. */
   readonly avoids?: readonly AvoidForm[]; readonly avoids_hidden?: number;
+  /** Faults of Engine Room itself. Only for whoever may pause, and only while there are any. */
+  readonly faults?: readonly FaultForm[];
+  /** For everybody, and only while it is so: since when no job gets a place, or something is missing in this list, because of a fault of Engine Room itself. Older queues do not say it. */
+  readonly in_itself?: { readonly nothing_begins: Instant | null; readonly list_incomplete: Instant | null };
 };
+/** `at`: the place in the program. `job`: `null` when no job is the cause. */
+export type FaultForm = { readonly at: Name | null; readonly job: JobNumber | null; readonly since: Instant; readonly does: FaultDoes };
 /** What a person has said about a project. `typed_on`: where, and `null` when the reader may not see that computer. */
 type WordForm = Word & { readonly project: Name | null };
 type Word = { readonly by: HeldBy; readonly typed_on: Name | null; readonly since: Instant; readonly until: Instant };
@@ -146,7 +154,7 @@ export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, sto
 
 const word = ({ typedOn, since, until }: SeenWord): Word => ({ by: 'person', typed_on: typedOn, since: instant(since), until: instant(until) });
 const avoid = (one: SeenAvoid): AvoidForm => ({ project: one.project, ...word(one), on: one.on, why: one.because });
-export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, otherSystems, standing, state, today, pause, first, avoids, avoidsHidden }: SeenStands): Status {
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, otherSystems, standing, state, today, pause, first, avoids, avoidsHidden, faults, inItself }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
@@ -159,6 +167,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       runs: runs(one.runs), hidden: { jobs: one.hidden.jobs, cores: one.hidden.cores, computers: one.hidden.computers, gpu_jobs: one.hidden.gpuJobs },
     })),
     waiting: waits.map((one) => ({
+      ...one.aside && { set_aside: true },
       number: one.number, project: one.project, title: one.title, since: instant(one.typedAt), why: one.why, on: one.on, ahead: one.ahead, not_rented: one.notRented, ...one.neverRented && { never_rented: one.neverRented }, starts_about: orNull(one.startsAbout),
       reasons: one.reasons.map(({ on, why, program, cores, tuned, keptMb, alone, memory, brake, until, because, t3Late }) => ({ on, why, program, needs_cores: cores && cores.needs, free_cores: cores && cores.free, ...tuned && { tuned: { jobs: tuned.jobs, cores: tuned.cores } }, ...until !== undefined && { until: orNull(until) }, ...because !== undefined && { because }, ...t3Late && { late: { until: instant(t3Late.until) } }, ...keptMb !== null && { kept_mb: keptMb }, ...alone && { alone: { on: alone.on, number: alone.number, project: alone.project, since: orNull(alone.since) } }, ...brake && { brake: { since: instant(brake.since), free_mb: brake.freeMb } }, ...memory && { memory: { needs_mb: memory.needsMb, free_mb: memory.freeMb, spare_mb: memory.spareMb, guess: memory.guess } } })),
       ...common(one), ...inShares(one.shares),
@@ -181,8 +190,20 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
     ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },
     first: first && { project: first.project, ...word(first) }, avoids: avoids.map(avoid), avoids_hidden: avoidsHidden,
+    ...faults.length && { faults: faults.map(({ at: where, number, since, does }) => ({ at: where, job: number && numberOf(number), since: instant(since), does })) },
+    ...inItself && { in_itself: { nothing_begins: orNull(inItself.nothingBegins), list_incomplete: orNull(inItself.listIncomplete) } },
   };
 }
 
 /** What a program hears in place of the state when nothing was done. */
 export const refusalForm = (refused: Refusal): { readonly form: number; readonly refused: Refusal; readonly can?: Can } => ({ form: FORM, refused, ...refused === 'no-other-computer' && { can: 'anyway' } });
+
+/** The faults in a form that somebody has sent. An older one has none, and one that this version cannot read is passed over. */
+export function faultsIn(form: unknown): readonly FaultForm[] {
+  const all = typeof form === 'object' && form !== null && 'faults' in form ? form.faults : null;
+  return !Array.isArray(all) ? [] : all.flatMap((one: Partial<Record<keyof FaultForm, unknown>> | null): readonly FaultForm[] => {
+    const { at = null, job = null, since, does } = one ?? {};
+    const its = FAULT_DOES.find((code) => code === does);
+    return its && (at === null || (typeof at === 'string' && isName(at))) && (job === null || isNumber(job)) && typeof since === 'string' && isInstant(since) ? [{ at, job, since, does: its }] : [];
+  });
+}

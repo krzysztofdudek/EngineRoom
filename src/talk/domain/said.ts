@@ -63,10 +63,10 @@ const readKnownTell: Read<ToComputer> = either(
   record<TellOf<'code'>>({ tell: oneOf('code'), to: name, mark }),
   readStart,
   record<TellOf<'end'>>({ tell: oneOf('end'), to: name, run: mark, why: oneOf('withdrawn', 'not-counting') }),
-  withLater(record<Omit<TellOf<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out' | 'other_system'>>({
+  withLater(record<Omit<TellOf<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out' | 'other_system' | 'aside'>>({
     tell: oneOf('waits'), to: name, mark, number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'), usual_seconds: orNull(amount), minutes: amount,
     why: readWhy, reasons, with: orNull(name), renting: readRenting, never_rented: readNever, stays: readStays,
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: readOther }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: readOther, aside: readYes }),
   withLater(record<Omit<TellOf<'given'>, 'shares'>>({ tell: oneOf('given'), to: name, mark, number: name, on: name, run: mark }), { shares: count }),
   withLater(record<Omit<TellOf<'begun'>, 'shares' | 'system'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }), { shares: count, system: oneOf('linux', 'macos') }),
   record<TellOf<'note'>>({ tell: oneOf('note'), to: name, mark, number: name, nth: count, note: readNote }),

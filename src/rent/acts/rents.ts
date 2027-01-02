@@ -104,11 +104,12 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
   const rents = () => rentsWith(state);
   const tooLarge = (line: Line) => { const { large, passed } = tooLargeThere(line); return { too_large: large, passed }; };
   const sees = (some: State = state): Sees => {
-    const line = holding.state;
     const its: Settings = { ...settings(), rents: rentsWith(some) };
-    return {
-      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), ...tooLarge(line), paused: line.pause !== null, taken: (names) => freeName(line, names),
-    };
+    const seen = holding.looks((line): Sees => ({
+      listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), ...tooLarge(line), paused: line.pause !== null, taken: (names) => freeName(holding.state, names),
+    }), 'reckons');
+    if (!seen) throw fault('nobody can tell what the line has for rented computers');
+    return seen.is;
   };
   const newMark = (): Mark => { const mark = chance.key().slice(0, 20); if (!isMark(mark)) throw fault('a new name is no mark'); return mark; };
   const keyLying = (called: Mark) => holding.beside.get(`${KEY}${called}`);

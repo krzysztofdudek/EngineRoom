@@ -3,7 +3,8 @@ import type { Unusable, Wrong } from '../domain/check.ts';
 import type { Says } from '../domain/says.ts';
 import { wrongSetting } from './begin.ts';
 import { computersSaid } from './computers.ts';
-import { listed, many } from './pieces.ts';
+import { listed, many, sinceTime } from './pieces.ts';
+import type { FaultForm } from '../../telling/offers.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
@@ -14,7 +15,12 @@ const WHY: Readonly<Record<Unusable, string>> = {
   'open-to-others': 'it is open to others, so close it with chmod 600', 'not-32-bytes': 'it is no file of 32 bytes', 'same-as-another': 'another computer has the same key, so make each a new one', unread: 'it cannot be read',
 };
 
-function line({ code, of }: Wrong, { checked: { form, faults, number } }: Of<'check'>): string {
+const MEANS: Readonly<Record<FaultForm['does'], (job: string | null, from: string) => string>> = {
+  'set-aside': (job, from) => `, and ${job} is set aside for it${from}`, 'nothing-begins': (_, from) => `${from}, and no job gets a place until that has passed`,
+  'not-shown': (job, from) => `${from}, and lease status does not show ${job ?? 'everything'} for it`, 'passed-over': (job, from) => `${from}, and went on past it${job === null ? '' : ` at ${job}`}`,
+};
+const inItself = (now: number) => ({ at, job, since, does }: FaultForm) => `Engine Room has a fault in itself${at === null ? '' : ` at ${at}`}${MEANS[does](job === null ? null : `job ${job}`, sinceTime(Date.parse(since), now))}. lease help fault says how to report it`;
+function line({ code, of }: Wrong, { checked: { form, faults, number, now } }: Of<'check'>): string {
   switch (code) {
     case 'not-installed': return `Engine Room is not installed for this account. ${AGAIN}`;
     case 'program-incomplete': return `what is installed is not all there. ${AGAIN}, with --from an older release if the newest does not mend it`;
@@ -38,6 +44,7 @@ function line({ code, of }: Wrong, { checked: { form, faults, number } }: Of<'ch
     case 'queue-silent': return 'the queue does not answer. Look whether its computer is on and reachable';
     case 'keys-open-to-others': return 'the folder ~/.oma/engine-room/config/keys is open to others, so no computer is let in. Close it with chmod 700';
     case 'computer-key-unusable': { const its = form.computers?.find(({ name }) => name === of)?.why; return `the queue cannot use the key file of ${of}: ${its ? WHY[its] : 'look at it'}`; }
+    case 'fault-inside': return (form.faults ?? []).filter(({ job }) => (job === null ? null : `${job}`) === of).map(inItself(now)).join('; ');
     case 'could-not-ask': return 'the system did not answer something that was asked. Type this again';
   }
 }

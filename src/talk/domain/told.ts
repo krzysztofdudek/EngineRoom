@@ -73,6 +73,8 @@ export type State =
     readonly alone?: true;
     /** A person has paused all work. */
     readonly paused?: Paused;
+    /** Engine Room has a fault in itself that this job meets, so it gets no place. */
+    readonly aside?: true;
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
@@ -261,10 +263,10 @@ export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out' | 'other_system'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out' | 'other_system' | 'aside'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: record<NonNullable<Of<'waits'>['other_system']>>({ ...OTHER, settings: orNull(name) }) }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: record<NonNullable<Of<'waits'>['other_system']>>({ ...OTHER, settings: orNull(name) }), aside: readYes }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   withLater(record<Omit<Of<'begun'>, 'shares' | 'system'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }), { shares: count, system: oneOf(...KINDS) }),
   readBack,

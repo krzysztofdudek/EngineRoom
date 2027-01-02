@@ -165,6 +165,14 @@ function lacks(): Stands {
   queue.types('12:07:00', 'd1', HERON, { ...TIDES, needs: { ...ASKS.needs, programs: [{ name: name('pnpm'), least: name('10') }] } });
   return queue.stands('12:10:00');
 }
+/** The queue has a fault in itself, and two jobs wait that meet it. Of all others none begins for a while, and one is not shown. */
+function setAside(): Stands {
+  const stands = ordinary();
+  const since = at('12:09:00');
+  const met = (number: string | null, does: Stands['faults'][number]['does'], where: string) => ({ at: name(where), number: number === null ? null : name(number), does, since });
+  const [first, ...rest] = stands.waits;
+  return { ...stands, waits: first ? [{ ...first, aside: true, why: null, on: null, notRented: null, startsAbout: null, reasons: [] }, ...rest] : [], faults: [met(null, 'nothing-begins', 'line/domain/room.ts:57'), met(null, 'not-shown', 'telling/domain/line.ts:212'), met(`${first?.number}`, 'set-aside', 'line/domain/bars.ts:424')] };
+}
 /** Each with the name of its example in `test/saved/telling/status`. */
 export const MINUTES: readonly (readonly [example: string, stands: () => Stands, reader: Sees])[] = [
   ['An ordinary minute', ordinary, BOTH],
@@ -179,4 +187,5 @@ export const MINUTES: readonly (readonly [example: string, stands: () => Stands,
   ['A job that starts and one that drags', startsAndDrags, BOTH],
   ['A job that lacks a program', lacks, BOTH],
   ['A job on the graphics card and one that waits for it', onTheCard, BOTH],
+  ['A fault of Engine Room itself', setAside, BOTH],
 ];

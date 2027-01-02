@@ -9,7 +9,7 @@ import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, listed, long, placed, sharesOver } from './pieces.ts';
 import { money } from './rented.ts';
-import { otherSystems, tuning, unusual } from './status.ts';
+import { inItself, otherSystems, tuning, unusual } from './status.ts';
 import { whyNotIn } from './waiting.ts';
 
 type Runs = Status['groups'][number]['runs'][number];
@@ -79,7 +79,7 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
   const [ran, stood] = [running.filter(isMine), form.waiting.filter(isMine)];
   const projects = [...new Set([...[...ran, ...stood].map((one) => one.project), project])].filter((one): one is Name => one !== null);
   const its = [...ran.map((one) => runs(one, now)), ...stood.map((one) => waits(one, form, now))];
-  const wrong = [...faults.map(faultIn), ...changes ? [WAITS_TO_CHANGE] : [], ...(form.wrong_tuning ?? []).map(tuning), ...form.unusual.filter(({ ends }) => ends === 'needs-a-person').map((one) => unusual(one, form.rented, now).replace(/^unusual: /, ''))];
+  const wrong = [...faults.map(faultIn), ...changes ? [WAITS_TO_CHANGE] : [], ...(form.wrong_tuning ?? []).map(tuning), ...inItself(form, now).map((one) => one.replace(/^unusual: /, '')), ...form.unusual.filter(({ ends }) => ends === 'needs-a-person').map((one) => unusual(one, form.rented, now).replace(/^unusual: /, ''))];
   const modes = form.groups.flatMap((one) => modeOf(one, now).map((says) => `${one.name ?? 'a computer of another area'} is ${says}`));
   const beside = [...kept(form, now), ...form.groups.flatMap((one) => noCoresLines(one, now)), ...modes, ...rented(form)];
   return [

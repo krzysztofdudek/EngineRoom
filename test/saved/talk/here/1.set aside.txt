@@ -1,0 +1,5 @@
+status 10 0
+{"form":1}
+
+state 198 0
+{"form":1,"what":"waits","number":"412","place":2,"after":null,"lone":false,"system":"any","usual_seconds":360,"minutes":20,"reasons":[],"renting":null,"never_rented":null,"stays":null,"aside":true}

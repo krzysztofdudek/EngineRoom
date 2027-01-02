@@ -1,0 +1,5 @@
+status 29 0
+{"form":1,"computer":"Heron"}
+
+look 551 0
+{"form":1,"now":{"series":"s3r1e5","at":7},"tells":[{"tell":"waits","to":"Heron","mark":"j7h2k4m9","number":"412","place":2,"after":null,"lone":false,"system":"any","usual_seconds":null,"minutes":20,"why":"listens","reasons":[],"with":null,"renting":null,"never_rented":null,"stays":null,"aside":true}],"beside":[{"run":"r1p5s8w3","cores":4,"gpu":false,"alone":true,"seconds":1100}],"changes":812,"highest":412,"nobody_after":10,"group":{"name":"Desk","cores":8,"alone":"Anvil"},"own_programs":[{"program":"modeller","with":["serve"],"memory_gb":24}]}

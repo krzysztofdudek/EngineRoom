@@ -1,0 +1,334 @@
+{
+  "form": 1,
+  "at": "2027-04-14T12:10:00Z",
+  "may_steer": true,
+  "groups": [
+    {
+      "name": "Anvil",
+      "cores": 8,
+      "given": 6,
+      "held": [],
+      "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 8
+        }
+      },
+      "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 12,
+      "used_by_jobs": 4.5,
+      "ceiling": 8,
+      "used_at": "2027-04-14T12:09:40Z",
+      "computers": [
+        {
+          "name": "Anvil",
+          "state": "works",
+          "since": null,
+          "load_percent": 71,
+          "disk_free_mb": 210000,
+          "memory_free_mb": 9200,
+          "gpu": null
+        }
+      ],
+      "runs": [
+        {
+          "number": 3,
+          "on": "Anvil",
+          "project": "brook/tidebook",
+          "title": "Tides page",
+          "since": "2027-04-14T12:06:05Z",
+          "usual_seconds": 360,
+          "state": "runs",
+          "cores": 6,
+          "given_at": "2027-04-14T12:06:00Z",
+          "began_at": "2027-04-14T12:06:05Z",
+          "run": "00034100000000000000001",
+          "expected_seconds": 360,
+          "fewer_cores": false,
+          "typed_on": "Heron",
+          "typed_at": "2027-04-14T12:06:00Z",
+          "system": "linux",
+          "gpu": false,
+          "landing": false,
+          "stays": false,
+          "tree": "5e0b7c415e0b7c415e0b7c415e0b7c415e0b7c41",
+          "command_sum": null
+        }
+      ],
+      "hidden": {
+        "jobs": 0,
+        "cores": 0,
+        "computers": 0,
+        "gpu_jobs": 0
+      }
+    },
+    {
+      "name": "Heron",
+      "cores": 6,
+      "given": 0,
+      "held": [],
+      "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 6
+        }
+      },
+      "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 1.7,
+      "used_by_jobs": 0,
+      "ceiling": 6,
+      "used_at": "2027-04-14T12:09:40Z",
+      "computers": [
+        {
+          "name": "Heron",
+          "state": "free",
+          "since": null,
+          "load_percent": 14,
+          "disk_free_mb": 96000,
+          "memory_free_mb": 7400,
+          "gpu": null
+        }
+      ],
+      "runs": [],
+      "hidden": {
+        "jobs": 0,
+        "cores": 0,
+        "computers": 0,
+        "gpu_jobs": 0
+      }
+    },
+    {
+      "name": "Gable",
+      "cores": 4,
+      "given": 3,
+      "held": [],
+      "limits": [],
+      "mode": {
+        "is": "shared",
+        "by": "seen",
+        "since": null,
+        "until": null,
+        "cores": {
+          "full": 11,
+          "shared": 4
+        }
+      },
+      "only_own_jobs": false,
+      "processors": 12,
+      "used_cores": 8.5,
+      "used_by_jobs": 2.3,
+      "ceiling": 4,
+      "used_at": "2027-04-14T12:09:40Z",
+      "computers": [
+        {
+          "name": "Gable",
+          "state": "works",
+          "since": null,
+          "load_percent": 52,
+          "disk_free_mb": 58000,
+          "memory_free_mb": 5100,
+          "gpu": null
+        }
+      ],
+      "runs": [
+        {
+          "number": 2,
+          "on": "Gable",
+          "project": "osprey/booking",
+          "title": "Booking form",
+          "since": "2027-04-14T12:03:05Z",
+          "usual_seconds": null,
+          "state": "runs",
+          "cores": 3,
+          "given_at": "2027-04-14T12:03:00Z",
+          "began_at": "2027-04-14T12:03:05Z",
+          "run": "00030900000000000000001",
+          "expected_seconds": null,
+          "fewer_cores": false,
+          "typed_on": "Gable",
+          "typed_at": "2027-04-14T12:03:00Z",
+          "system": "any",
+          "gpu": false,
+          "landing": false,
+          "stays": false,
+          "tree": "5e0b7c415e0b7c415e0b7c415e0b7c415e0b7c41",
+          "command_sum": null
+        }
+      ],
+      "hidden": {
+        "jobs": 0,
+        "cores": 0,
+        "computers": 0,
+        "gpu_jobs": 0
+      }
+    }
+  ],
+  "waiting": [
+    {
+      "set_aside": true,
+      "number": 4,
+      "project": "brook/harbour",
+      "title": "Timetable import",
+      "since": "2027-04-14T12:08:00Z",
+      "why": null,
+      "on": null,
+      "ahead": 0,
+      "not_rented": null,
+      "starts_about": null,
+      "reasons": [],
+      "typed_on": "Anvil",
+      "typed_at": "2027-04-14T12:08:00Z",
+      "system": "linux",
+      "gpu": false,
+      "landing": false,
+      "stays": false,
+      "tree": "5e0b7c415e0b7c415e0b7c415e0b7c415e0b7c41",
+      "command_sum": null
+    },
+    {
+      "number": 5,
+      "project": "osprey/booking",
+      "title": "Prices",
+      "since": "2027-04-14T12:09:00Z",
+      "why": "one-computer-only",
+      "on": "Gable",
+      "ahead": 1,
+      "not_rented": null,
+      "starts_about": null,
+      "reasons": [
+        {
+          "on": "Anvil",
+          "why": "may-not-go",
+          "program": null,
+          "needs_cores": null,
+          "free_cores": null
+        },
+        {
+          "on": "Heron",
+          "why": "may-not-go",
+          "program": null,
+          "needs_cores": null,
+          "free_cores": null
+        },
+        {
+          "on": "Gable",
+          "why": "cores",
+          "program": null,
+          "needs_cores": 3,
+          "free_cores": 1
+        }
+      ],
+      "typed_on": "Gable",
+      "typed_at": "2027-04-14T12:09:00Z",
+      "system": "any",
+      "gpu": false,
+      "landing": false,
+      "stays": false,
+      "tree": "5e0b7c415e0b7c415e0b7c415e0b7c415e0b7c41",
+      "command_sum": null
+    }
+  ],
+  "waiting_hidden": 0,
+  "rented": null,
+  "unusual": [],
+  "wrong_tuning": [],
+  "standing": [
+    {
+      "project": "brook/harbour",
+      "count": 1,
+      "why": null,
+      "since": "2027-04-14T12:08:00Z",
+      "ends_by": null,
+      "on": null,
+      "needs_cores": null,
+      "free_cores": null,
+      "ceiling": null
+    },
+    {
+      "project": "osprey/booking",
+      "count": 1,
+      "why": "ceiling",
+      "since": "2027-04-14T12:09:00Z",
+      "ends_by": "by-itself",
+      "on": "Gable",
+      "needs_cores": 3,
+      "free_cores": 9,
+      "ceiling": 4
+    }
+  ],
+  "standing_hidden": 0,
+  "state": {
+    "is": "broken",
+    "why": null,
+    "since": "2027-04-14T12:09:00Z",
+    "likely_done_at": null,
+    "ends_by": "person",
+    "waiting_since": "2027-04-14T12:08:00Z"
+  },
+  "today": {
+    "since": "2027-04-14T10:00:00Z",
+    "jobs": 5,
+    "by_project": [
+      {
+        "project": "brook/tidebook",
+        "jobs": 2
+      },
+      {
+        "project": "osprey/booking",
+        "jobs": 2
+      },
+      {
+        "project": "brook/harbour",
+        "jobs": 1
+      }
+    ],
+    "hidden": 0,
+    "usual_by_now": null
+  },
+  "pause": {
+    "on": false,
+    "reaches": {
+      "computers": 3,
+      "hidden": 0
+    }
+  },
+  "first": null,
+  "avoids": [],
+  "avoids_hidden": 0,
+  "faults": [
+    {
+      "at": "line/domain/room.ts:57",
+      "job": null,
+      "since": "2027-04-14T12:09:00Z",
+      "does": "nothing-begins"
+    },
+    {
+      "at": "telling/domain/line.ts:212",
+      "job": null,
+      "since": "2027-04-14T12:09:00Z",
+      "does": "not-shown"
+    },
+    {
+      "at": "line/domain/bars.ts:424",
+      "job": 4,
+      "since": "2027-04-14T12:09:00Z",
+      "does": "set-aside"
+    }
+  ],
+  "in_itself": {
+    "nothing_begins": "2027-04-14T12:09:00Z",
+    "list_incomplete": "2027-04-14T12:09:00Z"
+  }
+}

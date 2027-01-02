@@ -2,7 +2,7 @@
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Mark, type Name } from '../../shared/domain/texts.ts';
 import { readOn, type Kind } from '../../shared/domain/ways.ts';
 import type { Group, Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type WayNeeds, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Aside, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type WayNeeds, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -126,13 +126,13 @@ const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(
 }), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
-type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn'>;
+type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn' | 'aside'>;
 const readPlain = withLater<Plain & Pick<Job, 'held'>, { readonly by_use: ByUse }>(withLater<Plain, { readonly held: readonly HeldBy[] }>(shape<Plain>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: list(withLater<Program, { readonly system: Kind }>(program, 'system', kind)), waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 }), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
-export const readJob: Read<Job> = withLater<Omit<Job, 'turn'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn'>, { readonly share: Share }>(
-  withLater<Omit<Job, 'split' | 'share' | 'turn'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole);
+export const readJob: Read<Job> = withLater<Omit<Job, 'aside'>, { readonly aside: Aside }>(withLater<Omit<Job, 'turn' | 'aside'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn' | 'aside'>, { readonly share: Share }>(
+  withLater<Omit<Job, 'split' | 'share' | 'turn' | 'aside'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole), 'aside', shape<Aside>({ since: whole, at: orNull(name), tried: names }));
 
 const readAside = list(readReason);
 /** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */

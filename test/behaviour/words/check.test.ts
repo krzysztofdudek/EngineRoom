@@ -19,12 +19,12 @@ const KEY = { bytes: () => new Uint8Array(32) };
 const ASKS = '{"server":{"address":"kettle.example.com:4600","key_file":"~/.oma/engine-room/config/key"}}';
 type There = {
   readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly tuning?: string | 'absent' | 'could not ask'; readonly computers?: string | 'absent' | 'could not ask'; readonly moved?: string | 'absent'; readonly key?: 'right' | 'absent' | 'open-to-others';
-  readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent' | { readonly limit_day: number; readonly limit_month: number; readonly wanted: number }; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>;
+  readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent' | { readonly limit_day: number; readonly limit_month: number; readonly wanted: number }; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>; /** What the queue here, and a receiver, say of how things stand. */ readonly stands?: object;
 };
 const unchanged = (lies: string): SettingsFile => ({ read: async () => lies === 'absent' || lies === 'could not ask' ? lies : { text: lies }, write: async () => assert.fail('a check changes nothing'), make: async () => assert.fail('a check changes nothing') });
 const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
-function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
-  const own: ToOwnQueue = { settings: async () => 'nobody', rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new TextEncoder().encode(JSON.stringify({ form: 1, at: '2027-04-14T12:00:00Z', fault_at: null, rented: typeof queue === 'object' ? queue : null })) }, order: async () => 'nobody' };
+function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent', stands }: There = {}): Promise<Checked> {
+  const own: ToOwnQueue = { settings: async () => 'nobody', rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new TextEncoder().encode(JSON.stringify({ form: 1, at: '2027-04-14T12:00:00Z', fault_at: null, rented: typeof queue === 'object' ? queue : null })) }, order: async () => 'nobody', status: async () => stands ? { form: new TextEncoder().encode(JSON.stringify(stands)) } : { refused: 'may-not-steer' } };
   return checked({
     home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: unchanged(settings),
     tuning: unchanged(tuning), computers: unchanged(computers), moved: unchanged(moved),
@@ -145,7 +145,7 @@ test('a check prints one line for each thing with what to do, or the form, and e
   assert.equal(not.exit, 1);
   assert.equal(not.screen.shown, 'lease: what is installed is not all there. Type the first command of the installation again, with --from an older release if the newest does not mend it\n'
     + 'lease: the program that runs the jobs of this computer does not answer. What it said stands in ~/.oma/engine-room/data/receiver.log; lease status starts it where no service does\n');
-  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false, queue: null }) });
+  const form = await types(['check', '--json'], { checked: async () => ({ form: { ...saved, form: undefined } as never, faults: [], number: null, unaddressed: false, queue: null, now: 0 }) });
   const SAY = ['the program that runs the jobs here is of 0.9.0, and 1.0.0 is installed. Restart this computer', 'the queue cannot use the key file of Anvil: it is open to others, so close it with chmod 600'];
   assert.deepEqual([form.exit, JSON.parse(form.screen.out)], [1, { ...saved, wrong: saved.wrong.map((one, at) => ({ ...one, say: SAY[at] })) }]);
   const there = () => look({ settings: '{"cores":"many","colour":"red"}', peeked: 'silent', laid: { laid: 'incomplete' } });
@@ -181,8 +181,31 @@ test('a receiver that is there is asked how it stands and whether its queue answ
     status: async () => ({ form: new Uint8Array(), own: [], trouble: null, waits_to_change: false }),
     report: async () => queue ? { form: new Uint8Array() } : { refused: 'connection-ended' },
   });
-  assert.deepEqual(await asked(false), { number: holder.number, trouble: null, queue: null });
-  assert.deepEqual(await asked(true), { number: holder.number, trouble: null, queue: 'answers' });
+  const status = new Uint8Array();
+  assert.deepEqual(await asked(false), { number: holder.number, trouble: null, queue: null, status });
+  assert.deepEqual(await asked(true), { number: holder.number, trouble: null, queue: 'answers', status });
   queue = false;
-  assert.deepEqual(await asked(true), { number: holder.number, trouble: null, queue: 'silent' });
+  assert.deepEqual(await asked(true), { number: holder.number, trouble: null, queue: 'silent', status });
+});
+test('a fault of Engine Room itself is said with its place in the program and its job, once, whoever told of it', async () => {
+  const since = '2027-04-14T11:40:00Z';
+  const faults = [
+    { at: 'line/domain/bars.ts:424', job: 418, since, does: 'set-aside' }, { at: 'line/domain/room.ts:57', job: null, since, does: 'nothing-begins' },
+    { at: 'telling/domain/line.ts:212', job: 419, since, does: 'not-shown' }, { at: 'line/domain/life.ts:90', job: 420, since, does: 'passed-over' },
+  ];
+  const stands = { form: 1, faults: [...faults, { at: 'line/domain/bars.ts:1', job: 421, since, does: 'a later word' }, null] };
+  const there = () => look({ laid: KEEPS, stands, peeked: { number: null, trouble: null, queue: null, status: new TextEncoder().encode(JSON.stringify(stands)) } });
+  const [read, asked] = [await types(['check'], { checked: there }), await types(['check', '--json'], { checked: there })];
+  const HOW = 'lease help fault says how to report it';
+  const from = ' since TIME', plain = (text: string) => text.replace(/since \d\d:\d\d/g, 'since TIME');
+  const SAYS = [
+    `Engine Room has a fault in itself at line/domain/bars.ts:424, and job 418 is set aside for it${from}. ${HOW}`,
+    `Engine Room has a fault in itself at line/domain/room.ts:57${from}, and no job gets a place until that has passed. ${HOW}`,
+    `Engine Room has a fault in itself at telling/domain/line.ts:212${from}, and lease status does not show job 419 for it. ${HOW}`,
+    `Engine Room has a fault in itself at line/domain/life.ts:90${from}, and went on past it at job 420. ${HOW}`,
+  ];
+  assert.deepEqual(plain(read.screen.shown).split('\n').filter((one) => one.includes('fault in itself')), SAYS.map((one) => `lease: ${one}`));
+  const form = JSON.parse(plain(asked.screen.out));
+  assert.deepEqual([asked.exit, form.whole, form.faults, form.wrong], [1, false, faults, ['418', null, '419', '420'].map((of, at) => ({ code: 'fault-inside', of, say: SAYS[at] }))]);
+  assert.equal((await look({ laid: KEEPS })).form.whole, true, 'a queue before 0.20.0 refuses the question');
 });

@@ -6,7 +6,7 @@ import type { KeptFrom, OfShare } from '../../shared/domain/noted.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { Kind } from '../../shared/domain/ways.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
-import type { NotSet, RentForm, SettingForm, SettingId, SettingsForm, Status, TriedForm, WhyFixed } from '../../telling/offers.ts';
+import type { FaultForm, NotSet, RentForm, SettingForm, SettingId, SettingsForm, Status, TriedForm, WhyFixed } from '../../telling/offers.ts';
 import type { Report } from './report.ts';
 import type { ComputerKey, Wrong } from './check.ts';
 import type { OfQueue } from './computers.ts';
@@ -21,8 +21,8 @@ export type NoLine = 'no-answer' | 'not-kept' | Extract<CannotBegin['why'], 'new
 
 /** What a check found, as far as a sentence speaks of it. */
 export type Looked = {
-  readonly form: { readonly version: Name | null; readonly receiver_version: Name | null; readonly whole: boolean; readonly wrong: readonly Wrong[]; readonly computers: readonly ComputerKey[] | null };
-  readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly queue: OfQueue | null;
+  readonly form: { readonly version: Name | null; readonly receiver_version: Name | null; readonly whole: boolean; readonly wrong: readonly Wrong[]; readonly computers: readonly ComputerKey[] | null; readonly faults?: readonly FaultForm[] };
+  readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly queue: OfQueue | null; readonly now: number;
 };
 
 export type LeaveWhy = 'no-queue' | 'keeps-none' | 'file' | 'not-kept' | 'has-jobs' | 'still-there' | 'not-heard-yet' | 'keeps-queue';

@@ -12,6 +12,8 @@ export type ToOwnQueue = {
   rent(order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
   settings(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
   order(order: Order): Promise<'done' | Refusal | Unsure | 'nobody'>;
+  /** A queue before 0.20.0 refuses it. */
+  status(): Promise<{ readonly form: Uint8Array } | Refusal | Unsure | 'nobody'>;
 };
 const PATIENCE = 30_000;
 const SILENT = { refused: 'connection-ended' } as const satisfies Refusal;
@@ -19,7 +21,7 @@ const SILENT = { refused: 'connection-ended' } as const satisfies Refusal;
 /** Unlike a receiver, a queue that says nothing is neither ended nor started from here: other computers need it, and its service sees to it. */
 export function toOwnQueue(here: Here, clock: Clock): ToOwnQueue {
   /** `takes` says what an answer means, and nothing when it is none. */
-  async function ask<T>(word: 'rent' | 'settings' | 'order', said: object, takes: (heard: Heard) => Promise<T | undefined>): Promise<T | Refusal | Unsure | 'nobody'> {
+  async function ask<T>(word: 'rent' | 'settings' | 'order' | 'status', said: object, takes: (heard: Heard) => Promise<T | undefined>): Promise<T | Refusal | Unsure | 'nobody'> {
     const raw = await within(clock, PATIENCE, here.knock(), (late) => { if (typeof late !== 'string') late.close(); });
     if (raw === 'nobody' && await here.holder() === 'nobody') return raw;
     if (raw === undefined || typeof raw === 'string') return SILENT;
@@ -30,13 +32,14 @@ export function toOwnQueue(here: Here, clock: Clock): ToOwnQueue {
     end.close();
     return came ?? { unsure: null };
   }
-  const form = async ({ word, bytes }: Heard) => { const all = word === 'form' ? await gathered(bytes) : 'gone'; return all === 'gone' ? undefined : { form: all }; };
+  const form = async ({ word, bytes }: Heard) => { const all = word === 'form' || word === 'status' ? await gathered(bytes) : 'gone'; return all === 'gone' ? undefined : { form: all }; };
   return {
     settings: (order) => ask('settings', clean(QUESTIONS.settings, { order }), form),
     async rent(order) {
       const came = await ask('rent', clean(QUESTIONS.rent, { order }), form);
       return order === null && typeof came === 'object' && 'unsure' in came ? SILENT : came;
     },
+    status: () => ask('status', clean(QUESTIONS.status, { form: FORM }), form),
     order: (order) => ask('order', clean(QUESTIONS.order, { order }), async ({ word }) => word === 'done' ? 'done' as const : undefined),
   };
 }

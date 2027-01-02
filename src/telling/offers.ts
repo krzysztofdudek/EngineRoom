@@ -13,5 +13,5 @@ export type { Computer, Group, Held, Job, Money, MoreMoney, Runs, SeenOutside, S
 export { readEnded, type EndedForm } from './forms/ended.ts';
 export type { Renting } from './domain/rented.ts';
 export type { RentForm } from './forms/rented.ts';
-export { refusalForm, type Status } from './forms/status.ts';
+export { faultsIn, refusalForm, type FaultForm, type Status } from './forms/status.ts';
 export type { Record } from './ports/record.ts';

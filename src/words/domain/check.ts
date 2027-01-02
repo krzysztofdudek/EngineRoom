@@ -1,14 +1,15 @@
 // What `lease check` makes of what was found: each thing that is wrong, by a code of a closed list.
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Fault, Trouble } from '../../talk/offers.ts';
+import type { FaultForm } from '../../telling/offers.ts';
 
 export const WRONG = [
   'not-installed', 'program-incomplete', 'settings-wrong', 'receiver-service-absent', 'receiver-service-stopped', 'queue-service-absent', 'queue-service-stopped',
   'receiver-silent', 'receiver-cannot-begin', 'receiver-other-version', 'key-absent', 'key-open-to-others', 'key-wrong', 'key-unread', 'key-refused', 'other-name', 'too-far-apart',
-  'queue-silent', 'keys-open-to-others', 'computer-key-unusable', 'could-not-ask',
+  'queue-silent', 'keys-open-to-others', 'computer-key-unusable', 'could-not-ask', 'fault-inside',
 ] as const;
 export type WrongCode = (typeof WRONG)[number];
-/** `of`: the field of `computer.json`, or the computer whose key it is. */
+/** `of`: the field of `computer.json`, the computer whose key it is, or the number of the job that meets the fault. */
 export type Wrong = { readonly code: WrongCode; readonly of: Name | null };
 /** Why the queue cannot use the key file of a computer. */
 export type Unusable = 'open-to-others' | 'not-32-bytes' | 'same-as-another' | 'unread';
@@ -20,6 +21,8 @@ export type Receiver = 'nobody' | 'silent' | 'cannot-begin' | { readonly version
 export type Found = {
   readonly version: Name | null; readonly laid: 'whole' | 'absent' | 'incomplete' | 'could not ask';
   readonly faults: readonly Fault[];
+  /** What the line here, and the queue that this computer may pause, met of Engine Room itself. */
+  readonly inside: readonly FaultForm[];
   /** Nothing: this computer asks no queue. */
   readonly asks: { readonly key: 'right' | 'absent' | 'open-to-others' | 'no-key' | 'could not ask' } | null;
   /** Nothing where no such service belongs. */
@@ -31,7 +34,7 @@ export type Found = {
 
 const KEY = { absent: 'key-absent', 'open-to-others': 'key-open-to-others', 'no-key': 'key-wrong', 'could not ask': 'key-unread' } as const;
 
-export function judged({ version, laid, faults, asks, services, receiver, keeps }: Found): readonly Wrong[] {
+export function judged({ version, laid, faults, asks, services, receiver, keeps, inside }: Found): readonly Wrong[] {
   const all: Wrong[] = [];
   const add = (code: WrongCode, of: Name | null = null) => { if (!all.some((one) => one.code === code && one.of === of)) all.push({ code, of }); };
   if (laid === 'absent') add('not-installed');
@@ -57,5 +60,6 @@ export function judged({ version, laid, faults, asks, services, receiver, keeps 
     else if (keeps.computers === 'could not ask') add('could-not-ask');
     else for (const { name, usable } of keeps.computers) if (!usable) add('computer-key-unusable', name);
   }
+  for (const { job } of inside) add('fault-inside', job === null ? null : `${job}` as Name);
   return all;
 }

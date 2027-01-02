@@ -65,6 +65,7 @@ function groupOf(state: Waits, reason: Reason | null): string {
 export function waitsOn(state: Waits, last: Name | null, now: number): On | null {
   const { renting, starts, comes_first, paused } = state;
   if (comes_first?.what === 'same') return null;
+  if (state.aside) return { key: 'aside', rented: '', on: null, reason: null, starts: null, passes: false };
   if (paused) return { key: groupOf(state, null), rented: '', on: null, reason: null, starts: null, passes: false };
   const reason = reasonOf(state, last);
   const rented = ofRented(state, reason);

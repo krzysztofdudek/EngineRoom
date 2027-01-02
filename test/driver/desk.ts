@@ -14,7 +14,7 @@ export type Start = Extract<ToComputer, { tell: 'start' }>;
 export const CODE = text('some code');
 
 /** Whoever is `silent` has not spoken yet, until a test takes it out of `quiet`. */
-export async function desk({ self = null, computers = [[HERON, LAPTOP], [ANVIL, FACTS]], tuning, real, silent = [], service }: { /** Another renting service than the one that answers at once. */ readonly service?: (now: () => number) => NonNullable<NonNullable<Parameters<typeof placeForQueue>[1]>['service']>; readonly real?: NonNullable<Parameters<typeof placeForQueue>[1]>['real']; readonly silent?: readonly Name[]; readonly self?: Name | null; readonly computers?: readonly (readonly [Name, Facts])[]; readonly tuning?: string } = {}) {
+export async function desk({ self = null, computers = [[HERON, LAPTOP], [ANVIL, FACTS]], tuning, real, silent = [], service, hands = (job) => job }: { /** What is done with a job on its way into the queue. */ readonly hands?: (job: ReturnType<typeof forQueue>) => ReturnType<typeof forQueue>; /** Another renting service than the one that answers at once. */ readonly service?: (now: () => number) => NonNullable<NonNullable<Parameters<typeof placeForQueue>[1]>['service']>; readonly real?: NonNullable<Parameters<typeof placeForQueue>[1]>['real']; readonly silent?: readonly Name[]; readonly self?: Name | null; readonly computers?: readonly (readonly [Name, Facts])[]; readonly tuning?: string } = {}) {
   const clock = inventedClock();
   const facts = new Map(computers);
   const there = new Map<Name, There[]>(computers.map(([name]) => [name, []]));
@@ -33,7 +33,7 @@ export async function desk({ self = null, computers = [[HERON, LAPTOP], [ANVIL, 
     async tells(of: Name) { const all = await held.answers.standing(of); if ('refused' in all) throw new Error(all.refused); return all; },
     /** Hands a job in with its code, and says what the queue has answered. */
     async types(of: Name, job: HandIn, code: Uint8Array | null = CODE) {
-      const kept = await held.answers.handIn(of, forQueue(job, asksOf(job, of, clock.now(), null)));
+      const kept = await held.answers.handIn(of, hands(forQueue(job, asksOf(job, of, clock.now(), null))));
       if (code && !('refused' in kept)) for (const what of kept.wants) await held.answers.codeUp(of, { mark: job.mark, what }, inPieces(code));
       return kept;
     },

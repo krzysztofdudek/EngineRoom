@@ -3,7 +3,7 @@ import { isName, isWholePath, type Name, type WholePath } from '../../shared/dom
 import { fault } from '../../shared/domain/fault.ts';
 import { knownFrom, lacksAddress, type KeyFiles, type Peek, type SettingsFile, type ToOwnQueue } from '../../talk/offers.ts';
 import { readComputers, readMoved } from '../../line/offers.ts';
-import type { RentForm } from '../../telling/offers.ts';
+import { faultsIn, type FaultForm, type RentForm } from '../../telling/offers.ts';
 import { changedSince, computersIn, type OfQueue, type RentHolds } from '../domain/computers.ts';
 import { judged, type ComputerKey, type Found, type Unusable } from '../domain/check.ts';
 import type { Check } from '../forms/check.ts';
@@ -12,7 +12,7 @@ import type { Fault } from '../../talk/offers.ts';
 
 export type ToCheck = { readonly home: WholePath; readonly memory: number; readonly installed: Installed; readonly settings: SettingsFile; /** `computers.json` of the queue that is kept here, what the first start made it of, and `tuning.json`, which said it before. */ readonly computers: SettingsFile; readonly moved: SettingsFile; readonly tuning: SettingsFile; readonly keys: KeyFiles; readonly now: () => number; readonly receiver: Peek; readonly queue: ToOwnQueue };
 /** `queue`: what is said of the computers, where the queue is kept here. `faults`, `number`, that of the receiver's program, and `unaddressed`, see `lacksAddress`, are for the lines that a person reads. */
-export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly queue: OfQueue | null };
+export type Checked = { readonly form: Check; readonly faults: readonly Fault[]; readonly number: number | null; readonly unaddressed: boolean; readonly queue: OfQueue | null; /** When this was looked at. */ readonly now: number };
 
 const UNUSABLE = { 'open-to-others': 'open-to-others', 'no-key': 'not-32-bytes', 'not-its-own': 'same-as-another', 'could not ask': 'unread' } as const satisfies Record<string, Unusable>;
 
@@ -57,12 +57,16 @@ export async function checked({ home, memory, installed, settings, computers, mo
   const folder = `${home}/.oma/engine-room/config/keys`;
   if (!isWholePath(folder)) throw fault('the home is no whole path');
   const own = kept === true ? await queue.rent(null) : null;
+  const stands = kept === true ? await queue.status() : null;
+  // A receiver on the same computer may bring what the queue says too.
+  const inside = [...new Map([typeof stands === 'object' && stands && 'form' in stands ? stands.form : null, typeof peeked === 'object' ? peeked.status ?? null : null]
+    .flatMap((form): readonly FaultForm[] => form ? faultsIn(parsed(new TextDecoder().decode(form))) : []).map((one) => [JSON.stringify([one.at, one.job, one.does]), one])).values()];
   const keeps = kept !== true ? null : { answers: own !== null && own !== 'nobody' && !(typeof own === 'object' && 'refused' in own && own.refused === 'connection-ended'), computers: await keysOf(keys, folder) };
   const wrong = judged({
-    version, laid: typeof laid === 'object' ? 'whole' : laid, faults, services, keeps,
+    version, laid: typeof laid === 'object' ? 'whole' : laid, faults, services, keeps, inside,
     asks: key === null ? null : { key: typeof key === 'object' ? 'right' : key },
     receiver: typeof peeked === 'object' ? { version: running, trouble: peeked.trouble, queue: peeked.queue } : peeked,
   });
   const all = kept === 'could not ask' && !wrong.some(({ code }) => code === 'could-not-ask') ? [...wrong, { code: 'could-not-ask' as const, of: null }] : wrong;
-  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed, queue: keeps && await ofQueue({ computers, moved, tuning }, typeof keeps.computers === 'object' ? keeps.computers.map(({ name }) => name) : [], keeps.answers, rentHolds(own), now()) };
+  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null, ...inside.length && { faults: inside } }, faults, number, unaddressed, queue: keeps && await ofQueue({ computers, moved, tuning }, typeof keeps.computers === 'object' ? keeps.computers.map(({ name }) => name) : [], keeps.answers, rentHolds(own), now()), now: now() };
 }

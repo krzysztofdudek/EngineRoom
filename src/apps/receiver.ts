@@ -1,7 +1,7 @@
 // The receiver: runs on every computer. It keeps the jobs that are typed there, talks with the queue, starts the workers of the runs
 // that this computer has taken, and brings home what became of them.
 import { codeOf, isInContainer, type Around as OfCode, type Code } from '../code/offers.ts';
-import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, PERSON_MINUTES, readLastResort, rememberedOf, RESULTS, standing, type Facts, type Had, type Happened, type LastResort, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
+import { DEFAULTS, endOfOut, holdsFor, hold, isAlmostFull, meanwhileOf, newLine, newQueue, NOTHING_KNOWN, openOf, PERSON_MINUTES, readLastResort, rememberedOf, RESULTS, type Facts, type Fault, type Had, type Happened, type LastResort, type Line, type Moment, type Moved, type RunEnd, type Tell, type There, type Whom } from '../line/offers.ts';
 import { guard, namableAs, ownPrograms, readKept, type Heavy, type OwnProgram, type Seen, type Takes } from '../guard/offers.ts';
 import type { End, Fetch, Fetched, Job } from '../passage/offers.ts';
 import { fitResults, handsOn, HELD_FOR, isForRoom, isHanging, isIdle, largestOf, lookedAt, missingIn, newRun, NOT_FOUND, readWatched, restAfter, ROOM_AGAIN, RESULT_STAYS, stirredBy, watch, writtenWatched, type Docker, type Holds, type Noted, type Opens, type RunOver, type Starts, type Stirred, type Watched, type Why } from '../run/offers.ts';
@@ -66,6 +66,10 @@ export type Around = {
   notes?(run: Mark, what: Noted): void;
   /** The same, for a fault of the guard. */
   faults?(error: unknown): void;
+  /** For the log too: a fault that the line of this computer has met. */
+  meets?(fault: Fault): void;
+  /** The version of this program. */
+  readonly release?: Name;
 };
 /** What the machine itself is asked for each time stands beside it. */
 export type Own = Pick<Facts, 'system' | 'arm' | 'cores' | 'group' | 'last' | 'of_others' | 'areas'>;
@@ -150,7 +154,7 @@ export type Place = {
   /** All that this computer has, in bytes. */
   readonly memory: number;
 };
-export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'caretaker' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults'> & {
+export type Ports = Pick<Around, 'keeper' | 'here' | 'starts' | 'docker' | 'shelf' | 'disk' | 'clock' | 'machine' | 'caretaker' | 'results' | 'record' | 'notes' | 'leaves' | 'clears' | 'tidiesCopies' | 'heavy' | 'faults' | 'meets' | 'release'> & {
   readonly chance: Chance; readonly folder: OfCode['folder']; readonly settings: SettingsFile;
   /** The cards of this computer, for the files whose values are secret. */
   cards(secrets: readonly WholePath[]): OfCode['cards'];
@@ -284,7 +288,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   let said_: Promise<unknown> | undefined;
   const mine_ = (tells: readonly Tell[]) => tells.filter(({ to }) => to === name);
   const opens = () => onceLeft(around.here, clock, around.leaves, () => hold({
-    keeper: around.keeper, clock, chance: around.chance, settings: () => DEFAULTS, of: name, queue: queue && newQueue, expects: [name],
+    keeper: around.keeper, clock, chance: around.chance, settings: () => DEFAULTS, of: name, queue: queue && newQueue, expects: [name], ...around.release && { release: around.release }, faults: (fault) => around.meets?.(fault),
     tells(tells) {
       for (const tell of tells) {
         if (tell.tell === 'brake') void around.record.brake(tell.change).catch(around.faults);
@@ -1374,8 +1378,10 @@ export async function receiver(around: Around): Promise<Stopped> {
     rent: answers(async (order) => isLed() ? orEnded(await far.rent(order)) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
     status: answers(async () => {
       if (isLed()) return withOwn(namedForm(orEnded(await far.status()), unnamed));
-      const { state } = line;
-      return withOwn(formOf(status(standsOf(state, standing(state, name, moment(), DEFAULTS), moment(), DEFAULTS, [], null, await lately(clock.now())), SEES)));
+      const was = await lately(clock.now());
+      const shown = line.looks((its) => formOf(status(standsOf(its, line.stands(its, name), moment(), DEFAULTS, [], null, was, line.faults), SEES)), 'shows')?.is
+        ?? line.passes(() => formOf(status(standsOf(newLine(null), [], moment(), DEFAULTS, [], null, null, line.faults), SEES)), null);
+      return withOwn(shown ?? { refused: 'connection-ended' });
     }),
     guard: answers(async (how) => how && await guarding.turn(how === 'off' ? null : how) !== 'done' ? { refused: 'not-kept' } : { form: new TextEncoder().encode(JSON.stringify(guarding.now())) }),
     guardEnded: answers(async (session) => ({ form: new TextEncoder().encode(JSON.stringify({ ...guarding.now(), noted: guarding.unsaid(session) })) })),

@@ -2,6 +2,7 @@
 // says on its output why it ends.
 import { realpath } from 'node:fs/promises';
 import { arch, homedir, hostname, tmpdir, totalmem } from 'node:os';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clearing, receiverAt, tidying, type Place } from '../apps/receiver.ts';
 import { cardsOn } from '../code/adapters/cards/disk.ts';
@@ -80,6 +81,7 @@ const why = await receiverAt({
     },
   }),
   faults: (error) => says({ guard: 'fault', why: error instanceof Error ? error.stack ?? error.message : String(error) }),
+  meets: (fault) => says({ fault }), release: basename(fileURLToPath(new URL('../..', import.meta.url))) as Place['name'],
   docker: system.docker, heavy: system.heavy, clears: clearing({ copy: copiesIn(jobs, clock), docker: system.docker, programs: system.programs, clock }),
   tidiesCopies: tidying({ copy: copiesIn(jobs, clock), docker: system.docker, programs: system.programs, clock }),
   here: hereIn({ folder: state, endOf, began: system.began, own: process.pid }),

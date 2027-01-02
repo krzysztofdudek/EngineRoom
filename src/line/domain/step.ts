@@ -275,7 +275,8 @@ function outOrIn(line: Line, of: Whom, by: Name | null, change: (one: Computer) 
   return { ...line, computers: line.computers.map((one) => those.includes(one) ? { ...one, ...change(one) } : one) };
 }
 
-function moved(line: Line, happened: Happened, now: Moment, settings: Settings): Moved {
+/** What was said, and nothing of what follows from it. */
+export function moved(line: Line, happened: Happened, now: Moment, settings: Settings): Moved {
   switch (happened.what) {
     case 'begins': return {
       ...line, holder: line.holder + 1, counted: line.count, knew: line.changes, listens: now.awake, queue: line.queue && { ...line.queue, silent: false, orders: [] }, computers: line.computers.map((one) => ({ ...one, heard: null })),
@@ -585,7 +586,10 @@ function waited(given: Given, now: Moment): Line {
  */
 export function step(state: Line, happened: Happened, now: Moment, settings: Settings): Step {
   const next = moved(placed(state, settings), happened, now, settings);
-  if (typeof next === 'string') return { state, tells: [], refused: next };
+  return typeof next === 'string' ? { state, tells: [], refused: next } : follows(state, next, happened, now, settings);
+}
+/** All that follows from what was said: who ends, who gets a place, what the others wait for, and what is told. */
+export function follows(state: Line, next: Line, happened: Happened, now: Moment, settings: Settings): Step {
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
   // Before any place is given, so that it can keep one back once it acts.
   let view = viewOf(passed(next, isNew ? happened.computer : null, now, settings), now, settings);
@@ -606,9 +610,9 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   const done = all.jobs === state.jobs ? all : { ...all, changes: all.changes + 1 };
   return { state: done, tells: [...news(state, done, given), ...changes.map((change) => ({ tell: 'brake', to: null, change } as const)), ...lacking.map((change) => ({ tell: 'memory', to: null, change } as const)), ...(isLed(done) ? [] : resortedBetween(state, done, now)).map((change) => ({ tell: 'last-resort', to: null, change } as const)), ...saidBetween(state, done, now.now).map((change) => ({ tell: 'said', to: null, change } as const))], refused: null };
 }
-const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
+export const isDone = ({ over, run }: Job) => over !== null && (run === null || run.gone || run.end !== null);
 /** What holds now and did not hold before. */
-function news(before: Line, after: Line, given: Given): readonly Tell[] {
+export function news(before: Line, after: Line, given: Given): readonly Tell[] {
   const [old, view] = [given.view.of(before), given.view.of(after)];
   const tells: Tell[] = [];
   // What stands of a job follows from the job itself and from what the queue or a person said, so the others say nothing new.

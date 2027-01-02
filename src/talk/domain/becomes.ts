@@ -29,7 +29,7 @@ export function stateOf(tell: Standing, code: Was | null, found: ReturnType<type
   switch (tell.tell) {
     case 'waits': {
       const comes_first = tell.with === null ? tell.comes_first : { what: 'same', number: tell.with } as const;
-      return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...tell.paused && { paused: tell.paused }, ...comes_first && { comes_first }, ...tell.left_out && { left_out: tell.left_out },
+      return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...tell.paused && { paused: tell.paused }, ...comes_first && { comes_first }, ...tell.left_out && { left_out: tell.left_out }, ...tell.aside && { aside: tell.aside },
         // Without that nobody knows what to advise.
         ...tell.other_system && found.system_by && { other_system: { ...tell.other_system, settings: found.system_by === 'settings' ? found.project : null } } };
     }
