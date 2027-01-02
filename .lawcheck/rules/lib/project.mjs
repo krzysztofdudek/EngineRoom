@@ -72,7 +72,7 @@ export const CODES = {
     LIMITS: ['short-memory', 'short-disk', 'on-battery', 'hot', 'only-landings', 'one-at-a-time'],
     WHY_WAITING: ['no-free-cores', 'no-free-memory', 'no-free-mac', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-takes-work'],
     NOT_RENTED: ['needs-a-mac', 'project-says-no', 'too-large'],
-    WHY_NOT_MORE: ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'],
+    WHY_NOT_MORE: ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once', 'over-the-limit', 'unknown-money', 'service-pauses'],
     UNUSUAL: ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'],
     ENDS: ['by-itself', 'needs-a-person'],
     REFUSED: ['connection-ended', 'may-not-steer', 'unknown-group', 'no-other-computer'],
