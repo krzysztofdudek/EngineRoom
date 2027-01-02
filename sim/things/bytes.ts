@@ -9,8 +9,13 @@ const ROUND = 65_536;
 const rounds = new Map<number, Uint8Array>();
 /** The bytes of a key from `at` on, out of one row that is made once: a world writes and reads the same ones again and again. */
 function standing(key: number, at: number, length: number): Uint8Array {
-  let row = rounds.get(key);
-  if (!row) rounds.set(key, row = Uint8Array.from({ length: ROUND + PIECE }, (_, one) => byteAt(key, one)));
+  // Keys that differ by a multiple of 256 have the same bytes.
+  const same = key & 0xff;
+  let row = rounds.get(same);
+  if (!row) {
+    rounds.set(same, row = new Uint8Array(ROUND + PIECE));
+    for (let one = 0; one < row.length; one += 1) row[one] = byteAt(same, one);
+  }
   return row.subarray(at % ROUND, at % ROUND + length);
 }
 export const inventedBytes = (key: number, size: number): Bytes => ({

@@ -2,7 +2,9 @@ import type { Keeper, Rows } from '../../../src/shared/ports/keeper.ts';
 
 /** The place of a state on an invented disk. A program that opens it and is gone leaves it as it was after its last kept move. */
 export function shelfForState() {
-  let rows: Rows | null = null;
+  let rows: Map<string, string> | null = null;
+  /** Whether somebody holds these very rows. Then the next change is made in a copy. */
+  let isSeen = true;
   let [holder, held, damaged, newer, full, shut] = [0, 0, false, false, false, false];
   let tooMuch: string | null = null;
   let [stuck, wipes] = [false, 0];
@@ -18,19 +20,19 @@ export function shelfForState() {
       const mine = holder += 1;
       held = mine;
       rows ??= new Map();
+      isSeen = true;
       return {
         rows, was,
         async keep({ puts, drops }) {
           if (holder !== mine) return 'another-holder';
           if (puts.size > 0 && (full || (tooMuch !== null && [...puts.keys()].some((name) => name.includes(tooMuch as string))))) return 'no-room';
-          const next = new Map(rows);
-          for (const name of drops) next.delete(name);
-          for (const [name, text] of puts) next.set(name, text);
-          rows = next;
+          if (isSeen || !rows) { rows = new Map(rows); isSeen = false; }
+          for (const name of drops) rows.delete(name);
+          for (const [name, text] of puts) rows.set(name, text);
           return 'kept';
         },
         async wipe() { wipes += 1; return holder === mine && !stuck; },
-        copy: async () => rows ?? new Map(),
+        copy: async () => { isSeen = true; return rows ?? new Map(); },
         close: async () => { if (held === mine) held = 0; },
       };
     },
@@ -51,8 +53,8 @@ export function shelfForState() {
     /** So often somebody wanted it written anew. */
     get wipes() { return wipes; },
     /** An older copy is put in its place. */
-    puts(older: Rows) { rows = older; },
-    get rows(): Rows { return rows ?? new Map(); },
+    puts(older: Rows) { rows = new Map(older); },
+    get rows(): Rows { isSeen = true; return rows ?? new Map(); },
     get aside() { return aside.length; },
   };
 }
