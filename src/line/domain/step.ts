@@ -20,7 +20,7 @@ import { sharesOf } from './shares.ts';
 import { isForGood } from './soonest.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
-import { besideNow, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, settingsFor, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { besideNow, besides, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, settingsFor, strangersOn, viewOf, weighed, type View } from './view.ts';
 import { kindOf } from './ways.ts';
 
 const LISTENS_MS = 60_000;
@@ -596,7 +596,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   view = view.of(sorted(view));
   const before = view.of(lackingSaid(view));
   const given = give(before);
-  let line = openIn(given.view.line.jobs).reduce((so, { asks, run }) => run ? parted(so, asks.mark, run.on) : so, given.view.line);
+  let line = openIn(given.view.line.jobs).reduce((so, { asks, run }) => run?.on === asks.typed_on ? parted(so, asks.mark, run.on) : so, given.view.line);
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
@@ -618,11 +618,19 @@ function news(before: Line, after: Line, given: Given): readonly Tell[] {
   const others = onlyIn(after.jobs, before.jobs);
   const [first, then] = before.queue === after.queue && before.avoids === after.avoids && before.pause === after.pause ? [withWhole(onlyIn(before.jobs, after.jobs), before), withWhole(others, after)] : [before.jobs, after.jobs];
   // A computer hears what the queue orders before it has said anything to its own line.
+  const isCalm = then.length === 0 && before.jobs === after.jobs && before.queue === after.queue && before.listens === after.listens;
+  const had = new Set(before.computers);
+  /** Nothing is said but of its group, its runs and its jobs, and of these nothing is new. */
+  const hearsNothing = (name: Name) => {
+    const [was, is] = [before, after].map((line) => { const its = line.computers.find((one) => one.name === name); return its ? besides(line, its) : []; }) as [readonly Computer[], readonly Computer[]];
+    return was.length === is.length && is.every((one) => had.has(one));
+  };
   for (const name of new Set([...after.computers.map((one) => one.name), ...after.of === null ? [] : [after.of], ...then.map(({ asks }) => asks.typed_on)])) {
+    if (isCalm && hearsNothing(name)) continue;
     const says = sayings(view, name, () => given.kept, then);
     if (says.length === 0) continue;
-    const had = new Set(sayings(old, name, () => [], first).map(({ key }) => key));
-    for (const { key, tell } of says) if (!had.has(key)) tells.push(tell());
+    const said = new Set(sayings(old, name, () => [], first).map(({ key }) => key));
+    for (const { key, tell } of says) if (!said.has(key)) tells.push(tell());
   }
   for (const job of others) if (isDone(job) && !job.share) { const was = jobOf(before, job.asks.mark); if (!was || !isDone(was)) tells.push({ tell: 'ended', to: null, job, ...job.split && { shares: sharesOf(after, job) } }); }
   return tells;

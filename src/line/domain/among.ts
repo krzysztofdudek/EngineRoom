@@ -6,21 +6,22 @@ import type { Job, Run } from './job.ts';
 type Jobs = readonly Job[];
 export type Held = { readonly job: Job; readonly run: Run };
 
-const onceFor = <Answer extends object>(work: (jobs: Jobs) => Answer) => {
-  const known = new WeakMap<Jobs, Answer>();
-  return (jobs: Jobs): Answer => {
-    let answer = known.get(jobs);
-    if (!answer) known.set(jobs, answer = work(jobs));
+/** Works its answer out once for the same list. */
+export const onceFor = <List extends readonly unknown[], Answer extends object>(work: (list: List) => Answer) => {
+  const known = new WeakMap<List, Answer>();
+  return (list: List): Answer => {
+    let answer = known.get(list);
+    if (!answer) known.set(list, answer = work(list));
     return answer;
   };
 };
 
 export const isWaiting = (job: Job) => job.over === null && job.run === null && job.with === null && !job.split;
 /** Those that are not over. */
-export const openIn = onceFor((jobs): Jobs => jobs.filter(({ over }) => over === null));
-export const waitingIn = onceFor((jobs): Jobs => openIn(jobs).filter(isWaiting));
+export const openIn = onceFor((jobs: Jobs): Jobs => jobs.filter(({ over }) => over === null));
+export const waitingIn = onceFor((jobs: Jobs): Jobs => openIn(jobs).filter(isWaiting));
 /** The runs of each computer that hold a place there, those that do not count any more too. */
-export const heldIn = onceFor((jobs): ReadonlyMap<Name, readonly Held[]> => {
+export const heldIn = onceFor((jobs: Jobs): ReadonlyMap<Name, readonly Held[]> => {
   const held = new Map<Name, Held[]>();
   const note = (job: Job, run: Run) => {
     if (run.gone) return;

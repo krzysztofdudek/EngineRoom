@@ -1,7 +1,7 @@
 // What can be read from a line at one moment: who holds what where, and what a job will need.
 import { isMeant } from '../../shared/domain/named.ts';
 import type { Name } from '../../shared/domain/texts.ts';
-import { heldIn, isWaiting, type Held } from './among.ts';
+import { heldIn, isWaiting, onceFor, type Held } from './among.ts';
 import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
 import type { Ceiling, Fewer, Handed, Job, Measured, NoCores, Run } from './job.ts';
@@ -62,7 +62,7 @@ export const isTypedOn = (job: Job, computer: Computer) => job.asks.typed_on ===
 /** It works in the person's folder, so it is that computer or none. */
 export const isOwn = (job: Job) => job.asks.runs !== 'copy';
 
-const isIn = (names: readonly Name[], name: Name) => names.some((one) => one.toLowerCase() === name.toLowerCase());
+const isIn = (names: readonly Name[], name: Name) => names.includes(name) || names.some((one) => one.toLowerCase() === name.toLowerCase());
 /** In the place of a computer: every one that works for the area of the job. An older version reads it as the name of none, and so does this one where the code is a client's. */
 export const EVERY = '*' as Name;
 const goesToEvery = ({ may_go, client }: Handed) => !client && may_go !== 'home' && may_go.computers.includes(EVERY);
@@ -356,11 +356,11 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
   readonly middle: number | null;
 };
 const HELD = 0.75;
-const knownBy = once(({ line }, _: void) => Map.groupBy(line.known, ({ command }) => command));
+const knownBy = onceFor((known: Line['known']) => Map.groupBy(known, ({ command }) => command));
 const shownBy = once((view, asks: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
-  if (asks.on) return shownBy(view, latestWay([asks.command, asks.entry].flatMap((words) => words === null ? [] : knownBy(view).get(words) ?? []), asks));
+  if (asks.on) return shownBy(view, latestWay([asks.command, asks.entry].flatMap((words) => words === null ? [] : knownBy(view.line.known).get(words) ?? []), asks));
   const { project, command, entry, gpu, needs: { arm }, way } = asks;
-  const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(view).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
+  const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(view.line.known).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
   const find = (words: Handed['command']) => all(words).find(({ system }) => system === way);
   const own = find(command);
   const sure = own ? byItself(own) : null;
