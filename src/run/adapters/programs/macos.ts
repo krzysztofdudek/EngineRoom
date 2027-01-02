@@ -10,7 +10,7 @@ import { inRun } from '../../../shared/domain/run-folder.ts';
 import type { Clock } from '../../../shared/ports/clock.ts';
 import { endsOf, mayStillRun, type Ends, type Program } from '../../domain/group.ts';
 import { imagesIn, imagesOf, isServiceOf, mountedIn, servicesIn, type Image } from '../../domain/holds.ts';
-import { kinOf, SPARED, type Line, type Told } from '../../domain/kin.ts';
+import { kinOf, letGo, mayBeOurs, SPARED, writesInto, type Line, type Told } from '../../domain/kin.ts';
 import type { Programs, Running } from '../../ports/programs.ts';
 
 /** `-I` and `-S` keep away whatever the person has set for their own Python. */
@@ -61,11 +61,21 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
     const me = all.find(({ number }) => number === process.pid);
     return me ? { all, everybody: everybody.map(([start, by, number, coalition]) => ({ start, by, number, coalition })), me } : 'could not ask';
   }
+  /** Those of them that write into one of these folders. Nobody is asked about when there are none, as at nearly every look. */
+  async function writing(some: readonly Told[], into: readonly string[]): Promise<readonly number[] | 'could not ask'> {
+    if (!some.length || !into.length) return [];
+    const said = await ask(`writes ${some.map(({ start, number }) => `${start} ${number}`).join(' ')}`);
+    if (said === undefined) return 'could not ask';
+    return (JSON.parse(said) as readonly (readonly [number, readonly string[]])[]).flatMap(([start, files]) => writesInto(files.map(textOf), into) ? [start] : []);
+  }
   async function ofTheJob(): Promise<readonly Told[] | 'could not ask'> {
     const before = noted;
     const now = await look();
     if (now === 'could not ask') return now;
     const { all, everybody, me } = now;
+    const writes = ends === 'only its own' ? await writing(mayBeOurs(all, everybody, me, known), tmpdirs) : [];
+    if (writes === 'could not ask') return writes;
+    for (const start of writes) known.add(start);
     const kin = kinOf(all, everybody, me, { known, noted, folders, tmpdirs });
     // It stood there alone, so everybody who came later came for the job.
     const own = ends === 'only its own' ? kin : all.filter((one) => kin.includes(one) || (one.coalition === me.coalition && one.start > me.start));
@@ -139,7 +149,9 @@ export function programsOnMac(home: string, clock: Clock, launchctl = '/bin/laun
       const now = await look();
       if (now === 'could not ask') return now;
       const names = tmp === '' ? [] : [...new Set([tmp, tmp.replace(/^\/private/, '')])];
-      return now.all.some((one) => names.includes(one.tmpdir) || names.some((name) => [one.folder, one.file].some((path) => path === name || path.startsWith(`${name}/`)))) ? 'yes'
+      if (now.all.some((one) => names.includes(one.tmpdir) || names.some((name) => [one.folder, one.file].some((path) => path === name || path.startsWith(`${name}/`))))) return 'yes';
+      const writes = await writing(names.length ? letGo(now.all, now.everybody) : [], names);
+      return typeof writes === 'string' ? writes : writes.length ? 'yes'
         : tmp === '' && mayStillRun(await changedAt(inRun(`${home}/runs`, run, 'output')), clock.now()) ? 'could not ask' : 'no';
     },
     async end({ number, start }, how) {

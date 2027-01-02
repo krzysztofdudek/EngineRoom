@@ -12,6 +12,8 @@ export type Told = Seen & {
   readonly processes: number; readonly session: number;
   /** Its own file and the folder in which it works, as far as the system shows them, and what its variables name as the temporary folder. */
   readonly file: string; readonly folder: string; readonly tmpdir: string;
+  /** Whether it stands at a terminal. */
+  readonly terminal: boolean;
 };
 /** Everybody who runs, of other accounts too. */
 export type Line = Pick<Told, 'start' | 'by'>;
@@ -48,6 +50,7 @@ function lineOf(one: Line, worker: Program, ours: ReadonlySet<number>, all: Read
  * The programs of a job. Whoever descends from the worker is one, and whoever descends from somebody that was there before the worker
  * is none, whatever else speaks for it. Between the two the line is broken, and then one sign is enough: the temporary folder of the
  * job in its variables, a file or a folder of the job in which it works, a group or a session that a program of the job has led.
+ * At a terminal somebody may only stand in that folder, so there it proves nothing. What `writesInto` has shown comes in among the known.
  */
 export function kinOf(all: readonly Told[], everybody: readonly Line[], worker: Program, { known, noted, folders, tmpdirs }: OfAJob): readonly Told[] {
   const me = all.find(({ number, start }) => number === worker.number && start === worker.start);
@@ -59,13 +62,35 @@ function reached(all: readonly Told[], everybody: readonly Line[], me: Worker, {
   /** The number of a leader that has gone still belongs to its group, until somebody else has it. */
   const led = (number: number) => { const leader = byNumber.get(number); return leader ? ours.has(leader.start) : noted.some((one) => one.number === number); };
   const hasSign = (one: Told) => one.coalition === me.coalition
-    && (tmpdirs.includes(one.tmpdir) || folders.some((folder) => isBelow(one.folder, folder) || isBelow(one.file, folder)) || led(one.processes) || led(one.session));
+    && (tmpdirs.includes(one.tmpdir) || folders.some((folder) => (!one.terminal && isBelow(one.folder, folder)) || isBelow(one.file, folder)) || led(one.processes) || led(one.session));
   for (;;) {
     const own = all.filter((one) => { const line = lineOf(one, me, ours, lines); return line === 'of the job' || (line === 'unknown' && hasSign(one)); });
     if (own.every(({ start }) => ours.has(start))) return own;
     for (const { start } of own) ours.add(start);
   }
 }
+
+/**
+ * A program that somebody has started and let go of, who has gone since. The system hides the variables of its own programs and of many others, so of these
+ * only their open files can still tell. One that shows another temporary folder, stands at a terminal or still has whoever started it is somebody's.
+ */
+const isLetGo = (one: Told, lines: ReadonlyMap<number, Line>) => !one.terminal && one.tmpdir === '' && (one.by === SYSTEM || !lines.has(one.by));
+export function letGo(all: readonly Told[], everybody: readonly Line[]): readonly Told[] {
+  const lines = new Map(everybody.map((one) => [one.start, one]));
+  return all.filter((one) => isLetGo(one, lines));
+}
+/** Those of them that may be of this job: younger than its worker, in its coalition, and nobody knows yet whose they are. */
+export function mayBeOurs(all: readonly Told[], everybody: readonly Line[], worker: Worker, known: ReadonlySet<number>): readonly Told[] {
+  const lines = new Map(everybody.map((one) => [one.start, one]));
+  return all.filter((one) => one.coalition === worker.coalition && !known.has(one.start) && isLetGo(one, lines) && lineOf(one, worker, known, lines) === 'unknown');
+}
+/** What Vim holds open beside a file that somebody looks at in it. */
+const BESIDE_A_TEXT = /\/\.[^/]*\.sw[a-p]$/;
+/**
+ * Whether one of these files, all open for writing, shows a program of the run with this temporary folder. To look into it takes only reading, and so
+ * neither a command that names the folder nor a file open for reading says anything.
+ */
+export const writesInto = (files: readonly string[], tmpdirs: readonly string[]): boolean => files.some((file) => !BESIDE_A_TEXT.test(file) && tmpdirs.some((folder) => isBelow(file, folder)));
 
 /** A worker that somebody has seen, also after it has gone. */
 export type Worker = Program & Pick<Told, 'coalition'>;

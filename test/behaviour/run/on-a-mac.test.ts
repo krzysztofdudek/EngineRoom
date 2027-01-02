@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { imagesIn, imagesOf, isServiceOf, mountedIn, servicesIn } from '../../../src/run/domain/holds.ts';
-import { kinOf, SYSTEM, type Told } from '../../../src/run/domain/kin.ts';
+import { kinOf, letGo, mayBeOurs, SYSTEM, writesInto, type Told } from '../../../src/run/domain/kin.ts';
 
 const [TMP, COPY] = ['/private/tmp/j-abc123', '/srv/jobs/copies/c07be1d4'];
 /** The number that a process has and the one that the system gives it only once are the same here, plus a thousand. */
 const told = (start: number, by: number, more: Partial<Told> = {}): Told => ({
-  number: start + 1_000, start, by, parent: by + 1_000, words: ['x'], coalition: 7, processes: start + 1_000, session: start + 1_000, file: '/bin/x', folder: '/', tmpdir: '', ...more,
+  number: start + 1_000, start, by, parent: by + 1_000, words: ['x'], coalition: 7, processes: start + 1_000, session: start + 1_000, file: '/bin/x', folder: '/', tmpdir: '', terminal: false, ...more,
 });
 const worker = told(50, 40);
 const around = [told(SYSTEM, 0), told(40, SYSTEM), worker];
@@ -30,6 +30,7 @@ test('on a Mac the line of a program decides, and signs only where that line is 
     ['one whose parent has gone unseen, without a sign', told(70, 60), false],
     ['one that works in the copy', orphan({ folder: `${COPY}/src` }), true],
     ['one that works in the temporary folder', orphan({ folder: TMP }), true],
+    ['a shell at a terminal that stands there', orphan({ folder: TMP, terminal: true }), false],
     ['one that works in a folder with a longer name', orphan({ folder: `${COPY}5/src` }), false],
     ['one whose file lies there', orphan({ file: `${TMP}/tool` }), true],
     ['one that has our temporary folder in its variables, by its short name', orphan({ tmpdir: '/tmp/j-abc123' }), true],
@@ -50,6 +51,36 @@ test('on a Mac the line of a program decides, and signs only where that line is 
   assert.deepEqual(kinOf([told(60, 50)], [told(60, 50)], worker, job), [], 'the worker itself is not in the answer, so nobody knows anything');
   const strange = [...around.slice(0, 2), told(51, 40, { number: worker.number }), told(60, 50), told(62, 51)];
   assert.deepEqual(kinOf(strange, strange, worker, job), [], 'its number belongs to another one, which has a child too');
+});
+
+test('on a Mac only a program that its starter has let go of is asked what it writes, and never one that is surely somebody else\'s', () => {
+  const table: readonly (readonly [what: string, one: Told, expected: boolean, others?: readonly Told[]])[] = [
+    ['one whose starter has gone unseen', told(70, 60), true],
+    ['one that the system names as started by itself', orphan(), true],
+    ['one whose starter was there before the worker', told(70, 30), false],
+    ['one that was there before the worker', told(30, SYSTEM), false],
+    ['one that still has whoever started it', told(70, 60), false, [told(60, 55)]],
+    ['one of the line of the worker, which needs no sign', told(70, 60), false, [told(60, 50)]],
+    ['one at a terminal', told(70, 60, { terminal: true }), false],
+    ['one that shows the temporary folder of somebody else', told(70, 60, { tmpdir: '/tmp/theirs' }), false],
+    ['one of another coalition', told(70, 60, { coalition: 8 }), false],
+  ];
+  for (const [what, one, expected, others = []] of table) {
+    const all = [...around, ...others, one];
+    assert.equal(mayBeOurs(all, all, worker, new Set()).includes(one), expected, what);
+  }
+  const one = told(70, 60);
+  assert.deepEqual(mayBeOurs([...around, one], [...around, one], worker, new Set([70])), [], 'it is known already');
+  assert.deepEqual(letGo([...around, one, told(71, 40)], [...around, one]).map(({ start }) => start), [1, 40, 70], 'nobody knows a worker that has gone, so only the starter counts');
+});
+
+test('on a Mac a file that is open for writing in the temporary folder shows a program of the run, and the swap file of Vim does not', () => {
+  const tmpdirs = ['/tmp/j-abc123', TMP];
+  for (const [files, expected] of [
+    [[`${TMP}/profile/LOG`], true], [['/dev/null', '/tmp/j-abc123/out'], true], [[`${TMP}/.out.swp`, `${TMP}/out`], true],
+    [[], false], [[`${TMP}4/out`], false], [[`/srv/ada${TMP}/out`], false], [[`${TMP}/.out.swp`], false], [[`${TMP}/deep/.out.swo`], false],
+  ] as const) assert.equal(writesInto(files, tmpdirs), expected, files.join());
+  assert.equal(writesInto([`${TMP}/out`], []), false);
 });
 
 const SERVICES = `user/610 = {

@@ -45,6 +45,11 @@ export const HIDES = `${copies}; chmod 111 "$TMPDIR/hides"; (cd / && exec env -i
 export const HIDING = (tmp: string) => [`${tmp}/hides ${words.join(' ')}`, STAYS['started by one that hides itself']];
 /** It throws away every sign of the job. Its parent stays for half a second, and only in that time can anybody see whose it is. */
 export const SHEDS = `(cd / && exec env -i ${APART} sh -c 'ulimit -S -w unlimited 2>/dev/null || ulimit -S -x unlimited; exec ${STAYS['without variables']}' >/dev/null 2>&1) & exec sleep 0.5`;
+/**
+ * As a browser without a window is left behind: whoever started it has gone at once, it stands in a session of its own and in no folder of the job, and shows no
+ * variables. The `:` keeps the shell of the job from being that starter itself. Only its words and the files that it has open still name the folder. `helper` is what it has started itself.
+ */
+export const LETS_GO = { helper: 'sleep 1010', names: '--user-data-dir=', text: `mkdir "$TMPDIR/profile"; (cd / && exec env -i ${APART} /bin/sh -c 'sleep 1010 & wait' "--user-data-dir=$TMPDIR/profile" >"$TMPDIR/profile/log" 2>&1 &); :` } as const;
 /** It ends at once, and its parent never asks how. */
 export const UNASKED = `true & exec ${STAYS.parent}`;
 

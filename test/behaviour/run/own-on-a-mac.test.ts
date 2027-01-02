@@ -7,7 +7,7 @@ import type { Mark } from '../../../src/shared/domain/texts.ts';
 const FOLDER = '/srv/work/tides';
 /** The number that a process has and the one that the system gives it only once are the same here, plus a thousand. */
 const told = (start: number, by: number, more: Partial<Told> = {}): Told => ({
-  number: start + 1_000, start, by, parent: by + 1_000, words: ['x'], coalition: 7, processes: start + 1_000, session: start + 1_000, file: '/bin/x', folder: FOLDER, tmpdir: '/tmp/of-the-person', ...more,
+  number: start + 1_000, start, by, parent: by + 1_000, words: ['x'], coalition: 7, processes: start + 1_000, session: start + 1_000, file: '/bin/x', folder: FOLDER, tmpdir: '/tmp/of-the-person', terminal: false, ...more,
 });
 const [shell, worker] = [told(40, SYSTEM), told(50, 40)];
 const known = (start: number) => ({ number: start + 1_000, start });

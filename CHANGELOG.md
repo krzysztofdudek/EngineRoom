@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.1
+
+Update each Mac that runs jobs. Nothing else needs 0.21.1.
+
+### Fixed
+
+- On a Mac a program that a job had started in the background could go on for hours after the job, such as a browser without a window. It now ends with its job when it has a file open for writing in the job's temporary folder. A program that only reads there is left alone.
+- When something had ended the job's own worker on a Mac, the temporary folder was deleted while such a program still used it. The folder now stays until that program has ended.
+
 ## 0.21.0 (2027-01-02)
 
 Only the computer that keeps the queue needs 0.21.0 for this.
