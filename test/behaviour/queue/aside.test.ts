@@ -2,14 +2,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Name } from '../../../src/shared/domain/texts.ts';
-import type { HandIn, ToComputer } from '../../../src/talk/offers.ts';
+import type { Run } from '../../../src/line/offers.ts';
+import { asksOf, type HandIn, type ToComputer } from '../../../src/talk/offers.ts';
 import { ANVIL, HERON, KETTLE, mark, name } from '../../../sim/worlds/two-computers.ts';
 import { SERVICE_KEY } from '../../../sim/things/queue.ts';
 import { desk } from '../../driver/desk.ts';
 import { faulty, SECRET } from '../../driver/faulty.ts';
+import { run as runOf } from '../../driver/lines.ts';
 import { FACTS, job, LAPTOP } from '../../driver/way.ts';
 
 type Waits = Extract<ToComputer, { tell: 'waits' }>;
+const GABLE = name('Gable');
+const LIFE = ['life', 'step', 'starts', 'shares', 'view', 'ways', 'bars', 'tell', 'room', 'follow'].map((file) => `line/domain/${file}.ts`);
 const [BARS, VIEW, STATUS] = ['line/domain/bars.ts', 'line/domain/view.ts', 'telling/domain/line.ts'];
 const own = (called: string, typed: Partial<HandIn['typed']> = {}, more: Partial<HandIn['found']> = {}) => job(called, { project: name(`brook/${called}`), same: mark(called), ...more }, typed);
 /** Of the jobs the one called `bad` brings the fault, once `fault.in` says where. The queue is kept on Kettle. */
@@ -89,7 +93,6 @@ test('a job that runs when the fault comes goes on: what its computer says of it
 });
 
 test('a fault in the very move of a word keeps that word: a start, an end, a withdrawal, a job handed in', async () => {
-  const LIFE = ['life', 'step', 'starts', 'shares', 'view', 'ways', 'bars', 'tell', 'room', 'follow'].map((file) => `line/domain/${file}.ts`);
   const { queue, fault, cancels } = await place();
   fault.only.add('bad2');
   await queue.types(HERON, own('bad'));
@@ -202,4 +205,80 @@ test('a fault in what renting reads of a job rents nothing for it, rents for oth
   await queue.later(70_000);
   await queue.later(5_000);
   assert.equal(queue.place.service.boxes.length, 1);
+});
+
+test('a computer that comes back with such a job is heard all the same: its other jobs count, and nobody runs again what it has run', async () => {
+  const { queue, fault, faults } = await place({ silent: [ANVIL] });
+  const meanwhile = ['before', 'bad', 'after'].map((called, nth) => {
+    const began = queue.clock.now() - 60_000;
+    const run: Run = { ...runOf(`r${called}`, 'Anvil', 60), given_at: began, begun_at: began, ended: 1, ended_at: queue.clock.now(), end: { how: 'ran', exit: nth }, used: { core_seconds: 60, memory_mb: 900, still_seconds: null }, gone: true };
+    return { number: name(`Anvil-${nth + 1}`), asks: fault.asks(asksOf(own(called), ANVIL, began, null), true), run };
+  });
+  fault.in(...LIFE);
+  for (let times = 0; times < 2; times += 1) assert.equal(await queue.says(ANVIL, { meanwhile, open: meanwhile.map(({ asks }) => asks.mark) }), 'kept');
+  const tells = (await queue.tells(ANVIL)).flatMap((tell) => tell.tell === 'over' ? [[tell.mark, 'exit' in tell.over && tell.over.exit]] : []);
+  assert.deepEqual(tells.toSorted(), [['after', 2], ['bad', 1], ['before', 0]]);
+  assert.ok((await faults()).some(([, of]) => String(of) === 'Anvil-2'), 'its number is named');
+  assert.ok(!(await queue.tells(ANVIL)).some((tell) => tell.tell === 'start'));
+});
+
+test('one that is set aside is tried again after ten minutes, after twenty more, and then each hour, and starts once the fault has passed', async () => {
+  const { queue, fault, waits } = await place();
+  fault.in(BARS);
+  await queue.types(HERON, own('bad'));
+  const minutes: number[] = [];
+  let met = fault.met;
+  for (let minute = 1; minute <= 160; minute += 1) {
+    for (let times = 0; times < 6; times += 1) await queue.later(10_000);
+    if (fault.met > met) minutes.push(minute);
+    met = fault.met;
+  }
+  // The queue looks at the time every ten seconds here.
+  assert.deepEqual(minutes.map((minute, at) => Math.round((minute - (minutes[at - 1] ?? 0)) / 10) * 10), [10, 20, 60, 60]);
+  assert.equal((await waits('bad'))?.aside, true);
+  fault.in();
+  for (let times = 0; times < 61 * 4; times += 1) await queue.later(15_000);
+  assert.equal((await waits('bad'))?.aside, undefined);
+  assert.deepEqual(marks(await queue.begins(ANVIL)), ['bad']);
+});
+
+test('while three such jobs wait and nobody gets a place, a healthy run on a computer that says nothing any more is given to another one in time', async () => {
+  const { queue, fault } = await place({ computers: [[HERON, LAPTOP], [ANVIL, FACTS], [GABLE, { ...FACTS, cores: 4 }]] });
+  for (const one of ['bad2', 'bad3']) fault.only.add(one);
+  await queue.types(HERON, own('good'));
+  const [run] = await queue.begins(ANVIL);
+  assert.equal(run?.mark, 'good');
+  fault.in(BARS);
+  for (const one of ['bad', 'bad2', 'bad3']) await queue.types(HERON, own(one));
+  queue.quiet.add(ANVIL);
+  for (let times = 0; times < 20; times += 1) await queue.later(15_000);
+  assert.ok((await queue.tells(HERON)).every((tell) => tell.tell !== 'begun' || tell.mark !== 'good'), 'its command hears that it runs there no more');
+  assert.ok(!(await queue.status(HERON)).groups.flatMap(({ runs }) => runs).some(({ number, on }) => number === 1 && String(on) === 'Anvil'));
+});
+
+test('a queue that begins anew beside the run of a job that is set aside keeps nobody waiting for it', async () => {
+  const { queue, fault } = await place();
+  await queue.types(HERON, own('bad'));
+  await queue.begins(ANVIL);
+  fault.in(VIEW, 'line/domain/tell.ts');
+  await queue.types(HERON, own('other'));
+  await queue.later(5_000);
+  assert.ok((await queue.status(KETTLE)).faults?.some(({ does }) => does === 'set-aside'));
+  await queue.again();
+  await queue.speak();
+  await queue.types(HERON, own('good'));
+  await queue.later(5_000);
+  assert.ok((await queue.begins(ANVIL)).some((one) => one.mark === 'good'), 'and not only after a minute');
+});
+
+test('the run of a job that is set aside counts as lost when its computer says nothing any more, as any other, and its command hears it', async () => {
+  const { queue, fault, waits } = await place();
+  await queue.types(HERON, own('bad'));
+  await queue.begins(ANVIL);
+  fault.in(BARS, VIEW, 'line/domain/tell.ts', 'line/domain/ways.ts', 'line/domain/room.ts');
+  await queue.types(HERON, own('other'));
+  queue.quiet.add(ANVIL);
+  for (let times = 0; times < 20; times += 1) await queue.later(15_000);
+  const says = (await queue.tells(HERON)).filter((tell) => 'mark' in tell && tell.mark === 'bad').map(({ tell }) => tell);
+  assert.deepEqual([says, (await waits('bad'))?.aside], [['waits'], true]);
 });

@@ -6,7 +6,7 @@ A fault in Engine Room itself no longer stops the queue for everybody. Only the 
 
 ### Added
 
-- A job that the queue cannot work out because of a fault in Engine Room is set aside, and all other jobs go on. The command says so and names `lease cancel <number>`. The job is tried again when the queue gets another version, or when a computer of the queue comes, goes or changes.
+- A job that the queue cannot work out because of a fault in Engine Room is set aside, and all other jobs go on. The command says so and names `lease cancel <number>`. The job is tried again after 10 minutes, after 20 more and then each hour. It is also tried again when the queue gets another version, or when a computer of the queue comes, goes or changes.
 - `lease status` says under `unusual` when a fault keeps every job from getting a place, or when something is missing in the list. Jobs that run go on.
 - `lease check`, on the computer that keeps the queue, names the place of such a fault in the program and the number of the job. Somebody can report it with that.
 - `lease status --json` has the new fields `set_aside` for a job, and `in_itself` and `faults` for the queue.

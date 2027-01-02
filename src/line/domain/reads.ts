@@ -126,13 +126,13 @@ const readHeld = withLater<Omit<HeldBy, 'joined'>, { readonly joined: number }>(
 }), 'joined', count);
 /** It is only for the record, so a row that a newer version wrote is left out, and the job is read all the same. */
 const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(some, readHeld).all : [];
-type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn' | 'aside'>;
+type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn' | 'aside' | 'asides'>;
 const readPlain = withLater<Plain & Pick<Job, 'held'>, { readonly by_use: ByUse }>(withLater<Plain, { readonly held: readonly HeldBy[] }>(shape<Plain>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
   also_needs: list(withLater<Program, { readonly system: Kind }>(program, 'system', kind)), waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 }), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
-export const readJob: Read<Job> = withLater<Omit<Job, 'aside'>, { readonly aside: Aside }>(withLater<Omit<Job, 'turn' | 'aside'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn' | 'aside'>, { readonly share: Share }>(
-  withLater<Omit<Job, 'split' | 'share' | 'turn' | 'aside'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole), 'aside', shape<Aside>({ since: whole, at: orNull(name), tried: names }));
+export const readJob: Read<Job> = withLater<Omit<Job, 'asides'>, { readonly asides: number }>(withLater<Omit<Job, 'aside' | 'asides'>, { readonly aside: Aside }>(withLater<Omit<Job, 'turn' | 'aside' | 'asides'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn' | 'aside' | 'asides'>, { readonly share: Share }>(
+  withLater<Omit<Job, 'split' | 'share' | 'turn' | 'aside' | 'asides'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole), 'aside', shape<Aside>({ since: whole, at: orNull(name), tried: names, again: whole })), 'asides', count);
 
 const readAside = list(readReason);
 /** As it lies on the disk. Some reasons can stand beside the job, and then those are all of them. */

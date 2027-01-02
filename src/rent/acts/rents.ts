@@ -107,7 +107,8 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
     const its: Settings = { ...settings(), rents: rentsWith(some) };
     const seen = holding.looks((line): Sees => ({
       listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), ...tooLarge(line), paused: line.pause !== null, taken: (names) => freeName(holding.state, names),
-    }), 'reckons');
+    // With other limits than those that hold nobody is set aside.
+    }), some === state ? 'reckons' : 'supposes');
     if (!seen) throw fault('nobody can tell what the line has for rented computers');
     return seen.is;
   };

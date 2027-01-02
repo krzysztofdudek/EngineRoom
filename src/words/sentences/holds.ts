@@ -110,7 +110,7 @@ function keptOff(all: readonly Reason[], now: number): string {
 function held(state: Waits, reason: Reason | null, now: number): { readonly says: string; readonly open: boolean } {
   const open = (says: string) => ({ says, open: true });
   const whole = (says: string) => ({ says, open: false });
-  if (state.aside) return whole(`is set aside: Engine Room has a fault in itself that this job meets, so it gets no place. All other jobs go on. It is tried again once the queue has another version. Until then withdraw it: lease cancel ${state.number}. Somebody has to report the fault: lease check, on the computer that keeps the queue, says where it is`);
+  if (state.aside) return whole(`is set aside: Engine Room has a fault in itself that this job meets, so it gets no place. All other jobs go on. It is tried again from time to time, and when the queue gets another version or its computers change. Until then withdraw it: lease cancel ${state.number}. Somebody has to report the fault: lease check, on the computer that keeps the queue, says where it is`);
   if (state.paused) return whole(`waits: all work is paused${untilTime(state.paused.until, now)}. It begins by itself when work goes on. No longer needed: lease cancel ${state.number}`);
   if (isBehind(state, reason)) return open(comesFirst(state));
   const rented = rents(state, reason);

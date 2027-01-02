@@ -5,7 +5,7 @@ import { nameOf, types } from '../../../sim/things/typing.ts';
 import { over, waits, WORDS } from '../../driver/evening.ts';
 import { statusOf } from '../../driver/saved.ts';
 
-const SAYS = 'is set aside: Engine Room has a fault in itself that this job meets, so it gets no place. All other jobs go on. It is tried again once the queue has another version. Until then withdraw it: lease cancel 418. Somebody has to report the fault: lease check, on the computer that keeps the queue, says where it is';
+const SAYS = 'is set aside: Engine Room has a fault in itself that this job meets, so it gets no place. All other jobs go on. It is tried again from time to time, and when the queue gets another version or its computers change. Until then withdraw it: lease cancel 418. Somebody has to report the fault: lease check, on the computer that keeps the queue, says where it is';
 test('whoever typed a job that is set aside reads it at once and only once, with what to do', async () => {
   const { screen } = await types(WORDS, { says: [waits('418', { aside: true }), { rest: 1_000 }, waits('418', { aside: true }), { rest: 300_000 }, over('418')] });
   assert.equal(screen.shown.split(`lease: job 418 ${SAYS}`).length, 2, screen.shown);

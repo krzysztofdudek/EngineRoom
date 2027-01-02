@@ -201,8 +201,8 @@ export type Note =
   /** It runs on another computer than the job that it is to be compared with. */
   | { readonly note: 'without-its-pair'; readonly number: Name; readonly on: Name };
 
-/** `since` on the clock on the wall. `at`: the place in the program where the fault was. `tried`: the version and the computers with which it was tried last. */
-export type Aside = { readonly since: number; readonly at: Name | null; readonly tried: readonly Name[] };
+/** `since` on the clock on the wall. `at`: the place in the program where the fault was. `tried`: the version and the computers with which it was tried last. `again`: when it is tried once more in any case, in the time of the line. */
+export type Aside = { readonly since: number; readonly at: Name | null; readonly tried: readonly Name[]; readonly again: number };
 /** `run` is the name under which the output of all shares stands together, and `got` are those whose output is there, in its order. `on`: where the first one began. */
 export type Split = { readonly n: number; readonly ks: readonly number[]; readonly run: Mark; readonly on: Name; readonly at: number; readonly got: readonly number[] };
 export type Share = { readonly of: Mark; readonly k: number; readonly n: number };
@@ -220,6 +220,8 @@ export type Job = {
   readonly refused: Refused | null;
   /** The line cannot reckon with it, so it goes without it. An older version passes over it. */
   readonly aside?: Aside;
+  /** How often it was set aside with the same version and the same computers. The more often, the longer until the next try. */
+  readonly asides?: number;
   /** When another part of the same work has last begun or ended. Its next turn counts from then, and its own waiting still from `since`. */
   readonly turn?: number;
   /** When somebody put it in front. */

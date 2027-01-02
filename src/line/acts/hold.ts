@@ -4,7 +4,7 @@ import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Keeper, Kept } from '../../shared/ports/keeper.ts';
 import { besideOf, movedTo } from '../domain/follow.ts';
-import { asideOf, placeOf, reckoned, searched, spared, standingStill, standingWith, type Blamed } from '../domain/spare.ts';
+import { asideOf, placeOf, reckoned, searched, spared, standingStill, standingWith, type Found } from '../domain/spare.ts';
 import type { Facts, There } from '../domain/computer.ts';
 import type { Handed, Measured } from '../domain/job.ts';
 import type { Fault, Happened, Line, Moment, Refusal, Tell } from '../domain/line.ts';
@@ -50,9 +50,10 @@ export type Holding = {
   stands(line: Line, computer: Name): readonly Tell[];
   /**
    * Looks at the line for something that is told or decided elsewhere. A job with which that cannot be done is left out. `reckons`: it is set aside too, and
-   * those that are set aside are left out from the beginning. `null`: it cannot be done, and no job is the cause.
+   * those that are set aside are left out from the beginning. `supposes`: the same, and nothing is set aside, because it is asked for something that does not
+   * hold. `null`: it cannot be done, and no job is the cause.
    */
-  looks<T>(at: (line: Line) => T, how: 'reckons' | 'shows'): { readonly is: T } | null;
+  looks<T>(at: (line: Line) => T, how: 'reckons' | 'supposes' | 'shows'): { readonly is: T } | null;
   /** Does something for one job that changes nothing. When it throws, `otherwise` is taken, and the fault is noted. */
   passes<T>(does: () => T, otherwise: T, number?: Name | null): T;
   /** The faults that it has met and that still hold, and those that it passed over since it began. */
@@ -97,7 +98,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
   let isOver = false;
 
   /** What somebody who only looked at the line has found, until the next move sets it aside. */
-  let blamed: readonly Blamed[] = [];
+  let pending: Found = { blamed: [], freed: [] };
   /** Those with which the status cannot be made. Now and then it is tried with them again. */
   const unshown = new Map<Mark, Met>();
   let [unseen, shown]: [Met | null, number] = [null, -Infinity];
@@ -124,17 +125,25 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     }
   }
   const moment = (): Moment => ({ now: clock.now(), awake: state.awake, key: '' });
-  const aside = (): ReadonlySet<Mark> => blamed.length ? new Set([...asideOf(state), ...blamed.map(({ mark }) => mark)]) : asideOf(state);
+  const aside = (): ReadonlySet<Mark> => pending.blamed.length || pending.freed.length ? new Set([...[...asideOf(state)].filter((mark) => !pending.freed.includes(mark)), ...pending.blamed.map(({ mark }) => mark)]) : asideOf(state);
+  const sparedOf = (marks: ReadonlySet<Mark>) => marks.size ? spared(state, marks, moment(), settings()) : state;
   function blames<T>(does: (marks: ReadonlySet<Mark>) => T): ReturnType<typeof searched<T>> {
     const came = searched(state, aside(), does);
-    blamed = [...blamed, ...came.blamed];
+    if (came.blamed.length || came.freed.length) pending = { blamed: [...pending.blamed.filter(({ mark }) => !came.freed.includes(mark)), ...came.blamed], freed: [...new Set([...pending.freed, ...came.freed])].filter((mark) => !came.blamed.some((one) => one.mark === mark)) };
     return came;
   }
   const passesOver = (fault: unknown, number: Name | null = null) => meets([...still ? [still] : [], { at: placeOf(fault), number, does: 'passed-over' }]);
-  function looks<T>(at: (line: Line) => T, how: 'reckons' | 'shows'): { readonly is: T } | null {
+  function looks<T>(at: (line: Line) => T, how: 'reckons' | 'supposes' | 'shows'): { readonly is: T } | null {
+    if (how === 'supposes') {
+      const came = searched(state, aside(), (marks) => at(sparedOf(marks)));
+      for (const { at: where, number } of came.blamed) meets([...still ? [still] : [], { at: where, number, does: 'passed-over' }]);
+      if ('is' in came) return came;
+      passesOver(came.fault);
+      return null;
+    }
     if (how === 'shows' && unshown.size && clock.awake() - shown >= SHOWS_AGAIN_MS) unshown.clear();
     if (how === 'shows' && !unshown.size) shown = clock.awake();
-    const came = how === 'reckons' ? blames((marks) => at(spared(state, marks))) : searched(state, new Set(unshown.keys()), (marks) => at(marks.size ? { ...state, jobs: state.jobs.filter(({ asks, share }) => !marks.has(asks.mark) && !(share && marks.has(share.of))) } : state), false);
+    const came = how === 'reckons' ? blames((marks) => at(sparedOf(marks))) : searched(state, new Set(unshown.keys()), (marks) => at(marks.size ? { ...state, jobs: state.jobs.filter(({ asks, share }) => !marks.has(asks.mark) && !(share && marks.has(share.of))) } : state), false);
     if (how === 'shows') {
       for (const { mark, number, at: where } of came.blamed) unshown.set(mark, notes({ at: where, number, does: 'not-shown' }));
       // What is shown says too what is missing.
@@ -171,14 +180,14 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
   const move = (happened: Happened, more: Beside = {}) => inTurn(async (): Promise<Moved> => {
     const awake = clock.awake();
     const now: Moment = { now: clock.now(), awake: state.awake + Math.min(Math.max(0, awake - last), MOST_STEP_MS), key: chance.key() };
-    const found = blamed;
+    const found = pending;
     const done = reckoned(state, happened, now, settings(), holds.release ?? null, found);
     if (done.refused) { meets([...still ? [still] : [], ...done.faults]); return { refused: done.refused, tells: [] }; }
     const how = await write(done.state, more);
     if (how !== 'kept') return { refused: how, tells: [] };
     [state, last] = [done.state, awake];
-    for (const { at, number } of found) notes({ at, number, does: 'set-aside' });
-    blamed = blamed.filter((one) => !found.includes(one));
+    for (const { at, number } of found.blamed) notes({ at, number, does: 'set-aside' });
+    pending = pending === found ? { blamed: [], freed: [] } : { blamed: pending.blamed.filter((one) => !found.blamed.includes(one)), freed: pending.freed.filter((one) => !found.freed.includes(one)) };
     meets(done.faults);
     holds.tells(done.tells);
     return { refused: null, tells: done.tells };
@@ -209,13 +218,13 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
       return [...still ? [still] : [], ...unseen ? [unseen] : [], ...sets, ...[...unshown].flatMap(([mark, one]) => state.jobs.some(({ asks }) => asks.mark === mark) ? [one] : []), ...passed];
     },
     neighbours(computer) {
-      const came = blames((marks) => besideOf(spared(state, marks), computer, moment(), settings()));
+      const came = blames((marks) => besideOf(sparedOf(marks), computer, moment(), settings()));
       if ('is' in came) return came.is;
       passesOver(came.fault);
       return [];
     },
     measured(asks, facts, there) {
-      const came = blames((marks) => measuredAtHome(spared(state, marks), asks, facts, there, moment(), settings()));
+      const came = blames((marks) => measuredAtHome(sparedOf(marks), asks, facts, there, moment(), settings()));
       if ('is' in came) return came.is;
       passesOver(came.fault);
       return null;

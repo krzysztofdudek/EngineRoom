@@ -83,7 +83,8 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
       speaks: computer.heard !== null && !isSilent(stays, computer), runs: held.length > 0 || strangersOn(stays, computer).length > 0, free: freeOn(stays, computer),
       soon: freeOn(stays, computer) + held.reduce((sum, { job, run }) => sum + (isSmall(stays, job.asks) ? run.cores : 0), 0),
       begun_at: last(all.map(({ begun_at }) => begun_at)), spared_at: last(all.filter(isSpared).map(({ given_at }) => given_at)), failed_at: last(all.filter((one) => one.end !== null && one.begun_at === null && !isSpared(one)).map(({ given_at }) => given_at)),
-      lasts_ms: held.reduce((most, { job, run }) => Math.max(most, limitsOf(settings, job.asks, run).minutes * 60_000 - (run.begun === null ? 0 : now.awake - run.begun)), 0),
+      // Those of which the line knows no job stay as long as their computer says.
+      lasts_ms: Math.max(0, ...held.map(({ job, run }) => limitsOf(settings, job.asks, run).minutes * 60_000 - (run.begun === null ? 0 : now.awake - run.begun)), ...strangersOn(stays, computer).map(({ most_seconds }) => most_seconds * 1_000)),
       waits: stand.flatMap(({ mark, reason }) => reason ? [] : [mark]), looks_for_docker: stand.some(({ reason }) => reason?.why === 'docker'),
       no_docker: waiting.flatMap(({ asks, before }) => before.some(({ on, end, given_at }) => on === computer.name && end?.how === 'no-docker' && given_at >= cameAt(settings, on, now.now)) ? [asks.mark] : []),
       programs: computer.facts.programs,

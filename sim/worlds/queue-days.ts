@@ -20,9 +20,11 @@ export type Mishaps = {
 };
 /** What somebody does on a computer beside the queue, from one second of the day to another. */
 export type Beside = { readonly on: string; readonly from: number; readonly to: number; readonly cores: number; readonly memory_mb: number };
-export type DayAsk = { readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free: in a group the one around the others for all of them, and each machine inside for itself alone. */ readonly memory?: boolean };
+/** What goes wrong at a time that the test names, so that two days that differ in something else have the same mishaps. In seconds of the day. */
+export type Planned = { /** A computer without a network. */ readonly cuts?: readonly { readonly on: string; readonly from: number; readonly to: number }[]; /** The queue begins anew on what it has kept. */ readonly restarts?: readonly number[] };
+export type DayAsk = { readonly planned?: Planned; /** What is done with each job before anybody types it. */ readonly hands?: (asks: Handed) => Handed; /** Hears the second of the day before anything happens in it. */ readonly begins?: (second: number) => void; readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free: in a group the one around the others for all of them, and each machine inside for itself alone. */ readonly memory?: boolean };
 /** `own`: how many words each computer has said of its runs. */
-export type Day = Judged & { readonly journal: readonly string[]; readonly moves: number; readonly own: Readonly<Record<string, number>> };
+export type Day = Judged & { readonly journal: readonly string[]; readonly moves: number; readonly own: Readonly<Record<string, number>>; /** Each run that began, in this order. */ readonly runs: readonly { readonly mark: Mark; readonly run: Mark; readonly on: string; readonly second: number }[]; /** The jobs that are set aside when the day is over, in any line. */ readonly aside: readonly Mark[] };
 
 export type Program = { readonly mark: Mark; readonly run: Mark; readonly cores: number; readonly alone: boolean; /** Cores that it uses, which is no more than it was told. */ readonly needs: number; readonly pace: number; left: number; readonly result: Result; readonly began: number; /** MB that it holds after a minute. */ readonly memory: number; isOver: boolean; ends: boolean };
 type Its = Partial<Facts> & { readonly cores: number };
@@ -38,6 +40,7 @@ export async function days(ask: DayAsk): Promise<Day> {
   const [keys, events] = [keysFrom(chanceOf(seed + 1)), chanceOf(seed + 2)];
   const happens = (one: number | undefined) => one !== undefined && calm > 0 && events(one) === 0;
   const journal: string[] = [];
+  const runs: Day['runs'][number][] = [];
   let [now, moves, calm] = [0, 0, 1];
   const note = (what: string) => { journal.push(`${now / 1000} ${what}`); };
   const isOnce = (of: string, move: number) => mishaps.once?.of === of && mishaps.once.move === move;
@@ -148,6 +151,7 @@ export async function days(ask: DayAsk): Promise<Day> {
           programs.set(tell.run, { mark: tell.mark, run: tell.run, cores: tell.cores, alone: tell.alone, needs: Math.min(job.cores, held), pace: Math.min(1, held / job.cores), left: job.seconds, result: { how: 'ran', exit: job.exit }, began: awake, memory: job.memory, isOver: false, ends: false });
           note(`${name} begins ${tell.mark} as ${tell.run} on ${tell.cores}`);
           judged.began(name, tell.mark, tell.run, now);
+          runs.push({ mark: tell.mark, run: tell.run, on: name, second: now / 1000 });
           await says({ what: 'heard', computer: called(name), run: tell.run });
           if (!isOff) await says({ what: 'begun', computer: called(name), run: tell.run });
         } else if (tell.tell === 'end') { const one = programs.get(tell.run); if (one) one.ends = true; }
@@ -210,6 +214,7 @@ export async function days(ask: DayAsk): Promise<Day> {
         if (happens(mishaps.vanishes)) { vanishes(); return; }
         if (happens(mishaps.sleeps)) { note(`${name} sleeps`); awayUntil = now + 3_600_000; return; }
         if (happens(mishaps.cuts)) { note(`${name} has no network`); cutUntil = now + events(30) * 60_000; }
+        for (const one of ask.planned?.cuts ?? []) if (one.on === name && one.from * 1000 <= now && now < one.to * 1000) cutUntil = Math.max(cutUntil, one.to * 1000);
         await works(LOOK_MS / 1000);
         if (isOff) return;
         moves += 1;
@@ -243,7 +248,7 @@ export async function days(ask: DayAsk): Promise<Day> {
       project, command, system, typed_on: where, may_go: dice(12) === 0 ? 'home' : Object.keys(computers), landing: dice(10) === 0, tree: `${dice(9)}`.repeat(40) as never,
       same: `f${where.toLowerCase()}${kind.toString(36)}` as Mark, alone: dice(ask.quiet ?? 40) === 0, runs: dice(25) === 0 ? 'asked' : 'copy', no_job: true, ...same,
     });
-    return { at: dice(hours * 3600) * 1000, asks, seconds: (5 + kind % 400 + dice(60)) * (ask.longer ?? 1), cores: 1 + kind % 5, memory: ask.memory ? [500, 1500, 3000, 6000, 9000][kind % 7 % 5] ?? 0 : 0, exit: dice(6) === 0 ? 1 : 0, cancel: dice(15) === 0 ? 20_000 + dice(600) * 1000 : null, was: false };
+    return { at: dice(hours * 3600) * 1000, asks: ask.hands?.(asks) ?? asks, seconds: (5 + kind % 400 + dice(60)) * (ask.longer ?? 1), cores: 1 + kind % 5, memory: ask.memory ? [500, 1500, 3000, 6000, 9000][kind % 7 % 5] ?? 0 : 0, exit: dice(6) === 0 ? 1 : 0, cancel: dice(15) === 0 ? 20_000 + dice(600) * 1000 : null, was: false };
   }).sort((a, b) => a.at - b.at);
   const cancels: { readonly at: number; readonly mark: Mark; readonly on: string }[] = [];
 
@@ -251,7 +256,9 @@ export async function days(ask: DayAsk): Promise<Day> {
   // After the last mishap everything gets a chance to come to its end.
   const last = end + 6 * 3_600_000;
   for (now = 0; now < last; now += LOOK_MS) {
+    ask.begins?.(now / 1000);
     if (now >= end) calm = 0;
+    if (ask.planned?.restarts?.some((second) => second * 1000 <= now && now - LOOK_MS < second * 1000)) { note('the queue begins anew'); shelf.vanishes(); queue = null; }
     if (!queue && now >= queueBack) { queue = await opens(shelf, null, () => now, []); if (queue) note('the queue is there'); }
     if (happens(mishaps.fills)) { note('the disk of the queue is full'); fullUntil = now + events(20) * 60_000; }
     shelf.isFull(now < fullUntil);
@@ -273,5 +280,6 @@ export async function days(ask: DayAsk): Promise<Day> {
     judged.looks(now, all.map(({ name, programs, isOff, isAsleep, isCut, line, holds }) => ({ name, programs: [...programs.values()].map((one) => ({ ...one, holds: ask.memory ? holds(one) : 0 })), beside: reallyBeside(name, 'cores'), memory: ask.memory ? reallyBeside(name, 'memory_mb') : 0, isThere: !isOff && !isAsleep && !isCut, isAlone: line?.state.queue?.silent ?? false, isOpen: passingOn(name).length === 0 })), queue !== null && now >= fullUntil);
     if (now > end && all.every(({ programs }) => programs.size === 0) && judged.open() === 0) break;
   }
-  return { ...judged.says(), journal, moves, own: Object.fromEntries(all.map(({ name, words }) => [name, words])) };
+  const aside = [queue, ...all.map(({ line }) => line)].flatMap((one) => one?.state.jobs.flatMap((job) => job.aside && !job.over ? [job.asks.mark] : []) ?? []);
+  return { ...judged.says(), journal, moves, runs, aside, own: Object.fromEntries(all.map(({ name, words }) => [name, words])) };
 }
