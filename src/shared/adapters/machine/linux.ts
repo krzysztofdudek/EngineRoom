@@ -60,8 +60,8 @@ export async function untouchedOn(now: () => number, sessions = '/run/systemd/se
   } catch { /* Whoever cannot look has seen nobody and nothing. */ return 'could not ask'; }
 }
 
-/** `folder`: where the jobs lie. `own`: the variables with which a job looks for its programs. */
-export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }, { now }: Pick<Clock, 'now'>): Machine => ({
+/** `folder`: where the jobs lie. `own`: the variables with which a job looks for its programs. `sessions`: where the system keeps a file for each of them. */
+export const machineOn = (folder: string, own: { readonly PATH: string; readonly HOME: string }, { now }: Pick<Clock, 'now'>, sessions?: string): Machine => ({
   program: programsFor(own),
   async room() {
     try {
@@ -81,7 +81,7 @@ export const machineOn = (folder: string, own: { readonly PATH: string; readonly
     const processors = Math.max(1, most && each ? Math.min(cpus().length, Math.ceil(most / each)) : cpus().length);
     // One that may use only some of the processors would count programs that run on the others.
     const load = processors < cpus().length ? NaN : Number(queued?.split(' ')[0] ?? NaN);
-    const [disk_free, untouched] = [await freeAt(folder), await untouchedOn(now)];
+    const [disk_free, untouched] = [await freeAt(folder), await untouchedOn(now, sessions)];
     return { processors, busy, memory: all, memory_free: free, memory_held: current && holds ? heldIn(current, holds) : all - free, memory_short: free < all * SHORT, memory_spent: false, disk_free, load: Number.isFinite(load) ? load : null, battery: await onBattery(), hot: false, inside: null, untouched: untouched === 'could not ask' ? null : untouched, gpu: await hasCard() };
   },
 });

@@ -71,8 +71,10 @@ function contract(side: string, open: (lie?: readonly string[]) => Machine, skip
 let worked = 0;
 contract('simulated', (lie = []) => inventedMachine(() => ({ busy: worked += 60 }), new Map([['git', '2.43.0'], ...lie.map((path) => [path, '3.1'] as const)])));
 const own = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: tmpdir() };
-// On Linux a look reads files. On a Mac it starts a program.
-contract('real', () => IS_MAC ? machineOnMac(tmpdir(), own, realClock) : machineOn(tmpdir(), own, realClock), IS_MAC && NOT_REAL);
+// On Linux a look reads files. On a Mac it starts a program, and so does a Linux for each session at its own screen, as on a rented computer that
+// signs in by itself. So only test/real.mjs looks at the sessions that are there.
+const SESSIONS = NOT_REAL ? '/nowhere' : undefined;
+contract('real', () => IS_MAC ? machineOnMac(tmpdir(), own, realClock) : machineOn(tmpdir(), own, realClock, SESSIONS), IS_MAC && NOT_REAL);
 
 test('real shared/machine: a receiver that may use one processor still counts all, as the work beside it is counted', { skip: NOT_REAL || (IS_MAC && 'a Mac holds no program to one processor') }, async () => {
   const program = fileURLToPath(new URL('../../driver/processors.ts', import.meta.url));
