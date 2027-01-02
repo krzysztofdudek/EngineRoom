@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+
+### Fixed
+
+- A job that waits for a computer that is not on also begins when a rented computer becomes free. The command now says so while no more may be rented.
+
 ## 0.18.1 (2027-01-02)
 
 ### Fixed

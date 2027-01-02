@@ -1218,6 +1218,8 @@ A computer counts as silent after a minute. The job starts again on the same cop
 lease: job 712 waits for Heron, which is not on. It begins by itself when Heron is back. No longer needed: lease cancel 712
 ```
 
+When the rented computers work for others and no more may be rented, it can begin on one of those too, and the sentence says so: `It begins by itself when Heron is back or a rented computer is free.`
+
 What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else for longer than it may take, also not another landing.
 
 **Engine Room wakes no computer and no virtual machine.** The computers ask the queue, and the queue calls none of them; only to a rented one it opens a connection. So a machine that is switched off stays off:

@@ -65,16 +65,18 @@ export const KIND = { any: 'a computer', linux: 'a computer with Linux', macos: 
 function forOneThatIsAway(state: Waits, reason: Reason, now: number): string {
   const { number, reasons: all, system, left_out } = state;
   const back = `${rents(state, reason)} No longer needed: lease cancel ${number}`;
+  // A rented one that ends its work, or makes room for another, can take the job too.
+  const or = ofRented(state, reason) === 'money-set-aside' ? ' or a rented computer is free' : '';
   // Of one that may not take the job, or that was left out, nobody says here whether it is on.
-  if (!left_out && all.every(({ why }) => why === 'silent' || (why === 'system' && system !== 'any'))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back.${back}`;
+  if (!left_out && all.every(({ why }) => why === 'silent' || (why === 'system' && system !== 'any'))) return `waits for ${KIND[system]}, and none is on. It begins by itself when one is back${or}.${back}`;
   const its = name(reason.on);
   if (reason.why === 'group-waits') {
     const { head } = reason;
-    return head === null ? `waits for ${its}, which shares its processor with a computer that cannot be heard now. It begins by itself when that one is heard again.${back}`
-      : `waits for ${head}, which shares its processor with ${its} and is not on. It begins by itself when ${head} is back.${back}`;
+    return head === null ? `waits for ${its}, which shares its processor with a computer that cannot be heard now. It begins by itself when that one is heard again${or}.${back}`
+      : `waits for ${head}, which shares its processor with ${its} and is not on. It begins by itself when ${head} is back${or}.${back}`;
   }
   const how = reason.why === 'out' ? `is out of the queue${sinceTime(reason.since, now)}` : reason.why === 'just-back' ? 'has just come back and takes new jobs two minutes later' : 'is not on';
-  return `waits for ${its}, which ${how}. It begins by itself when ${its} ${reason.why === 'just-back' ? 'takes jobs again' : 'is back'}.${back}`;
+  return `waits for ${its}, which ${how}. It begins by itself when ${its} ${reason.why === 'just-back' ? 'takes jobs again' : 'is back'}${or}.${back}`;
 }
 const BROKEN: Readonly<Record<string, string>> = { docker: 'Docker does not work there', 'no-tools': "Apple's command line tools are missing there", 'old-version': 'it has an older Engine Room' };
 function toMend(state: Waits, reason: Reason): string | null {

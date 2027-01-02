@@ -179,6 +179,7 @@ test('of rented computers it says only what somebody could change', async () => 
   assert.equal(await says({ renting: 'comes', reasons: [reasonOf('system')] }), `waits: Heron runs macOS, and the job needs Linux. A rented computer is on its way for it. ${END}`);
   assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('docker')] }), `waits for Heron, and Docker does not work there. ${MENDS} Rented computers are off: the money of this month is used up.`);
   assert.equal(await says({ renting: 'money-of-the-month', reasons: [reasonOf('on-battery')] }), 'waits: Heron runs on battery. It begins when Heron is plugged in. Rented computers are off: the money of this month is used up.');
+  for (const renting of ['most-at-once', 'money-set-aside'] as const) assert.equal(await says({ renting, reasons: [reasonOf('silent'), reasonOf('docker', ANVIL)] }), 'waits for Heron, which is not on. It begins by itself when Heron is back or a rented computer is free. Nothing more is rented until a rented computer has ended. No longer needed: lease cancel 418');
   assert.equal(await says({ renting: 'soon', reasons: [reasonOf('out')] }), 'waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. Otherwise a rented computer comes for it. No longer needed: lease cancel 418');
 });
 const TOO_BIG = { why: 'short-memory', free_mb: 7_168, needs_mb: 40_960, kept_mb: null, card: { spare_mb: 8_192, has_mb: 47_104, guess: false } } as const;
