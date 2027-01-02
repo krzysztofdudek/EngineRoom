@@ -36,6 +36,12 @@ const settingForm = ({ row, id, of, value, max, used, whyNot, set, until, then }
 export const settingsForm = ({ settings, hidden }: { readonly settings: readonly Standing[]; readonly hidden: number }, at: number): SettingsForm => ({ form: FORM, at: instant(at), settings: settings.map(settingForm), hidden });
 export const setForm = (one: Standing, at: number): SetForm => ({ form: FORM, at: instant(at), setting: settingForm(one) });
 export const notSetForm = (refused: NotSet, one?: Standing): SetForm => ({ form: FORM, refused, ...one && { setting: settingForm(one) } });
+/** What a computer shows once it has read the marks: an area whose mark it cannot read has no name, and is only counted. */
+export function readHere<T extends SettingsForm | SetForm>(form: T): T | SettingsForm | SetForm {
+  const isUnread = ({ of }: SettingForm) => of.kind === 'area' && of.name === null;
+  if ('settings' in form) { const settings = form.settings.filter((one) => !isUnread(one)); return { ...form, settings, hidden: form.hidden + form.settings.length - settings.length }; }
+  return 'setting' in form && form.setting && isUnread(form.setting) ? notSetForm('unknown-setting') : form;
+}
 /** Money in millionths, as it is reckoned. Nothing for a setting that has nothing to do with money. */
 export const triedForm = (its: { readonly ends_at: number | null; readonly costs_at_most: number | null; readonly until: number | null } | null, at: number, then: SettingValue | null = null): TriedForm =>
   ({ form: FORM, at: instant(at), ends_at: orNull(its?.ends_at ?? null), costs_at_most: its && its.costs_at_most !== null ? Math.round(its.costs_at_most / 10_000) / 100 : null, until: orNull(its?.until ?? null), currency: its && 'USD', then });

@@ -8,7 +8,7 @@ import { computerIn, type Computer } from '../../../sim/things/receiving.ts';
 import { SEVERAL, types } from '../../../sim/things/typing.ts';
 import type { Script } from '../../../sim/worlds/one-job.ts';
 import { ANVIL, HERON, KETTLE, name } from '../../../sim/worlds/two-computers.ts';
-import type { HandIn, Order } from '../../../src/talk/offers.ts';
+import { toOwnQueue, type HandIn, type Order, type SettingOrder } from '../../../src/talk/offers.ts';
 import { sumsOf } from '../../driver/sums.ts';
 import { COMPUTES, SCRIPT, two, typed } from '../../driver/two.ts';
 import { CLIENT, OWN } from '../../driver/typing.ts';
@@ -216,4 +216,67 @@ test('a program ends its own pause there also after a silence and in a new recei
     await passing(clock, heron.command.order({ do: 'in', of: null, as: spy('as') }));
     assert.deepEqual(outs(), [], said);
   }
+});
+
+/** The queue on Anvil, where nobody works for the area of Heron, which never leaves that one. */
+async function apart() {
+  const clock = inventedClock();
+  const place = placeForQueue(clock, { expects: [ANVIL, HERON], self: ANVIL });
+  assert.equal(typeof await place.begin(), 'object');
+  const anvil = computerIn(place, clock, ANVIL, { facts: COMPUTES, script: SCRIPT });
+  const heron = computerIn(place, clock, HERON, { facts: { ...COMPUTES, areas: [FERRIES] }, only_here: [FERRIES], script: LACKS, suffers: 'loss' });
+  await passes(clock, 5_000);
+  const mark = /unnamed-[0-9a-z]{20}/.exec([...place.state.rows].join())?.[0];
+  assert.ok(mark, 'the queue has a mark');
+  return { clock, place, anvil, heron, mark: name(mark), own: toOwnQueue(place.here, place.port) };
+}
+const MARK = /unnamed-[0-9a-z]{20}/;
+const textOf = (said: unknown): string => { assert.ok(typeof said === 'object' && said && 'form' in said, JSON.stringify(said)); return new TextDecoder().decode(said.form as Uint8Array); };
+const sets = (of: string, more: Partial<SettingOrder> = {}): SettingOrder => ({ id: name('rented'), of: name(of), value: true, until: null, was: null, tries: false, through: null, ...more });
+const areasIn = (form: string) => JSON.parse(form).settings.filter(({ of }: { readonly of: { readonly kind: string } }) => of.kind === 'area').map(({ of, value }: { readonly of: { readonly name: string }; readonly value: unknown }) => [of.name, value]);
+
+test('the settings name an area that never leaves its computer on that computer, also for a change, and the queue does not hear the name', async () => {
+  const { clock, place, heron } = await apart();
+  const form = textOf(await passing(clock, heron.command.settings(null)));
+  assert.deepEqual(areasIn(form), [[FERRIES, false]]);
+  const { refused, setting } = JSON.parse(textOf(await passing(clock, heron.command.settings(sets(FERRIES)))));
+  assert.deepEqual([refused, setting?.of], ['card-says-no', { kind: 'area', name: FERRIES }]);
+  assert.ok(![...place.state.rows].join().includes(FERRIES));
+});
+
+test('where nobody works for such an area the settings only count it, also on the computer that keeps the queue', async () => {
+  const { clock, anvil, own, mark } = await apart();
+  for (const asks of [(order: SettingOrder | null): Promise<unknown> => anvil.command.settings(order), (order: SettingOrder | null): Promise<unknown> => own.settings(order)]) {
+    const form = textOf(await passing(clock, asks(null)));
+    assert.doesNotMatch(form, MARK);
+    assert.deepEqual([areasIn(form), JSON.parse(form).hidden], [[[COMPUTES.areas?.[0], false]], 1]);
+    const { form: _, ...said } = JSON.parse(textOf(await passing(clock, asks(sets(mark)))));
+    assert.deepEqual(said, { refused: 'unknown-setting' });
+  }
+});
+
+test('no answer about the queue shows a mark in place of a name, on any computer and in any form', async () => {
+  const { clock, place, anvil, heron, own, mark } = await apart();
+  const shown: (readonly [what: string, text: string])[] = [];
+  const asks = async (when: string) => {
+    for (const [who, { command }] of [[ANVIL, anvil], [HERON, heron]] as const) {
+      const [status, report, settings] = [textOf(await passing(clock, command.status())), textOf(await passing(clock, command.report(0))), await passing(clock, command.settings(null))];
+      shown.push([`${when}: status on ${who}`, status], [`${when}: report on ${who}`, report], [`${when}: settings on ${who}`, textOf(settings)]);
+      const evening = { mine: { ...SEVERAL, name: who }, form: status, settings: [settings as { readonly form: Uint8Array }] };
+      for (const line of [['status'], ['status', '--all'], ['status', '--json'], ['settings'], ['settings', '--json']]) shown.push([`${when}: lease ${line.join(' ')} on ${who}`, (await types(line, evening)).screen.shown]);
+      for (const called of [FERRIES, mark, who]) for (const order of [sets(called), sets(called, { id: name('in_queue'), tries: true })]) shown.push([`${when}: set ${order.id} on ${who}`, textOf(await passing(clock, command.settings(order)))]);
+    }
+    shown.push([`${when}: settings of the queue itself`, textOf(await passing(clock, own.settings(null)))]);
+  };
+  await asks('at rest');
+  await passing(clock, heron.command.order({ ...PAUSE, until: clock.now() + 600_000 } as Order));
+  const job = heron.types(spied('a1'));
+  await passes(clock, 3_000);
+  await asks('while it waits');
+  await passing(clock, heron.command.order({ do: 'in', of: null, as: spy('as') }));
+  await passing(clock, job.over);
+  await asks('at the end');
+  assert.match([...place.state.rows].join(), MARK);
+  assert.ok(shown.length > 60, `${shown.length}`);
+  assert.deepEqual(shown.filter(([, text]) => MARK.test(text)).map(([what]) => what), []);
 });

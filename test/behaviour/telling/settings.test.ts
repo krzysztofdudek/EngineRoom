@@ -5,7 +5,8 @@ import type { Entry, Line } from '../../../src/line/offers.ts';
 import { changedIn, settingsSet, withSets, type Setting } from '../../../src/telling/domain/changed.ts';
 import { dueIn, piled, type Pile } from '../../../src/telling/domain/ends.ts';
 import { judged, listed, mendedBy, SETTINGS, type Wish } from '../../../src/telling/domain/settings.ts';
-import { settingsForm } from '../../../src/telling/forms/settings.ts';
+import { readHere, setForm, settingsForm } from '../../../src/telling/forms/settings.ts';
+import { namedForm } from '../../../src/talk/offers.ts';
 import { at, name } from '../../driver/alice.ts';
 import { savedOf } from '../../driver/saved.ts';
 import { HOLDS, MORE, STEERS } from '../../driver/settings.ts';
@@ -92,4 +93,17 @@ test('whoever may not see the computer where one was set hears only that a perso
   const reads = (self: string, areas: readonly string[]) => listed({ self: name(self), areas: areas.map(name), steers: false }, { ...MORE, sets }).settings.find(({ id }) => id === 'rent.month')?.set;
   assert.deepEqual(reads('Anvil', ['Own work']), { by: 'person', on: null, from: null, since: NOW });
   for (const [self, areas] of [['Anvil', ['Own work', 'Osprey Ferries']], ['Heron', ['Own work']]] as const) assert.deepEqual(reads(self, areas), sets.get('rent.month'), self);
+});
+
+test('an area whose mark nobody here can read is only counted, also in what an older queue says, and every other field loses a mark', () => {
+  const mark = name(`unnamed-${'a1b2c'.repeat(4)}`);
+  const all = listed(STEERS, { ...MORE, areas: [...HOLDS.areas, { name: mark, rented: false }] });
+  const reads = (some: object) => { const said = namedForm({ form: new TextEncoder().encode(JSON.stringify(some)) }, new Map()); assert.ok('form' in said); return JSON.parse(new TextDecoder().decode(said.form as Uint8Array)); };
+  const before = settingsForm(all, NOW);
+  assert.equal(before.settings.at(-1)?.of.name, mark);
+  assert.deepEqual(readHere(reads(before)), { ...before, settings: before.settings.slice(0, -1), hidden: 1 });
+  const one = all.settings.at(-1);
+  assert.ok(one);
+  assert.deepEqual(readHere(reads(setForm(one, NOW))), { form: 1, refused: 'unknown-setting' });
+  assert.deepEqual(reads({ project: mark, title: 'Own work' }), { project: null, title: 'Own work' });
 });

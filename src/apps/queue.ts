@@ -11,7 +11,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { From, Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, isByHand, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
 import { changedIn, courseOf, dueIn, endedOf, expectedOf, firstIn, heldOf, judged, keyOf, latelyIn, listed, notSetForm, outUntil, piled, setForm, settingsForm, settingsSet, triedForm, withSets, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Change, type Holds, type HoldsNow, type Lately, type NotSet, type Pile, type Record as Ends, type Sees, type SetForm, type Setting, type SettingId, type SettingValue, type Standing, type Stands, type Word } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
@@ -888,7 +888,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
         'rent.stays': { value: rentTuned.tuning.emptyMinutes === 0, idle },
       } },
       computers: own.map((one) => ({ name: one.name, areas: one.facts.areas ?? [], holds: ofOne(one) })),
-      areas: [...new Set([...areas, ...own.flatMap(({ facts }) => facts.areas ?? [])])].toSorted().map((name) => ({ name, rented: areas.includes(name) })),
+      areas: [...new Set([...areas, ...own.flatMap(({ facts }) => facts.areas ?? [])])].toSorted().map((name) => ({ name, rented: areas.includes(name), unnamed: isUnnamed(name) })),
     };
     const keys = [...(['rent.on', 'rent.most', 'rent.day', 'rent.month', 'rent.stays'] as const).map((id) => keyOf(id, null)), ...own.flatMap(({ name }) => (['in_queue', 'gives.shared', 'person'] as const).map((id) => keyOf(id, name)))];
     return {

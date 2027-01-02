@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1
+
+### Fixed
+
+- `lease settings` showed a mark such as `unnamed-` with 20 letters and digits in place of the name of an area whose card keeps its jobs on the computer where they are typed. On a computer that works for that area, its name stands there now. On every other one, also the one that keeps the queue, the area is left out and counted in `hidden`. Both the computer that keeps the queue and the one that works for the area need 0.18.1.
+- On a computer that works for such an area, `lease set rented <value> --of "<area>"` said that there is no such setting. Now it says that the card of the area does not allow it.
+
 ## 0.18.0 (2027-01-02)
 
 All that is said of computers now stands in one file, and what changes from day to day is set with one command. The computer that keeps the queue needs 0.18.0 for it, and so does each computer where somebody types `lease settings` or `lease set`. With an older one on either side these two commands name the one to update, and change nothing.

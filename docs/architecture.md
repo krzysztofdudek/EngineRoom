@@ -290,7 +290,7 @@ So `nice` changes the number that the system shows and nothing else, because eac
 
 **The volumes that jobs share** travel among the variables of a job, and a computer that gets such a job has to know them. So an older one never gets it.
 
-**Of an area whose card keeps its jobs on the computer where they are typed** the queue hears no name: not of the area, not of a program, and not the words of a pause typed there. How many jobs, their cores and when each was typed, began and ended is all that others see. A computer is asked for a program only when it may run the job that needs it. This computer makes a mark for each and keeps it, the queue only compares marks, and the person reads the names again.
+**Of an area whose card keeps its jobs on the computer where they are typed** the queue hears no name: not of the area, not of a program, and not the words of a pause typed there. How many jobs, their cores and when each was typed, began and ended is all that others see. A computer is asked for a program only when it may run the job that needs it. This computer makes a mark for each and keeps it, the queue only compares marks, and the person reads the names again. No answer shows a mark: the receiver puts the name in its place, an area that it cannot read is only counted, and any other field is `null`.
 
 **It gets few variables:** `HOME`, `PATH`, `LANG` and the like, the name of the account, its shell, and where the person's systemd listens. Whatever else the receiver was started with may be a key. A job gets the same list, a `TMPDIR` of its own, `LEASE_CORES`, and what `lease.json` sets.
 

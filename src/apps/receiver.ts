@@ -20,8 +20,8 @@ import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work } from '../talk/offers.ts';
-import { endedOf, expectedOf, latelyIn, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
+import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work, type SettingOrder } from '../talk/offers.ts';
+import { endedOf, expectedOf, latelyIn, readHere, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
 export { clearing, tidying } from '../run/offers.ts';
@@ -409,6 +409,14 @@ export async function receiver(around: Around): Promise<Stopped> {
     if (!refused) unnamed.delete(as);
     if (unnamed.size !== known) await keepsUnnamed();
     return refused ?? done;
+  }
+  /** The queue knows an area that stays here only by its mark, so an order about it has to name that one. */
+  async function settingsHere(order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal> {
+    const known = unnamed.size;
+    const asked = order?.id === 'rented' && order.of !== null && around.only_here().includes(order.of) ? { ...order, of: markOf(order.of) } : order;
+    if (unnamed.size > known) await keepsUnnamed();
+    const said = namedForm(orEnded(await far.settings(asked)), unnamed);
+    return 'form' in said ? formOf(readHere(JSON.parse(new TextDecoder().decode(said.form)))) : said;
   }
   /** Of a job that stays here the queue hears that a program was missing, and not which. */
   const endFor = (end: RunEnd, isHome: boolean): RunEnd => isHome && end.how === 'lacks' ? { ...end, program: markOf(end.program) } : end;
@@ -1356,7 +1364,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   const door = await openHere(around.here, clock, {
     handIn: answers(handsIn), follow: answers(typed.answers.follow), order: answers(typed.answers.order), red: answers(typed.answers.red),
     // Money is the queue's alone, so without one nobody here can do anything about it.
-    settings: answers(async (order) => isLed() ? orEnded(await far.settings(order)) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
+    settings: answers(async (order) => isLed() ? settingsHere(order) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
     rent: answers(async (order) => isLed() ? orEnded(await far.rent(order)) : { refused: queue ? 'connection-ended' : 'may-not-steer' }),
     status: answers(async () => {
       if (isLed()) return withOwn(namedForm(orEnded(await far.status()), unnamed));
@@ -1371,7 +1379,7 @@ export async function receiver(around: Around): Promise<Stopped> {
       void left.then(() => { asked -= 1; });
       return 'done';
     },
-    report: answers(async (since) => queue ? orEnded(await far.report(since)) : { form: new TextEncoder().encode((await report(around.record, SEES, since)).map((one) => `${JSON.stringify(one)}\n`).join('')) }),
+    report: answers(async (since) => queue ? namedForm(orEnded(await far.report(since)), unnamed) : { form: new TextEncoder().encode((await report(around.record, SEES, since)).map((one) => `${JSON.stringify(one)}\n`).join('')) }),
   });
   if (door === 'could not ask') { await line.close(); return door; }
   void ticks();

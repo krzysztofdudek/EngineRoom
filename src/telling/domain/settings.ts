@@ -35,7 +35,8 @@ type Of<O extends SettingOf> = Extract<typeof SETTINGS[number], { of: O }>['id']
 export type HoldsNow = {
   readonly rented: { readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'rented'>, Holds>> };
   readonly computers: readonly { readonly name: Name; readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'computer'>, Holds>> }[];
-  readonly areas: readonly { readonly name: Name; readonly rented: boolean }[];
+  /** `unnamed`: in place of its name stands a mark, and only a computer that works for it can read that. */
+  readonly areas: readonly { readonly name: Name; readonly rented: boolean; readonly unnamed?: boolean }[];
   readonly sets: ReadonlyMap<string, SetBy>; readonly ends: ReadonlyMap<string, { readonly until: number; readonly then: SettingValue | null }>;
 };
 /** One of them as a reader sees it. */
@@ -46,6 +47,7 @@ export const keyOf = (id: SettingId, of: Name | null) => of === null ? id : `${i
 export function listed(sees: Sees, { rented, computers, areas, sets, ends }: HoldsNow): { readonly settings: readonly Standing[]; readonly hidden: number } {
   const rows: readonly (Row & { readonly id: SettingId })[] = SETTINGS;
   const names = (name: Name | null) => name !== null && (sees.steers || name === sees.self || computers.some((one) => one.name === name && seesComputer(sees, one)));
+  const reads = ({ name, unnamed }: HoldsNow['areas'][number]) => seesArea(sees, name) && (!unnamed || computers.some((one) => one.name === sees.self && one.areas.includes(name)));
   /** A reader that may not see where it was typed learns only that a person did it. */
   const setBy = (its: SetBy | undefined): SetBy | null => !its ? null : its.on === null || names(its.on) ? its : { ...its, on: null, from: null };
   const stands = (row: typeof rows[number], of: Name | null, { value, until = null, then = null, used = null }: Holds, whyNot: WhyFixed | null): Standing =>
@@ -57,7 +59,7 @@ export function listed(sees: Sees, { rented, computers, areas, sets, ends }: Hol
       const mayChange = sees.steers || (row.id === 'in_queue' && sees.self === one.name);
       return { isSeen: sees.steers || seesComputer(sees, one), its: stands(row, one.name, holds, !mayChange ? 'may-not-steer' : holds.idle ? 'no-effect-now' : null) };
     })),
-    ...areas.flatMap((one) => rows.filter(({ of }) => of === 'area').map((row) => ({ isSeen: seesArea(sees, one.name), its: stands(row, one.name, { value: one.rented }, one.rented ? 'no-effect-now' : 'card-says-no') }))),
+    ...areas.flatMap((one) => rows.filter(({ of }) => of === 'area').map((row) => ({ isSeen: reads(one), its: stands(row, one.name, { value: one.rented }, one.rented ? 'no-effect-now' : 'card-says-no') }))),
   ];
   const settings = every.filter(({ isSeen }) => isSeen).map(({ its }) => its);
   return { settings, hidden: every.length - settings.length };
