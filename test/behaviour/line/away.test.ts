@@ -336,3 +336,14 @@ test('machines with jobs are switched off for a day, and come back', () => {
   assert.deepEqual([queue.on('first'), queue.on('linux')], ['Skiff', 'Mill']);
   assert.equal(togetherOn(queue.view(), queue.its('Heron')).given, queue.runOf('first').cores + queue.runOf('linux').cores, 'each core is given once');
 });
+
+test('a computer hears that its run may start as soon as the one that goes on alone knows of it, also when that one does not say the group', () => {
+  const queue = hand(EXACT);
+  queue.begins('Heron', 'Skiff');
+  queue.says('Heron');
+  queue.says('Skiff', { group: { name: called('Desk'), cores: 8, alone: called('Heron') }, cores: 6 });
+  queue.hands('ours', { may_go: ['Skiff'], measured: { cores: 2, memory_mb: null, seconds: 600 } });
+  const { run } = queue.runOf('ours');
+  const starts = (knows: readonly string[]) => queue.says('Heron', {}, [], { knows }).tells.filter((tell) => tell.tell === 'start').map((tell) => [tell.to, tell.run]);
+  assert.deepEqual([starts([]), starts([run]), starts([run])], [[], [['Skiff', run]], []], 'not before Heron knows of it, and then once');
+});

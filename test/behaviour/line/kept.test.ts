@@ -19,6 +19,14 @@ const of = (rows: Readonly<Record<string, unknown>>) => {
 };
 const nameOf = ({ kind, key }: Row) => key === null ? kind : `${kind} ${typeof key === 'string' ? key : JSON.stringify(key)}`;
 
+test('that a line comes into a queue or leaves it is written, also when nothing else has changed', () => {
+  const own = newLine(called('Heron'));
+  const queue = newQueue;
+  const led = { ...own, queue };
+  const written = (before: Line, after: Line) => changed(before, after).puts.map(({ kind }) => kind);
+  assert.deepEqual([written(own, led), written(led, own), written(led, { ...led, queue: { ...queue } })], [['line'], ['line'], []]);
+});
+
 test('the line of an older program is read whole, and written again the same, with what a job has got since', () => {
   const rows = stateOf(1);
   const found = of(rows);

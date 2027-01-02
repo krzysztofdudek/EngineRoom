@@ -1,6 +1,6 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { heldIn, openIn, waitingIn, type Held } from './among.ts';
-import { closed, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
+import { closed, groupHead, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
 import { shadowed } from './shadow.ts';
@@ -620,9 +620,15 @@ function news(before: Line, after: Line, given: Given): readonly Tell[] {
   // A computer hears what the queue orders before it has said anything to its own line.
   const isCalm = then.length === 0 && before.jobs === after.jobs && before.queue === after.queue && before.listens === after.listens;
   const had = new Set(before.computers);
+  /** With the one that its group names as `alone`, because that one may say another group or none. */
+  const around = (line: Line, name: Name): readonly Computer[] => {
+    const its = line.computers.find((one) => one.name === name);
+    const head = its && groupHead(line, its);
+    return its ? [...besides(line, its), ...head ? [head] : []] : [];
+  };
   /** Nothing is said but of its group, its runs and its jobs, and of these nothing is new. */
   const hearsNothing = (name: Name) => {
-    const [was, is] = [before, after].map((line) => { const its = line.computers.find((one) => one.name === name); return its ? besides(line, its) : []; }) as [readonly Computer[], readonly Computer[]];
+    const [was, is] = [around(before, name), around(after, name)];
     return was.length === is.length && is.every((one) => had.has(one));
   };
   for (const name of new Set([...after.computers.map((one) => one.name), ...after.of === null ? [] : [after.of], ...then.map(({ asks }) => asks.typed_on)])) {

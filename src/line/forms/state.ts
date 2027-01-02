@@ -69,6 +69,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   // Every word of a computer comes here, so only what is another thing than before is written out.
   const same = (a: { readonly [name: string]: unknown }, b: { readonly [name: string]: unknown }, names: readonly string[] = Object.keys(a)) =>
     names.every((name) => a[name] === b[name] || JSON.stringify(a[name]) === JSON.stringify(b[name]));
+  const isSameQueue = (a: Head['queue'], b: Head['queue']) => a === null || b === null ? a === b : same(a, b);
   const [puts, drops]: [Row[], Exclude<Row, { kind: 'line' }>[]] = [[], []];
   if (before?.jobs !== after.jobs) {
     const [were, are] = [new Map(before?.jobs.map((one) => [one.asks.mark, one])), new Set(after.jobs.map(({ asks }) => asks.mark))];
@@ -86,7 +87,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   // Jobs that came, went or changed their order are among the rows above, or the lists differ.
   const isSame = before !== null && puts.length === 0 && drops.length === 0 && Math.floor(before.awake / STEP_MS) === Math.floor(after.awake / STEP_MS) && before.holder === after.holder && before.count === after.count && before.changes === after.changes && before.pause === after.pause && before.modes === after.modes && before.first === after.first && before.avoids === after.avoids
     && isSameBrakes(before, after)
-    && (before.jobs === after.jobs || before.jobs.every((job, at) => after.jobs[at] === job)) && (before.queue === after.queue || same(headOf(before).queue ?? {}, headOf(after).queue ?? {}));
+    && (before.jobs === after.jobs || before.jobs.every((job, at) => after.jobs[at] === job)) && (before.queue === after.queue || isSameQueue(headOf(before).queue, headOf(after).queue));
   if (!isSame) puts.push({ kind: 'line', key: null, holds: headOf(after) });
   return { puts, drops };
 }
