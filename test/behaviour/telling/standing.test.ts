@@ -125,3 +125,12 @@ test('time in a pause makes nothing slow, and moves no limit for what is slow', 
   const nights = days.map((typedAt) => ({ from: typedAt + MINUTE, to: typedAt + 481 * MINUTE }));
   assert.equal(is(11, nights, lately)[0], 'slow');
 });
+test('jobs that wait for a system of which none is on are one entry, with the free computers that the reader may see', () => {
+  const other = (...free: string[]) => ({ has: 'macos' as const, free: free.map(name) });
+  const waits = [one({ system: 'linux', otherSystem: other('Heron'), sinceAt: NOW - 9 * MINUTE }), one({ system: 'linux', otherSystem: other('Heron', 'Gable') }), one({ system: 'linux' })];
+  const entry = { needs: 'linux', has: 'macos', count: 2, since: '2027-04-14T12:01:00Z' };
+  assert.deepEqual(formOf({ waits }).other_system, [{ ...entry, on: ['Heron', 'Gable'] }]);
+  assert.deepEqual(formOf({ waits }, LOOKS).other_system, [{ ...entry, on: ['Heron'] }]);
+  assert.equal('other_system' in formOf({ waits: [one({ system: 'linux', otherSystem: other('Gable') })] }, LOOKS), false);
+  assert.equal('other_system' in formOf({ waits: [one({})] }), false);
+});

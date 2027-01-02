@@ -7,7 +7,7 @@ import type { Lacking, Shortage } from './shortage.ts';
 import type { Avoid, First, Mode, ModeOf, Pause, Said, Span } from './by-hand.ts';
 import type { Computer, Facts, Out, There } from './computer.ts';
 import type { NeverRented, Renting } from './rents.ts';
-import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
+import type { ComesFirst, Fewer, Handed, Job, LastResort, NoResult, Note, OtherSystem, Reason, Refused, Result, Run, Smaller, Starts, System, Used } from './job.ts';
 
 export type Moment = {
   /** The wall clock, which can jump. For people, for a day of memory, and for what a person says ends at a time. */
@@ -218,6 +218,8 @@ export type Tell =
       readonly starts?: Starts;
       /** What has to be over first, whatever the computers say. */
       readonly comes_first?: ComesFirst;
+      /** Only the queue says it, and decides nothing by it. */
+      readonly other_system?: OtherSystem;
       /** There are more computers than `reasons` speaks of: the reader may not see them, or the queue is silent. */
       readonly left_out?: true;
       /** It was typed to run with nothing beside it. */

@@ -6,7 +6,7 @@ import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
 import { heldAlone, isAllPaused, PAUSED, avoidLines, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sharesOver, sinceTime } from './pieces.ts';
+import { areFree, atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sharesOver, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
 import { whyNotIn } from './waiting.ts';
 
@@ -140,6 +140,8 @@ export function unusual({ what: code, computer, since }: Status['unusual'][numbe
   }
 }
 
+/** What the queue only says: it never gives a job to another system by itself. */
+export const otherSystems = ({ other_system: all }: Status): readonly string[] => (all ?? []).map(({ needs, has, count, on }) => `${many(count, 'job waits', 'jobs wait')} for ${called(needs)}, and no such computer is on. ${areFree(on, has)}`);
 /** On a laptop alone one job waits for the other, unless something else is in the way. */
 function until({ reasons }: Waits, running: readonly Runs[], now: number): string {
   const other = beside(reasons).filter(({ why }) => why !== 'one-at-a-time');
@@ -190,6 +192,7 @@ export function status({ form, own: typedHere, lone: alone, now, trouble, faults
     ...firstLine(form, now, true), ...avoidLines(form, now, true),
     `waiting: ${waiting.length || 'nothing'}${waiting_hidden ? `, and ${waiting_hidden} of other computers` : ''}`,
     ...waiting.map((one, nth) => `  ${nth + 1}. ${job(one, own, now)}${one.shares ? `, ${sharesOver(one.shares)}` : ''}${isAllPaused(form) ? `, ${PAUSED}` : `${waitsFor(one)}${inTheWay(one, now)}${notRented(one)}`}`),
+    ...otherSystems(form),
     ...groups.flatMap((one) => groupLines(form, one, own, now)),
     ...rentedLines(form, now),
     ...(form.wrong_tuning ?? []).map(tuning),

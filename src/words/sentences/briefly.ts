@@ -9,7 +9,7 @@ import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
 import { called, clock, dayAfter, listed, long, sharesOver } from './pieces.ts';
 import { money } from './rented.ts';
-import { tuning, unusual } from './status.ts';
+import { otherSystems, tuning, unusual } from './status.ts';
 import { whyNotIn } from './waiting.ts';
 
 type Runs = Status['groups'][number]['runs'][number];
@@ -88,6 +88,7 @@ export function briefly({ form, own, session, project, now, trouble, faults, wai
     `yours: ${its.length ? few(its, 'of yours').join(DOT) : 'nothing runs or waits'}`,
     ...projects.flatMap((name) => ofProject(name, running.filter((one) => one.project === name && !isMine(one)), form.waiting.filter((one) => one.project === name && !isMine(one)), now) ?? []),
     `all: ${running.length + hidden} run, ${form.waiting.length + form.waiting_hidden} wait`,
+    ...otherSystems(form),
     ...beside.length ? [beside.join(DOT)] : [],
     ...wrong.map((one) => `wrong: ${one}`),
     'Everything: lease status --all',

@@ -2,16 +2,17 @@
 // that the command says is true of all that the queue knows, also of what the reader may not see.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nameOf, onDay } from '../../../sim/things/typing.ts';
+import { nameOf, onDay, types } from '../../../sim/things/typing.ts';
 import { hand, setting } from '../../../sim/things/queued.ts';
 import type { Reason } from '../../../src/talk/offers.ts';
 import { COULD_NOT } from '../../../src/telling/domain/codes.ts';
 import { silentOf, stateOf, type Standing } from '../../../src/talk/domain/becomes.ts';
 import { readTells } from '../../../src/talk/domain/said.ts';
+import { readState } from '../../../src/talk/domain/told.ts';
 import { tellFor } from '../../../src/telling/domain/line.ts';
 import { waitsOn } from '../../../src/words/domain/holds.ts';
 import { say } from '../../../src/words/offers.ts';
-import { waits } from '../../driver/evening.ts';
+import { begun, over, waits } from '../../driver/evening.ts';
 
 type Waits = ReturnType<typeof waits>;
 const NOW = onDay('10:12');
@@ -47,7 +48,7 @@ const TELL = { tell: 'waits', to: HERON, mark: 'a1', number: nameOf('418'), plac
 function caseOf(line: typeof SHOWN, uncut: readonly Reason[], renting: Waits['renting'], more: object = {}): Case {
   const tell = tellFor(line, { self: HERON, areas: [OWN], steers: false }, { ...TELL, ...more, reasons: uncut, renting } as never);
   assert.ok(tell?.tell === 'waits');
-  const state = stateOf(tell, null, { to_rented: 'default', may_go: 'home' } as never);
+  const state = stateOf(tell, null, { to_rented: 'default', may_go: 'home', project: 'brook/harbour', system_by: 'typed' } as never);
   assert.ok(state.what === 'waits');
   return { uncut, state };
 }
@@ -189,4 +190,71 @@ test('while the queue is silent, the system is named only where that is what thi
 test('two computers with the other system stand together, behind the rest', () => {
   const state = waits('418', { system: 'linux', reasons: [on(HERON, { why: 'system', has: 'macos' }), on(ANVIL, { why: 'lacks', ...MORE.lacks }), on(KETTLE, { why: 'system', has: 'macos' })] });
   assert.match(sentence(state), /can run it now: Anvil lacks pandoc\. Heron and Kettle run macOS, and the job needs Linux\. When/);
+});
+
+/** What the command says of a free computer of the other system, and how it is made for each pair of states. */
+const otherLine = (state: Waits) => {
+  const its = state.other_system;
+  return its?.free[0] ? say({ say: 'other-system', number: state.number, system: state.system, on: its.free[0], has: its.has, settings: its.settings }) : null;
+};
+test('that a computer of the other system is free is said exactly when the same job with any would begin there now, and none with its own is on', () => {
+  const KINDS = { linux: 'Linux', macos: 'macOS' } as const;
+  const FACTS = [{}, null, 'out', { docker: false }, { cores: 1, processors: 1 }, { hot: true }, { memory_free_mb: 1 }, { cores: 0 }] as const;
+  const wrong: string[] = [], seen = new Set<string>();
+  for (const settings of [setting({}), setting({}, { room: 'by-use' })]) for (const needs of ['linux', 'macos'] as const) for (const areas of AREAS) for (const same of FACTS) for (const other of FACTS) for (const alone of [false, true]) {
+    const has = needs === 'linux' ? 'macos' : 'linux';
+    /** Anvil has the system that the job needs, and Kettle the other one. Heron only types. */
+    const scene = (system: 'any' | 'linux' | 'macos') => {
+      const queue = hand(settings);
+      queue.begins('Heron', 'Anvil', 'Kettle');
+      const speaks = () => {
+        queue.says('Heron', { cores: 0, system: has, areas: [OWN] });
+        for (const [name, its, runs] of [['Anvil', same, needs], ['Kettle', other, has]] as const) if (its) queue.says(name, { outside_cores: 0, inside_cores: 0, ...its === 'out' ? {} : its, system: runs, areas: areas.map(nameOf) });
+      };
+      for (const [name, its, runs] of [['Anvil', same, needs], ['Kettle', other, has]] as const) if (its === null) queue.says(name, { system: runs, areas: areas.map(nameOf) });
+      for (let passed = 0; passed < 200; passed += 50) { speaks(); queue.pass(50); }
+      speaks();
+      for (const [name, its] of [['Anvil', same], ['Kettle', other]] as const) if (its === 'out') queue.move({ what: 'out', of: nameOf(name), out: { as: null, because: null, until: null }, by: null });
+      queue.hands('waits', { area: OWN, system, alone, needs: { programs: [], arm: false, memory: false, docker: true }, measured: { cores: 2, memory_mb: 100, seconds: 300 } });
+      return queue;
+    };
+    const queue = scene(needs);
+    const tell = queue.stands('Heron').find((one) => one.tell === 'waits');
+    if (tell?.tell !== 'waits') continue;
+    assert.deepEqual(readTells(JSON.parse(JSON.stringify([tell]))), [tell]);
+    const { state } = caseOf(queue.state, tell.reasons as readonly Reason[], tell.renting, tell);
+    assert.deepEqual(readState(JSON.parse(JSON.stringify(state))), state);
+    const says = otherLine(state);
+    // Written down here anew: who is on, and where the queue itself would put the same job.
+    const isOff = same === null || same === 'out' || ('cores' in same && same.cores === 0);
+    const wanted = isOff && scene('any').on('waits') === 'Kettle' && (areas as readonly string[]).includes('brook');
+    const what = JSON.stringify([needs, areas, same, other, alone]);
+    if ((says !== null) !== wanted) wrong.push(`${what}: ${says}`);
+    if (says && !says.includes(`and none is on. Kettle is free and runs ${KINDS[has]}.`)) wrong.push(`${what}: ${says}`);
+    seen.add(says ? 'said' : areas.length === 1 && areas[0] === 'harbour' ? 'hidden' : 'unsaid');
+  }
+  assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} untrue`);
+  assert.deepEqual([...seen].sort(), ['hidden', 'said', 'unsaid']);
+});
+test('a free computer of the other system: the words for whoever typed the system, and for the settings of a project', () => {
+  const its = (system: 'linux' | 'macos', settings: string | null) => otherLine(waits('418', { system, other_system: { has: system === 'linux' ? 'macos' : 'linux', free: [system === 'linux' ? HERON : ANVIL], settings: settings === null ? null : nameOf(settings) } }));
+  assert.equal(its('linux', null), 'lease: job 418 waits for a computer with Linux, and none is on. Heron is free and runs macOS. Does this command run there too? Then type: lease cancel 418, and hand it in again with --system any. Else it begins by itself when one is back.');
+  assert.equal(its('linux', 'brook/harbour'), 'lease: job 418 waits for a computer with Linux, and none is on. Heron is free and runs macOS, but the settings of brook/harbour say that this command needs Linux. If it runs on macOS too, whoever keeps those settings can write "any" there. Else it begins by itself when one is back.');
+  assert.equal(its('macos', null), 'lease: job 418 waits for a Mac, and none is on. Anvil is free and runs Linux. Does this command run there too? Then type: lease cancel 418, and hand it in again with --system any. Else it begins by itself when one is back.');
+  assert.equal(its('macos', 'brook/harbour'), 'lease: job 418 waits for a Mac, and none is on. Anvil is free and runs Linux, but the settings of brook/harbour say that this command needs macOS. If it runs on Linux too, whoever keeps those settings can write "any" there. Else it begins by itself when one is back.');
+});
+test('who has named the system decides the words, and of a job from an older command nothing is said', () => {
+  const tell = { ...TELL, reasons: [], renting: null, other_system: { has: 'macos', free: [HERON] } } as never;
+  const from = (system_by?: string) => { const state = stateOf(tell, null, { to_rented: 'default', may_go: 'home', project: nameOf('brook/harbour'), ...system_by && { system_by } } as never); return state.what === 'waits' ? state.other_system : null; };
+  assert.deepEqual([from('typed'), from('settings'), from()], [{ has: 'macos', free: [HERON], settings: null }, { has: 'macos', free: [HERON], settings: 'brook/harbour' }, undefined]);
+});
+test('it is said once for a job, after a minute, also when the other computer is busy for a while or the job was back', async () => {
+  const other_system = { has: 'macos', free: [HERON], settings: null } as const;
+  const state = (more: object = {}) => waits('418', { system: 'linux', reasons: [on(ANVIL, { why: 'silent', since: null }), on(HERON, { why: 'system', has: 'macos' })], ...more });
+  const shown = async (...says: NonNullable<Parameters<typeof types>[1]>['says'] & object) => (await types(['cpu', '--system', 'linux', '--', 'make'], { says: [...says, over('418')] })).screen.err.split('\n').filter((line) => line.includes('is free and runs')).length;
+  assert.equal(await shown(state({ other_system }), { rest: 59_000 }), 0);
+  assert.equal(await shown(state({ other_system }), { rest: 61_000 }), 1);
+  assert.equal(await shown(state(), { rest: 300_000 }, state({ other_system }), { rest: 1_000 }), 1, 'it has waited for its minute');
+  assert.equal(await shown(state({ other_system }), { rest: 61_000 }, state(), { rest: 61_000 }, state({ other_system }), { rest: 61_000 }, begun('418'), { what: 'back', number: nameOf('418'), on: ANVIL, why: 'silent' }, state({ other_system }), { rest: 61_000 }), 1);
+  assert.equal(await shown(state(), { rest: 300_000 }), 0);
 });

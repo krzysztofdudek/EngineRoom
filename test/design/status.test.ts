@@ -269,3 +269,14 @@ test('design: a computer whose disk is getting full takes only its own jobs, and
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'only-own-jobs')), ' (Heron takes only its own jobs)');
   assert.equal(await waitsIn(row('Anvil', 'cores'), row('Heron', 'full-moon')), ' (Heron does not take it now)');
 });
+test('design: part 14, jobs that wait for a system of which none is on stand in one line, in both forms, and a program reads the same', async () => {
+  const its = (count: number, on: readonly string[], needs = 'linux') => ({ needs, has: needs === 'linux' ? 'macos' : 'linux', count, since: saved.at, on });
+  const shows = async (other_system: readonly object[], ...flags: string[]) => (await types(['status', ...flags], { form: JSON.stringify({ ...saved, other_system }), time: '14:10' })).screen.out.split('\n').filter((line) => line.includes('no such computer'));
+  for (const flags of [[], ['--all']]) {
+    assert.deepEqual(await shows([its(3, ['Heron'])], ...flags), ['3 jobs wait for Linux, and no such computer is on. Heron is free and runs macOS']);
+    assert.deepEqual(await shows([its(1, ['Anvil', 'Gable'], 'macos')], ...flags), ['1 job waits for macOS, and no such computer is on. Anvil and Gable are free and run Linux']);
+    assert.deepEqual(await shows([], ...flags), []);
+  }
+  const { screen } = await types(['status', '--json'], { form: JSON.stringify({ ...saved, other_system: [its(3, ['Heron'])] }), time: '14:10' });
+  assert.deepEqual(JSON.parse(screen.out).other_system, [its(3, ['Heron'])]);
+});

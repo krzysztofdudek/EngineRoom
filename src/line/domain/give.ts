@@ -85,6 +85,13 @@ function placed(view: View, job: Job, computer: Computer, run: Mark, fills: bool
   return hadTurn(withJob(line, { ...job, run: its, notes: [...job.notes, ...alone] }), job, now);
 }
 
+/** A measurement needs a whole computer, so until it has waited for long it takes one that nobody else wants. */
+const isPatient = (view: View, job: Job) => job.asks.alone && !isAged(view, job) && !isLanding(view, job);
+const isWanted = (view: View, computer: Computer, kept: readonly Kept[]) => view.line.jobs.some((one) => isWaiting(one) && !one.asks.alone && !closed(view, one, computer) && !leavesIt(view, one, computer, kept));
+/** Where a job would begin now, by the rules by which `give` gives places. */
+export const freeFor = ({ view, kept }: Given, job: Job): readonly Computer[] => afterLanding(view, job) ? []
+  : view.line.computers.filter((one) => !closed(view, job, one) && !(isPatient(view, job) && isWanted(view, one, kept)) && !busy(view, job, one, kept));
+
 export type Given = { readonly view: View; readonly kept: readonly Kept[] };
 /** Gives every place that is free now. A job that waits too long, and a landing, keep a computer until they fit. One that wants quiet keeps it only from what would not be over by then. */
 export function give(from: View, cuts = 0): Given {
@@ -95,7 +102,6 @@ export function give(from: View, cuts = 0): Given {
   let [count, next]: [number, View | null] = [0, null];
   // What the queue has given to another computer goes on there.
   const order = inOrder(view).filter(({ asks }) => !queue?.jobs.some(({ mark, on }) => mark === asks.mark && on !== null));
-  const isPatient = (job: Job) => job.asks.alone && !isAged(from, job) && !isLanding(from, job);
   const serve = (job: Job, takes: (computer: Computer) => boolean) => {
     if (afterLanding(view, job)) return;
     const open = view.line.computers.filter((one) => !closed(view, job, one) && takes(one));
@@ -125,13 +131,12 @@ export function give(from: View, cuts = 0): Given {
       if (soon) kept = [...kept, job.asks.alone ? { ...soon, within: openWithin(view, job, soon.computer) } : soon];
     }
   };
-  for (const job of order) if (!isPatient(job)) {
+  for (const job of order) if (!isPatient(from, job)) {
     serve(job, () => true);
     // Its shares stand in the line now, and each has the place there that its project has left to it.
     if (next) return give(next, cuts + 1);
   }
-  // A measurement needs a whole computer, so it takes one that nobody else wants.
-  for (const job of order) if (isPatient(job)) serve(job, (computer) => !view.line.jobs.some((one) => isWaiting(one) && !one.asks.alone && !closed(view, one, computer) && !leavesIt(view, one, computer, kept)));
+  for (const job of order) if (isPatient(from, job)) serve(job, (computer) => !isWanted(view, computer, kept));
   return { view, kept };
 }
 

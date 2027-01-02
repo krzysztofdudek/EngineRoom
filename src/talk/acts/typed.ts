@@ -8,7 +8,7 @@ import type { Clock } from '../../shared/ports/clock.ts';
 import type { Disk } from '../../shared/ports/disk.ts';
 import type { Shelf } from '../../shared/ports/shelf.ts';
 import { noteOf, overOf, ownStateOf, silentOf, stateOf, type Quiet, type Standing } from '../domain/becomes.ts';
-import { asksOf, forQueue, saysOfRented, staysHome, type HandIn, type Picture } from '../domain/handed.ts';
+import { asksOf, forQueue, knownHere, staysHome, type HandIn, type Picture } from '../domain/handed.ts';
 import { redIn } from '../domain/red.ts';
 import type { Order } from '../domain/asked.ts';
 import type { ToComputer } from '../domain/said.ts';
@@ -445,7 +445,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const silent = around.silent();
     if (silent) one.queue = silentOf(tell, name, silent);
     else if (one.queue) one.queue = { ...one.queue, number: tell.number, answers: true, why: null, system: null, runs_on: null, trouble: null };
-    one.state = stateOf(tell, one.row.now.job.picture, saysOfRented(one.row.now.job));
+    one.state = stateOf(tell, one.row.now.job.picture, knownHere(one.row.now.job));
     if (tell.tell !== 'waits') {
       // What shares print stands together at the queue, whichever of them runs here.
       [one.run, one.on] = [tell.run, tell.shares === undefined ? tell.on : null];

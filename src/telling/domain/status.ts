@@ -4,7 +4,7 @@ import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, seesProje
 import type { Alone, Avoids, Braked, Computer, Group, Held, InShares, MemoryBraked, Money, OfProject, OneShare, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
 import type { Limit } from './codes.ts';
 import { takesPart } from './line.ts';
-import { standingOf, stateOf, whyOf, type Standing, type State } from './standing.ts';
+import { otherSystemsOf, standingOf, stateOf, whyOf, type OtherSystems, type Standing, type State } from './standing.ts';
 import { todayFor, type Today } from './today.ts';
 
 /** Without the names that the reader may not see. */
@@ -23,7 +23,7 @@ export type SeenStands = {
   readonly at: number; readonly maySteer: boolean; readonly groups: readonly SeenGroup[]; readonly waits: readonly Waits[]; readonly waitsHidden: number;
   readonly rented: (Money & { readonly runs: readonly Runs[]; readonly hidden: number }) | null;
   readonly unusual: readonly Unusual[]; readonly wrongTuning: Stands['wrongTuning'];
-  readonly standing: readonly Standing[]; readonly state: State; readonly today: Today;
+  readonly otherSystems: readonly OtherSystems[]; readonly standing: readonly Standing[]; readonly state: State; readonly today: Today;
   readonly first: SeenWord | null;
   /** `avoidsHidden`: so many more, of which the reader may not see the project or the computer. */
   readonly avoids: readonly SeenAvoid[]; readonly avoidsHidden: number;
@@ -72,13 +72,14 @@ export function statusFor(sees: Sees, stands: Stands): SeenStands {
   const money = rented && seesMoney(sees, rented) ? rented : null;
   const there = groups.filter(takesPart).flatMap(({ computers }) => computers);
   const shown = groups.filter(takesPart).map((group) => groupSeen(sees, stands, group, runs));
-  const waitsSeen = waits.filter((one) => seenJob(sees, one) === 'whole').map((one) => ({ ...one, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => ({ ...its, alone: its.alone && aloneSeen(sees, stands, its.alone) })) }));
+  const waitsSeen = waits.filter((one) => seenJob(sees, one) === 'whole').map(({ otherSystem: other, ...one }) => { const free = other?.free.filter((name) => calls(sees, stands, name)) ?? []; return { ...one, ...other && free.length && { otherSystem: { ...other, free } }, on: one.on !== null && calls(sees, stands, one.on) ? one.on : null, reasons: one.reasons.filter(({ on }) => calls(sees, stands, on)).map((its) => ({ ...its, alone: its.alone && aloneSeen(sees, stands, its.alone) })) }; });
   const unusualSeen = unusual.filter(({ what }) => money || (what !== 'money-ends' && what !== 'renting-stopped')).map((one) => one.computer === null || calls(sees, stands, one.computer) ? one : { ...one, computer: null });
   const beside = { pause, pauses, groups, rented: money };
   const avoids = avoidsSeen(sees, stands);
   // A job without a name for this reader makes it slow too. It gives a code and an hour, and nothing of whose it is.
   const told = waits.filter((one) => seenJob(sees, one) !== 'untold').map((job) => ({ job, why: whyOf(job, beside, (name) => calls(sees, stands, name)) }));
   return {
+    otherSystems: otherSystemsOf(waitsSeen),
     standing: standingOf(told.filter(({ job }) => seenJob(sees, job) === 'whole')), today: todayFor(sees, typed, lately, at),
     state: stateOf(told, beside, unusualSeen, lately, at),
     pause: sees.steers ? { now: pause, running: runs.length, reaches: { computers: there.length, hidden: there.filter((one) => !seesComputer(sees, one)).length } } : null,

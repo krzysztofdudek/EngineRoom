@@ -1,6 +1,6 @@
 // What has to be known of a line before anybody can be told of it. Whoever may not see something is only taken care of in sees.ts.
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
-import type { Ceiling, HeldTo, LastResort, Late, Mode, NeverRented, NoCores, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
+import type { Ceiling, HeldTo, LastResort, Late, Mode, NeverRented, NoCores, OtherSystem, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
 import type { Lately, Typed } from './today.ts';
 import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
 
@@ -60,7 +60,7 @@ export type NotThere = { readonly on: Name; readonly why: CouldNot; readonly pro
 export type CardMemory = { readonly needsMb: number; readonly freeMb: number; /** So much stays free beside it. */ readonly spareMb: number; /** Nobody has measured what it needs. */ readonly guess: boolean };
 /** The job that wants nothing beside it. Whoever may not see it reads neither number nor project. `since`: when it began. `null`: the computer is only kept for it. */
 export type Alone = Whose & { /** Where it runs, or what is kept for it. `null`: the reader may not see that computer. */ readonly on: Name | null; readonly typedOn: Name | null; readonly number: JobNumber | null; readonly project: Name | null; readonly since: number | null };
-export type Waits = Job & { /** None of them runs now, and some wait. */ readonly shares?: InShares; readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; /** What has no code in `notRented`. */ readonly neverRented: NeverRented | null; readonly startsAbout: number | null; /** Since when it waits, on the clock on the wall: when it was typed, or when its last run ended. */ readonly sinceAt: number; readonly usualSeconds: number | null; /** A computer could be rented for it. */ readonly mayBeRented: boolean; /** None of the own computers that are on could ever take it, those included that a reader may not see. */ readonly onlyRented: boolean };
+export type Waits = Job & { /** None of them runs now, and some wait. */ readonly shares?: InShares; readonly reasons: readonly NotThere[];  readonly why: WhyWaiting | null; readonly on: Name | null; readonly ahead: number; readonly notRented: NotRented | null; /** What has no code in `notRented`. */ readonly neverRented: NeverRented | null; readonly startsAbout: number | null; /** None with its system is on, and these of the other one would take it now. */ readonly otherSystem?: OtherSystem; /** Since when it waits, on the clock on the wall: when it was typed, or when its last run ended. */ readonly sinceAt: number; readonly usualSeconds: number | null; /** A computer could be rented for it. */ readonly mayBeRented: boolean; /** None of the own computers that are on could ever take it, those included that a reader may not see. */ readonly onlyRented: boolean };
 
 export type Money = {
   /** The areas whose card lets work go to a rented computer. Nobody else hears of the money. */

@@ -70,8 +70,8 @@ typed in the root of the repository:
 - One test file, or a check of a few seconds, needs no lease.
 - Whatever acts on the outside, such as a push or a release, never goes through it.
 - The rest, such as a run of more than 30 minutes: \`lease help\`.${lone ? '' : `
-- There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. \`any\` runs the same everywhere. A command that lease.json names needs none of it, and \`lease gpu\` neither: only a computer with a card gets it.
-- A large test may run in shares, on several computers at once. It is still one job with one number, and it ends with one result. When some were red, \`lease --red <number>\` runs only these once more.`}${silent ? `
+- There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. Write \`any\` whenever the command runs on macOS too, and \`linux\` only for what really needs it. A command that lease.json names needs none of it, and \`lease gpu\` neither.
+- A large test may run in shares, on several computers. It is still one job with one number and one result. When some were red, \`lease --red <number>\` runs only these again.`}${silent ? `
 - ${SILENT}` : ''}
 - \`lease\` itself does something wrong: \`lease help fault\`.`;
 /** The same for whoever has not asked: in one piece, as each session begins with it. */

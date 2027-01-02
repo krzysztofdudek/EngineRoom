@@ -6,6 +6,7 @@ import { atQueue, keyOf, pausedKey } from './follow.ts';
 import type { ComesFirst, Job } from './job.ts';
 import type { Line, Tell } from './line.ts';
 import { inOrder } from './order.ts';
+import { otherSystemFor } from './other-system.ts';
 import { noneRented, rentingFor, saysNever, smallerOf, smallTogether, type Together } from './rents.ts';
 import { sharesOf } from './shares.ts';
 import { startsAbout } from './starts.ts';
@@ -99,10 +100,13 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
       const landing = main ? undefined : landingBefore(view, stands);
       const comes_first: ComesFirst | null = landing ? { what: 'landing', number: landing.number } : atQueue(line, mark).on !== null ? { what: 'queue', number: null } : null;
       const starts = main || led ? null : startsAbout(view, stands, reasons, order.slice(0, place - 1));
+      const renting = main || line.computers.some((one) => waitsShortly(view, stands, one, kept)) ? null : rentingFor(view, stands, together);
+      // One that is rented for it has the right system.
+      const other_system = main || renting === 'soon' || renting === 'comes' ? null : otherSystemFor(view, stands, kept);
       return {
         tell: 'waits', to, mark, number, place, after: main?.number ?? after, lone, system: job.asks.system,
         usual_seconds: usualSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, to), why: last?.why ?? 'listens', reasons, with: main?.number ?? null,
-        renting: main || line.computers.some((one) => waitsShortly(view, stands, one, kept)) ? null : rentingFor(view, stands, together), never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true }, ...line.pause && !main && { paused: { since: line.pause.since, until: line.pause.until } },
+        renting, never_rented: main ? null : never === 'older-version' ? 'project-says-no' : never, stays: job.refused, ...starts && { starts }, ...comes_first && { comes_first }, ...other_system && { other_system }, ...line.queue !== null && !main && { left_out: true as const }, ...job.asks.alone && { alone: true }, ...line.pause && !main && { paused: { since: line.pause.since, until: line.pause.until } },
       };
     });
   }

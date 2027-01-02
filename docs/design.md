@@ -231,8 +231,8 @@ typed in the root of the repository:
 With several computers two lines more stand before the last one, and another one while the queue is silent (part 11):
 
 ```markdown
-- There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. `any` runs the same everywhere. A command that lease.json names needs none of it, and `lease gpu` neither: only a computer with a card gets it.
-- A large test may run in shares, on several computers at once. It is still one job with one number, and it ends with one result. When some were red, `lease --red <number>` runs only these once more.
+- There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. Write `any` whenever the command runs on macOS too, and `linux` only for what really needs it. A command that lease.json names needs none of it, and `lease gpu` neither.
+- A large test may run in shares, on several computers. It is still one job with one number and one result. When some were red, `lease --red <number>` runs only these again.
 - The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.
 ```
 
@@ -306,8 +306,16 @@ lease: job 418 waits for free cores: it needs 4, and Anvil has 2. When it begins
 
 - **One reason is said,** also when each computer has its own: that of the computer whose reason ends first. A computer with another system, or one that may not have the code, is never said to be off: `none is on` stands there only when every computer with that system is silent. A computer that is merely busy comes before one that is held back, that before one that is away, and that before one that can never run the job. A second computer is named only when it lacks the same: `it needs 2, and Anvil and Heron have none. 3 jobs are before it.`
 - **Its own computers come first, then the rented ones.** When Anvil has no Docker and the money is used up, the sentence says both. When a rented one can still come, it says that too: `Otherwise a rented computer comes for it.` When none of its own can take the job now and a rented one that is on is only full, that is the cause: `waits for a rented computer, and those that are on are full.`
-- **Of computers that the reader may not see it says nothing,** neither their names nor how many they are. The queue tells the command only that some were left out. Then no sentence speaks for all computers: not `none is on`, `only Anvil can run it`, `no computer can run it now`, `can never begin` or `tell the person`. It says what holds for those that it may name: `waits: Heron runs macOS, and the job needs Linux.`
+- **Of computers that the reader may not see it says nothing,** neither their names nor how many they are. The queue tells the command only that some were left out. Then no sentence speaks for all computers: not `none is on`, `only Anvil can run it`, `no computer can run it now`, `can never begin` or `tell the person`. It says what holds for those that it may name: `waits: Heron runs macOS, and the job needs Linux.` Only the sentence about a free computer of the other system, below, says `none is on` all the same, because the queue itself has looked at all of them for it.
 - **A landing behind another one of its project waits for that one:** `waits for job 412, the landing of its project that is before it.` It has no hour.
+- **When no computer with its system is on and one of the other system is free,** the job waits for nothing but a word that somebody typed. After a minute the command says so, once for a job, behind what it has said before:
+
+  ```
+  lease: job 418 waits for a computer with Linux, and none is on. Heron is free and runs macOS. Does this command run there too? Then type: lease cancel 418, and hand it in again with --system any. Else it begins by itself when one is back.
+  lease: job 418 waits for a computer with Linux, and none is on. Heron is free and runs macOS, but the settings of brook/harbour say that this command needs Linux. If it runs on macOS too, whoever keeps those settings can write "any" there. Else it begins by itself when one is back.
+  ```
+
+  The second one is for a system that stands in the settings of the project, because `--system any` changes nothing there. A job that waits for a Mac beside a free computer with Linux hears the same the other way round. **The queue only says it. It never changes the system of a job, and it gives no place by it.** `None is on` means here that each computer with that system is silent, asleep or out of the queue, also one that the reader may not see. One that gives jobs neither cores nor a graphics card does not count. `Free` means that the job would begin there now if it had been typed with `any`. So nothing is said when the other computer lacks something else that the job needs, such as `arm`, Docker, a program, memory or cores, when it may not have the code, or when it is out or kept for another job. Nothing is said either of a job with `--here`, of one that waits for a landing of its project, while all work is paused, or when a rented computer comes for it. Only computers that the reader may see are named, and without one nothing is said.
 - **Another system is said with the one that the job needs:** `Heron runs macOS, and the job needs Linux.` It stands behind the other reasons.
 - **There is always a cause.** When none is known, the sentence says the place: `waits for its turn: 3 jobs are before it.`
 - **An hour is said only when the queue can foresee it.** The end of each job that has the cores, and of none other, has to decide the start, and each of their commands has five measured green runs, of which the longest took at most twice as long as the shortest. Then the sentence says `Likely to begin at about 16:55, after jobs 409 and 412`. It is said again when it has moved by more than ten minutes, or when it has passed. A computer that decides alone takes a passed hour back too.
@@ -1761,6 +1769,14 @@ Heron is kept for "harbour release" until 18:00 · rented: 3 on, $0.93 left this
 wrong: "cores" in ~/.oma/engine-room/config/computer.json has to be a whole number. What it says now does not count
 ```
 
+When jobs wait for a system of which no computer is on, while one of the other system is free for them (part 3), both forms of `lease status` say it in one line, the short one behind `all`, the long one behind the jobs that wait:
+
+```
+3 jobs wait for Linux, and no such computer is on. Heron is free and runs macOS
+```
+
+It counts only the jobs that a free computer would take, and that this reader may see by name.
+
 A line with `wrong` is for a setting that does not count, and for what a person has to look at. In the rest of this part `lease status` means the long form, with `--all`:
 
 ```
@@ -2086,6 +2102,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `waiting_since`, in `state` | since when the oldest job waits, also one that this reader may not see |
 | `paused`, in `state` | while all work is paused, whatever `is` says: `{ "until": "2027-04-14T16:00:00Z" }`, or `null` as `until` when no end was said. Everybody gets it. At any other time it is not there |
 | `standing` | the jobs that wait, put together by project, reason and computer, the largest group first. `since` and the numbers of cores are those of the job that waits longest. `on` is `null` when it is no single computer, when the reader may not see it, and for a rented one. `standing_hidden` is the same number as `waiting_hidden` |
+| `other_system` | only while jobs wait for a system of which no computer is on and a computer of the other system is free for them (part 3), since 0.17.0: `[{ "needs": "linux", "has": "macos", "count": 3, "since": "2027-04-14T06:12:00Z", "on": ["Heron"] }]`. At most one entry for each system. `count` is how many of the jobs that this reader may see by name would begin there, `since` is when the oldest of them began to wait, and `on` names the free computers that the reader may see. At any other time it is not there |
 | `today` | the jobs that were typed since midnight, by the clock of the computer that keeps the queue. `usual_by_now` is the middle of what the last seven days had by this hour, and `null` with fewer than four days that had jobs. `hidden` counts jobs without a name |
 | `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores by its own settings and has no graphics card for jobs is not counted |
 | `first` | the project that goes first (part 9), since 0.14.0: `{ "project": "brook/harbour", "by": "person", "typed_on": "Heron", "since": "2027-04-14T08:12:00Z", "until": "2027-04-14T16:00:00Z" }`, and `null` while none does. `project` and `typed_on` are `null` when the reader may not see them |

@@ -68,6 +68,15 @@ export function standingOf(jobs: readonly Told[]): readonly Standing[] {
   }).toSorted((a, b) => b.count - a.count || a.since - b.since);
 }
 
+/** Jobs that wait for a system of which no computer is on, while others are free. `on`: all of these that one of them could have. */
+export type OtherIsFree = { readonly needs: 'linux' | 'macos'; readonly has: 'linux' | 'macos'; readonly count: number; readonly on: readonly Name[] };
+export type OtherSystems = OtherIsFree & { readonly since: number };
+export const otherSystemsOf = (jobs: readonly Waits[]): readonly OtherSystems[] => (['linux', 'macos'] as const).flatMap((needs) => {
+  const those = jobs.flatMap(({ system, sinceAt, otherSystem: its }) => system === needs && its ? [{ sinceAt, ...its }] : []);
+  const [one] = those;
+  return one ? [{ needs, has: one.has, count: those.length, since: Math.min(...those.map(({ sinceAt }) => sinceAt)), on: [...new Set(those.flatMap(({ free }) => free))] }] : [];
+});
+
 /** When all that waits is likely to be over. Nothing as soon as it cannot be foreseen for one of them. */
 function doneAt(jobs: readonly Waits[], now: number): number | null {
   const each = jobs.map(({ startsAbout, usualSeconds }) => startsAbout === null || usualSeconds === null ? null : Math.max(startsAbout, now) + usualSeconds * 1_000);

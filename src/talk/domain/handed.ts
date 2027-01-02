@@ -31,6 +31,8 @@ export type Found = {
   readonly of_client: boolean;
   readonly may_go: MayGo; readonly seen_outside: 'nothing' | 'counts' | 'all'; readonly runs: 'copy' | 'asked' | 'card';
   readonly system: System;
+  /** Who names it: the settings of the project, or whoever typed the command. Not there when an earlier version typed it. */
+  readonly system_by?: 'settings' | 'typed';
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
   readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };
   readonly kind: { readonly command: CommandWord | null; readonly name: Name | null };
@@ -159,7 +161,7 @@ const knownAsIn = (some: unknown, runs: Found['runs']): KnownAs | undefined => r
 export const readHandIn: Read<HandIn> = (some) => {
   const job = record<Omit<HandIn, 'known_as'>>({
     mark, typed: withLater<Omit<HandIn['typed'], 'words' | 'only'>, Required<Pick<HandIn['typed'], 'words' | 'only'>>>(record({ ...TYPED, folder: text(isWholePath), whole: orNull(text(isCommandWord)), session: orUnsaid(name) }), { words: listOf(word), only: readOnly }),
-    found: withLater<Omit<Found, 'to_rented' | 'made_there' | 'also' | 'shares'>, Rentable & Also & Required<Pick<Found, 'made_there' | 'shares'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...ALSO, ...MADE_THERE, shares: record<Pick<Shares, 'words' | 'most'>>({ words: word, most: count }) }), picture: orNull(readPicture),
+    found: withLater<Omit<Found, 'to_rented' | 'made_there' | 'also' | 'shares' | 'system_by'>, Rentable & Also & Required<Pick<Found, 'made_there' | 'shares' | 'system_by'>>>(record({ ...FOUND, job: jobIn(either(folder, text(isWholePath))) }), { ...RENTABLE, ...ALSO, ...MADE_THERE, system_by: oneOf('settings', 'typed'), shares: record<Pick<Shares, 'words' | 'most'>>({ words: word, most: count }) }), picture: orNull(readPicture),
   })(some);
   if (!job) return undefined;
   const onCopy = job.found.runs === 'copy';
@@ -169,6 +171,8 @@ export const readHandIn: Read<HandIn> = (some) => {
 
 /** What keeps it from rented computers, and where it may go at all. */
 export const saysOfRented = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): Pick<Found, 'to_rented' | 'may_go'> => { const to_rented = picture?.to_rented ?? found.to_rented; return { may_go: (picture ?? found).may_go, ...to_rented && { to_rented } }; };
+/** What the computer where it was typed knows better than the queue. */
+export const knownHere = (job: Pick<HandIn, 'found' | 'picture'>): ReturnType<typeof saysOfRented> & Pick<Found, 'project' | 'system_by'> => { const { project, system_by } = job.found; return { ...saysOfRented(job), project, ...system_by && { system_by } }; };
 /** Whether anything of a job may be known elsewhere. The picture decides when there is one, because a password is found only in it. */
 export const staysHome = ({ found, picture }: Pick<HandIn, 'found' | 'picture'>): boolean => found.may_go === 'home' || picture?.may_go === 'home';
 

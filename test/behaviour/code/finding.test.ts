@@ -67,6 +67,16 @@ test('the volumes that a project names go with its job, as something that older 
   assert.deepEqual(await jobOf({ volumes: ['store'] }, ['npm', 'run', 'lint']), [[], false, []], 'and only for its own command');
 });
 
+test('a job says whether the settings of its project name its system, or whoever typed it', async () => {
+  const computer = alice();
+  await tidebook(computer);
+  await computer.puts({ 'tidebook/lease.json': JSON.stringify({ form: 1, jobs: [{ command: 'npm test *', system: 'linux' }, { command: 'make', system: 'any' }] }) });
+  const by = async (text: string, system: 'any' | 'linux' | 'macos') => { const its = await finds(typing(computer), computer, words(text), 'tidebook', { system }); return [its.system, its.system_by]; };
+  assert.deepEqual(await by('npm test', 'linux'), ['linux', 'settings']);
+  assert.deepEqual(await by('npm test', 'any'), ['linux', 'settings'], 'any changes nothing there');
+  assert.deepEqual(await by('make', 'linux'), ['linux', 'typed']);
+  assert.deepEqual(await by('npm run lint', 'macos'), ['macos', 'typed']);
+});
 test('the shares that a project names go with its job, unless somebody typed a share, or it stays in the folder', async () => {
   const computer = alice();
   await tidebook(computer);

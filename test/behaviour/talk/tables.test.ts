@@ -214,6 +214,7 @@ test('a job has a picture when it runs on a copy, and only then', () => {
   const { found, picture } = HANDED;
   const inFolder = { ...HANDED, found: { ...found, runs: 'asked', job: { ...found.job, folder: '/home/alice/tidebook' } } };
   assert.deepEqual([HANDED, { ...inFolder, picture: null }, inFolder, { ...HANDED, picture: null }, { ...HANDED, found: inFolder.found }, { ...HANDED, found: { ...found, job: { ...found.job, command: [] } } }].map((job) => readHandIn(job) !== undefined), [true, true, false, false, false, false]);
+  assert.deepEqual(['typed', 'settings', 'nobody'].map((system_by) => readHandIn({ ...HANDED, found: { ...found, system_by } })?.found.system_by), ['typed', 'settings', undefined]);
   assert.deepEqual(readHandIn({ ...HANDED, password: 'x', picture: { ...picture, folder: '/home/alice' } }), HANDED);
 });
 
@@ -294,7 +295,7 @@ test('why no rented computer takes a job says the computer where it was typed, w
   ] as const;
   for (const [said, to_rented, may_go, hears] of table) {
     const tell = { tell: 'waits', number: '7', mark: HANDED.mark, never_rented: said } as unknown as Parameters<typeof stateOf>[0];
-    const state = stateOf(tell, null, { may_go, ...to_rented && { to_rented } });
+    const state = stateOf(tell, null, { project: name('brook/harbour'), may_go, ...to_rented && { to_rented } });
     assert.equal(state.what === 'waits' && state.never_rented, hears, JSON.stringify([said, to_rented, may_go]));
   }
 });

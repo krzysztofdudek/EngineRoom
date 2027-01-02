@@ -40,6 +40,8 @@ export function sinceTime(at: number | null, now: number): string {
   return ` since ${same ? '' : `${day(at)} `}${clock(at)}`;
 }
 export const called = (system: Exclude<System, 'any'>): string => system === 'linux' ? 'Linux' : 'macOS';
+/** `Heron is free and runs macOS`. */
+export const areFree = (on: readonly string[], has: Exclude<System, 'any'>): string => `${listed(on)} ${on.length === 1 ? 'is free and runs' : 'are free and run'} ${called(has)}`;
 /** Below the home folder of a person, as everybody writes it. */
 export const short = (path: string): string => path.replace(/^\/(?:home|Users)\/[^/]+(?=\/)/, '~');
 /** A word as somebody would type it in a shell. A sign that would move the cursor is shown as a question mark. */

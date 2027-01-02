@@ -4,6 +4,7 @@ import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type 
 import { fault } from '../../shared/domain/fault.ts';
 import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
+import type { OtherIsFree } from '../domain/standing.ts';
 import type { SeenAvoid, SeenRuns, SeenShares, SeenStands, SeenWord } from '../domain/status.ts';
 
 export const FORM = 1;
@@ -97,6 +98,8 @@ export type Status = {
   readonly wrong_tuning: readonly WrongValue[];
   /** The rest came later. Older queues say none of it. What stands still, by project and reason, the largest first. `standing_hidden` is the same as `waiting_hidden`. */
   readonly standing?: readonly StandingForm[]; readonly standing_hidden?: number;
+  /** Jobs that wait for a system of which no computer is on, while computers `on` of the other system are free and would take them. Only when there are such jobs. Older queues do not say it. */
+  readonly other_system?: readonly OtherSystemForm[];
   readonly state?: StateForm;
   /** Jobs that were typed since midnight by the clock of the queue, and how many there usually are by this hour. */
   readonly today?: { readonly since: Instant; readonly jobs: number; readonly by_project: readonly { readonly project: Name; readonly jobs: number }[]; readonly hidden: number; readonly usual_by_now: number | null };
@@ -112,6 +115,7 @@ type WordForm = Word & { readonly project: Name | null };
 type Word = { readonly by: HeldBy; readonly typed_on: Name | null; readonly since: Instant; readonly until: Instant };
 type AvoidForm = Word & { readonly project: Name; readonly on: Name; readonly why: Name };
 type StandingForm = { readonly project: Name | null; readonly count: number; readonly why: StandsStill | null; readonly since: Instant; readonly ends_by: EndsBy | null; readonly on: Name | null; readonly needs_cores: number | null; readonly free_cores: number | null; readonly ceiling: number | null };
+type OtherSystemForm = OtherIsFree & { readonly since: Instant };
 type StateForm = { readonly is: Is; readonly why: StandsStill | What | null; readonly since: Instant | null; readonly likely_done_at: Instant | null; readonly ends_by: EndsBy | null; readonly waiting_since: Instant | null; /** All work is paused until then. Whoever may not pause reads it here alone. */ readonly paused?: { readonly until: Instant | null } };
 type Reaches = { readonly reaches: { readonly computers: number; readonly hidden: number } };
 type PauseForm = ({ readonly on: false } | { readonly on: true; readonly by: HeldBy; readonly since: Instant; readonly until: Instant | null; readonly running: number }) & Reaches;
@@ -136,7 +140,7 @@ export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, sto
 
 const word = ({ typedOn, since, until }: SeenWord): Word => ({ by: 'person', typed_on: typedOn, since: instant(since), until: instant(until) });
 const avoid = (one: SeenAvoid): AvoidForm => ({ project: one.project, ...word(one), on: one.on, why: one.because });
-export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, standing, state, today, pause, first, avoids, avoidsHidden }: SeenStands): Status {
+export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, unusual, wrongTuning, otherSystems, standing, state, today, pause, first, avoids, avoidsHidden }: SeenStands): Status {
   return {
     form: FORM, at: instant(at), may_steer: maySteer,
     groups: groups.map((one) => ({
@@ -165,6 +169,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
     unusual: unusual.map(({ what, computer, since }) => ({ what, computer, since: instant(since), ends: ENDS_OF[what], who: null, why: null })),
     wrong_tuning: wrongTuning.map(({ path, why, holds, set, line, meant, shuts }) => ({ path, why, holds, ...set !== undefined && { set }, ...line !== undefined && { line }, ...meant && { meant }, ...shuts && { shuts } })),
     standing: standing.map((one) => ({ project: one.project, count: one.count, why: one.why, since: instant(one.since), ends_by: one.endsBy, on: one.on, needs_cores: one.needs, free_cores: one.free, ceiling: one.most })), standing_hidden: waitsHidden,
+    ...otherSystems.length && { other_system: otherSystems.map((one) => ({ ...one, since: instant(one.since) })) },
     state: { is: state.is, why: state.why, since: orNull(state.since), likely_done_at: orNull(state.likelyDoneAt), ends_by: state.endsBy, waiting_since: orNull(state.waitingSince), ...state.paused && { paused: { until: orNull(state.paused.until) } } },
     today: { since: instant(today.since), jobs: today.jobs, by_project: today.byProject, hidden: today.hidden, usual_by_now: today.usualByNow },
     ...pause && { pause: { ...pause.now ? { on: true, by: 'person', since: instant(pause.now.since), until: orNull(pause.now.until), running: pause.running } : { on: false }, reaches: pause.reaches } },

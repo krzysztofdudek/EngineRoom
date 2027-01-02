@@ -260,6 +260,8 @@ export type ByUse = { readonly from: number | null; readonly from_at: number | n
 /** What is before a job, whatever the computers say: the run of a `landing` of its project, the run of the `same` command whose result it gets, or the silent `queue`, which has given it to a computer. A job that the reader may not see is `null`. */
 export const COMES_FIRST = ['landing', 'same', 'queue'] as const;
 export type ComesFirst = { readonly what: (typeof COMES_FIRST)[number]; readonly number: Name | null };
+/** No computer with the system that a job needs is on, and these of the other system are, and would take it now but for that. */
+export type OtherSystem = { readonly has: 'linux' | 'macos'; readonly free: readonly Name[] };
 /** When a job is likely to begin, on the clock on the wall, and the jobs whose end that needs. One that the reader may not see is `null`. */
 export type Starts = { readonly at: number; readonly after: readonly (Name | null)[] };
 /** What a job for the graphics card has to find beside what it needs: `spare_mb` stay free. `has_mb`: all that the computer has, only when so much can never be free there. `guess`: nobody has measured what it needs. */

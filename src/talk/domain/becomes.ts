@@ -1,7 +1,7 @@
 // What a tell of the line means for the command that waits: the state or the end that it hears.
 import type { Name } from '../../shared/domain/texts.ts';
 import { isForGood, type Because, type NeverRented, type Note } from '../../line/offers.ts';
-import type { Found, saysOfRented, Was } from './handed.ts';
+import type { Found, knownHere, Was } from './handed.ts';
 import type { Trouble } from './key.ts';
 import type { ToComputer } from './said.ts';
 import type { Back, Over, OwnJob, State } from './told.ts';
@@ -23,12 +23,14 @@ function neverFor(said: NeverRented | null, { to_rented, may_go }: Pick<Found, '
   return said === 'project-says-no' && may_go !== 'home' && may_go.rented ? 'older-version' : 'card-says-no';
 }
 
-export function stateOf(tell: Standing, code: Was | null, found: ReturnType<typeof saysOfRented>): State {
+export function stateOf(tell: Standing, code: Was | null, found: ReturnType<typeof knownHere>): State {
   const { number } = tell;
   switch (tell.tell) {
     case 'waits': {
       const comes_first = tell.with === null ? tell.comes_first : { what: 'same', number: tell.with } as const;
-      return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...tell.paused && { paused: tell.paused }, ...comes_first && { comes_first }, ...tell.left_out && { left_out: tell.left_out } };
+      return { what: 'waits', number, place: tell.place, after: tell.after, lone: tell.lone, system: tell.system, usual_seconds: tell.usual_seconds, minutes: tell.minutes, reasons: tell.reasons, renting: tell.renting, never_rented: neverFor(tell.never_rented, found), stays: tell.stays, ...tell.starts && { starts: tell.starts }, ...tell.alone && { alone: tell.alone }, ...tell.paused && { paused: tell.paused }, ...comes_first && { comes_first }, ...tell.left_out && { left_out: tell.left_out },
+        // Without that nobody knows what to advise.
+        ...tell.other_system && found.system_by && { other_system: { ...tell.other_system, settings: found.system_by === 'settings' ? found.project : null } } };
     }
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller, ...tell.shares !== undefined && { shares: tell.shares } };

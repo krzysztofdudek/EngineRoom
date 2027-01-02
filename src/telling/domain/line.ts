@@ -183,7 +183,7 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
   // Of a job in shares the first that waits stands for all.
   const its = sharesOf(line, job).find(({ run, over }) => !run && !over) ?? job, { mark } = its.asks;
   const shares = inShares(line, job);
-  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
+  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 /** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
@@ -327,7 +327,7 @@ export function tellFor(line: Line, sees: Sees, tell: Tell): ToReader | null {
       : one.why === 'group-waits' && one.head !== null && one.on !== sees.self && !hasSeen(one.head) ? { ...one, head: null } : one).map(byFor);
   switch (tell.tell) {
     case 'ended': case 'brake': case 'memory': case 'last-resort': case 'said': return null;
-    case 'waits': return { ...tell, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...(tell.left_out || !tell.reasons.every(isHeard)) && { left_out: true }, ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } };
+    case 'waits': { const { other_system: other, ...rest } = tell, free = other?.free.filter(hasSeen) ?? []; return { ...rest, ...other && free.length && { other_system: { ...other, free } }, after: known(tell.after) ? tell.after : null, reasons: reasonsFor(tell.reasons), ...(tell.left_out || !tell.reasons.every(isHeard)) && { left_out: true }, ...tell.starts && { starts: { ...tell.starts, after: tell.starts.after.map((number) => known(number) ? number : null) } }, ...tell.comes_first && { comes_first: { ...tell.comes_first, number: known(tell.comes_first.number) ? tell.comes_first.number : null } } }; }
     case 'over': return tell.over.how === 'did-not-run' ? { ...tell, over: { ...tell.over, reasons: reasonsFor(tell.over.reasons) } } : tell;
     case 'note': return !('number' in tell.note) || known(tell.note.number) ? tell : null;
     default: return tell;

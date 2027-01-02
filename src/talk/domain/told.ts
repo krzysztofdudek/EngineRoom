@@ -1,6 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
-import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readInVain, readLastResort, readRanShares, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type InVain, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type RanShares, type Refused, type Renting, type Resort, type Shares, type Smaller, type Starts, type System } from '../../line/offers.ts';
+import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readInVain, readLastResort, readRanShares, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type InVain, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type OtherSystem, type RanShares, type Refused, type Renting, type Resort, type Shares, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readOnly, readWas, type Was } from './handed.ts';
 import { TROUBLES, type Trouble } from './key.ts';
@@ -64,6 +64,8 @@ export type State =
     readonly starts?: Starts;
     /** What has to be over first, whatever the computers say. */
     readonly comes_first?: ComesFirst;
+    /** None with its system is on, and these of the other one would take it. `settings`: the project whose settings name the system. `null`: it was typed. */
+    readonly other_system?: OtherSystem & { readonly settings: Name | null };
     /** There are more computers than `reasons` speaks of, so nothing can be said of all. */
     readonly left_out?: true;
     /** It was typed to run with nothing beside it. */
@@ -250,14 +252,16 @@ export const readYes: Read<true> = (some) => some === true || undefined;
 export const readFewer: Read<Fewer | null> = orNull(withLater<Omit<Fewer, 'sooner'>, { readonly sooner: true }>(record<Omit<Fewer, 'sooner'>>({ cores: amount, usual_cores: amount, minutes: amount, usual_minutes: amount }), { sooner: readYes }));
 export const readPaused = record<Paused>({ since: amount, until: orNull(amount) });
 export const readFirst = record<ComesFirst>({ what: oneOf(...COMES_FIRST), number: orNull(name) });
+const OTHER = { has: oneOf('linux', 'macos'), free: listOf(name) } as const;
+export const readOther = record<OtherSystem>(OTHER);
 export const readStarts = record<Starts>({ at: amount, after: listOf(on) });
 /** It came later than the rest. */
 export const readSmaller: Read<Smaller | null> = orUnsaid(record<Smaller>({ cores: amount, memory_mb: amount }));
 export const readState: Read<State> = either(
-  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out'>>({
+  withLater(record<Omit<Of<'waits'>, 'starts' | 'alone' | 'paused' | 'comes_first' | 'left_out' | 'other_system'>>({
     what: oneOf('waits'), number: name, place: count, after: orNull(name), lone: yesOrNo, system: oneOf('any', 'linux', 'macos'),
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
-  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused }),
+  }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: record<NonNullable<Of<'waits'>['other_system']>>({ ...OTHER, settings: orNull(name) }) }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
   withLater(record<Omit<Of<'begun'>, 'shares'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }), { shares: count }),
   readBack,

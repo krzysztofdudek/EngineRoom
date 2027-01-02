@@ -1,7 +1,7 @@
 import { reasonOf } from '../domain/holds.ts';
-import { begun, many } from './pieces.ts';
+import { areFree, begun, called, many } from './pieces.ts';
 import { name, otherSystem } from './because.ts';
-import { waitsForOne, whatItWaitsFor } from './holds.ts';
+import { KIND, waitsForOne, whatItWaitsFor } from './holds.ts';
 import { SETTINGS } from './begin.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import type { Trouble } from '../../talk/offers.ts';
@@ -32,6 +32,13 @@ export function stands({ state, now }: Of<'stands'>): string {
   return `lease: ${how}. Wait on with: lease wait ${state.number}`;
 }
 export const waitsFor = ({ state, reason, now }: Of<'waits-for'>): string => `lease: ${waitsForOne(state, reason, now)}`;
+
+/** The queue never changes the system of a job. Whoever typed it, or keeps the settings, knows whether the other one would do. */
+export function otherIsFree({ number, system, on, has, settings }: Of<'other-system'>): string {
+  const free = areFree([on], has);
+  return `lease: job ${number} waits for ${KIND[system]}, and none is on. ${settings === null ? `${free}. Does this command run there too? Then type: lease cancel ${number}, and hand it in again with --system any`
+    : `${free}, but the settings of ${settings} say that this command needs ${called(has === 'linux' ? 'macos' : 'linux')}. If it runs on ${called(has)} too, whoever keeps those settings can write "any" there`}. Else it begins by itself when one is back.`;
+}
 
 const ASKS = 'this command keeps asking';
 export const ownLine = ({ number }: Of<'own-line'>): string => `${NO_ANSWER}: job ${number} waits here, in this computer's own line`;

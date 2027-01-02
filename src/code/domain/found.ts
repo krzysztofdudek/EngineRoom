@@ -79,6 +79,8 @@ export type Found = {
   /** `card`: the card says that such work always runs in the person's folder. `asked`: the person did. Both have no picture. */
   readonly runs: 'copy' | 'asked' | 'card';
   readonly system: System;
+  /** Who names it. What the settings say holds whatever else is typed, but for their `any`. */
+  readonly system_by: 'settings' | 'typed';
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
   /** Nothing where the tuning decides. */
   readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };

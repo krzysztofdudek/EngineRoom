@@ -51,6 +51,8 @@ export type Says =
   | { readonly say: 'stands'; readonly state: Of<'waits'> | Of<'given'> | Of<'begun'> | Of<'back'>; readonly now: number }
   /** `reason`: the one of all of them that ends first. */
   | { readonly say: 'waits-for'; readonly state: Of<'waits'>; readonly reason: Reason | null; readonly now: number }
+  /** No computer with its system is on, and one of the other system is free for it. */
+  | { readonly say: 'other-system'; readonly number: Name; readonly system: System; readonly on: Name; readonly has: 'linux' | 'macos'; /** The project whose settings name the system. `null`: it was typed. */ readonly settings: Name | null }
   /** The queue has refused its code. */
   | { readonly say: 'code-stays'; readonly number: Name; readonly stays: NonNullable<Of<'waits'>['stays']> }
   | { readonly say: 'own-line'; readonly number: Name }

@@ -61,7 +61,7 @@ function forMemory({ on, needs_mb: needs, free_mb: some, kept_mb: kept, card, br
   return `waits for memory: it needs ${Math.ceil(needs / GB)} GB${beside}, and ${its} has ${free(some)} to give.${kept ? " Some is kept for the person's own work there." : ''}`;
 }
 
-const KIND = { any: 'a computer', linux: 'a computer with Linux', macos: 'a Mac' } as const;
+export const KIND = { any: 'a computer', linux: 'a computer with Linux', macos: 'a Mac' } as const;
 function forOneThatIsAway(state: Waits, reason: Reason, now: number): string {
   const { number, reasons: all, system, left_out } = state;
   const back = `${rents(state, reason)} No longer needed: lease cancel ${number}`;

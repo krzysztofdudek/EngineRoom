@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0
+
+The computer that keeps the queue needs 0.17.0 for this, and so does each computer where such a job is typed. With an older one on either side the command says what it said before.
+
+### Added
+
+- A job can wait for Linux while no computer with Linux is on and a Mac stands free. After a minute the command now names the free computer and says what to do when the command runs there too. The same holds for a job that waits for a Mac beside a free computer with Linux. The job keeps its system, and the queue never changes it.
+- `lease status` says in one line how many jobs wait like that, and which computer is free. `lease status --json` has the same in `other_system`.
+
+### Changed
+
+- `lease help agents` says when to write `any` and when `linux`.
+
 ## 0.16.0
 
 All that is said of computers now stands in one file, and a new computer needs one entry or none. The computer that keeps the queue needs 0.16.0 for it. The others can follow later.
