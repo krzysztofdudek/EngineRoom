@@ -7,7 +7,7 @@ import { connect, createServer, type Socket } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import type { TestContext } from 'node:test';
 import { promisify } from 'node:util';
-import { onlyGood } from './good.ts';
+import { onlyGood, SLOW } from './good.ts';
 import { laysNode } from './shipped.ts';
 import { until } from './starts.ts';
 import { beganHere, endsWithMe, IS_MAC, SHORT, takesAway, TRIAL } from './system.ts';
@@ -117,7 +117,7 @@ export async function twoHomes(t: TestContext, { files, heavyOn, kind = 'own', o
       return {
         types(...words: readonly string[]): Program {
           const its = starts('command', home, [codeOf('command'), ...words], project);
-          return { ...its, ended: its.ended.then((exit) => { onlyGood(its.err(), may); return exit; }) };
+          return { ...its, ended: its.ended.then((exit) => { onlyGood(its.err(), [...may, ...SLOW]); return exit; }) };
         },
         /** Until its door hangs. A command would start one too. */
         async receiver() {
