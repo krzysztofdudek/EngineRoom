@@ -58,8 +58,8 @@ const commitOf = (text: string): CommitNumber => { const number = text.trim(); i
 /** Only what decides which files Git sees and how it stores them comes from the person: their settings, and the programs that these name. */
 export type Person = { readonly PATH: string; readonly HOME: string; readonly XDG_CONFIG_HOME?: string };
 
-/** `cache` is where pictures lie until their jobs are over. */
-export function foldersOf(cache: WholePath, person: Person): Folder {
+/** `cache` is where pictures lie until their jobs are over. `looks`: so many milliseconds a look at where names lead may take. */
+export function foldersOf(cache: WholePath, person: Person, looks = STAYS_MOST): Folder {
   /** All that is started here, all that is being made here, and the notes of the pictures that were made. */
   const [those, works, noted] = [together(), new Set<Promise<unknown>>(), new Set<string>()];
   async function making<T>(does: () => Promise<T>): Promise<T> { const work = does(); works.add(work); try { return await work; } finally { works.delete(work); } }
@@ -469,7 +469,7 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
     sum(text) { const sum = createHash('sha256').update(text).digest('hex').slice(0, 24); if (!isMark(sum)) throw fault('a sum has a sign that no mark has'); return sum; },
     where,
     async staysIn(top, names, folders) {
-      const { code } = await start(process.execPath, [...process.execArgv, STAYS, JSON.stringify([top, names, folders])], STAYS_MOST, {}, undefined, those);
+      const { code } = await start(process.execPath, [...process.execArgv, STAYS, JSON.stringify([top, names, folders]), String(looks * 1.5)], looks, {}, undefined, those);
       return code === 0;
     },
     async lies(path) {

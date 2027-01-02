@@ -127,7 +127,8 @@ export async function onDisk(t: TestContext, sideOf: typeof foldersOf, cardsOf: 
   const cache = given(isWholePath, join(root, 'cache'));
   const computer: RealComputer = {
     root, path, git, lies,
-    folder: sideOf(cache, { PATH, HOME: join(root, 'home'), ...HASTY }),
+    // At its limit a look says no, and that would prove nothing. Here the runner has the only limit.
+    folder: sideOf(cache, { PATH, HOME: join(root, 'home'), ...HASTY }, 60 * 60_000),
     cards: cardsOf({ areas: [path('config/areas'), path('config/older')], projects: path('config/projects'), secrets: [path('config/secrets.env')] }),
     async puts(files) { for (const [name, text] of Object.entries(files)) { const at = place(name.replace(/\*$/, '')); await mkdir(dirname(at), { recursive: true }); await writeFile(at, text, { mode: name.endsWith('*') ? 0o755 : 0o644 }); } },
     async links(name, to) { await mkdir(dirname(path(name)), { recursive: true }); await symlink(to, path(name)); },

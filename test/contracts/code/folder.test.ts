@@ -14,15 +14,12 @@ import { leavingIn, type Printed } from '../../../src/code/domain/exported.ts';
 import type { Forbidden } from '../../../src/code/domain/looked.ts';
 import type { Folder, Taken, ToTake, Where } from '../../../src/code/ports/folder.ts';
 import { isCommitNumber, isFileName, isFolderName, isMark, isSum, isWholePath, type CommitNumber } from '../../../src/shared/domain/texts.ts';
-import { inTime } from '../../driver/in-time.ts';
 import { invented, onDisk, type Computer, type RealComputer } from '../../driver/people.ts';
 import { NOT_REAL } from '../../driver/real.ts';
 
 const [STORE, ONE, TWO, RULES] = ['51be09aa', 'm4k2x8s1', 'w7d3n5q2', 'c07be1d4'].map((text) => given(isMark, text)) as [ToTake['store'], ToTake['mark'], ToTake['mark'], ToTake['mark']];
 const file = (name: string) => given(isFileName, name);
 const SIDE = 'Worktrees/tidebook/side';
-/** After a second it says no, whatever is true. */
-const STAYS_WITHIN = 1_000;
 const AT = 1_792_000_000_000;
 const URL = 'git@example.com:brook/tidebook.git';
 
@@ -487,7 +484,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Computer>, ski
     await computer.puts({ 'x/a.ts': 'a', 'x/deep/b.ts': 'b', 'y/c.ts': 'c', 'z/in/d.ts': 'd' });
     for (const [name, to] of [['x/near', 'deep'], ['x/nearly', 'deep/b.ts'], ['x/out', path('y')], ['x/file', path('y/c.ts')], ['x/later', path('y/none')], ['x/deep/later', path('y/none')], ['x/round', path('x/again')], ['x/again', path('x/round')], ['y/way', path('z/in')]] as const) await computer.links(name, to);
     await computer.repository('z');
-    const stays = (names: readonly string[], folders: readonly string[] = []) => inTime(STAYS_WITHIN, () => folder.staysIn(path('x'), names.map(path), folders.map(path)), (is) => !is);
+    const stays = (names: readonly string[], folders: readonly string[] = []) => folder.staysIn(path('x'), names.map(path), folders.map(path));
     const inside = ['x/a.ts', 'x/deep', 'x/deep/b.ts', 'x/near', 'x/near/b.ts', 'x/nearly', 'x/none', 'x/none/at/all', 'x/near/none', 'x/a.ts/b'];
     assert.deepEqual([await stays(inside), await stays([]), await stays(inside, ['y'])], [true, true, true]);
     const outside = ['x/out', 'x/out/c.ts', 'x/out/none', 'x/file', 'x/later', 'x/later/none', 'x/near/later', 'x/round', 'y/c.ts', `x/${'q'.repeat(300)}`];

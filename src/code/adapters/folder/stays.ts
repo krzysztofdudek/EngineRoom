@@ -4,8 +4,8 @@ import { lstat, realpath } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { isIn } from '../../domain/folders.ts';
 
-/** Whoever asks ends it after one second, unless that one was ended itself. A look that hangs holds back every other way to end. */
-AbortSignal.timeout(1_500).addEventListener('abort', () => process.kill(process.pid, 'SIGKILL'));
+/** Whoever asks ends it sooner than this, unless that one was ended itself. A look that hangs holds back every other way to end. */
+AbortSignal.timeout(Number(process.argv[3] ?? 1_500)).addEventListener('abort', () => process.kill(process.pid, 'SIGKILL'));
 const [top, names, folders] = JSON.parse(process.argv[2] ?? '') as readonly [string, readonly string[], readonly string[]];
 /** Nothing can lie below a file. */
 async function isThere(path: string): Promise<boolean> {
