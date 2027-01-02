@@ -14,7 +14,9 @@ const LARGEST: Readonly<Record<Word, number>> = { ask: ASK, fetch: FETCH, place:
 const PIECE = 1_000_000;
 const NONE: Bytes = { size: 0, async *pieces() {} };
 
-const encoded = (said: object) => new TextEncoder().encode(JSON.stringify(said));
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const encoded = (said: object) => ENCODER.encode(JSON.stringify(said));
 
 /** What a message counts, its JSON and its bytes. */
 export const weightOf = ({ bytes = NONE, ...said }: { readonly bytes?: Bytes }) => encoded(said).length + bytes.size;
@@ -28,7 +30,7 @@ export async function say(end: End, way: 'call' | 'answer', word: Word, message:
   const json = encoded(said);
   const line = { word, json: json.length, bytes: bytes.size };
   if (!isBytes(bytes) || !fits(line, way, LARGEST[word])) throw fault(`the ${way} ${word} may not hold ${line.json} and ${line.bytes} bytes`);
-  const head = new TextEncoder().encode(writeLine(line));
+  const head = ENCODER.encode(writeLine(line));
   const whole = new Uint8Array(head.length + json.length);
   whole.set(head);
   whole.set(json, head.length);
@@ -55,7 +57,7 @@ export async function hearJson(end: End, size: number): Promise<{ readonly json:
   const bytes = await read(end, size);
   if (bytes === 'gone') return 'gone';
   try {
-    return { json: JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)) };
+    return { json: JSON.parse(DECODER.decode(bytes)) };
   } catch {
     // Whatever these two do not take is no JSON in UTF-8, and nothing else can fail here.
     return 'wrong';

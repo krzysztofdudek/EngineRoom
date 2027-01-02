@@ -10,23 +10,26 @@ export const text = <T extends string>(is: (one: string) => one is T): Read<T> =
 export const one = <const T extends string | number>(...codes: readonly T[]): Read<T> => (some) => codes.find((code) => code === some);
 export const orNull = <T>(read: Read<T>): Read<T | null> => (some) => some === null ? null : read(some);
 /** What an older version did not say yet. */
-export const orUnsaid = <T>(read: Read<T>): Read<T | null> => (some) => some === undefined ? null : orNull(read)(some);
+export const orUnsaid = <T>(read: Read<T>): Read<T | null> => (some) => some === undefined || some === null ? null : read(some);
 export const list = <T>(read: Read<T>): Read<readonly T[]> => (some) => {
   if (!Array.isArray(some)) return undefined;
   const all: T[] = [];
   for (const each of some) { const it = read(each); if (it === undefined) return undefined; all.push(it); }
   return all;
 };
-export const shape = <T extends object>(parts: { readonly [K in keyof T]-?: Read<T[K]> }): Read<T> => (some) => {
-  if (typeof some !== 'object' || some === null || Array.isArray(some)) return undefined;
-  const it: Partial<T> = {};
-  for (const name of Object.keys(parts) as (keyof T)[]) {
-    const part = parts[name]((some as Partial<Record<keyof T, unknown>>)[name]);
-    if (part === undefined) return undefined;
-    it[name] = part;
-  }
-  return it as T;
-};
+export function shape<T extends object>(parts: { readonly [K in keyof T]-?: Read<T[K]> }): Read<T> {
+  const names = Object.keys(parts) as (keyof T)[];
+  return (some) => {
+    if (typeof some !== 'object' || some === null || Array.isArray(some)) return undefined;
+    const it: Partial<T> = {};
+    for (const name of names) {
+      const part = parts[name]((some as Partial<Record<keyof T, unknown>>)[name]);
+      if (part === undefined) return undefined;
+      it[name] = part;
+    }
+    return it as T;
+  };
+}
 /** The same with one more field that came later. Whoever does not say it is read as before, without it. */
 export const withLater = <T extends object, M extends object>(read: Read<T>, name: keyof M, part: Read<M[keyof M]>): Read<T & Partial<M>> => (some) => {
   const it = read(some);

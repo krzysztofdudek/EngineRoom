@@ -18,7 +18,7 @@ export const text = <T extends string>(is: (text: string) => text is T): Read<T>
 export const oneOf = <const T extends readonly (string | null)[]>(...codes: T): Read<T[number]> => (some) => (codes as readonly unknown[]).includes(some) ? some as T[number] : undefined;
 export const orNull = <T>(read: Read<T>): Read<T | null> => (some) => some === null ? null : read(some);
 /** Not said by an earlier version, which is as good as `null`. */
-export const orUnsaid = <T>(read: Read<T>): Read<T | null> => (some) => some === undefined ? null : orNull(read)(some);
+export const orUnsaid = <T>(read: Read<T>): Read<T | null> => (some) => some === undefined || some === null ? null : read(some);
 
 export const listOf = <T>(read: Read<T>): Read<readonly T[]> => (some) => {
   if (!Array.isArray(some)) return undefined;
@@ -35,31 +35,37 @@ type Reads<T> = { readonly [K in keyof T]-?: Read<T[K]> };
 /** For a field that came later. A version from before does not say it, and a later one can say a code that nobody here knows. */
 export const later = <T>(read: Read<T>, otherwise: T): Read<T> => (some) => read(some) ?? otherwise;
 /** An object with all of these fields. One that is wrong makes the whole wrong, and so does a missing one, unless its reader knows what that means. */
-export const record = <T extends object>(reads: Reads<T>): Read<T> => (some) => {
-  const said = fieldsOf(some);
-  if (!said) return undefined;
-  const out: Record<string, unknown> = {};
-  for (const [name, read] of Object.entries(reads) as [string, Read<unknown>][]) {
-    const value = read(Object.hasOwn(said, name) ? said[name] : undefined);
-    if (value === undefined) return undefined;
-    out[name] = value;
-  }
-  return out as T;
-};
+export function record<T extends object>(reads: Reads<T>): Read<T> {
+  const fields = Object.entries(reads) as [string, Read<unknown>][];
+  return (some) => {
+    const said = fieldsOf(some);
+    if (!said) return undefined;
+    const out: Record<string, unknown> = {};
+    for (const [name, read] of fields) {
+      const value = read(Object.hasOwn(said, name) ? said[name] : undefined);
+      if (value === undefined) return undefined;
+      out[name] = value;
+    }
+    return out as T;
+  };
+}
 
 /** The same with fields that came later. Whoever does not say one of them is read as before, without it. */
-export const withLater = <T extends object, M extends object>(read: Read<T>, reads: Reads<M>): Read<T & Partial<M>> => (some) => {
-  const [out, said] = [read(some), fieldsOf(some)];
-  if (!out || !said) return undefined;
-  const more: Record<string, unknown> = {};
-  for (const [name, its] of Object.entries(reads) as [string, Read<unknown>][]) {
-    if (!Object.hasOwn(said, name)) continue;
-    const value = its(said[name]);
-    if (value === undefined) return undefined;
-    more[name] = value;
-  }
-  return { ...out, ...more } as T & Partial<M>;
-};
+export function withLater<T extends object, M extends object>(read: Read<T>, reads: Reads<M>): Read<T & Partial<M>> {
+  const fields = Object.entries(reads) as [string, Read<unknown>][];
+  return (some) => {
+    const [out, said] = [read(some), fieldsOf(some)];
+    if (!out || !said) return undefined;
+    const more: Record<string, unknown> = {};
+    for (const [name, its] of fields) {
+      if (!Object.hasOwn(said, name)) continue;
+      const value = its(said[name]);
+      if (value === undefined) return undefined;
+      more[name] = value;
+    }
+    return { ...out, ...more } as T & Partial<M>;
+  };
+}
 
 /** The first that takes it. */
 export const either = <T extends readonly Read<unknown>[]>(...reads: T): Read<Exclude<ReturnType<T[number]>, undefined>> => (some) => {

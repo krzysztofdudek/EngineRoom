@@ -7,6 +7,8 @@ import type { Read } from '../domain/fields.ts';
 import { fits, LINE_MOST, readLine, writeLine, type Largest } from '../domain/line.ts';
 
 const PIECE = 250_000;
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const NONE: Bytes = { size: 0, async *pieces() {} };
 export const bytesOf = (bytes: Uint8Array): Bytes => ({ size: bytes.length, async *pieces() { yield bytes; } });
 
@@ -19,10 +21,10 @@ export function clean<T>(read: Read<T>, said: unknown): T {
 
 /** Says one message. `short` when fewer or more bytes came than their size says, and then nobody can go on here. */
 export async function say(end: End, largest: Largest, word: string, said: object, bytes: Bytes = NONE): Promise<'said' | 'gone' | 'short'> {
-  const json = new TextEncoder().encode(JSON.stringify(said));
+  const json = ENCODER.encode(JSON.stringify(said));
   const line = { word, json: json.length, bytes: bytes.size };
   if (!fits(line, largest)) throw fault(`${word} may not hold ${line.json} and ${line.bytes} bytes`);
-  const head = new TextEncoder().encode(writeLine(line));
+  const head = ENCODER.encode(writeLine(line));
   const whole = new Uint8Array(head.length + json.length);
   whole.set(head);
   whole.set(json, head.length);
@@ -54,7 +56,7 @@ export async function hear(end: End, largest: Largest): Promise<Heard | 'wrong' 
 }
 function parsed(text: Uint8Array): { readonly is: unknown } | undefined {
   try {
-    return { is: JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(text)) };
+    return { is: JSON.parse(DECODER.decode(text)) };
   } catch {
     // Whatever these two do not take is no JSON in UTF-8, and nothing else can fail here.
     return undefined;
