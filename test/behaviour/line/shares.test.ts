@@ -83,6 +83,63 @@ test('a share is no smaller than a minute of work, and of two numbers that end a
   }
 });
 
+/** The command has run as a whole, with so many seconds of work. */
+const measures = (queue: ReturnType<typeof yard>, seconds: number, cores = 1, used = 0.8) => {
+  queue.hands('whole', { command: 'npm run check', ...needs(cores, seconds) });
+  queue.starts('whole');
+  for (let left = seconds + 20; left > 0; left -= 30) { queue.pass(Math.min(30, left)); queue.says_all(); }
+  queue.ends('whole', GREEN, { core_seconds: seconds * cores * used, memory_mb: 500 }); queue.waits(4);
+};
+
+test('a job that finds one free place is cut for those that come free while it runs, and its shares take them', () => {
+  // One that has used all of its cores is tried on twice as many, and neither the whole nor a share waits for those.
+  for (const [seconds, used] of [[null, 0], [3_000, 0.8], [3_000, 1]] as const) {
+    const queue = yard(PLACES);
+    if (seconds) measures(queue, seconds, 1, used);
+    for (let nth = 0; nth < 5; nth += 1) queue.hands(`other ${nth}`, { project: nth % 2 ? 'brook/other' : 'brook/third', command: `other ${nth}`, limits: { minutes: 600, quiet_minutes: null }, ...needs(1, 30) });
+    queue.allStart();
+    // They are late, so nobody knows any more when they end.
+    queue.waits(2);
+    queue.hands('check', large());
+    assert.deepEqual([queue.job('check').split?.n, queue.running('check').length], [6, 1], `${seconds}`);
+    for (let nth = 0; nth < 5; nth += 1) queue.ends(`other ${nth}`);
+    queue.waits(1);
+    assert.equal(queue.running('check').length, 6, `${seconds}`);
+  }
+});
+
+test('when no other place comes free the shares cost at most a tenth of the time, and never more than two minutes', () => {
+  for (const [seconds, n] of [[null, 7], [150, 1], [600, 4], [1_000, 6], [3_000, 7]] as const) {
+    const queue = yard({ Anvil: { cores: 1 }, ...Object.fromEntries(['Gable', 'Skiff', 'Kettle'].map((name) => [name, { cores: 3 }])) });
+    if (seconds) measures(queue, seconds);
+    for (let nth = 0; nth < 9; nth += 1) queue.hands(`other ${nth}`, { project: `brook/other${nth}`, command: `other ${nth}`, may_go: ['Gable', 'Skiff', 'Kettle'], limits: { minutes: 600, quiet_minutes: null }, ...needs(1, 30) });
+    queue.allStart(); queue.waits(2);
+    queue.hands('check', large());
+    assert.equal(queue.job('check').split?.n ?? 1, n, `${seconds} s`);
+    // Each share costs 20 seconds, and a whole job has cost them once.
+    if (seconds) assert.ok((n - 1) * 20 <= Math.min(120, (seconds + 20) / 10), `${seconds} s`);
+  }
+});
+
+test('where a job would begin on half of its cores, because it is over sooner so, its first share does too', () => {
+  const queue = yard({ Anvil: { cores: 2 }, Gable: { cores: 4 } });
+  measures(queue, 1_200, 2);
+  for (const [mark, cores, on] of [['long', 1, 'Anvil'], ['wide', 4, 'Gable']] as const) queue.hands(mark, { project: 'brook/other', command: mark, may_go: [on], limits: { minutes: 600, quiet_minutes: null }, ...needs(cores, 20_000) });
+  queue.allStart(); queue.waits(3);
+  queue.hands('check', large());
+  assert.ok((queue.job('check').split?.n ?? 1) > 1);
+  assert.deepEqual(queue.running('check'), [1]);
+  assert.deepEqual([queue.runOf(queue.markOf('check', 1)).cores, queue.runOf(queue.markOf('check', 1)).wants], [1, 2]);
+});
+
+test('a job gets no more shares than could ever run side by side on its computers', () => {
+  for (const [computers, n] of [[{ Anvil: { cores: 1 } }, 1], [{ Anvil: { cores: 2 } }, 2], [PLACES, 3]] as const) {
+    const queue = yard(computers);
+    queue.hands('check', large({ may_go: ['Anvil'] }));
+    assert.equal(queue.job('check').split?.n ?? 1, n);
+  }
+});
+
 test('whoever says nothing of shares, wants quiet or stays at home is not cut', () => {
   for (const more of [{ shares: undefined }, { alone: true }, { may_go: 'home', typed_on: 'Anvil' }, { runs: 'asked', may_go: 'home', typed_on: 'Anvil' }, { pair: called('p'), alone: true }] as const) {
     const queue = yard(PLACES);
@@ -175,7 +232,7 @@ test('one cancel ends all shares', () => {
   queue.move({ what: 'cancel', mark: queue.job('check').asks.mark, by: null });
   assert.equal(queue.job('check').over?.how, 'withdrawn');
   assert.ok(queue.shares('check').every(({ over }) => over?.how === 'withdrawn'));
-  assert.equal(queue.job('check').split?.n, 2);
+  assert.equal(queue.job('check').split?.n, 3);
   const ends = queue.stands('Anvil').filter(({ tell }) => tell === 'end').length;
   assert.equal(ends, queue.shares('check').filter(({ run }) => run).length, 'each that runs is told to end');
 });

@@ -705,6 +705,7 @@ const FEWER_MS = 300_000;
 /**
  * Whether it is over sooner on the cores that are free now than on all of those that it could wait for. One that wants quiet measures
  * itself, for a number that a person has set nobody else decides, and of an unknown command nobody knows what half of it is.
+ * A share is known by the last runs of its work, also when none was of its number.
  */
 export const isSoonerOn = (view: View, job: Job, computer: Computer): boolean => soonerBy(view)(job, computer);
 const soonerBy = once((view, _: void) => forBoth((job: Job, computer: Computer): boolean => {
@@ -713,7 +714,7 @@ const soonerBy = once((view, _: void) => forBoth((job: Job, computer: Computer):
   const [wants, free] = [wantsFor(view, asks, computer), freeThroughout(view, computer)];
   const half = Math.ceil(wants / 2);
   const all = Math.min(wants, Math.max(half, fullOf(view, computer, Math.min(own, group))));
-  if (free < half || freeOn(view, computer) >= all || asks.alone || asks.gpu || setFor(view, asks, computer.name) !== undefined || measuredFor(view, asks, computer.name, true) === null) return false;
+  if (free < half || freeOn(view, computer) >= all || asks.alone || asks.gpu || setFor(view, asks, computer.name) !== undefined || measuredFor(view, asks, computer.name, !asks.measured?.reckoned) === null) return false;
   const [usual, within] = [usualSeconds(view, asks), freeWithin(view, computer, all)];
   if (usual === null || within === null) return view.now.awake - job.since >= FEWER_MS;
   return usual * wants / free < within + usual * wants / all;

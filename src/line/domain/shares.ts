@@ -9,6 +9,10 @@ import { narrowed } from './ways.ts';
 const EACH_SECONDS = 20;
 /** No share is reckoned with less work than this. */
 const LEAST_SECONDS = 60;
+/** Work that nobody has measured is reckoned with so much. */
+const UNKNOWN_SECONDS = 3600;
+/** With more shares than are over first the whole may take a tenth longer when no other place comes free, and never more than this. */
+const IN_VAIN_SECONDS = 120;
 
 const filled = ({ words }: Shares, k: string, n: number) => words.replaceAll('{k}', k).replaceAll('{n}', `${n}`);
 /** The words that share `k` of `n` has behind the command. */
@@ -34,27 +38,30 @@ export function workOf(line: Line, asks: Handed): Work | null {
   return { seconds: last.n * (last.seconds - each), each, like: last.n };
 }
 
-/** How many places are free now, and in how many seconds each of those comes free that are taken. */
-export type Places = { readonly free: number; readonly later: readonly number[] };
+/** How many places are free now, in how many seconds each of those comes free of which that is known, and how many there would be if nothing ran. */
+export type Places = { readonly free: number; readonly later: readonly number[]; readonly empty: number };
 /**
- * The number of shares with which the whole is over first, and the smaller one of two that are equal. `placesFor`: the places for shares
- * that take so many seconds. Of work that nobody has measured there are as many as there are free places.
+ * The number of shares with which the whole is over first, and the smaller one of two that are equal. Then as many more as could run
+ * side by side if nothing else ran, so long as they cost little when no other place comes free. `placesFor`: the places for shares that take so many seconds.
  */
-export function howMany(work: Work | null, most: number, placesFor: (seconds: number) => Places): number {
-  if (!work) return Math.max(1, Math.min(most, placesFor(Infinity).free));
+export function howMany(known: Work | null, most: number, placesFor: (seconds: number) => Places): number {
+  const work = known ?? { seconds: UNKNOWN_SECONDS, each: EACH_SECONDS, like: 1 };
+  const all: { readonly n: number; readonly over: number; readonly empty: number }[] = [];
   let [best, least] = [1, Infinity];
   for (let n = 1; n <= most && (n === 1 || work.seconds / n >= LEAST_SECONDS); n += 1) {
     const each = work.each + work.seconds / n;
-    const { free, later } = placesFor(each);
-    const places = [...Array.from({ length: free }, () => 0), ...later];
+    const { free, later, empty } = placesFor(each);
+    const places = [...Array.from({ length: Math.max(1, free) }, () => 0), ...later];
     let over = 0;
     for (let k = 0; k < n; k += 1) {
       const first = places.indexOf(Math.min(...places));
       over = Math.max(over, places[first] = (places[first] ?? 0) + each);
     }
+    all.push({ n, over, empty });
     if (over < least - 1) [best, least] = [n, over];
   }
-  return best;
+  const latest = least + Math.min(least / 10, IN_VAIN_SECONDS);
+  return all.findLast(({ n, over, empty }) => n > best && n <= empty && over <= latest)?.n ?? best;
 }
 
 /** One share of a job, as a job of its own. It keeps the number of the whole, because nobody has to know another one. */

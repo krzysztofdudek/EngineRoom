@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0
+
+Only the computer that keeps the queue needs 0.21.0 for this.
+
+### Changed
+
+- A job with `shares` in `lease.json` is now cut into more shares than there are free places when it begins. Each place that comes free while it runs can take one of them. Before, a job that found a single free place ran there as a whole, even when other computers were empty a minute later.
+- When no other place comes free, the additional shares make the job at most a tenth longer, and never more than two minutes.
+
 ## 0.20.0 (2027-01-02)
 
 A fault in Engine Room itself no longer stops the queue for everybody. Only the computer that keeps the queue needs 0.20.0 for this. An older computer in the queue goes on as before, but a job typed there waits without the sentence that says why.

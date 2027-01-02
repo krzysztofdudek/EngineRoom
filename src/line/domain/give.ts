@@ -33,12 +33,13 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
 }
 
 const mayShare = ({ asks: { shares, may_go, runs, alone, pair, gpu }, refused, before, share }: Job) => !!shares && !share && runs === 'copy' && may_go !== 'home' && refused === null && !alone && !gpu && pair === null && !before.some(({ begun }) => begun !== null);
-/** What a share is reckoned with until shares of that number have run: what the last runs took, and its part of the time. */
-function guessOf(view: View, job: Job, n: number, work: Work | null, on: Name): Measured {
-  const asks = asksOfRun(view.line, job.asks, { on });
+/** What a share is reckoned with until shares of that number have run: what the last runs took, and its part of the time. It waits for no more cores than the whole would on the first computer. */
+function guessOf(view: View, job: Job, n: number, work: Work | null, first: Computer): Measured {
+  const asks = asksOfRun(view.line, job.asks, { on: first.name });
   const { shares: _, ...whole } = asks;
   const like = { ...whole, command: commandOf(asks, work?.like ?? 1) };
-  return { cores: measuredFor(view, like, on) ?? measuredFor(view, whole, on), memory_mb: memoryKnown(view, like) ?? memoryKnown(view, whole), seconds: work && work.seconds / n + work.each, guess: true, ...work && { reckoned: true } };
+  const known = [like, whole].find((one) => measuredFor(view, one, first.name) !== null);
+  return { cores: known ? wantsFor(view, known, first) : null, memory_mb: memoryKnown(view, like) ?? memoryKnown(view, whole), seconds: work && work.seconds / n + work.each, guess: true, ...work && { reckoned: true } };
 }
 /** Into how many shares it is cut, now that a place for it is free. `null`: it runs as a whole. */
 function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[]): number | null {
@@ -48,18 +49,27 @@ function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[])
   const work = workOf(view.line, asksOfRun(view.line, job.asks, { on: first.name }));
   const most = shares.most;
   const isOpen = (one: Computer) => !closed(view, job, one);
-  const placesFor = (n: number): Places => {
-    const guess = guessOf(view, job, n, work, first.name);
-    let then = view;
-    const free = new Map<Name, number>();
+  const { line: over } = without(view, runsOn(view, view.line.computers));
+  const emptied = viewOf({ ...over, jobs: over.jobs.filter(({ run }) => run === null) }, view.now, view.settings);
+  /** How many shares get a place on each computer, one after the other. */
+  const fill = (from: View, kept: readonly Kept[], n: number): ReadonlyMap<Name, number> => {
+    const guess = guessOf(view, job, n, work, first);
+    let then = from;
+    const given = new Map<Name, number>();
     for (let k = 1; k <= most; k += 1) {
       const one = shareOf(job, k, n, `${k}` as Mark, guess);
       const best = pick(then, one, then.line.computers.filter((its) => isOpen(its) && !busy(then, one, its, kept)));
       if (!best || best === 'wait') break;
       const line = { ...then.line, jobs: [...then.line.jobs, one] };
       then = viewOf(placed(then.of(line), one, best, `${k}` as Mark, false), view.now, view.settings);
-      free.set(best.name, (free.get(best.name) ?? 0) + 1);
+      given.set(best.name, (given.get(best.name) ?? 0) + 1);
     }
+    return given;
+  };
+  const placesFor = (n: number): Places => {
+    const guess = guessOf(view, job, n, work, first);
+    const sum = (given: ReadonlyMap<Name, number>) => [...given.values()].reduce((so, one) => so + one, 0);
+    const free = fill(view, kept, n);
     const later = view.line.computers.filter(isOpen).flatMap((one) => {
       const needs = coresFor(view, shareOf(job, 1, n, '1' as Mark, guess), one);
       const ends = stillOn(view, one).flatMap((held) => { const seconds = remaining(view, held); return seconds === null || held.run.end ? [] : [{ seconds, cores: held.run.cores }]; }).sort((a, b) => a.seconds - b.seconds);
@@ -67,12 +77,13 @@ function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[])
       return ends.flatMap((its) => { cores += its.cores; const more = Math.floor(cores / needs); cores -= more * needs; return Array.from({ length: more }, () => its.seconds); })
         .slice(0, Math.max(0, on(view.settings, one.name).copies - (free.get(one.name) ?? 0)));
     });
-    return { free: Math.max(1, [...free.values()].reduce((sum, one) => sum + one, 0)), later };
+    return { free: sum(free), later, empty: sum(fill(emptied, [], n)) };
   };
   // Only short shares may take more places of a computer than the limit for one project, so there are two counts.
   const [long, short] = [once(() => placesFor(1)), once(() => placesFor(most))];
-  const n = howMany(work, most, (seconds) => seconds > BEYOND_SECONDS ? long() : short());
-  return n > 1 ? n : null;
+  const n = howMany(work, most, (seconds) => !work || seconds > BEYOND_SECONDS ? long() : short());
+  // The job may have a place that none of its shares gets, and cut up it would wait there.
+  return n > 1 && fill(view, kept, n).size > 0 ? n : null;
 }
 
 function placed(view: View, job: Job, computer: Computer, run: Mark, fills: boolean): Line {
@@ -119,7 +130,7 @@ export function give(from: View, cuts = 0): Given {
     }
     const n = best ? numberFor(view, job, best, kept) : null;
     if (best && n !== null) {
-      next = view.of(cut(view.line, job, n, best.name, guessOf(view, job, n, workOf(view.line, asksOfRun(view.line, job.asks, { on: best.name })), best.name), `${view.now.key.slice(0, 19)}${cuts.toString(36)}`, view.now));
+      next = view.of(cut(view.line, job, n, best.name, guessOf(view, job, n, workOf(view.line, asksOfRun(view.line, job.asks, { on: best.name })), best), `${view.now.key.slice(0, 19)}${cuts.toString(36)}`, view.now));
       return;
     }
     if (best) {
