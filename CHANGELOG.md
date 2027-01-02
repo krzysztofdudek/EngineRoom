@@ -23,12 +23,7 @@ One command can now be done in another way on Linux and on a Mac. A check that r
 
 - A job that waits for a computer that is not on also begins when a rented computer becomes free. The command now says so while no more may be rented.
 - While the settings want no rented computer at all, a job that waited was told that one more comes when a rented one has ended. It no longer is.
-
-## 0.18.1 (2027-01-02)
-
-### Fixed
-
-- `lease settings` showed a mark such as `unnamed-` with 20 letters and digits in place of the name of an area whose card keeps its jobs on the computer where they are typed. On a computer that works for that area, its name stands there now. On every other one, also the one that keeps the queue, the area is left out and counted in `hidden`. Both the computer that keeps the queue and the one that works for the area need 0.18.1.
+- `lease settings` showed a mark such as `unnamed-` with 20 letters and digits in place of the name of an area whose card keeps its jobs on the computer where they are typed. On a computer that works for that area, its name stands there now. On every other one, also the one that keeps the queue, the area is left out and counted in `hidden`. Both the computer that keeps the queue and the one that works for the area need 0.19.0.
 - On a computer that works for such an area, `lease set rented <value> --of "<area>"` said that there is no such setting. Now it says that the card of the area does not allow it.
 
 ## 0.18.0 (2027-01-02)

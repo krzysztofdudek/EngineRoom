@@ -132,6 +132,6 @@ test('the name of a green result never changes from one version to the next', as
   const computer = invented(folderOn, cardsIn);
   await tidebook(computer, { '.gitignore': 'node_modules/\n', 'package-lock.json': '{}' });
   const { found, picture } = await pictures(typing(computer, { several: true }), computer, ['npm', 'test', '--only', 'high tide']);
-  // Both are as 0.18.1 makes them. With another one no result of before would be found, nor any copy that is prepared already.
+  // Both are as 0.18.0 makes them. With another one no result of before would be found, nor any copy that is prepared already.
   assert.deepEqual([picture.exactly, found.copy], ['b077fc095643ad6774ff29ed', '47c533365c38fc057682c570']);
 });

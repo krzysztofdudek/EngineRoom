@@ -863,7 +863,7 @@ lease: job 418 can never run: the queue is kept by an older Engine Room, which d
 lease: job 418 can never run: this computer still runs an older Engine Room, which does not know "on" in lease.json. Withdrawn
 ```
 
-The third one comes when only the program in the background of the computer where the command was typed is older. An older queue rents nothing for such a job. When a queue goes back to an older version while a job with `on` is there, the computer that gets it does not run what was typed: it lets the run pass, and the job ends as one that can never run. What was learned for each system is passed over by 0.18.1 and never mixed into its own numbers, so there is nothing to do before going back.
+The third one comes when only the program in the background of the computer where the command was typed is older. An older queue rents nothing for such a job. When a queue goes back to an older version while a job with `on` is there, the computer that gets it does not run what was typed: it lets the run pass, and the job ends as one that can never run. What was learned for each system is passed over by 0.18.0 and never mixed into its own numbers, so there is nothing to do before going back.
 
 **Both ways can be looked at** before anything runs:
 
