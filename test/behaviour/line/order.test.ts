@@ -76,6 +76,13 @@ test('a job whose code stays at home goes first by the name that may be known of
   leads(queue, 'brook/a');
   assert.equal(queue.order(), 'a b');
 });
+test('a job of which others know the project alone keeps its turn when a word about that project is said', () => {
+  const queue = full();
+  queue.hands('b', takes(10, { project: 'brook/b' }));
+  queue.hands('a', takes(500, { project: null, typed_on: 'Anvil', may_go: 'home', known_as: { project: called('brook/a'), area: called('Own work'), seen_outside: 'nothing' } } as never), false);
+  leads(queue, 'brook/a');
+  assert.equal(queue.order(), 'b a');
+});
 test('what goes first ends nothing, and a job of another project begins on cores that are free', () => {
   const queue = full(DEFAULTS, 4);
   const free = (mark: string, cores: number, project: string) => queue.hands(mark, { project, command: mark, measured: { cores, memory_mb: null, seconds: 60 } });

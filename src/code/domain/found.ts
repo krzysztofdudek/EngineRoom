@@ -144,6 +144,9 @@ export type Picture = {
   readonly notes: readonly Note[];
 };
 
+/** Whose work it is that no job can do, when its card says so and nothing in the command speaks against it. */
+export type KnownBy = Pick<Found, 'project' | 'seen_outside'> & { readonly area: Name };
+
 /** Nothing ran. A path is one of this computer, so a refusal is said here and sent nowhere. */
 export type Refused =
   | { readonly refused: 'settings-wrong'; readonly file: WholePath; readonly wrong: readonly Wrong[] }

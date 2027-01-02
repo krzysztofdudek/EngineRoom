@@ -46,8 +46,8 @@ export function pausedAgain<Its extends ByHand>(line: Its, { until, because }: P
 }
 /** The usual end was said by nobody, so the same word once more begins it anew. */
 export const hasSaidEnd = ({ usual }: Lasts, { since, until }: Pick<ModeOf, 'since' | 'until'>): boolean => until !== since + usual;
-/** The project of a job, also when its code stays at home and only its name may be known. */
-export const projectOf = ({ project, known_as }: Pick<Handed, 'project' | 'known_as'>): Name | null => project ?? known_as?.project ?? null;
+/** The project of a job, also when its code stays at home and its command may be known. Whose work it is alone is only for the status and the record. */
+export const projectOf = ({ project, known_as }: Pick<Handed, 'project' | 'known_as'>): Name | null => project ?? (known_as && 'command' in known_as ? known_as.project : null);
 /** The word that keeps this job off that computer. */
 export const avoidOf = ({ avoids }: Pick<ByHand, 'avoids'>, asks: Pick<Handed, 'project' | 'known_as'>, on: Name): Avoid | undefined =>
   avoids.length === 0 ? undefined : avoids.find((one) => one.of === on && one.project === projectOf(asks));

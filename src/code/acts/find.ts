@@ -3,7 +3,7 @@ import { namesShare } from '../../shared/domain/named.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
 import { canBeBehind, settingsAddress } from '../domain/address.ts';
 import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
-import type { Asked, Found, MadeThere, Prepare, Refused, Stays, System, ToRented } from '../domain/found.ts';
+import type { Asked, Found, KnownBy, MadeThere, Prepare, Refused, Stays, System, ToRented } from '../domain/found.ts';
 import { isIn } from '../domain/folders.ts';
 import { folderOf, isOfMany, nameOf, relative } from '../domain/paths.ts';
 import { secretInWords } from '../domain/secrets.ts';
@@ -28,12 +28,15 @@ export type Takes = {
   readonly settings: Settings; readonly written: string | null;
 };
 
+/** What no job can do, and by what others may know of it all the same. */
+export type NoJob = { readonly no_job: Refused; readonly known: KnownBy | null };
+
 const NO_SETTINGS: Settings = { not_secret: [], history: [], jobs: [] };
 const SETTINGS_MOST = 1_000_000;
 /** A folder in no repository goes as a whole, so it has to be the folder of one piece of work. */
 const LOOSE = { files: 20_000, bytes: 300_000_000 };
 
-export async function find(around: Around, path: WholePath, words: readonly string[], asked: Asked): Promise<{ readonly found: Found; readonly takes: Takes | null } | Refused> {
+export async function find(around: Around, path: WholePath, words: readonly string[], asked: Asked): Promise<{ readonly found: Found; readonly takes: Takes | null } | Refused | NoJob> {
   const { folder, here } = around;
   if (!words.length) return { refused: 'no-command' };
   if (areTooLong(words)) return { refused: 'long-words' };
@@ -93,6 +96,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'default' || to_rented === 'large' ? theirs : unrented(theirs, here.name);
   const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
   if ('refused' in went) return went;
+  if ('outside' in went) return { no_job: went.outside, known: went.ours && area ? { project: what.project, area: area.name, seen_outside: what.seen_outside } : null };
   const ignored = repository ? await ignoredOf(around, repository, went.ignored, prepared.keep) : [];
   if ('refused' in ignored) return ignored;
   const plain = went.plain.filter(({ name }) => isBrought(name, prepared.keep));

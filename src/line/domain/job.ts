@@ -68,8 +68,14 @@ export type Handed = {
 };
 /** `words` go behind the command, with `{k}` and `{n}` in them. `only`: these shares of so many, and no others. */
 export type Shares = { readonly words: CommandWord; readonly most: number; readonly only?: { readonly n: number; readonly ks: readonly number[] } };
-/** What the status and the record say of a job that stays at home and need not be hidden: what the same command says without `--here`. */
-export type KnownAs = Pick<Handed, 'command' | 'title' | 'what' | 'seen_outside'> & { readonly project: Name; readonly area: Name; readonly programs: readonly Name[] };
+/**
+ * What the status and the record say of a job that stays at home and need not be hidden: what the same command says without `--here`, or
+ * only whose work it is, when no job could do it. An older version cannot read the second one, and then the job has no name there.
+ */
+export type KnownAs = NamedAs | KnownBy;
+/** Without a command, so the words that a person says about a project do not reach such a job. */
+export type KnownBy = Pick<NamedAs, 'project' | 'area' | 'seen_outside'>;
+export type NamedAs = Pick<Handed, 'command' | 'title' | 'what' | 'seen_outside'> & { readonly project: Name; readonly area: Name; readonly programs: readonly Name[] };
 /** Whole cores that its last runs used, the most memory they held, and the longest they took. `guess`: these were runs of other words under its entry. `reckoned`: but how long it takes was reckoned from runs of the same work in another number of shares. */
 export type Measured = { readonly cores: number | null; readonly memory_mb: number | null; readonly seconds: number | null; readonly guess?: true; readonly reckoned?: true };
 

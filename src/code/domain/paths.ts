@@ -37,6 +37,10 @@ export function partsOf(word: string): { readonly before: string; readonly path:
 }
 /** Another computer has these of its own. */
 export const isOfSystem = (path: string): boolean => /^\/(bin|sbin|lib\d*|usr|opt|etc|dev|proc|sys|run|nix|System|Library|Applications)(\/|$)/.test(path);
+/** An option without a path or a number, such as `--steps 20`: it names nothing on the disk. Any other word can be the name of a link. */
+export const namesNothing = (word: string): boolean => /^-[^=/]*$/.test(word) || /^\d+(\.\d+)?$/.test(word);
+/** A path that only a shell or the program itself would find, in the middle of a text or of an option. */
+export const hidesPath = (word: string): boolean => (/\s/.test(word) && /[/$~]|\.\./.test(word)) || (word.startsWith('-') && partsOf(word).before === '' && word.includes('/'));
 /** A program in the home of the person, by its whole path. A job gets a copy, which it finds by the name alone. */
 export const isProgram = (path: string): boolean => /\/bin\/[^/]+$/.test(path);
 

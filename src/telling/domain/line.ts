@@ -112,7 +112,7 @@ function usualOf(line: Line, { project, command, measured, needs: { arm } }: Han
 const dragsAfter = (usual: number) => Math.max(2 * usual, usual + 300);
 
 /** As the status and the record name it. How long it takes, and all else that decides something, is asked of the job itself. */
-const toldOf = ({ known_as, ...asks }: Handed): Handed => known_as ? { ...asks, ...known_as, needs: { ...asks.needs, programs: known_as.programs.map((name) => ({ name, least: null })) } } : asks;
+const toldOf = ({ known_as, ...asks }: Handed): Handed => known_as ? { ...asks, ...known_as, needs: { ...asks.needs, programs: ('programs' in known_as ? known_as.programs : []).map((name) => ({ name, least: null })) } } : asks;
 function jobOf({ number, asks: its }: Of): Job {
   const asks = toldOf(its);
   return {

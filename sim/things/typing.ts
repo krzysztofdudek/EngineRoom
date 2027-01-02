@@ -140,6 +140,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   const code: Code = {
     async stamp() { const now = (left.length > 1 ? left.shift() : left[0]) ?? ''; return now === 'could not ask' ? now : given(isMark, now); },
     async find(_folder, typed, { here }) { words.push(typed); if (codeTakes) await world.until(world.now() + codeTakes); return here === false && 'runs' in found && found.runs === 'asked' ? evening.asJob ?? FOUND : found; },
+    knownBy: () => null,
     async picture(_found, waits, at) { if (evening.looksLater) waits?.(); for (const [step, lasts] of evening.steps ?? []) { at?.(step); await world.until(world.now() + lasts); } return picture; }, areas: async () => ({ all: [], only_here: [], tells: false }),
     bundle: async () => ({ refused: 'gone' }), packages: async () => ({ refused: 'gone' }), drop: async ({ mark }) => { dropped.push(mark); }, tidy: async () => {},
     async stops() { stopped += 1; if (evening.neverStops) await new Promise<never>(() => {}); },

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.1
+
+The computer that keeps the queue needs 0.15.1 for this, and so does each computer where such a job is typed. With an older one on either side the job has no name on the other computers, as before.
+
+### Fixed
+
+- A job with `--here` whose script lies in your home folder and in no repository had no name in `lease status` and `lease report` on your other computers. They now show its project, under the same conditions as for other jobs of its area. They show no command and no title: in `--json` these are `null`.
+
 ## 0.15.0 (2027-01-01)
 
 The computer that keeps the queue needs 0.15.0 for shares, and so does each computer where such a job is typed. A computer that only runs jobs can have an older version.

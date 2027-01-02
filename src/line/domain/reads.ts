@@ -1,7 +1,7 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type LastResort, type Late, type Measured, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
@@ -32,7 +32,11 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 
 const ks = list(count);
 export const readShares: Read<Shares> = withLater<Omit<Shares, 'only'>, Required<Pick<Shares, 'only'>>>(shape<Omit<Shares, 'only'>>({ words: command, most: count }), 'only', shape<NonNullable<Shares['only']>>({ n: count, ks }));
 const readNameless = withLater<Omit<Handed, 'known_as' | 'shares'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, 'also' | 'known_as' | 'shares'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares);
-export const readKnownAs = shape<KnownAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
+const readNamedAs = shape<NamedAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
+const readKnownBy = shape<KnownBy>({ project: name, area: name, seen_outside: one('nothing', 'counts', 'all') });
+const OF_COMMAND = ['command', 'title', 'what', 'programs'] as const;
+/** With anything of its command it has to have all of it: what is left of names that nobody can read is no project alone. */
+export const readKnownAs: Read<KnownAs> = (some) => readNamedAs(some) ?? (typeof some === 'object' && some !== null && OF_COMMAND.some((field) => field in some) ? undefined : readKnownBy(some));
 /** Names that nobody here can read are left out, and the job is read all the same. */
 export const readHanded: Read<Handed> = (some) => {
   const [asks, known_as] = [readNameless(some), readKnownAs((some as Partial<Handed> | null | undefined)?.known_as)];

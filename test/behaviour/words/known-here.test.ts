@@ -25,6 +25,14 @@ const letters = async (computer: Alice) => {
   await computer.puts({ 'post/a.ts': long('a letter'), 'post/b.ts': long('another') });
   await computer.commits('post');
 };
+/** It lies in the home of the person and in no repository, so no job gets it. */
+const SCRIPT = 'Notes/compare.js';
+/** The same case, but the command also runs a script that no job gets. */
+const withScript = (one: Case, more: readonly string[] = []): Case => ({ async lays(computer) {
+  const its = await one.lays(computer) ?? {};
+  await computer.puts({ [SCRIPT]: 'draw()' });
+  return { ...its, words: ['node', ...its.words?.slice(2) ?? [], computer.path(SCRIPT), ...more] };
+} });
 const withCard = (card: object, more: Readonly<Record<string, unknown>> = {}): Case => ({ lays: (computer) => tidebook(computer, {}, { own: { ...OWN, ...card }, ...more }) });
 
 /** Each reason for which code stays, at least once. A new one is red here until somebody has said how it comes about. */
@@ -67,6 +75,12 @@ async function typed(one: Case, here: boolean, says: readonly string[] = ['--wha
   const { handed: [job] } = await types([...here ? ['--here'] : [], 'cpu', '--as', 'Alice', ...says, '--', ...words], { real: { code: sees, folder: computer.path(at) }, mine: SEVERAL, says: [over('430')] });
   return { job: job as HandIn, why: reasons.at(-1)?.why, looks: reasons.length, left: computer.person.pictures.size };
 }
+/** What others hear of the same work when its command also runs a script that no job gets: nothing, or its project. Nobody looks at the code then, so what only its files say is not known. */
+const WITH_SCRIPT: Readonly<Record<Stays['why'], 'nothing' | 'project'>> = {
+  'no-card': 'nothing', 'two-cards': 'nothing', 'no-repository': 'nothing', 'names-no-computer': 'nothing', stays: 'nothing', 'broken-card': 'nothing', 'command-looks-like-password': 'nothing', 'taken-along-stays': 'nothing', 'not-compared': 'nothing',
+  'could-not-look': 'nothing', 'looks-like-password': 'project', 'files-of-kept': 'project', 'history-of-kept': 'project',
+};
+const ONLY_ITS_FILES = 'nobody can look through the code';
 const NAMES = ['tidebook', 'logs', 'loose', 'booking', 'letters', 'npm', 'Alice', 'Unit tests', 'Own work', 'Osprey', 'alice'];
 
 for (const [why, cases] of Object.entries(STAYS)) for (const [what, one] of Object.entries(cases)) test(`nobody elsewhere hears a name, with and without --here: ${what}`, async () => {
@@ -77,6 +91,27 @@ for (const [why, cases] of Object.entries(STAYS)) for (const [what, one] of Obje
     assert.deepEqual([up.asks.may_go, up.asks.known_as, up.work, NAMES.filter((name) => wire.includes(name))], ['home', undefined, null, []], wire);
   }
 });
+
+/** All that leaves of a job that is known by its project alone. */
+async function onlyItsProject(one: Case, says?: readonly string[]): Promise<void> {
+  const { job, looks, left } = await typed(one, true, says);
+  const { up, wire } = heardOf(job);
+  const { project, area, seen_outside } = job.found;
+  assert.deepEqual(up.asks.known_as, { project, area, seen_outside });
+  assert.deepEqual(JSON.parse(wire).known_as, { project, area, seen_outside }, 'and nothing else is on its way');
+  for (const hidden of ['compare', 'Notes', '/home/alice', 'node', 'Alice', 'Unit tests']) assert.ok(!wire.includes(hidden), `${hidden} in ${wire}`);
+  const { may_go, command, title, what, entry, tree, folder } = up.asks;
+  assert.deepEqual([may_go, up.work, up.asks.project, command, title, what, entry, tree, folder], ['home', null, null, null, null, null, null, null, null], 'the line has none of it');
+  assert.deepEqual([looks, left], [0, 0], 'nobody takes a picture for it');
+}
+async function nothing(one: Case): Promise<void> {
+  const { up, wire } = heardOf((await typed(one, true)).job);
+  assert.deepEqual([up.asks.known_as, NAMES.filter((name) => wire.includes(name))], [undefined, []], wire);
+}
+for (const [why, cases] of Object.entries(STAYS)) for (const [what, one] of Object.entries(cases)) {
+  const hears = what === ONLY_ITS_FILES ? 'project' : WITH_SCRIPT[why as Stays['why']];
+  test(`with a script that no job gets others hear ${hears === 'nothing' ? 'no name' : 'its project alone'}: ${what}`, () => hears === 'nothing' ? nothing(withScript(one)) : onlyItsProject(withScript(one)));
+}
 
 const MAY: Readonly<Record<string, Case>> = {
   'its card names another computer': withCard({}), 'its card lets others see all of it': withCard({ seen_outside: 'all' }), 'its card lets others count it': withCard({ seen_outside: 'counts' }),
@@ -119,4 +154,56 @@ for (const [what, [one, says]] of Object.entries(ASKS)) test(`what would be aske
 test('a card that begins to keep it in the folder while it is looked at leaves it without a name, and it runs', async () => {
   const { job, left } = await typed(withCard({}), true, undefined, (computer) => lays(computer, { own: { ...OWN, as_you: ['example.com/brook/tidebook'] } }));
   assert.deepEqual([job.found.runs, heardOf(job).up.asks.known_as, left], ['asked', undefined, 0]);
+});
+
+/** The card that names the code lets others know of its jobs, and a script that no job gets is all that keeps the command here. */
+const BY_PROJECT: Readonly<Record<string, readonly [Case, (readonly string[])?]>> = {
+  ...Object.fromEntries(['its card names another computer', 'its card lets others see all of it', 'its card lets others count it', 'a client\'s code, as its card says'].map((what) => [what, [withScript(MAY[what] as Case)] as const])),
+  'it does not say which system it needs, where there are several': [{ lays: async (computer) => ({ ...await withScript(withCard({})).lays(computer), more: { several: true } }) }],
+  'it does not say what it does': [withScript(withCard({})), []],
+  'options and numbers behind the script': [withScript(withCard({}), ['--steps', '20', '--fast', '-n', '0.5'])],
+  'a path of the system behind the script': [withScript(withCard({}), ['/usr/share/dict/words'])],
+  'another card whose words the command does not say': [withScript(withCard({}, { client: { ...CLIENT, recognise: { ...CLIENT.recognise, words: ['wader'] } } }))],
+  'its own environment, which leads to the Python of the system': [{ async lays(computer) { const its = await withScript(withCard({})).lays(computer); await computer.puts({ '/usr/bin/python3*': '', 'tidebook/.venv/pyvenv.cfg': '' }); await computer.links('tidebook/.venv/bin/python', '/usr/bin/python3'); return { ...its, words: ['.venv/bin/python', computer.path(SCRIPT)] }; } }],
+};
+for (const [what, [one, says]] of Object.entries(BY_PROJECT)) test(`a script that no job gets leaves the job its project: ${what}`, () => onlyItsProject(one, says));
+
+/** Her folder, the script, and a client's folder that its card names. What is typed has the script at the `*`. */
+const beside = (words: readonly string[], client: object = { recognise: { folders: ['/home/alice/osprey/**'], words: ['wader'] } }): Case => ({ async lays(computer) {
+  await tidebook(computer, { 'here.txt': 'a' }, { own: OWN, client: { ...CLIENT, ...client } });
+  await computer.repository('booking', { origin: 'git@example.com:osprey/booking.git' });
+  await computer.puts({ [SCRIPT]: 'draw()', 'booking/a.ts': 'a', 'booking/bin/tool*': '', 'booking/.git/own.js': '', 'osprey/a.ts': 'a', 'osprey/run.js': '', 'Notes/wader.js': '', '/tmp/x/probe.sh': 'echo' });
+  await computer.commits('booking');
+  await computer.links('tidebook/data', '/home/alice/booking');
+  await computer.links('Notes/link.js', '/home/alice/osprey/run.js');
+  return { words: words.map((word) => word === '*' ? computer.path(SCRIPT) : word) };
+} });
+const DOUBTS: Readonly<Record<string, Case>> = {
+  'the script lies in the folder of a client': beside(['node', '/home/alice/osprey/run.js']), 'a link leads to a script of a client': beside(['node', '../Notes/link.js']),
+  'the script lies among the files of the Git of a client': beside(['node', '/home/alice/booking/.git/own.js']), 'the path of the script says a word of a client': beside(['node', '/home/alice/Notes/wader.js']),
+  'the folder of a client behind the script': beside(['node', '*', '/home/alice/osprey/a.ts']), 'the same by a way from here': beside(['node', '*', '../osprey/a.ts']), 'the same in an option': beside(['node', '*', '--in=/home/alice/osprey']), 'the same in an option without a sign between': beside(['node', '*', '-I/home/alice/osprey']),
+  'the folder of a client before the script': beside(['node', '-I/home/alice/osprey', '*']), 'a repository of a client, known by its address alone': beside(['node', '*', '/home/alice/booking/a.ts']), 'the same before the script': beside(['node', '/home/alice/booking/a.ts', '*']),
+  'a link in the folder that leads to a client, behind the script': beside(['node', '*', 'data']), 'a path inside a text': beside(['sh', '-c', 'cat ../booking/a.ts', '*']), 'a program of a client': beside(['/home/alice/booking/bin/tool', '*']),
+  'a word of a client in the command': beside(['node', '*', '--wader']), 'a client whose card has no words': beside(['node', '*'], { recognise: { folders: ['/home/alice/osprey/**'] } }), 'something else that it takes along': beside(['sh', '/tmp/x/probe.sh', '*']), 'a password behind the script': beside(['node', '*', `--key=${KEY}`]),
+  'a file behind the script that nobody has looked for': beside(['node', '*', 'other.txt']),
+};
+for (const [what, one] of Object.entries(DOUBTS)) test(`a doubt about anything that the command names ends without a name: ${what}`, () => nothing(one));
+
+test('for the project of a job nobody looks at more than for the refusal of the same command without --here', async () => {
+  const looked: string[] = [];
+  const counted: Case = { async lays(computer) {
+    const its = await withScript(withCard({}), ['--steps', '20']).lays(computer);
+    const counts = ([name, its]: readonly [string, unknown]) => [name, (...what: unknown[]) => { const does = its as (...all: unknown[]) => unknown; looked.push(`${name} ${typeof what[0] === 'string' ? what[0] : ''}`.trim()); return does(...what); }] as const;
+    const folder = Object.fromEntries(Object.entries(computer.folder).map(counts)) as unknown as typeof computer.folder;
+    return { ...its, swaps: { folder } };
+  } };
+  const isSum = (one: string) => one.startsWith('sum') || one.startsWith('stamp');
+  await onlyItsProject(counted);
+  const here = looked.splice(0).filter((one) => !isSum(one));
+  assert.equal((await typed(counted, false)).job, undefined);
+  const plain = looked.splice(0).filter((one) => !isSum(one));
+  const first = ['where /home/alice/tidebook', 'text /home/alice/tidebook/lease.json'];
+  const forStamp = ['where /home/alice/tidebook'];
+  assert.deepEqual(here, [...first, ...plain, ...forStamp]);
+  assert.deepEqual([plain.at(-1), plain.filter((one) => one.startsWith('lies') && !one.includes('lock')).length], ['where /home/alice/Notes', 2], 'it ends at the script');
 });
