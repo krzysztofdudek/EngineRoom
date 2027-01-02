@@ -1,0 +1,84 @@
+// Every setting that somebody changes from day to day, in one table. The list, the bounds, the refusals and the line of the record all come from it.
+import type { Mend } from '../../rent/offers.ts';
+import type { Name } from '../../shared/domain/texts.ts';
+import type { SetBy } from './changed.ts';
+import type { MendedWhy, NotSet, SettingKind, SettingOf, Unit, WhyFixed } from './codes.ts';
+import { seesArea, seesComputer, seesMoney, type Sees } from './sees.ts';
+import type { Mended } from './stands.ts';
+
+export type SettingValue = number | boolean;
+/** `spends`: more of it raises the most that can be spent. `daily`: it is changed from day to day. `default`: nothing where nobody but a person may say a value. */
+type Row = {
+  readonly of: SettingOf; readonly kind: SettingKind; readonly default: SettingValue | null; readonly daily: boolean; readonly spends: boolean;
+  readonly min?: number; readonly max?: number; readonly step?: number; readonly unit?: Unit;
+};
+const MONEY = { of: 'rented', kind: 'number', default: null, daily: true, spends: true, min: 0, max: 1000, step: 0.5, unit: 'money' } as const;
+const SWITCH = { kind: 'switch', spends: false } as const;
+/** The order is that of a page. */
+export const SETTINGS = [
+  { id: 'rent.on', of: 'rented', ...SWITCH, default: null, daily: true },
+  { id: 'rent.most', of: 'rented', kind: 'number', default: 3, daily: true, spends: false, min: 0, max: 100, step: 1, unit: 'computers' },
+  { id: 'rent.day', ...MONEY },
+  { id: 'rent.month', ...MONEY },
+  { id: 'rent.stays', of: 'rented', ...SWITCH, default: false, daily: false },
+  { id: 'in_queue', of: 'computer', ...SWITCH, default: true, daily: true },
+  { id: 'gives.shared', of: 'computer', kind: 'number', default: 70, daily: true, spends: false, min: 10, max: 100, step: 5, unit: 'percent' },
+  { id: 'person', of: 'computer', kind: 'number', default: 10, daily: false, spends: false, min: 0, max: 1440, step: 5, unit: 'minutes' },
+  { id: 'rented', of: 'area', ...SWITCH, default: false, daily: false },
+] as const satisfies readonly (Row & { readonly id: string })[];
+export type SettingId = typeof SETTINGS[number]['id'];
+
+/** What holds of one setting. `until`: when it ends by itself. `used`: what there is of it. */
+export type Holds = { readonly value: SettingValue | null; readonly until?: number | null; readonly used?: number | null; /** It would change nothing. */ readonly idle?: boolean };
+type Of<O extends SettingOf> = Extract<typeof SETTINGS[number], { of: O }>['id'];
+/** All that holds now. `areas` of the rented ones: those whose card lets work go there. `sets`: who set what last, and `ends`: when it ends by itself, by the key of `keyOf`. */
+export type HoldsNow = {
+  readonly rented: { readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'rented'>, Holds>> };
+  readonly computers: readonly { readonly name: Name; readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'computer'>, Holds>> }[];
+  readonly areas: readonly { readonly name: Name; readonly rented: boolean }[];
+  readonly sets: ReadonlyMap<string, SetBy>; readonly ends: ReadonlyMap<string, number>;
+};
+/** One of them as a reader sees it. */
+export type Standing = { readonly row: Row; readonly id: SettingId; readonly of: Name | null; readonly value: SettingValue | null; readonly max: number | null; readonly used: number | null; readonly whyNot: WhyFixed | null; readonly set: SetBy | null; readonly until: number | null };
+export const keyOf = (id: SettingId, of: Name | null) => of === null ? id : `${id} ${of}`;
+
+/** What this reader may see of them, in the order of the table, and how many more there are. */
+export function listed(sees: Sees, { rented, computers, areas, sets, ends }: HoldsNow): { readonly settings: readonly Standing[]; readonly hidden: number } {
+  const rows: readonly (Row & { readonly id: SettingId })[] = SETTINGS;
+  const stands = (row: typeof rows[number], of: Name | null, { value, until = null, used = null }: Holds, whyNot: WhyFixed | null): Standing =>
+    ({ row, id: row.id, of, value, max: row.max === undefined ? null : Math.max(row.max, typeof value === 'number' ? value : 0), used, whyNot, set: sets.get(keyOf(row.id, of)) ?? null, until: ends.get(keyOf(row.id, of)) ?? until });
+  const every = [
+    ...rows.filter(({ of }) => of === 'rented').map((row) => { const holds = rented.holds[row.id as Of<'rented'>]; return { isSeen: seesMoney(sees, rented), its: stands(row, null, holds, !sees.steers ? 'may-not-steer' : holds.idle ? 'no-effect-now' : null) }; }),
+    ...computers.flatMap((one) => rows.filter(({ of }) => of === 'computer').map((row) => {
+      const holds = one.holds[row.id as Of<'computer'>];
+      const mayChange = sees.steers || (row.id === 'in_queue' && sees.self === one.name);
+      return { isSeen: sees.steers || seesComputer(sees, one), its: stands(row, one.name, holds, !mayChange ? 'may-not-steer' : holds.idle ? 'no-effect-now' : null) };
+    })),
+    ...areas.flatMap((one) => rows.filter(({ of }) => of === 'area').map((row) => ({ isSeen: seesArea(sees, one.name), its: stands(row, one.name, { value: one.rented }, one.rented ? 'no-effect-now' : 'card-says-no') }))),
+  ];
+  const settings = every.filter(({ isSeen }) => isSeen).map(({ its }) => its);
+  return { settings, hidden: every.length - settings.length };
+}
+
+/** What somebody wants to set. `value`: `null` for what holds without a word. */
+export type Wish = { readonly value: SettingValue | null; readonly until: number | null; readonly was: SettingValue | null };
+/** The value that would hold, or why nothing changes. */
+export function judged(one: Standing | undefined, { value: said, until, was }: Wish, now: number): { readonly value: SettingValue } | { readonly refused: NotSet } {
+  if (!one) return { refused: 'unknown-setting' };
+  if (one.whyNot) return { refused: one.whyNot };
+  if (was !== null && was !== one.value) return { refused: 'changed-meanwhile' };
+  const { row, max } = one;
+  const value = said ?? row.default;
+  const isNumber = (some: number) => some >= (row.min ?? 0) && some <= (max ?? Infinity) && (row.unit === 'money' ? Math.abs(some * CENTS - Math.round(some * CENTS)) < 1e-6 : Number.isInteger(some));
+  const fits = value !== null && (typeof value === 'number' ? row.kind === 'number' && isNumber(value) : row.kind === 'switch');
+  return fits && (until === null || until > now) ? { value } : { refused: 'out-of-bounds' };
+}
+const CENTS = 100;
+
+const DOLLAR = 1_000_000;
+const MENDS = { on: ['rent.on', 'off'], most: ['rent.most', 'most-at-once'], day: ['rent.day', 'money-of-the-day'], month: ['rent.month', 'money-of-the-month'] } as const satisfies Readonly<Record<Mend['of'], readonly [SettingId, MendedWhy]>>;
+/** Money is told in the steps in which somebody sets it, and never less than it needs. */
+export function mendedBy({ of, at_least }: Mend): Mended {
+  const [id, why] = MENDS[of];
+  return { id, why, atLeast: at_least === null || of === 'most' || of === 'on' ? at_least : Math.ceil(at_least / DOLLAR / MONEY.step - 1e-9) * MONEY.step };
+}

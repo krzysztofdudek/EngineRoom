@@ -1,0 +1,11 @@
+settings 23 0
+{"form":1,"order":null}
+settings 120 0
+{"form":1,"order":{"id":"rent.month","of":null,"value":60,"until":1807826400000,"was":40,"tries":true,"through":"page"}}
+settings 116 0
+{"form":1,"order":{"id":"in_queue","of":"Anvil","value":null,"until":null,"was":false,"tries":false,"through":null}}
+settings 111 0
+{"form":1,"order":{"id":"rent.day","of":null,"value":7.5,"until":null,"was":null,"tries":false,"through":null}}
+
+refused 36 0
+{"form":1,"refused":"may-not-steer"}

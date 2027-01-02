@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.18.0
+
+The computer that keeps the queue needs 0.18.0 for the settings, and so does each computer where somebody types them. With an older one on either side the command names the one to update, and changes nothing.
+
+### Before you upgrade
+
+- A value that was set with `--until` stays for good when you go back to 0.17.0 before its hour, because 0.17.0 does not know that hour. Set such a limit of money back first.
+
+### Added
+
+- `lease settings` lists what is changed from day to day: renting on or off, how many rented computers at once, the money for a day and for a month, and whether an empty one stays. For each computer it lists whether it takes new jobs, its share of cores while you work there, and after how many minutes nobody is there. For each area it says whether its work may go to rented computers.
+- `lease settings --json` gives a page all that it has to draw: a label, a sentence, the value, the bounds, who changed it last, and whether it can be changed from there.
+- `lease set <id> <value>` changes one of them, such as `lease set rent.month 60`. `--of "<computer>"` names a computer, and `--default` puts back what holds without a word. A running job goes on to its end.
+- `lease set` with `--until <hour or weekday>` lets a value hold for a while. Then the earlier one comes back.
+- `lease set` with `--try` changes nothing. For renting it says what the month can cost at most, and when the money ends.
+- `lease set` with `--was <value>` changes a setting only while that value holds. So two people do not overwrite each other.
+- `lease status --json` names in `rented.mends` the settings that keep the next rented computer away while a job needs one.
+
+### Changed
+
+- The line that the record gets for a changed setting says who changed it with a command, on which computer, and until when. For a change by hand in `computers.json` these fields stay `null`. Switching renting on or off, and taking a computer out or in, now leave such a line too.
+
 ## 0.17.0
 
 The computer that keeps the queue needs 0.17.0 for this, and so does each computer where such a job is typed. With an older one on either side the command says what it said before.

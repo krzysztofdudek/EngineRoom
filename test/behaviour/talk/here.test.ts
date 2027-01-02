@@ -116,6 +116,8 @@ test('what was said and got no answer may have been heard, and only what nobody 
   assert.deepEqual([await passing(rent.clock, rent.command.rent(limit)), rent.disk.rents.length > 0], [{ unsure: null }, true]);
   assert.equal(await passing(asks.clock, asks.command.rent(null)), 'no answer', 'whoever only asks changes nothing');
   assert.equal(await passing(status.clock, status.command.status()), 'no answer');
+  const [sets, lists] = [deaf(), deaf()];
+  assert.deepEqual([await passing(sets.clock, sets.command.settings({ id: name('rent.most'), of: null, value: 2, until: null, was: null, tries: false, through: null })), await passing(lists.clock, lists.command.settings(null))], [{ unsure: null }, 'no answer'], 'and so with a setting');
   // The first receiver heard it, and the one after it refuses. Only a refusal by somebody who has looked says what became of it.
   for (const [refusal, comes] of [[LOST, { unsure: LOST }], [BUSY, BUSY], [GONE, GONE]] as const) {
     for (const cut of [true, false]) {
@@ -170,6 +172,9 @@ test('an order, the status and the report come back as they were said', async ()
   const rent = { do: 'limit', day: 6_000_000, month: 40_000_000, key: null } as const;
   for (const one of [rent, null]) assert.deepEqual(await passing(clock, command.rent(one)), { form: new TextEncoder().encode('{"form":1}') });
   assert.deepEqual(disk.rents, [rent, null]);
+  const setting = { id: name('gives.shared'), of: name('Anvil'), value: 50, until: null, was: 70, tries: true, through: name('page') };
+  for (const one of [setting, null]) assert.deepEqual(await passing(clock, command.settings(one)), { form: new TextEncoder().encode('{"form":1}') });
+  assert.deepEqual(disk.settings, [setting, null]);
   disk.jobs.push(HANDED);
   const [status, report] = [await passing(clock, command.status()), await passing(clock, command.report(17))];
   assert.ok(typeof status === 'object' && 'form' in status && typeof report === 'object' && 'form' in report);

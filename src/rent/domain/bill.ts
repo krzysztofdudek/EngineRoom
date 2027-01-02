@@ -1,7 +1,7 @@
 // What is spent and set aside, and whether one more computer can be paid.
 import { ASIDE_MINUTES, type Rents, type Size } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
-import { costOf, costOfAll, dayOf, monthOf, type Millionths, type Period, type Spell } from './money.ts';
+import { costOf, costOfAll, dayOf, monthOf, type Limits, type Millionths, type Period, type Spell } from './money.ts';
 import type { Around, Computer, State } from './state.ts';
 
 export const MINUTE_MS = 60_000;
@@ -44,6 +44,15 @@ export function noMoneyFor(state: State, from: number, to: number, per_minute: M
     if (spent + aside + cost > limit) why = 'money-set-aside';
   }
   return why;
+}
+/** The lowest limits with which that could be paid. */
+export function leastFor(state: State, from: number, to: number, per_minute: Millionths): Limits {
+  const ends_at = state.billed?.ends_at ?? null;
+  const least = (within: (at: number) => Period, isMonth: boolean) => Math.max(...[from, to - 1].map((at) => {
+    const { spent, aside } = sumOf(state, within(at), from, isMonth);
+    return spent + aside + Math.ceil(costOf({ from, to, per_minute }, within(at)) - 1e-6);
+  }));
+  return { day: least(dayOf, false), month: least((at) => monthOf(at, ends_at), true) };
 }
 /** What the line hears of it. */
 export function paysFor(state: State, { now, offer: { sizes }, tuning: { shut } }: Around): NonNullable<Rents['pays']> | null {

@@ -3,6 +3,7 @@ import { secretInWords } from '../../code/offers.ts';
 import type { GuardOrder } from '../../talk/offers.ts';
 import { SESSIONS } from '../../shared/domain/sessions.ts';
 import { rentTyped, type RentTyped } from './rent.ts';
+import { setTyped, type SetTyped } from './settings.ts';
 import { hourOrDay, type When } from './hours.ts';
 import { isCommandWord, isName, isWholePath, type CommandWord, type Name, type WholePath } from '../../shared/domain/texts.ts';
 
@@ -19,7 +20,7 @@ export type WrongWords =
   | { readonly why: 'without-value'; readonly option: string }
   | { readonly why: 'red' }
   | { readonly why: 'number'; readonly of: 'wait' | 'cancel' | 'first' }
-  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'avoid' | 'leave' | 'status' | 'check' | 'help' };
+  | { readonly why: 'usage'; readonly of: Later | 'guard' | 'report' | 'project' | 'rent' | 'settings' | 'set' | 'out' | 'in' | 'pause' | 'go' | 'full' | 'shared' | 'first' | 'avoid' | 'leave' | 'status' | 'check' | 'help' };
 /** Commands of the design that this program does not have yet. */
 export const LATER = ['key', 'share', 'join'] as const;
 export type Later = (typeof LATER)[number];
@@ -55,6 +56,8 @@ export type Typed =
   | { readonly do: 'try'; readonly command: readonly string[] }
   /** `null`: how renting stands. */
   | { readonly do: 'rent'; readonly rent: RentTyped | null }
+  | { readonly do: 'settings'; readonly json: boolean }
+  | { readonly do: 'set'; readonly set: SetTyped }
   /** Nothing: how it stands. */
   | { readonly do: 'guard'; readonly how: GuardOrder }
   | { readonly do: 'later'; readonly word: Later }
@@ -223,6 +226,8 @@ export function typed(words: readonly string[]): Typed {
     const rent = rentTyped(words.slice(1));
     return rent === undefined ? wrong({ why: 'usage', of: first }) : { do: first, rent };
   }
+  if (first === 'settings') return second === undefined ? { do: first, json: false } : second === '--json' && !more.length ? { do: first, json: true } : wrong({ why: 'usage', of: first });
+  if (first === 'set') { const set = setTyped(words.slice(1)); return set ? { do: first, set } : wrong({ why: 'usage', of: first }); }
   if (first === 'guard') {
     const how = second === undefined ? null : !isOf(second, ['on', 'off']) ? undefined : !more.length ? second : second === 'on' && more.length === 1 && more[0] === '--only-says' ? 'only-says' : undefined;
     return how === undefined ? wrong({ why: 'usage', of: first }) : { do: first, how };

@@ -7,6 +7,7 @@ import type { Clock } from '../../shared/ports/clock.ts';
 import { NOTHING_RENTED, type Around, type Does, type Happened, type Order, type Sees, type State, type Wanting } from '../domain/state.ts';
 import { AGAIN_MS, asksFor, rentsFor, step } from '../domain/step.ts';
 import { rentedNow, type Rented } from '../domain/stands.ts';
+import { expectedWith, mendsOf, type Expected, type Mend, type Other } from '../domain/what-if.ts';
 import { read, written } from '../forms/state.ts';
 import type { Renting } from '../ports/renting.ts';
 
@@ -27,6 +28,10 @@ export type HoldingRent = {
   rents(): Rents | null;
   /** How it stands. `minutes`: the limit of a job that says none. */
   now(minutes: number): Rented | null;
+  /** What a person could set otherwise so that another one comes. */
+  mends(): readonly Mend[];
+  /** What would follow if a person set something otherwise. Nothing changes. */
+  expected(other: Other): Expected | null;
   /** The key of a rented computer that may speak now. */
   keyOf(name: string): Uint8Array | undefined;
   /** Has to come every few seconds. It waits for no answer of the service. */
@@ -63,6 +68,8 @@ export function holdRent(holds: HoldsRent): HoldingRent {
     get fault_at() { return border.fault_at; },
     rents: () => calmly(its.rents, null),
     now: (minutes) => calmly(() => its.now(minutes), null),
+    mends: () => calmly(its.mends, []),
+    expected: (other) => calmly(() => its.expected(other), null),
     keyOf: (name) => calmly(() => its.keyOf(name), undefined),
     tick: () => calmlyDone(its.tick, 'kept'),
     order: (order) => calmlyDone(() => its.order(order), 'fault'),
@@ -86,11 +93,12 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
 
   const around = (): Around => ({ now: clock.now(), offer: renting.offer, tuning: tuning() });
   const moment = (): Moment => ({ now: clock.now(), awake: holding.state.awake, key: '' });
-  const rents = () => { const its = rentsFor(state, around()); return its && { ...its, lets: lets() }; };
+  const rentsWith = (some: State) => { const its = rentsFor(some, around()); return its && { ...its, lets: lets() }; };
+  const rents = () => rentsWith(state);
   const tooLarge = (line: Line) => { const { large, passed } = tooLargeThere(line); return { too_large: large, passed }; };
-  const sees = (): Sees => {
+  const sees = (some: State = state): Sees => {
     const line = holding.state;
-    const its: Settings = { ...settings(), rents: rents() };
+    const its: Settings = { ...settings(), rents: rentsWith(some) };
     return {
       listens: line.listens !== null, waits: toRent(line, moment(), its), rented: atRented(line, moment(), its), ...tooLarge(line), paused: line.pause !== null, taken: (names) => freeName(line, names),
     };
@@ -166,6 +174,8 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
     get state() { return state; },
     rents,
     now: (minutes) => rentedNow(state, sees(), around(), minutes),
+    mends: () => mendsOf(state, sees, around()),
+    expected: (other) => expectedWith(state, other, sees, around()),
     keyOf(name) {
       const one = state.computers.find((its) => its.name === name && its.phase !== 'goes');
       const key = one && keyLying(one.called);

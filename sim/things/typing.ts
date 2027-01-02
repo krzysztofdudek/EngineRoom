@@ -1,7 +1,7 @@
 import type { Code, Found, Picture, Refused, Step } from '../../src/code/offers.ts';
 import { isCommandWord, isCommitNumber, isFileName, isFolderName, isMark, isName, isWholePath, type CommandWord, type Mark, type WholePath } from '../../src/shared/domain/texts.ts';
 import type { Clock } from '../../src/shared/ports/clock.ts';
-import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, Repeats, RentOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
+import type { DoneHere, Fault, HandIn, Hears, KeptFor, Order, Over, OwnJob, Refusal, Repeats, RentOrder, SettingOrder, State, ToOwnQueue, ToReceiver, Unsure, Which, Trouble } from '../../src/talk/offers.ts';
 import { heldLines, lease, say, showing, type Checked, type Mine, type Own } from '../../src/words/offers.ts';
 import { settled } from '../pace.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
@@ -60,6 +60,8 @@ export type Evening = {
   /** What the receiver says to `lease --red`. */
   readonly repeats?: Repeats | Refusal;
   readonly rents?: readonly (Refusal | Unsure | 'no answer' | { readonly form: Uint8Array })[];
+  /** What is said about the settings, one time after the other. Without it the queue only says its state, as one that does not know the word. */
+  readonly settings?: readonly (Refusal | Unsure | 'no answer' | { readonly form: Uint8Array })[];
   /** The queue is kept here, and answers with `rents` itself. */
   readonly keepsQueue?: boolean;
   /** `computer.json` takes no change. */
@@ -89,6 +91,8 @@ export type Typed = {
   readonly sessions: readonly string[];
   /** What was asked about rented computers. */
   readonly rents: readonly (RentOrder | null)[];
+  /** What was asked about the settings. */
+  readonly settings: readonly (SettingOrder | null)[];
   /** Milliseconds from the first letter to the end. */
   readonly took: number; readonly words: readonly (readonly string[])[];
   /** What ran in the folder, without a queue. */
@@ -118,7 +122,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   screen.gives(evening.given ?? '');
   const sessions: string[] = [];
   const [handed, asked, orders, words]: [HandIn[], Which[], Order[], (readonly string[])[]] = [[], [], [], []];
-  const rents: (RentOrder | null)[] = [];
+  const rents: (RentOrder | null)[] = [], settings: (SettingOrder | null)[] = [];
   const forgot: number[] = [];
   for (const { at, does } of then) world.ring(at, () => does(screen));
 
@@ -151,10 +155,12 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
     async follow(which, _from, hears) { asked.push(which); const came = await plays(hears); return typeof came === 'object' && 'unsure' in came ? 'no answer' : came; },
     async order(what) { orders.push(what); return order === 'never' ? new Promise<never>(() => {}) : order; },
     async rent(what) { rents.push(what); return evening.rents?.[rents.length - 1] ?? formed(); },
+    async settings(what) { settings.push(what); return evening.settings?.[settings.length - 1] ?? 'no answer'; },
     red: async (which) => { asked.push(which); return evening.repeats ?? { refused: 'unknown-job' }; },
     guard: formed, status: formed, report: async (since) => { evening.reports?.push(since); return formed(); },
   };
-  const queue: ToOwnQueue = { async rent(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.rent(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },
+  const queue: ToOwnQueue = { async settings(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.settings(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },
+     async rent(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.rent(what); return came === 'no answer' ? { refused: 'connection-ended' } : came; },
     async order(what) { if (!evening.keepsQueue) return 'nobody'; const came = await receiver.order(what); return came === 'no answer' ? { refused: 'connection-ended' } : typeof came === 'object' && !('refused' in came || 'unsure' in came) ? 'done' : came === 'later' ? 'done' : came; } };
   const [runs, result] = [inventedRuns(() => evening.does, () => evening.who?.tells ?? 'could not ask'), inventedResults((folder) => folder !== '/nowhere')];
   const all = lease(line, { terminal: screen, runs, result, speaks: { say, showing, heldLines }, clock, chance: keysFrom(chanceOf(7)), seesEnded: async (session) => { sessions.push(session); return evening.ended === 'never' ? new Promise<never>(() => {}) : evening.ended === undefined ? null : new TextEncoder().encode(evening.ended); }, code: evening.real?.code ?? code, receiver, queue, check: evening.checked ?? (async () => ({ form: { version: nameOf('1.0.0'), receiver_version: null, whole: true, wrong: [], computers: null }, faults: [], number: null, unaddressed: false, queue: null })), forgetsQueue: async () => { forgot.push(orders.length); return evening.keepsSettings ? 'could not ask' : 'kept'; }, mine, faults, folder: given(isWholePath, evening.real?.folder ?? '/Users/alice/tidebook'), own, agent, who: evening.who?.words ?? null });
@@ -165,7 +171,7 @@ export async function types(line: readonly string[], evening: Evening = {}): Pro
   for (;;) {
     await settled();
     if (thrown.length) throw thrown[0];
-    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, took, words, ran: runs.started, places: runs.runs, askedWho: runs.asked, cutShort: runs.cutShort(), results: result.lies, dropped, stopped };
+    if (exit !== undefined) return { exit, screen, handed, asked, orders, forgot, sessions, rents, settings, took, words, ran: runs.started, places: runs.runs, askedWho: runs.asked, cutShort: runs.cutShort(), results: result.lies, dropped, stopped };
     if (!world.next()) throw new Error(`nothing goes on any more\n${screen.shown}`);
   }
 }

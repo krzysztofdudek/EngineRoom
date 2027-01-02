@@ -2,7 +2,8 @@
 import { isName, type CommitNumber, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import type { Ceiling, HeldTo, LastResort, Late, Mode, NeverRented, NoCores, OtherSystem, Pause, Span, Whole, Wrong } from '../../line/offers.ts';
 import type { Lately, Typed } from './today.ts';
-import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting } from './codes.ts';
+import type { CardState, ComputerState, CouldNot, HeldBy, JobState, Limit, MoneyOf, NotRented, What, WhyNothingRented, WhyNotMore, WhyStopped, WhyWaiting, MendedWhy } from './codes.ts';
+import type { SettingId } from './settings.ts';
 
 export const SYSTEMS = ['any', 'linux', 'macos'] as const;
 export type System = typeof SYSTEMS[number];
@@ -85,8 +86,12 @@ export type MoreMoney = {
   /** A job waits for which one could be rented. */
   readonly isAwaited: boolean;
   readonly there: readonly Name[];
+  /** What a person could set otherwise so that another one comes, the nearest first. */
+  readonly mends?: readonly Mended[];
   readonly wanted: number; readonly hoursMonth: number; readonly each: readonly RentedComputer[];
 };
+/** `atLeast`: the lowest value that does, and `null` for a switch. */
+export type Mended = { readonly id: SettingId; readonly why: MendedWhy; readonly atLeast: number | null };
 /** `leaves`: it takes nothing new. */
 export type Standing = { readonly name: Name; readonly state: 'comes' | 'runs' | 'free'; readonly leaves: boolean };
 export type RentedComputer = Standing & { readonly empty?: Empty };

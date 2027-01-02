@@ -1,5 +1,5 @@
 // Both ends in memory, for whoever builds one of them: a receiver that plays a script to a command, and a queue that only remembers.
-import type { AtQueue, AtReceiver, FileUp, From, HandIn, HandUp, HowFar, KeptHere, Look, Order, Over, Printed, Refusal, RentOrder, State, ToComputer } from '../../src/talk/offers.ts';
+import type { AtQueue, AtReceiver, FileUp, From, HandIn, HandUp, HowFar, KeptHere, Look, Order, Over, Printed, Refusal, RentOrder, SettingOrder, State, ToComputer } from '../../src/talk/offers.ts';
 import { follows } from '../../src/talk/offers.ts';
 import type { Bytes, Mark, Name } from '../../src/shared/domain/texts.ts';
 import type { Clock } from './clock.ts';
@@ -24,9 +24,9 @@ export const inPieces = (bytes: Uint8Array, piece = 1_000, lacks = 0): Bytes => 
 /** What an invented receiver says of each job, in its order. A number is a rest of so many milliseconds. */
 export type Play = readonly (State | { readonly prints: string; readonly run: Mark } | Over | Refusal | number)[];
 type Live = { state: State | undefined; over: Over | undefined; refusal: Refusal | undefined; readonly printed: { readonly run: Mark; readonly at: number; readonly bytes: Uint8Array }[]; changed: PromiseWithResolvers<void> };
-export type Remembered = { readonly jobs: HandIn[]; readonly orders: Order[]; readonly rents: (RentOrder | null)[]; readonly froms: (From | null)[]; handIns: number; readonly lives: Map<Mark, Live> };
+export type Remembered = { readonly jobs: HandIn[]; readonly orders: Order[]; readonly rents: (RentOrder | null)[]; readonly settings: (SettingOrder | null)[]; readonly froms: (From | null)[]; handIns: number; readonly lives: Map<Mark, Live> };
 /** Its jobs live on when a receiver is gone: give the same one to the next. */
-export const receivingDisk = (): Remembered => ({ jobs: [], orders: [], rents: [], froms: [], handIns: 0, lives: new Map() });
+export const receivingDisk = (): Remembered => ({ jobs: [], orders: [], rents: [], settings: [], froms: [], handIns: 0, lives: new Map() });
 
 /** With `anew` it says all that was printed again, whatever the command has already, and in one piece. */
 export function playing(clock: Clock, play: Play, disk: Remembered, number: Name | null, anew = false): AtReceiver {
@@ -82,6 +82,7 @@ export function playing(clock: Clock, play: Play, disk: Remembered, number: Name
       }
     },
     async order(order) { disk.orders.push(order); return 'done'; },
+    async settings(order) { disk.settings.push(order); return { form: encoded('{"form":1}') }; },
     async rent(order) { disk.rents.push(order); return { form: encoded('{"form":1}') }; },
     status: async () => ({ form: encoded('{"form":1}'), own: number ? disk.jobs.map(({ typed: { whole, folder, session, title } }) => ({ number, state: 'runs' as const, whole, folder, run: null, session, title })) : [], trouble: null, waits_to_change: false }),
     report: async (since) => ({ form: encoded(`{"form":1,"since":${since}}`) }),
@@ -139,6 +140,7 @@ export function strayIn(said: readonly (KeptHere | State | Printed)[], really: (
 export function rememberingQueue() {
   const kept = {
     rents: [] as (RentOrder | null)[],
+    settings: [] as (SettingOrder | null)[],
     looks: [] as { readonly from: Name; readonly look: Look }[], jobs: new Map<Mark, HandUp>(), code: new Map<string, Uint8Array>(), output: new Map<Mark, Uint8Array>(),
     files: new Map<string, { readonly file: FileUp; readonly bytes: Uint8Array }>(), orders: [] as Order[], half: 0,
     /** What each computer has to know now. */
@@ -170,6 +172,7 @@ export function rememberingQueue() {
     async fileUp(_, file, bytes) { const all = await whole(bytes); if (all !== 'gone') kept.files.set(`${file.run} ${file.nth}`, { file, bytes: all }); return 'kept'; },
     async fileDown(_, { run, nth }) { const one = kept.files.get(`${run} ${nth}`); return one ? { file: one.file, bytes: inPieces(one.bytes) } : NOT_THERE; },
     async order(_, order) { kept.orders.push(order); return 'done'; },
+    async settings(_, order) { kept.settings.push(order); return { form: encoded('{"form":1}') }; },
     async rent(_, order) { kept.rents.push(order); return { form: encoded('{"form":1}') }; },
     status: async () => ({ form: encoded('{"form":1}') }),
     report: async (_, since) => ({ form: encoded(`{"form":1,"since":${since}}`) }),

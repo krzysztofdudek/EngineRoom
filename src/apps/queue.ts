@@ -1,17 +1,18 @@
 // The program that keeps the queue. It holds the line of all computers, their output and their code on its way, answers them, and
 // calls nobody. Every move is kept first and told after that.
-import { countsAgain, hold, isAlmostFull, isRed, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunThere, meant, namedBy, NO_PLACES, nobodyAfter, rentedShut, processorOf, goneWays, made, readComputers, readTuning, settingsAt, sharesOf, standing, withRented, wordsOf, writtenMoved, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Made, type Moment, type Refusal as NotDone, type Refused, type Run, type SaidOfComputers, type Tuned } from '../line/offers.ts';
+import { countsAgain, GIVES, hold, isAlmostFull, isRed, isRentedName, holdsFor, jobsWith, mayNotLeave, mayRunThere, meant, namedBy, NO_PLACES, nobodyAfter, PERSON_MINUTES, rentedShut, processorOf, goneWays, made, readComputers, readTuning, settingsAt, sharesOf, standing, withRented, withRooms, wordsOf, writtenMoved, toRent, UNTUNED, type Happened, type Holding, type HoldsLine, type Computer as InLine, type Job, type Line, type Made, type Moment, type Refusal as NotDone, type Refused, type Run, type SaidOfComputers, type Tuned } from '../line/offers.ts';
 import { judge as judgeBy, type Judge, type Judged } from '../code/offers.ts';
 import { holdRent, readTuning as readRentTuning, TUNING, type HoldingRent, type Renting, type ServiceKeyFile } from '../rent/offers.ts';
 import { fault } from '../shared/domain/fault.ts';
-import { isMark, isName, isServiceKey, isWholePath, type Bytes, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../shared/domain/texts.ts';
+import { fieldIn, withField } from '../shared/domain/placed-json.ts';
+import { isMark, isName, isServiceKey, isSettingsText, isWholePath, type Bytes, type FileName, type Mark, type Name, type ServiceKey, type WholePath } from '../shared/domain/texts.ts';
 import { written as asNote } from '../shared/domain/noted.ts';
 import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shared/domain/together.ts';
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { From, Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, isByHand, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
-import { changedIn, endedOf, expectedOf, firstIn, latelyIn, settingsSet, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Lately, type Record as Ends, type Sees, type Setting, type Stands } from '../telling/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
+import { changedIn, dueIn, endedOf, expectedOf, firstIn, judged, keyOf, latelyIn, listed, notSetForm, outUntil, piled, setForm, settingsForm, settingsSet, triedForm, withSets, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Holds, type HoldsNow, type Lately, type NotSet, type Pile, type Record as Ends, type Sees, type SetForm, type Setting, type SettingId, type SettingValue, type Standing, type Stands, type Word } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
   /** `computers.json`, all that is said of computers. It counts from the next tick on. */
@@ -73,6 +74,13 @@ type Money = (typeof MONEY)[number];
 type Numbers = Readonly<Record<Money, number | null>>;
 /** Limits of money are kept in millionths of a dollar, and people write dollars. */
 const DOLLAR = 1_000_000;
+const BY_ITSELF: Word = { by: 'program', on: null, from: null };
+/** How the record calls what a key of a setting means. */
+const IN_RECORD: Readonly<Record<SettingId, (of: string) => readonly string[]>> = {
+  'rent.on': () => ['rent.on'], 'rent.most': () => ['rent.size', 'rent.most'], 'rent.day': () => ['rent.limit.day'], 'rent.month': () => ['rent.limit.month'], 'rent.stays': () => ['rent.emptyMinutes'],
+  in_queue: (of) => [`computers.${of}.in_queue`], 'gives.shared': (of) => [`computers.${of}.gives.shared`], person: (of) => [`computers.${of}.person`], rented: () => [],
+};
+const namesOf = (key: string): readonly string[] => { const [id = ''] = key.split(' ', 1); return IN_RECORD[id as SettingId](key.slice(id.length + 1)); };
 const no = (refused: Exclude<Refusal['refused'], 'output-gone' | 'cannot-begin' | 'has-jobs' | 'of-group'>): Refusal => ({ refused });
 const NOT_DONE: Readonly<Record<NotDone | 'no-room' | 'another-holder' | 'fault', Refusal>> = {
   'unknown-job': no('unknown-job'), 'has-ended': no('too-late'), 'does-not-wait': no('too-late'), 'may-not-steer': no('may-not-steer'), 'unknown-computer': no('unknown-computer'),
@@ -124,12 +132,19 @@ function turns() {
 }
 
 const parsed = (text: string): unknown => { try { return JSON.parse(text); } catch (error) { if (error instanceof SyntaxError) return undefined; throw error; } };
+/** An end that is still to come. */
+const ahead = (until: number | null, now: number) => until !== null && until > now ? until : null;
 /** Small things lie beside the line, and are kept with it. */
 const SET = 'settings';
 /** The last text of `computers.json` that could be read. After a new start it holds while the file itself cannot be read. */
 const GOOD = 'computers';
 /** What the file and the state said of money when they were compared last, so that it is known which of the two somebody has changed since. */
 const COMPARED = 'money';
+/** What stands again when a setting ends that holds until an hour. */
+const ENDS = 'ends';
+/** What stood there before, as it was written. `outs`: those who held a computer. */
+type Back = { readonly written: unknown } | { readonly on: boolean; readonly until: number | null } | { readonly outs: readonly Pick<Out, 'until' | 'as' | 'because'>[] };
+type Out = InLine['outs'][number];
 const beside = { work: (job: Mark) => `work ${job}`, end: (run: Mark) => `end ${run}`, file: (run: Mark, nth: number) => `file ${run} ${nth}` };
 /** Large ones lie on the shelf. */
 const shelved = { output: (run: Mark) => `runs/${run}/output`, file: (run: Mark, nth: number, all = 1) => `runs/${run}/files/${nth}${all > 1 ? `-${all}` : ''}` };
@@ -297,7 +312,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
    * What a person has said of rented ones in a command stands in the file too. Without the file the command says so, and nothing is different. Nothing else
    * in the file changes, whoever has just written it, and only what an entry needs to be one is added.
    */
-  const writesRented = (order: Exclude<RentOrder, { readonly do: 'off' }>) => inTurn('computers', async (): Promise<'kept' | 'computers-not-written' | NoFile> => {
+  const writesRented = (numbers_: Readonly<Partial<Record<Money, number>>>, isOn = false) => inTurn('computers', async (): Promise<'kept' | 'computers-not-written' | NoFile> => {
     const now = await toWrite();
     // As long as the files of before hold, the state alone says it, and the new file is made from that.
     if (now === 'not yet') return 'kept';
@@ -305,8 +320,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const { said } = now;
     const { wanted } = renter.state;
     const numbers = {
-      ...!said.rented && wanted !== null && { most: wanted }, ...(!said.rented || (order.do === 'on' && !said.rented.money)) && inDollars(),
-      ...order.do === 'size' && { most: order.most }, ...order.do === 'limit' && { day: order.day / DOLLAR, month: order.month / DOLLAR },
+      ...!said.rented && wanted !== null && { most: wanted }, ...(!said.rented || (isOn && !said.rented.money)) && inDollars(), ...numbers_,
     };
     if (Object.keys(numbers).length === 0) return 'kept';
     const next = withRented(now.text, numbers);
@@ -403,16 +417,19 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     }
   });
   /** What was set when this was last looked at, so that a change is seen also when it was made while no queue ran. */
-  const writesSettings = () => inTurn('record', async () => {
+  const writesSettings = (word: (name: string) => Word | undefined = endedBy) => inTurn('record', async () => {
     // The names of some are new in the new file, and what they say is not.
     const [last, at] = [isMade ? undefined : lies<readonly Setting[]>(SET), clock.now()];
-    const now = settingsSet({ entries: tuned.entries, rent: rentTuned.tuning, limits: renter.state.limits, size: renter.state.wanted, computers: holding.state.computers.filter(({ name }) => !isRentedName(name)) }, last ?? [], at);
-    const changes = changedIn(last ?? [], now, at);
-    if (last && changes.length === 0) return;
-    // The first look has nothing to compare with.
+    const now = settingsSet({ entries: tuned.entries, rent: rentTuned.tuning, limits: renter.state.limits, size: renter.state.wanted, computers: holding.state.computers.filter(({ name }) => !isRentedName(name)), on: { is: renter.state.on, until: renter.state.until }, ends: new Map(Object.entries(ends()).flatMap(([key, pile]) => { const until = pile.at(-1)?.until; return until === undefined ? [] : namesOf(key).map((name) => [name, until] as const); })) }, last ?? [], at);
+    // The first look has nothing to compare with, and only what somebody sets just then is a change.
+    const changes = changedIn(last ?? [], now, at, word).filter(({ name }) => last || word(name));
+    if (last && changes.length === 0 && now.length === last.length) return;
     if (last) for (const one of changes) { const how = await record.changed(one); if (how !== 'kept') return; }
-    if (await holding.keep(written(SET, now)) === 'kept') isMade = false;
+    if (await holding.keep(written(SET, withSets(last ?? [], now, changes))) === 'kept') isMade = false;
   });
+  /** Nobody says a word when one of these ends at its own hour. */
+  const endedBy = (name: string): Word | undefined => name.endsWith('.in_queue') || (name === 'rent.on' && renter.state.switched?.by === 'program') ? BY_ITSELF : undefined;
+  const ends = () => lies<Readonly<Record<string, Pile<Back>>>>(ENDS) ?? {};
   /** One that can be read now is there after the next start, whatever becomes of the file. */
   const keepsGood = async () => { if (good && holding.beside.get(GOOD) !== good.text) await holding.keep({ puts: new Map([[GOOD, good.text]]) }); };
   const seesOf = (from: Name): Sees => isRentedName(from) ? { self: from, areas: [], steers: false } : from === self() ? { self: from, areas: 'all', steers: true }
@@ -424,7 +441,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const [line, now, tuning] = [holding.state, moment(), settings()];
     const told = [...new Set(line.jobs.map(({ asks }) => asks.typed_on))].flatMap((name) => standing(line, name, now, tuning, true));
     const money = renter.state.limits && renter.now(tuning.everywhere.minutes);
-    return standsOf(line, told, now, tuning, wrongsNow(), money && { now: money, jobs: toRent(line, now, tuning), areas }, lately);
+    return standsOf(line, told, now, tuning, wrongsNow(), money && { now: money, jobs: toRent(line, now, tuning), areas, mends: renter.mends() }, lately);
   }
   /** What its receiver has to know of what is said of it here: with whom it shares its processor, for the time when this queue is silent, and for which programs it keeps memory. */
   const saidOf = (from: Name) => {
@@ -617,6 +634,22 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   const isWhole = async ({ run, printed, files }: Ended) => await shelf.length(shelved.output(run)) >= printed
     && (!files || !('count' in files) || Array.from({ length: files.count }, (_, nth) => nth).every((nth) => holding.beside.has(beside.file(run, nth))));
 
+  async function orderNow(from: Name, order: Exclude<Order, Leave>): Promise<Refusal | Done> {
+    // What runs on a rented computer has its key too. Whose jobs are not taken speaks for no project either.
+    if (isByHand(order) && (isRentedName(from) || hasLeft(from))) return no('may-not-steer');
+    const happened = happens(from, order);
+    if ('refused' in happened) return happened;
+    const had = firstIn(holding.state);
+    const refused = await move(happened);
+    if (refused?.refused === 'of-group' && 'of' in happened) return { ...refused, group: meant(holding.state, happened.of)[0]?.facts.group?.name ?? null };
+    if (refused) return refused;
+    if (happened.what === 'out' && !holdsFor(holding.state, happened.of, happened.out.as)) return no('is-back');
+    if (happened.what === 'project-first') return !happened.ends && had && had.project !== happened.project ? { whom: [], instead: seesProject(seesOf(from), had) ? had.project : null } : 'done';
+    const named = happened.what === 'avoid' || happened.what === 'avoid-ends' ? namedBy(holding.state, happened.of) : 'of' in happened ? meant(holding.state, happened.of) : [];
+    const [first] = named;
+    const whom = happened.what === 'mode' && first ? holding.state.computers.filter((one) => processorOf(one) === processorOf(first)) : named;
+    return whom.length < 2 ? 'done' : { whom: whom.map((one) => isSeen(from, one) ? one.name : null) };
+  }
   const answers: AtQueue = {
     said: (from, said) => inTurn(`said ${from}`, async () => {
       if (hasLeft(from)) return no('unknown-computer');
@@ -789,25 +822,13 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     },
     async order(from, order) {
       if (order.do === 'leave') return inTurn(`said ${order.of ?? from}`, () => leaves(from, order));
-      // What runs on a rented computer has its key too. Whose jobs are not taken speaks for no project either.
-      if (isByHand(order) && (isRentedName(from) || hasLeft(from))) return no('may-not-steer');
-      const happened = happens(from, order);
-      if ('refused' in happened) return happened;
-      const had = firstIn(holding.state);
-      const refused = await move(happened);
-      if (refused?.refused === 'of-group' && 'of' in happened) return { ...refused, group: meant(holding.state, happened.of)[0]?.facts.group?.name ?? null };
-      if (refused) return refused;
-      if (happened.what === 'out' && !holdsFor(holding.state, happened.of, happened.out.as)) return no('is-back');
-      if (happened.what === 'project-first') return !happened.ends && had && had.project !== happened.project ? { whom: [], instead: seesProject(seesOf(from), had) ? had.project : null } : 'done';
-      const named = happened.what === 'avoid' || happened.what === 'avoid-ends' ? namedBy(holding.state, happened.of) : 'of' in happened ? meant(holding.state, happened.of) : [];
-      const [first] = named;
-      const whom = happened.what === 'mode' && first ? holding.state.computers.filter((one) => processorOf(one) === processorOf(first)) : named;
-      return whom.length < 2 ? 'done' : { whom: whom.map((one) => isSeen(from, one) ? one.name : null) };
+      if (order.do === 'out' || order.do === 'in') return inTurn(SET, async () => { const how = await orderNow(from, order); await writesSettings((name) => name.endsWith('.in_queue') ? { by: order.as === null ? 'person' : 'program', on: from, from: null } : endedBy(name)); return how; });
+      return orderNow(from, order);
     },
     async rent(from, order) {
       const sees = seesOf(from);
       if (order) {
-        const refused = sees.steers ? await orders(order) : no('may-not-steer');
+        const refused = sees.steers ? await orders(from, order) : no('may-not-steer');
         if (refused) return refused;
       }
       const { state: { limits, unread }, fault_at } = renter;
@@ -817,20 +838,184 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       const form = rented(stands, sees, fault_at);
       return form ? { form: formOf(form) } : no('may-not-steer');
     },
+    async settings(from, order) {
+      if (isRentedName(from) || hasLeft(from)) return no('may-not-steer');
+      await readsAreas();
+      return { form: formOf(order ? await inTurn(SET, () => sets(from, order)) : settingsForm(listed(seesOf(from), holdsNow()), clock.now())) };
+    },
     // What runs on a rented computer has its key too, so that one hears nothing of others here.
     status: async (from) => isRentedName(from) ? no('may-not-steer') : ({ form: formOf(status(standsNow(await latelyOf(clock.now())), seesOf(from))) }),
     /** One line for each job. */
     report: async (from, since) => isRentedName(from) ? no('may-not-steer') : ({ form: new TextEncoder().encode((await report(record, seesOf(from), since)).map((one) => `${JSON.stringify(one)}\n`).join('')) }),
   };
+  /** All that can be set and how it stands now. */
+  function holdsNow(): HoldsNow {
+    const [now, tuning] = [clock.now(), withRooms({ line: holding.state, now: moment(), settings: settings() })];
+    const { limits, on, until, wanted, computers } = renter.state;
+    const money = limits && renter.now(tuning.everywhere.minutes);
+    const idle = limits === null;
+    const own = holding.state.computers.filter(({ name }) => !isRentedName(name));
+    const known = new Map((lies<readonly Setting[]>(SET) ?? []).flatMap(({ name, set }) => set ? [[name, set]] : []));
+    const saidUntil = (...path: readonly string[]) => tuned.entries.find((one) => one.path.join('\n') === path.join('\n'))?.until ?? null;
+    const ofOne = (one: InLine) => {
+      const { person, gives } = tuning.computers.get(one.name) ?? {};
+      const out = outUntil(one, now);
+      // Inside another one nobody sits, and that one alone says how much of the processor jobs may have.
+      const isInner = one.facts.group !== null && one.facts.group.alone !== one.name;
+      return {
+        in_queue: { value: out === undefined, until: out ?? null }, 'gives.shared': { value: gives?.shared ?? GIVES.shared, until: ahead(saidUntil('computers', one.name, 'gives', 'shared'), now), idle: isInner || !tuning.rooms?.has(one.name) },
+        person: { value: person === 'never' ? 0 : person ?? PERSON_MINUTES, until: ahead(saidUntil('computers', one.name, 'person'), now), idle: isInner },
+      } satisfies Record<string, Holds>;
+    };
+    const all: Omit<HoldsNow, 'sets' | 'ends'> = {
+      rented: { areas, holds: {
+        'rent.on': { value: on, until, idle }, 'rent.most': { value: wanted ?? rentTuned.tuning.most, used: computers.length, idle },
+        'rent.day': { value: limits && limits.day / DOLLAR, used: money ? money.today.spent / DOLLAR : null, idle }, 'rent.month': { value: limits && limits.month / DOLLAR, used: money ? money.month.spent / DOLLAR : null, idle },
+        'rent.stays': { value: rentTuned.tuning.emptyMinutes === 0, idle },
+      } },
+      computers: own.map((one) => ({ name: one.name, areas: one.facts.areas ?? [], holds: ofOne(one) })),
+      areas: [...new Set([...areas, ...own.flatMap(({ facts }) => facts.areas ?? [])])].toSorted().map((name) => ({ name, rented: areas.includes(name) })),
+    };
+    const keys = [...(['rent.on', 'rent.most', 'rent.day', 'rent.month', 'rent.stays'] as const).map((id) => keyOf(id, null)), ...own.flatMap(({ name }) => (['in_queue', 'gives.shared', 'person'] as const).map((id) => keyOf(id, name)))];
+    return {
+      ...all, ends: new Map(Object.entries(ends()).flatMap(([key, pile]) => pile.at(-1) ? [[key, pile.at(-1)?.until ?? 0] as const] : [])),
+      sets: new Map(keys.flatMap((key) => { const its = namesOf(key).flatMap((name) => known.get(name as Name) ?? []).toSorted((a, b) => b.since - a.since)[0]; return its ? [[key, its] as const] : []; })),
+    };
+  }
+  /** Whoever keeps the queue sees all of them. */
+  const standingOf = (key: string) => listed({ self: self(), areas: 'all', steers: true }, holdsNow()).settings.find((one) => keyOf(one.id, one.of) === key);
+  const keepsEnds = async (all: Readonly<Record<string, Pile<Back>>>): Promise<boolean> => {
+    const some = Object.fromEntries(Object.entries(all).filter(([, pile]) => pile.length > 0));
+    return JSON.stringify(some) === JSON.stringify(ends()) || await holding.keep(written(ENDS, some)) === 'kept';
+  };
+  /** Sets one, in the turn of all that is set here, so that what was judged still holds. */
+  async function sets(from: Name, order: SettingOrder): Promise<SetForm> {
+    const sees = seesOf(from);
+    await looksAtFile();
+    await writesSettings();
+    const look = () => listed(sees, holdsNow()).settings.find((some) => order.id === some.id && some.of === (order.of ?? (some.row.of === 'computer' ? from : null)));
+    const one = look();
+    const may = judged(one, order, clock.now());
+    if (!one || 'refused' in may) return notSetForm('refused' in may ? may.refused : 'unknown-setting', one);
+    const { value } = may, { id } = one, { until } = order;
+    if (order.tries) return triedForm(one.row.of === 'rented' ? renter.expected(otherwise(id, value)) : null, clock.now());
+    if (value === one.value && until === one.until) return setForm(one, clock.now());
+    const [key, before, back] = [keyOf(id, one.of), ends(), backOf(id, one)];
+    // The word to take a computer out has an end of its own.
+    const pile = id === 'in_queue' && !value ? [] : piled(before[key] ?? [], { value, until, back });
+    // First what comes back, so that a stop in between leaves no higher limit without its end.
+    if (!await keepsEnds({ ...before, [key]: pile })) return notSetForm('not-kept', one);
+    const refused = await puts(id, one.of, value, until, sees.steers ? null : from);
+    if (refused) { await keepsEnds(before); return notSetForm(refused, look()); }
+    await writesSettings((name) => namesOf(key).includes(name) || (id === 'in_queue' && name.endsWith('.in_queue')) ? { by: 'person', on: from, from: order.through } : endedBy(name));
+    return setForm(look() ?? one, clock.now());
+  }
+  const otherwise = (id: SettingId, value: SettingValue): Parameters<HoldingRent['expected']>[0] => {
+    const { limits } = renter.state;
+    const money = Math.round(Number(value) * DOLLAR);
+    return id === 'rent.on' ? { on: value === true } : id === 'rent.most' ? { most: Number(value) } : limits && id === 'rent.day' ? { limits: { ...limits, day: money } } : limits && id === 'rent.month' ? { limits: { ...limits, month: money } } : {};
+  };
+  /** The way to what the file says of it. */
+  const wayOf = (id: SettingId, of: Name | null): readonly string[] | null => id === 'person' && of ? ['computers', of, 'person'] : id === 'gives.shared' && of ? ['computers', of, 'gives', 'shared'] : id === 'rent.stays' && good?.said.rented ? ['computers', good.said.rented.name, 'rented', 'empty_minutes'] : null;
+  /** Of money and of the number that holds and not the one in the file, which can be a higher one that nobody has let hold. */
+  function backOf(id: SettingId, one: Standing): Back {
+    if (id === 'rent.on') return { on: renter.state.on, until: renter.state.until };
+    if (id === 'in_queue') return { outs: holding.state.computers.find(({ name }) => name === one.of)?.outs.map(({ until, as, because }) => ({ until, as, because })) ?? [] };
+    const way = wayOf(id, one.of);
+    return { written: way ? good && fieldIn(good.text, way) : one.value };
+  }
+  /** Writes one field of the file. */
+  const writesField = (id: SettingId, of: Name | null, value: unknown) => inTurn('computers', async (): Promise<NotSet | null> => {
+    const now = await toWrite(), way = wayOf(id, of);
+    const next = way && typeof now === 'object' ? withField(now.text, way, value) : undefined;
+    if (next === undefined || !isSettingsText(next) || await file.write(next) !== 'kept') return 'not-kept';
+    await tunes();
+    return null;
+  });
+  async function putsMoney(what: Money, value: number): Promise<NotSet | null> {
+    const wrote = await writesRented({ [what]: value });
+    const { limits } = renter.state;
+    if (wrote !== 'kept' || !limits) return 'not-kept';
+    await tunes();
+    const how = await renter.order(what === 'most' ? { do: 'size', most: value } : { do: 'limit', limits: { ...limits, [what]: Math.round(value * DOLLAR) } });
+    await rentsAsSaid([what]);
+    return how === 'kept' ? null : 'not-kept';
+  }
+  /** What a value means where it stands. `undefined` takes the field away, so the file holds only what differs from the defaults. */
+  async function puts(id: SettingId, of: Name | null, value: SettingValue, until: number | null, by: Name | null): Promise<NotSet | null> {
+    switch (id) {
+      case 'rent.on': {
+        if (value && await writesRented({}, true) !== 'kept') return 'not-kept';
+        await tunes();
+        return await renter.order(value ? { do: 'on', until: null } : { do: 'off', now: false }) === 'kept' ? null : 'not-kept';
+      }
+      case 'rent.most': case 'rent.day': case 'rent.month': return putsMoney(id === 'rent.most' ? 'most' : id === 'rent.day' ? 'day' : 'month', Number(value));
+      case 'rent.stays': {
+        if (!good?.said.rented && await writesRented({}) !== 'kept') return 'not-kept';
+        await tunes();
+        return writesField(id, of, value ? 0 : undefined);
+      }
+      case 'in_queue': {
+        if (!of) return 'unknown-setting';
+        const refused = await move(value ? { what: 'in', of, as: null, by } : { what: 'out', of, by, out: { until, because: null, as: null } });
+        return !refused ? null : refused.refused === 'of-group' ? 'no-effect-now' : refused.refused === 'may-not-steer' ? 'may-not-steer' : 'not-kept';
+      }
+      case 'gives.shared': return writesField(id, of, value === GIVES.shared ? undefined : value);
+      case 'person': return writesField(id, of, value === PERSON_MINUTES ? undefined : value === 0 ? 'never' : value);
+      case 'rented': return 'card-says-no';
+    }
+  }
+  /** Puts back what stood there before. */
+  async function putsBack({ id, of, value: held }: Standing, back: Back): Promise<NotSet | null> {
+    if ('on' in back) return !back.on || ahead(back.until, clock.now()) !== back.until ? puts(id, of, false, null, null) : await renter.order({ do: 'on', until: back.until }) === 'kept' ? null : 'not-kept';
+    if ('outs' in back) {
+      for (const out of back.outs) if (of && (out.until === null || out.until > clock.now())) { const refused = await move({ what: 'out', of, by: null, out }); if (refused) return 'not-kept'; }
+      return null;
+    }
+    if (wayOf(id, of)) return writesField(id, of, back.written);
+    const [what, number] = [id === 'rent.most' ? 'most' : id === 'rent.day' ? 'day' : 'month', Number(back.written)] as const;
+    const how = await putsMoney(what, number);
+    const { limits } = renter.state;
+    // While nobody can write the file a lower number holds all the same.
+    if (how && limits && number < Number(held)) return await renter.order(what === 'most' ? { do: 'size', most: number } : { do: 'limit', limits: { ...limits, [what]: Math.round(number * DOLLAR) } }) === 'kept' ? null : how;
+    return how;
+  }
+  /** Ends what was set until an hour that has come. Whatever somebody has said meanwhile holds. */
+  async function endsDue(): Promise<void> {
+    for (const [key, pile] of Object.entries(ends())) {
+      if (key.startsWith(RENT) && renter.state.unread) continue;
+      const one = standingOf(key);
+      const due = dueIn(pile, one?.value ?? null, clock.now());
+      if (due === 'nothing') continue;
+      if (due !== 'drops' && one) {
+        // What was changed by hand until now is no change of this one.
+        await writesSettings();
+        if (await putsBack(one, due.back)) continue;
+      }
+      await keepsEnds({ ...ends(), [key]: due === 'drops' ? [] : due.rest });
+      await writesSettings((name) => due !== 'drops' && namesOf(key).includes(name) ? BY_ITSELF : endedBy(name));
+    }
+  }
   /** What a person orders about rented computers. The answer waits a moment for what the service says. */
-  async function orders(order: RentOrder): Promise<Refusal | null> {
+  async function orders(from: Name, order: RentOrder): Promise<Refusal | null> {
+    const refused = await inTurn(SET, () => ordersNow(from, order));
+    if (refused) return refused;
+    // What these two change shows at once, so nobody waits for the service.
+    if (order.do === 'size' || (order.do === 'off' && !order.now)) return null;
+    if (order.do !== 'off' || renter.state.unread) renter.asks();
+    let calm = () => {};
+    await Promise.race([Promise.all([renter.answers(), readsAreas()]), new Promise<void>((resolve) => { calm = clock.ring(SERVICE_MS, resolve); })]);
+    calm();
+    return null;
+  }
+  async function ordersNow(from: Name, order: RentOrder): Promise<Refusal | null> {
     const { limits, stopped } = renter.state;
     if (order.do === 'limit' && order.key === null && (await serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');
     if ((order.do === 'on' || order.do === 'size') && !limits) return no('no-limit');
     if (order.do !== 'off') { const may = await toWrite(); if (may === 'computers-not-there' || may === 'computers-unread') return no(may); }
     if (order.do === 'limit' && order.key !== null) { const kept = await writesKey(order.key); if (kept !== 'kept') return notOrdered(kept === 'no-room' ? kept : 'fault'); }
     if (order.do !== 'off') {
-      const wrote = await writesRented(order);
+      const wrote = await writesRented(order.do === 'size' ? { most: order.most } : order.do === 'limit' ? { day: order.day / DOLLAR, month: order.month / DOLLAR } : {}, order.do === 'on');
       if (wrote !== 'kept') return no(wrote);
       await tunes();
     }
@@ -839,12 +1024,10 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     await rentsAsSaid(order.do === 'limit' ? ['day', 'month'] : order.do === 'size' ? ['most'] : []);
     // The service hears of it now, and not with the next look at the clock.
     await renter.tick();
-    // What these two change shows at once, so nobody waits for the service.
-    if (order.do === 'size' || (order.do === 'off' && !order.now)) return null;
-    if (order.do !== 'off' || renter.state.unread) renter.asks();
-    let calm = () => {};
-    await Promise.race([Promise.all([renter.answers(), readsAreas()]), new Promise<void>((resolve) => { calm = clock.ring(SERVICE_MS, resolve); })]);
-    calm();
+    const names = order.do === 'on' || order.do === 'off' ? namesOf('rent.on') : order.do === 'size' ? namesOf('rent.most') : [...namesOf('rent.day'), ...namesOf('rent.month')];
+    // Whoever switches it says so for good, also when it was so already.
+    if (order.do === 'on' || order.do === 'off') await keepsEnds({ ...ends(), 'rent.on': [] });
+    await writesSettings((name) => names.includes(name) ? { by: 'person', on: from, from: null } : endedBy(name));
     return null;
   }
   const seesOneOf = ({ areas: sees }: ReturnType<typeof seesOf>, areas: readonly (Name | null)[]) => sees === 'all' || areas.some((area) => area !== null && sees.includes(area));
@@ -964,7 +1147,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   async function tidy(): Promise<void> {
     const { jobs } = holding.state;
     const runs = new Set(jobs.flatMap((job): readonly string[] => [...runsOf(job).map(({ run }) => run), ...job.split ? [job.split.run] : [], ...job.over && 'run' in job.over ? [job.over.run] : []]));
-    const drops = [...holding.beside.keys()].filter((name) => { const [what, of = ''] = name.split(' '); return what === RENT || what === SET || what === GOOD || what === COMPARED ? false : what === 'work' ? !jobs.some(({ asks }) => asks.mark === of) : !runs.has(of); });
+    const drops = [...holding.beside.keys()].filter((name) => { const [what, of = ''] = name.split(' '); return what === RENT || what === SET || what === GOOD || what === COMPARED || what === ENDS ? false : what === 'work' ? !jobs.some(({ asks }) => asks.mark === of) : !runs.has(of); });
     if (drops.length) await holding.keep({ drops });
     // After a lost state it may be of a job that somebody will still tell of.
     const isPast = (changed: number, most = DAY_MS) => clock.now() - changed > most;
@@ -992,11 +1175,12 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   const known = new Set(done.length ? (await record.since(Math.min(...done.map(({ over_at }) => over_at ?? 0)) - DAY_MS)).map(({ job }) => `${job}`) : []);
   owed = [...done.filter(({ number }) => !known.has(number)).map((job) => ({ job, usual: expectedOf(holding.state, job), ...job.split && { shares: sharesOf(holding.state, job) } })), ...owed];
   await writeOwed();
-  await makes(); await tunes(); await rentsAsSaid(); await keepsGood();
+  const looksAtFile = async () => { await makes(); await tunes(); await rentsAsSaid(); await keepsGood(); };
+  await looksAtFile(); await endsDue();
   return {
     answers, rentedKey: (name) => renter.keyOf(name),
     async tick() {
-      await makes(); await tunes(); await rentsAsSaid(); await keepsGood();
+      await inTurn(SET, async () => { await looksAtFile(); await endsDue(); });
       if (renter.state.limits && clock.awake() - read >= (cards ? TIDY_MS : MINUTE_MS)) { read = clock.awake(); void readsAreas(); }
       await movesKey();
       if (await renter.tick() === 'another-holder') isOver = true;
@@ -1066,7 +1250,7 @@ export async function queue({ wire, here, computer, keys, keys_in, code, ...arou
   if (opened === 'could not ask') { await held.close(); return opened; }
   open = opened;
   const no = async () => ({ refused: 'may-not-steer' } as const);
-  const door = await openHere(here, clock, { handIn: no, follow: no, order: (order) => order.do === 'leave' ? held.answers.order(self(), order) : no(), red: no, status: no, report: no, guard: no, guardEnded: no, makeWay: no, rent: (order) => held.answers.rent(self(), order) })
+  const door = await openHere(here, clock, { handIn: no, follow: no, order: (order) => order.do === 'leave' ? held.answers.order(self(), order) : no(), red: no, status: no, report: no, guard: no, guardEnded: no, makeWay: no, settings: (order) => held.answers.settings(self(), order), rent: (order) => held.answers.rent(self(), order) })
     .catch(() => { /* A full disk can keep it shut, and the queue does all its other work without it. */ return 'could not ask' as const; });
   const over = Promise.withResolvers<'another-holder'>();
   let calm = () => {};

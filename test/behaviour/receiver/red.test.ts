@@ -25,7 +25,7 @@ function typedOn(line: readonly string[], [here, ...others]: readonly [Partial<C
       };
       const begun = begins();
       const asks = <K extends keyof ToReceiver>(what: K) => (async (...given: unknown[]) => ((await begun).command[what] as (...all: unknown[]) => unknown)(...given)) as unknown as ToReceiver[K];
-      return { handIn: asks('handIn'), follow: asks('follow'), order: asks('order'), red: asks('red'), rent: asks('rent'), guard: asks('guard'), status: asks('status'), report: asks('report') };
+      return { handIn: asks('handIn'), follow: asks('follow'), order: asks('order'), red: asks('red'), rent: asks('rent'), settings: asks('settings'), guard: asks('guard'), status: asks('status'), report: asks('report') };
     },
   });
 }

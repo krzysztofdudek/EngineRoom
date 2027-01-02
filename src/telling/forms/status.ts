@@ -2,8 +2,9 @@
 import type { HeldTo, LastResort, Mode, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
-import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
+import { ENDS_OF, type Can, type CardState, type ComputerState, type CouldNot, type Ends, type EndsBy, type StandsStill, type HeldBy, type MendedWhy, type Is, type JobState, type Limit, type ModeBy, type NotRented, type Refusal, type What, type WhyNothingRented, type WhyNotMore, type WhyStopped, type WhyWaiting } from '../domain/codes.ts';
 import type { Currency, Job, JobNumber, MoreMoney, System, WrongValue } from '../domain/stands.ts';
+import type { SettingId } from '../domain/settings.ts';
 import type { OtherIsFree } from '../domain/standing.ts';
 import type { SeenAvoid, SeenRuns, SeenShares, SeenStands, SeenWord } from '../domain/status.ts';
 
@@ -80,6 +81,8 @@ type RentedForm = {
   /** What those that are there cost in an hour, and who switched renting on or off last. `null`: an older queue has not kept it. Older queues do not say either. */
   /** From when on the money of the month counts anew. `null`: the renting service has not named the end of its month. Older queues do not say it. */
   readonly renews_at?: Instant | null;
+  /** What somebody could set otherwise so that another one comes, the nearest first, as `lease set` takes it. Older queues do not say it. */
+  readonly mends?: readonly { readonly id: SettingId; readonly why: MendedWhy; readonly at_least: number | null }[];
   readonly price_hour?: number; readonly switched?: { readonly on: boolean; readonly by: HeldBy; readonly since: Instant } | null;
   /** Why no other one comes for a job that waits, for the sentence of `lease status` alone: `--json` leaves it out. Older queues do not say it. */
   readonly no_more?: NoMore;
@@ -163,6 +166,7 @@ export function statusForm({ at, maySteer, groups, waits, waitsHidden, rented, u
       ends_at: orNull(rented.endsAt), why_not_more: rented.whyNotMore, runs: runs(rented.runs), hidden: { jobs: rented.hidden },
       wanted: rented.more.wanted, computers: rented.more.there.length, hours_month: rented.more.hoursMonth,
       renews_at: rented.more.isBilled ? instant(rented.more.monthEnds) : null,
+      mends: (rented.more.mends ?? []).map(({ id, why, atLeast }) => ({ id, why, at_least: atLeast })),
       price_hour: rented.priceHour, switched: rented.switched && { ...rented.switched, since: instant(rented.switched.since) },
       ...rented.on && rented.more.isAwaited && rented.more.whyNot && { no_more: noMore(rented.more) },
     },

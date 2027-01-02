@@ -70,7 +70,7 @@ function contract(side: string, open: (t: TestContext) => Promise<Open>) {
     const word: Said = { what: 'pause', of: null, from: 'works', to: 'paused', by: 'person', at: at('10:40:00'), until: null };
     assert.equal(await record.said(word), 'kept');
     assert.deepEqual((await brakes()).at(-1), saidForm(word), 'and a word that somebody has said by hand');
-    const setting: Changed = { name: name('computers.Anvil.cores'), from: null, to: 6, at: at('10:50:00'), until: null };
+    const setting: Changed = { name: name('computers.Anvil.cores'), from: null, to: 6, at: at('10:50:00'), until: null, word: { by: null, on: null, from: null } };
     assert.equal(await record.changed(setting), 'kept');
     assert.deepEqual((await brakes()).at(-1), changedForm(setting), 'and a setting that has another value');
     await record.forget(at('23:59:00') + 86_400_000);

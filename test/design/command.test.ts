@@ -6,6 +6,9 @@ import { isCommitNumber, isFileName, isWholePath } from '../../src/shared/domain
 import { given } from '../../sim/worlds/one-job.ts';
 import { begun, over, waits, WORDS } from '../driver/evening.ts';
 import type { Screen } from '../../sim/ports/words/terminal.ts';
+import { listed } from '../../src/telling/domain/settings.ts';
+import { settingsForm } from '../../src/telling/forms/settings.ts';
+import { HOLDS, STEERS } from '../driver/settings.ts';
 import type { Reason } from '../../src/talk/offers.ts';
 
 const example = (what: string, line: readonly string[], evening: Evening, shown: string, exit: number) => test(`design: ${what}`, async () => {
@@ -201,3 +204,18 @@ example('part 2, a file that came along', WORDS, { says: [begun('412', { code: {
   `${RUNS.replace('d9a2)', 'd9a2, and probe.sh 0c1d22e8)')}lease: job 412 ran on Anvil\n`, 0);
 example('part 9, a computer goes out of the queue for good', ['leave'], { mine: { ...SEVERAL, name: ANVIL } }, 'Anvil is in no queue any more, and has a line of its own\n', 0);
 example('part 9, one that will never answer again', ['leave', 'Anvil'], { mine: { ...SEVERAL, name: nameOf('Kettle') } }, 'Anvil is no longer in the queue, and its key opens nothing any more\n', 0);
+
+example('part 15, what can be set', ['settings'], { time: '14:10', settings: [{ form: new TextEncoder().encode(JSON.stringify(settingsForm(listed(STEERS, HOLDS), onDay('14:10')))) }] }, `Rented computers
+  Rent computers: on (rent.on)
+  Rented computers at once: 3, 3 used (rent.most)
+  Money for rented computers in a day: $6.00, $4.65 used (rent.day)
+  Money for rented computers in a month: $40.00, $21.40 used (rent.month)
+  Keep an empty rented computer: off (rent.stays)
+Anvil
+  Takes new jobs: on (in_queue)
+  Share of cores while you work there: 70 % (gives.shared), cannot be changed here
+  Nobody is there after: 10 min (person)
+Own work
+  May use rented computers: on (rented), cannot be changed here
+Change one with: lease set <id> <value>, and --of "<name>" for one of a computer
+`, 0);

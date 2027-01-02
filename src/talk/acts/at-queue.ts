@@ -4,7 +4,7 @@ import { isMark, type Bytes, type Mark, type Name } from '../../shared/domain/te
 import { partsOf } from '../../shared/domain/together.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
-import type { CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder } from '../domain/asked.ts';
+import type { CodeDown, CodeUp, FileDown, FileUp, Kept, Order, OutputDown, OutputUp, RentOrder, SettingOrder } from '../domain/asked.ts';
 import type { HandUp, Work } from '../domain/handed.ts';
 import type { Beside, HowFar, Look, ToComputer } from '../domain/said.ts';
 import { newer, type Latest, type Place } from '../domain/latest.ts';
@@ -39,6 +39,8 @@ export type AtQueue = {
   order(from: Name, order: Order): Promise<Done | Refusal>;
   /** Says how renting stands, after the order when there is one. */
   rent(from: Name, order: RentOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
+  /** What can be set, or what came of an order to set one. A refusal of the order itself stands in the form. */
+  settings(from: Name, order: SettingOrder | null): Promise<{ readonly form: Uint8Array } | Refusal>;
   status(from: Name): Promise<{ readonly form: Uint8Array } | Refusal>;
   report(from: Name, since: number): Promise<{ readonly form: Uint8Array } | Refusal>;
 };
@@ -183,6 +185,10 @@ export async function openWire(wire: Wire, clock: Clock, chance: Chance, keyOf: 
       case 'rent': {
         const said = QUESTIONS.rent(json);
         return said && (!said.order || (said.place && counts(from, 'order', said.place))) ? form(await answers.rent(from, said.order)) : 'nothing';
+      }
+      case 'settings': {
+        const said = QUESTIONS.settings(json);
+        return said && (!said.order || (said.place && counts(from, 'order', said.place))) ? form(await answers.settings(from, said.order)) : 'nothing';
       }
       case 'status': return form(await answers.status(from));
       case 'report': {

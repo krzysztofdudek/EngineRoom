@@ -23,6 +23,7 @@ import { wholeOf, whoIn, wordsOf, typed as read, type Options, type ByHandTyped,
 import type { ResultFile } from '../ports/result.ts';
 import type { Runs } from '../ports/runs.ts';
 import type { Cut, Terminal } from '../ports/terminal.ts';
+import { set, settings } from './settings.ts';
 import { show, type Show } from './show.ts';
 import type { Checked } from './check.ts';
 import { writtenCheck } from '../forms/check.ts';
@@ -121,6 +122,8 @@ export async function lease(words: readonly string[], parts: Parts): Promise<num
       return DONE;
     }
     case 'rent': return rent(what.rent, shown, parts);
+    case 'settings': return settings(what.json, shown, parts);
+    case 'set': return set(what.set, shown, parts);
     case 'guard': return guard(what.how, shown, parts);
     case 'later': await shown.lines([{ say: 'later', word: what.word }]); return REFUSED;
     case 'wrong': await shown.lines([{ say: 'wrong-words', wrong: what.wrong }]); await writes(REFUSED_RESULT, shown, parts); return REFUSED;

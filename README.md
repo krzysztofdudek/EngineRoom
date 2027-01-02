@@ -201,6 +201,7 @@ It asks for the key of your account there the first time.
 - **A command that cannot work there,** because it needs your own network, for example, gets `"rent": false` in `lease.json`.
 - **A rented computer** works for one project, gets none of your keys, and goes with its disk when no job of that project is left. `empty_minutes` in `computers.json` lets an empty one stay longer.
 - **`lease rent`** shows what is spent. Up to 3 are there at once, and `lease rent size <n>` changes that. `lease rent off --now` ends them all.
+- **`lease settings`** lists the limits, and the few things of each computer that change from day to day. `lease set rent.month 60 --until saturday` changes one of them for a while.
 
 ## What it does not protect from
 

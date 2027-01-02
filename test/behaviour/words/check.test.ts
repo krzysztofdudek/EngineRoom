@@ -24,7 +24,7 @@ type There = {
 const unchanged = (lies: string): SettingsFile => ({ read: async () => lies === 'absent' || lies === 'could not ask' ? lies : { text: lies }, write: async () => assert.fail('a check changes nothing'), make: async () => assert.fail('a check changes nothing') });
 const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
 function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
-  const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new TextEncoder().encode(JSON.stringify({ form: 1, at: '2027-04-14T12:00:00Z', fault_at: null, rented: typeof queue === 'object' ? queue : null })) }, order: async () => 'nobody' };
+  const own: ToOwnQueue = { settings: async () => 'nobody', rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new TextEncoder().encode(JSON.stringify({ form: 1, at: '2027-04-14T12:00:00Z', fault_at: null, rented: typeof queue === 'object' ? queue : null })) }, order: async () => 'nobody' };
   return checked({
     home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: unchanged(settings),
     tuning: unchanged(tuning), computers: unchanged(computers), moved: unchanged(moved),
@@ -177,7 +177,7 @@ test('a receiver that is there is asked how it stands and whether its queue answ
   let queue = true;
   const no = async () => assert.fail('a check only asks');
   await openHere(doorway.receiver(holder), clock, {
-    handIn: no, follow: no, order: no, rent: no, guard: no, red: no, guardEnded: no, makeWay: no,
+    handIn: no, follow: no, order: no, rent: no, settings: no, guard: no, red: no, guardEnded: no, makeWay: no,
     status: async () => ({ form: new Uint8Array(), own: [], trouble: null, waits_to_change: false }),
     report: async () => queue ? { form: new Uint8Array() } : { refused: 'connection-ended' },
   });

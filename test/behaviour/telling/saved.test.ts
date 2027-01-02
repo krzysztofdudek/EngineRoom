@@ -25,7 +25,7 @@ test('the status is written as its first number wrote it', () => {
   const written = JSON.parse(JSON.stringify(statusForm(statusFor(DESK, STANDS))));
   const { rented, standing, standing_hidden, state, today, pause, first: goesFirst, avoids, avoids_hidden, ...rest } = written;
   assert.deepEqual(written, statusOf('1.wanted'));
-  const { wanted, computers, hours_month, renews_at, price_hour, switched, ...first } = { ...rented, runs: runsOf(rented.runs) };
+  const { wanted, computers, hours_month, renews_at, price_hour, switched, mends, ...first } = { ...rented, runs: runsOf(rented.runs) };
   const groups = rest.groups.map(({ processors, used_cores, used_by_jobs, ceiling, used_at, mode, runs, ...one }: { runs: readonly Record<string, unknown>[] } & Record<string, unknown>) => ({ ...one, runs: runsOf(runs) }));
   assert.deepEqual({ ...rest, groups, rented: first }, status, 'and what came later stands beside the old fields');
 });
@@ -91,13 +91,24 @@ test('a line about the brake for memory is written as its first number wrote it'
   const quiet = memoryForm({ does: 'free', at: at('12:12:00'), computers: [{ name: group, memory_mb: 65_536, free_mb: 20_480, jobs_mb: 0, reckoned_mb: 0, over_mb: 0, cores: { processors: 12, others: 2, jobs: 0, given: 0 }, mode: null, t3: null }] });
   assert.deepEqual('computers' in quiet && Object.keys(quiet.computers[0] ?? {}).filter((field) => field.startsWith('mode')), [], 'and nothing of a mode that nobody needs');
 });
+test('what would let another rented computer come is written with what it is set by', () => {
+  const { rented } = STANDS;
+  assert.ok(rented);
+  const mends = [{ id: 'rent.on', why: 'off', atLeast: null }, { id: 'rent.month', why: 'money-of-the-month', atLeast: 23.5 }] as const;
+  assert.deepEqual(statusForm(statusFor(DESK, { ...STANDS, rented: { ...rented, more: { ...rented.more, mends } } })).rented?.mends, [{ id: 'rent.on', why: 'off', at_least: null }, { id: 'rent.month', why: 'money-of-the-month', at_least: 23.5 }]);
+});
 test('a line about a word by hand is written as its first number wrote it', () => {
+  const setting = { name: name('computers.Anvil.cores'), from: 6, to: null, at: at('18:10:00'), until: null } as const;
+  const { typed_on, through, ...first } = changedForm({ ...setting, word: { by: null, on: null, from: null } });
+  assert.deepEqual([typed_on, through], [null, null], 'and what came later stands beside the old fields');
+  const { by, typed_on: on, through: from } = changedForm({ ...setting, word: { by: 'person', on: name('Anvil'), from: name('page') } });
+  assert.deepEqual([by, on, from], ['person', 'Anvil', 'page']);
   assert.deepEqual([
     saidForm({ what: 'pause', of: null, from: 'works', to: 'paused', by: 'person', at: at('11:18:00'), until: at('13:00:00') }),
     saidForm({ what: 'pause', of: null, from: 'paused', to: 'works', by: 'program', at: at('13:00:00'), until: null }),
     saidForm({ what: 'mode', of: name('Desk'), from: null, to: 'full', by: 'person', at: at('18:02:00'), until: at('18:02:00') + 12 * 3_600_000 }),
     saidForm({ what: 'out', of: name('Heron'), from: 'in', to: 'out', by: 'program', at: at('18:05:00'), until: at('18:35:00') }),
-    changedForm({ name: name('computers.Anvil.cores'), from: 6, to: null, at: at('18:10:00'), until: null }),
+    first,
   ], said);
 });
 test('the project that goes first stands in the status with who has said it, and whoever may not see its name hears that another one does', () => {

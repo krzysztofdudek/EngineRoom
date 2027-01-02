@@ -1,5 +1,5 @@
 import { isMark, isName, type Mark, type Name } from '../../shared/domain/texts.ts';
-import { readAllPrinted, readCodeDown, readCodeUp, readFileDown, readFileUp, readKept, readOrder, readOutputDown, readOutputUp, readRentOrder, type Order, type RentOrder } from '../domain/asked.ts';
+import { readAllPrinted, readCodeDown, readCodeUp, readFileDown, readFileUp, readKept, readOrder, readOutputDown, readOutputUp, readRentOrder, readSettingOrder, type Order, type RentOrder, type SettingOrder } from '../domain/asked.ts';
 import { amount, count, oneOf, orNull, orUnsaid, record, text, withLater, yesOrNo } from '../domain/fields.ts';
 import { readHandUp, readWork, type HandUp } from '../domain/handed.ts';
 import { readPlace, type Place } from '../domain/latest.ts';
@@ -32,6 +32,8 @@ export const QUESTIONS = {
   order: record<{ readonly place: Place; readonly order: Order }>({ place: readPlace, order: readOrder }),
   /** An order has a place among the orders. */
   rent: record<{ readonly place: Place | null; readonly order: RentOrder | null }>({ place: orNull(readPlace), order: orNull(readRentOrder) }),
+  /** A queue from before 0.18 does not know this word and closes the connection. */
+  settings: record<{ readonly place: Place | null; readonly order: SettingOrder | null }>({ place: orNull(readPlace), order: orNull(readSettingOrder) }),
   status: empty,
   report: record<{ readonly since: number }>({ since: amount }),
 } as const;

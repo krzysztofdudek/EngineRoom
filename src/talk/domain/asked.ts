@@ -39,6 +39,11 @@ export type RentOrder =
   /** So many rented computers at once. */
   | { readonly do: 'size'; readonly most: number };
 
+/** What a setting can be: a switch or a number. Money is in dollars there, as people type it. */
+export type SettingValue = number | boolean;
+/** One setting to change. `value`: `null` puts back what holds without a word. `until` is a moment of the wall clock. `was`: only while this holds. `tries`: nothing changes. `through`: what the program calls itself that asks. */
+export type SettingOrder = { readonly id: Name; readonly of: Name | null; readonly value: SettingValue | null; readonly until: number | null; readonly was: SettingValue | null; readonly tries: boolean; readonly through: Name | null };
+
 /** What a person types about the guard of this computer. `only-says`: it notes what it would end, and ends nothing. Nothing: it only asks. */
 export type GuardOrder = 'on' | 'only-says' | 'off' | null;
 
@@ -79,6 +84,8 @@ export const readRentOrder: Read<RentOrder> = either(
   record<Extract<RentOrder, { do: 'off' }>>({ do: oneOf('off'), now: yesOrNo }),
   record<Extract<RentOrder, { do: 'size' }>>({ do: oneOf('size'), most: size }),
 );
+const settingValue: Read<SettingValue> = either(amount, yesOrNo);
+export const readSettingOrder: Read<SettingOrder> = record<SettingOrder>({ id: name, of, value: orNull(settingValue), until: orNull(amount), was: orNull(settingValue), tries: yesOrNo, through: orNull(name) });
 export const readGuardOrder: Read<GuardOrder> = orNull(oneOf('on', 'only-says', 'off'));
 const what = oneOf('code', 'packages');
 export const readKept = record<Kept>({ number: name, wants: listOf(what), has });

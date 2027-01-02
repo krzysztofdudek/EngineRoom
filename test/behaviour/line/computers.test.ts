@@ -1,4 +1,5 @@
 // The file that says all that is said of computers, and how it is made from the files before it.
+import { fieldIn, withField } from '../../../src/shared/domain/placed-json.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chanceOf, type Chance } from '../../../sim/things/chance.ts';
@@ -184,4 +185,16 @@ test('what has no meaning any more is left behind, and named', () => {
   const { dropped, text } = madeOf(tuningOf(1));
   assert.deepEqual(new Set(dropped.filter(({ why }) => why === 'gone').map(({ path }) => path.at(-1))), new Set(GONE));
   for (const name of GONE) assert.ok(!text.includes(`"${name}"`), name);
+});
+test('one field is put in, changed and taken away, and all others stay as somebody wrote them', () => {
+  const wide = '{\n  "form": 1,\n  "computers": {\n    "Anvil": { "person": 5, "gives": { "shared": 50 } },\n    "Heron": {\n      "person": "never",\n      "takes": "last"\n    }\n  }\n}\n';
+  const [anvil, heron] = [['computers', 'Anvil', 'person'], ['computers', 'Heron', 'takes']] as const;
+  assert.deepEqual([fieldIn(wide, anvil), fieldIn(wide, ['computers', 'Anvil', 'gives', 'shared']), fieldIn(wide, ['computers', 'Gable', 'person']), fieldIn('{', anvil)], [5, 50, undefined, undefined]);
+  assert.equal(withField(wide, anvil, 20), wide.replace('"person": 5', '"person": 20'));
+  assert.equal(withField(wide, anvil, undefined), wide.replace('"person": 5, ', ''));
+  assert.equal(withField(wide, heron, undefined), wide.replace(',\n      "takes": "last"', ''));
+  assert.equal(withField(wide, ['computers', 'Anvil', 'gives', 'shared'], undefined), wide.replace('{ "shared": 50 }', '{}'));
+  assert.equal(withField(wide, ['computers', 'Gable', 'person'], undefined), wide, 'what is not there stays so');
+  assert.deepEqual(JSON.parse(withField(wide, ['computers', 'Gable', 'gives', 'shared'], 40) ?? '').computers.Gable, { gives: { shared: 40 } });
+  for (const broken of ['{', '{ "form": 1, "computers": { "Anvil": 7 } }', '{ "form": 1, "computers": [] }']) assert.equal(withField(broken, anvil, 5), undefined, broken);
 });

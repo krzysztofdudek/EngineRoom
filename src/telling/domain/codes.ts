@@ -61,6 +61,24 @@ export const ENDS_OF: Readonly<Record<What, Ends>> = {
   'renting-stopped': 'needs-a-person',
 };
 
+// The codes of `lease settings` and `lease set`. A new one may come.
+/** What a setting is of. */
+export const SETTING_OF = ['rented', 'computer', 'area'] as const;
+export const SETTING_KINDS = ['number', 'switch'] as const;
+export const UNITS = ['cores', 'computers', 'minutes', 'percent', 'money'] as const;
+/** Why a setting is only shown. */
+export const WHY_FIXED = ['card-says-no', 'may-not-steer', 'no-effect-now'] as const;
+/** Why nothing was set. `too-old`: only the command says it, of a queue that knows no settings. */
+export const NOT_SET = [...WHY_FIXED, 'out-of-bounds', 'changed-meanwhile', 'unknown-setting', 'not-kept', 'too-old', 'connection-ended'] as const;
+/** Why another computer does not come, as far as a setting can change that. */
+export const MENDED_WHY = ['off', 'most-at-once', 'money-of-the-day', 'money-of-the-month'] as const;
+export type SettingOf = typeof SETTING_OF[number];
+export type SettingKind = typeof SETTING_KINDS[number];
+export type Unit = typeof UNITS[number];
+export type WhyFixed = typeof WHY_FIXED[number];
+export type NotSet = typeof NOT_SET[number];
+export type MendedWhy = typeof MENDED_WHY[number];
+
 // The codes of `lease rent`. A new one may come.
 export const WHY_NOTHING_RENTED = ['off', 'unknown-money', 'stopped', 'pause', 'over-the-limit', ...WHY_NOT_MORE] as const satisfies readonly WhyNot[];
 export const WHY_STOPPED = ['refuses-key', 'does-not-start'] as const satisfies readonly Stopped['why'][];

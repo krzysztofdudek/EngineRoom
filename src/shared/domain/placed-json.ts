@@ -1,7 +1,7 @@
 // Reads JSON that a person writes by hand, and remembers where each value stands, so that a mistake is named by its line and a program changes one value and leaves all others as they were written.
 
 /** Where a value stands: its line, and the letters from `from` to `to`. Of an object also each of its fields in order, and of a list each entry. */
-type Node = { readonly line: number; readonly from: number; readonly to: number; readonly value: unknown; readonly fields: readonly { readonly name: string; readonly line: number; readonly node: Node }[] | null };
+type Node = { readonly line: number; readonly from: number; readonly to: number; readonly value: unknown; readonly fields: readonly { readonly name: string; readonly line: number; readonly at: number; readonly node: Node }[] | null };
 /** `line`: of the first thing that is no JSON, or where something is missing. */
 export type NoJson = { readonly line: number };
 export type Placed = {
@@ -12,6 +12,8 @@ export type Placed = {
   readonly twice: readonly (readonly string[])[];
   /** The same text with this one value in its place, new or not. */
   with(path: readonly string[], value: unknown): string;
+  /** The same text without this field. */
+  without(path: readonly string[]): string;
 };
 
 const SPACE = /[ \t\r\n]*/y, WORD = /true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y, TEXT = /"(?:[^"\\\u0000-\u001F]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
@@ -31,7 +33,7 @@ export function placed(written: string): Placed | NoJson {
   const twice: (readonly string[])[] = [];
 
   function object(path: readonly string[], from: number, line: number): Node | undefined {
-    const fields: { name: string; line: number; node: Node }[] = [];
+    const fields: { name: string; line: number; at: number; node: Node }[] = [];
     skips();
     if (!has('}')) for (;;) {
       const named = at, called = takes(TEXT);
@@ -42,7 +44,7 @@ export function placed(written: string): Placed | NoJson {
       if (!has(':')) return no(last);
       const node = value([...path, name]);
       if (!node) return undefined;
-      fields.push({ name, line: lineAt(named), node });
+      fields.push({ name, line: lineAt(named), at: named, node });
       skips();
       if (has('}')) break;
       if (!has(',')) return no(last);
@@ -83,6 +85,13 @@ export function placed(written: string): Placed | NoJson {
   };
   return {
     value: all.value, twice,
+    without(path) {
+      const way = wayTo(path.slice(0, -1)), on = way.length === path.length ? way.at(-1)?.node : undefined;
+      const fields = on?.fields ?? [], nth = fields.findLastIndex(({ name }) => name === path.at(-1));
+      const [its, before, after] = [fields[nth], fields[nth - 1], fields[nth + 1]];
+      if (!on || !its) return text;
+      return after ? text.slice(0, its.at) + text.slice(after.at) : before ? text.slice(0, before.node.to) + text.slice(its.node.to) : `${text.slice(0, on.from)}{}${text.slice(on.to)}`;
+    },
     line: (path) => wayTo(path).at(-1)?.line ?? 1,
     with(path, its) {
       const way = wayTo(path), { node } = way.at(-1) ?? { node: all };
@@ -100,4 +109,19 @@ export function placed(written: string): Placed | NoJson {
       return `${text.slice(0, after.node.to)},${isWide ? `\n${indent}` : ' '}${JSON.stringify(name)}: ${isWide ? written(some, indent) : JSON.stringify(some)}${text.slice(after.node.to)}`;
     },
   };
+}
+
+const fieldsIn = (some: unknown) => typeof some === 'object' && some !== null && !Array.isArray(some) ? new Map<string, unknown>(Object.entries(some)) : undefined;
+/** What stands in this field, or nothing. */
+export function fieldIn(written: string, path: readonly string[]): unknown {
+  const all = placed(written);
+  return 'value' in all ? path.reduce<unknown>((some, one) => fieldsIn(some)?.get(one), all.value) : undefined;
+}
+/** The same text with this value in this field, and without the field when there is no value. Nothing when nobody can read the text, or when something else stands where the field has to go. */
+export function withField(written: string, path: readonly string[], value: unknown): string | undefined {
+  const all = placed(written);
+  if (!('value' in all)) return undefined;
+  let some = all.value;
+  for (const one of path) { if (some === undefined) break; const its = fieldsIn(some); if (!its) return undefined; some = its.get(one); }
+  return value === undefined ? all.without(path) : all.with(path, value);
 }

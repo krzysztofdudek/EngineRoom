@@ -6,4 +6,5 @@ export { nextToRent, whyNot, type WhyNot } from './domain/step.ts';
 export { read as readTuning } from './forms/tuning.ts';
 export type { Renting, Wanted } from './ports/renting.ts';
 export type { ServiceKeyFile } from './ports/service-key.ts';
+export type { Expected, Mend, Other } from './domain/what-if.ts';
 export { rentedNow, type Rented } from './domain/stands.ts';

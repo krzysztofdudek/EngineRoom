@@ -8,7 +8,7 @@ import { inventedClock } from '../../../sim/things/clock.ts';
 import { passes, passing } from '../../../sim/things/passing.ts';
 import { allOf, encoded, inPieces, rememberingQueue } from '../../../sim/things/talking.ts';
 import type { Way } from '../../../sim/things/way.ts';
-import { ANVIL, AT_HOME, HANDED, HERON, JOB, LOOK, NOTHING, OVER, RUN, SECOND_RUN, START } from '../../../sim/worlds/two-computers.ts';
+import { ANVIL, AT_HOME, HANDED, HERON, JOB, LOOK, NOTHING, OVER, RUN, SECOND_RUN, START, name } from '../../../sim/worlds/two-computers.ts';
 import { isFileName, type Name } from '../../../src/shared/domain/texts.ts';
 import { REFUSED, type Tell } from '../../../src/line/offers.ts';
 import { readBeside, readLook } from '../../../src/talk/domain/said.ts';
@@ -172,6 +172,15 @@ test('an order about rented computers takes its turn among the orders, and one t
   assert.deepEqual(kept.rents, orders);
 });
 
+test('a setting takes its turn among the orders too, so that one which comes late takes nothing back', async () => {
+  const { clock, kept, anvil } = await network({ ways: (nth) => nth === 0 ? { again: 5_000 } : 'whole' });
+  const order = { id: name('rent.month'), of: null, value: 55.25, until: 1_807_826_400_000, was: 40, tries: false, through: name('page') };
+  const orders = [order, { ...order, id: name('rent.on'), value: false, until: null, was: true }];
+  await passing(clock, Promise.all(orders.map((one) => anvil.settings(one))));
+  await passes(clock, 10_000);
+  assert.deepEqual(kept.settings, orders);
+});
+
 test('what comes a second time, with nothing after it, counts once', async () => {
   const { clock, kept, anvil } = await network({ ways: () => ({ again: 5_000 }) });
   assert.equal(await passing(clock, anvil.order({ do: 'first', which: { mark: JOB } })), 'done');
@@ -190,7 +199,7 @@ test('whatever a computer asks, the queue hears its name and no other', async ()
   const asked = [
     () => heron.look(LOOK), () => heron.handIn(JOB_UP), () => heron.work(JOB), () => heron.codeUp({ mark: JOB, what: 'code' }, inPieces(row(3))), () => heron.codeDown({ mark: JOB, what: 'packages', has: [] }),
     () => heron.outputUp({ ...its, from: 'out', at: 0 }, row(3)), () => heron.outputDown({ ...its, at: 0 }), () => heron.fileUp(file, inPieces(row(3))), () => heron.fileDown({ ...its, nth: 1 }),
-    () => heron.order({ do: 'in', of: ANVIL, as: null }), () => heron.rent(null), () => heron.status(), () => heron.report(0),
+    () => heron.order({ do: 'in', of: ANVIL, as: null }), () => heron.rent(null), () => heron.settings(null), () => heron.status(), () => heron.report(0),
   ];
   for (const ask of asked) assert.notEqual(await passing(clock, ask() as Promise<unknown>), 'no answer');
   assert.deepEqual([...askers].filter(([, from]) => from !== HERON), []);

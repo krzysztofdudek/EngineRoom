@@ -1,12 +1,13 @@
 // What is told of rented computers and their money.
 import { isRentedName, NEVER_RENTED, type Line, type NeverRented, type Rentable } from '../../line/offers.ts';
-import type { Rented } from '../../rent/offers.ts';
+import type { Mend, Rented } from '../../rent/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { NOT_RENTED, WHY_NOT_MORE, type NotRented } from './codes.ts';
+import { mendedBy } from './settings.ts';
 import type { Money, Unusual } from './stands.ts';
 
 /** What the queue knows of renting. `areas`: those whose card on its computer lets work go there. */
-export type Renting = { readonly now: Rented; readonly jobs: readonly Rentable[]; readonly areas: readonly Name[] };
+export type Renting = { readonly now: Rented; readonly jobs: readonly Rentable[]; readonly areas: readonly Name[]; readonly mends?: readonly Mend[] };
 
 const HOUR_MS = 3_600_000;
 const [DOLLAR, TENTH] = [1_000_000, 0.1];
@@ -29,7 +30,7 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
     priceHour: Math.round(dollars(price_hour) * 100) / 100, switched,
     more: {
       until, aside: dollars(Math.max(today.aside, month.aside)), monthEnds: month_ends.at, isBilled: month_ends.billed, moneyEnds: money_ends?.at ?? null, moneyOf: money_ends?.of ?? null,
-      whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, isAwaited: renting.jobs.some(({ not }) => not === null), there,
+      whyNot: why_not, nextCost: dollars(next_cost), mustGo: must_go, goesOnAt: goes_on_at, stopped: stopped?.why ?? null, stoppedAt: stopped?.since ?? null, mends: (renting.mends ?? []).map(mendedBy), isAwaited: renting.jobs.some(({ not }) => not === null), there,
       // To a hundredth, and upwards, so that a short while is not nothing.
       wanted, hoursMonth: Math.ceil(ran_month_ms / (HOUR_MS / 100)) / 100,
       each: there.map((name) => ({ name, state: busy.has(name) ? 'runs' : coming.includes(name) ? 'comes' : 'free', leaves: leaving.includes(name), ...emptyOf(name) })),

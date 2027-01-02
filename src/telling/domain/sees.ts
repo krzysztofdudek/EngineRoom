@@ -28,7 +28,7 @@ export const seesComputer = (sees: Sees, { name, areas }: Pick<Computer, 'name' 
 /** The name of a group goes to whoever sees one of its computers, or may take it out. */
 export const seesGroup = (sees: Sees, { computers }: Group): boolean => sees.steers || computers.some((one) => seesComputer(sees, one));
 
-export const seesMoney = (sees: Sees, money: Money): boolean => sees.steers || money.areas.some((area) => seesArea(sees, area));
+export const seesMoney = (sees: Sees, money: Pick<Money, 'areas'>): boolean => sees.steers || money.areas.some((area) => seesArea(sees, area));
 
 /** How a computer may be called to somebody: a hidden one only when it is a group by itself, and he may take that out. */
 export function calls(sees: Sees, { groups }: Stands, name: Name): boolean {
