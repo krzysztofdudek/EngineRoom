@@ -1274,7 +1274,7 @@ lease: the words of job 418 were not kept, because they looked as if they held a
 
 **What is remembered** is the green result of the whole job. A green share alone is never given again, and neither is what `--red` has run.
 
-**What runs as a whole all the same:** a job with `--alone`, `--pair` or `--here`, one whose code may not leave its computer or that the queue gives to nobody, also after `--red`, a command that names a share itself, and every job while the queue does not answer. An older queue runs the whole as one job too. An older `lease` calls `lease.json` wrong for the field `shares` and runs nothing, so a project adds it only when every computer where its commands are typed has 0.15.0. An older computer runs a share as an ordinary command. When the queue goes back to an older version while shares run, they end, and the job begins again as a whole.
+**What runs as a whole all the same:** a job with `--alone`, `--pair` or `--here`, one for the graphics card, one whose code may not leave its computer or that the queue gives to nobody, also after `--red`, a command that names a share itself, and every job while the queue does not answer. An older queue runs the whole as one job too. An older `lease` calls `lease.json` wrong for the field `shares` and runs nothing, so a project adds it only when every computer where its commands are typed has 0.15.0. An older computer runs a share as an ordinary command. When the queue goes back to an older version while shares run, they end, and the job begins again as a whole.
 
 **The status shows one job:**
 

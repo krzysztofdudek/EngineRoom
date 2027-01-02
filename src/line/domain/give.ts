@@ -31,7 +31,7 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
   return view.line.computers.some((one) => !one.facts.last && !closed(view, job, one) && [busy(view, job, one)].some((reason) => reason && isForCode(reason))) ? 'wait' : best;
 }
 
-const mayShare = ({ asks: { shares, may_go, runs, alone, pair }, refused, before, share }: Job) => !!shares && !share && runs === 'copy' && may_go !== 'home' && refused === null && !alone && pair === null && !before.some(({ begun }) => begun !== null);
+const mayShare = ({ asks: { shares, may_go, runs, alone, pair, gpu }, refused, before, share }: Job) => !!shares && !share && runs === 'copy' && may_go !== 'home' && refused === null && !alone && !gpu && pair === null && !before.some(({ begun }) => begun !== null);
 /** What a share is reckoned with until shares of that number have run: what the last runs took, and its part of the time. */
 function guessOf(view: View, job: Job, n: number, work: Work | null, on: Name): Measured {
   const asks = asksOfRun(view.line, job.asks, { on });

@@ -91,6 +91,37 @@ test('whoever says nothing of shares, wants quiet or stays at home is not cut', 
   }
 });
 
+/** Two computers with a graphics card, and on Anvil a job for the processor of which it is known when it ends. */
+const beside = (kind: Partial<Facts> = {}) => {
+  const queue = yard({ Anvil: { cores: 6, gpu: true, ...kind }, Gable: { cores: 6, gpu: true, ...kind } });
+  queue.hands('runs', { project: 'brook/other', command: 'npm run build', may_go: ['Anvil'], ...needs(2, 900) });
+  queue.allStart();
+  return queue;
+};
+const card = (more: Asks = {}) => large({ gpu: true, may_go: ['Anvil'], ...more });
+
+test('a job for the graphics card runs as a whole, also when its entry says how it is cut', () => {
+  for (const more of [{}, { measured: null }, { may_go: ['Anvil', 'Gable'] }, { shares: { ...SHARES, only: { n: 4, ks: [2, 3] } } }] as const) {
+    const queue = beside();
+    assert.equal(queue.hands('draws', card(more as Asks)).refused, null);
+    const { split, run, asks } = queue.job('draws');
+    assert.deepEqual([split, run !== null, run?.cores, asks.command], [undefined, true, 0, 'npm run check'], JSON.stringify(more));
+    queue.starts('draws'); queue.ends('draws');
+    assert.equal(queue.job('draws').over?.how, 'ran');
+  }
+});
+
+test('a job for the graphics card that waited for the card begins as a whole when that is free', () => {
+  const queue = beside();
+  queue.hands('first', { gpu: true, may_go: ['Anvil'], command: 'draw waves', ...needs(1, 600) });
+  queue.starts('first');
+  queue.hands('draws', card());
+  assert.equal(queue.on('draws'), null);
+  queue.ends('first');
+  queue.says_all();
+  assert.deepEqual([queue.on('draws'), queue.job('draws').split], ['Anvil', undefined]);
+});
+
 test('the job is green with its last share, and then it is remembered as a whole, and no share alone is', () => {
   const queue = yard(PLACES);
   const exactly = 'check-on-this-code' as never;

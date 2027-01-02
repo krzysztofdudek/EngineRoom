@@ -214,3 +214,20 @@ test('of a job that did not run nobody knows what is red, and of one in shares t
   const again = await passing(full.clock, full.heron.command.red({ number: name('1') }));
   assert.deepEqual(typeof again === 'object' && 'only' in again && again.only, { n: over.shares?.n, ks: over.shares?.ks });
 });
+
+test('a job for the graphics card whose entry says how it is cut runs as one job, beside one of which it is known when it ends', async () => {
+  const { clock, heron, anvil } = await two({ script: { ...GREEN, steps: [{ rest: 300_000 }] }, anvil: { facts: { ...COMPUTES, cores: 4 }, machine: () => ({ gpu: true, memory_free: 28e9 }) } });
+  await passes(clock, 65_000);
+  const only = (job: HandIn): HandIn => ({ ...job, found: { ...job.found, may_go: { computers: [name('Heron'), name('Anvil')], rented: false } }, picture: job.picture && { ...job.picture, may_go: { computers: [name('Heron'), name('Anvil')], rented: false } } });
+  // Its first run tells how long it takes, so its second one is known to end.
+  const build = (mark: string) => { const job = only(large(mark)); const { shares: _, ...found } = job.found; return { ...job, found: { ...found, remember: false, job: { ...found.job, command: ['npm', 'run', 'build'].map((word) => given(isCommandWord, word)) } } }; };
+  assert.equal(isOver(await passing(clock, heron.types(build('b1')).over)).how, 'ran');
+  const other = heron.types(build('b2'));
+  await passes(clock, 20_000);
+  assert.equal(other.states().at(-1), 'begun');
+  const draws = heron.types(only(large('j1', {}, { resource: 'gpu' })));
+  const over = isOver(await passing(clock, draws.over));
+  assert.deepEqual([over.how, over.exit, over.on, over.shares], ['ran', 0, 'Anvil', undefined]);
+  assert.equal(isOver(await passing(clock, other.over)).how, 'ran');
+  assert.ok(ofJobs(anvil).every((one) => !one?.command.join(' ').includes('--share')));
+});
