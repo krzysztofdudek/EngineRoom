@@ -194,13 +194,17 @@ export function noneRented(view: View, job: Job): readonly Reason[] {
   return paidMinutes(view, job) > rents.pays.ever[sizeFor(settings, job.asks)] ? [{ on: freeName(line, []), why: 'over-the-limit' }] : [];
 }
 
-/** What keeps a rented computer from a job that could go there. Nothing when none will ever be rented for it. */
+/** What keeps a rented computer from a job that could go there. Nothing when none will ever be rented for it, or while it is too small for one. */
 export function rentingFor(view: View, job: Job, together: () => Together): Renting | null {
+  const stands = rentingOnceWaited(view, job);
+  return stands !== 'comes' && isTooSmall(view, job, together) ? null : stands;
+}
+/** The same once it has waited for so long that one comes for it however short it is. */
+export function rentingOnceWaited(view: View, job: Job): Renting | null {
   const { settings } = view;
   const { rents } = settings;
   if (!mayBeRented(view, job)) return null;
   if (isComing(view, job)) return 'comes';
-  if (isTooSmall(view, job, together)) return null;
   const { pays, halts } = rents ?? { pays: null, halts: null };
   if (!pays || halts) return halts;
   const minutes = paidMinutes(view, job);
