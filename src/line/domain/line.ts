@@ -105,7 +105,11 @@ export type Line = {
   readonly queue: Queue | null;
   /** What a person says by hand for a while. A computer in a queue knows of none, because the queue decides. */
   readonly pause: Pause | null; readonly modes: readonly ModeOf[]; readonly pauses: readonly Span[]; readonly first: First | null; readonly avoids: readonly Avoid[];
+  /** What this line has of jobs that were left out of it (`without`). It is never kept. */
+  readonly left_out?: LeftOut;
 };
+/** `marks`: those jobs, with their shares. */
+export type LeftOut = { readonly marks: ReadonlySet<Mark>; readonly runs: readonly Run[] };
 
 /** A run that the line of a computer began while its queue was silent. */
 export type Meanwhile = { readonly number: Name; readonly asks: Handed; readonly run: Run };

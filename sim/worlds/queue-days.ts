@@ -1,7 +1,7 @@
 // Days of a queue with five computers: people type, computers sleep, vanish and come back, the queue vanishes between two moves, and
 // disks fill up. The computers here do what a receiver does, as simply as it can be done. What happened is judged by `sim/things/judge.ts`.
-import { DEFAULTS, hold, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, type Facts, type Handed, type Happened, type Holding, type NoResult, type Over, type Result, type Settings, type Tell, type There, type Used } from '../../src/line/offers.ts';
-import type { Mark } from '../../src/shared/domain/texts.ts';
+import { DEFAULTS, hold, meanwhileOf, newQueue, NOTHING_KNOWN, openOf, rememberedOf, type Facts, type Handed, type Happened, type Holding, type Line, type Moment, type NoResult, type Over, type Result, type Settings, type Tell, type There, type Used } from '../../src/line/offers.ts';
+import type { Fresh, Mark, Name } from '../../src/shared/domain/texts.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
 import { shelfForState } from '../ports/shared/keeper.ts';
 import { chanceOf, type Chance } from '../things/chance.ts';
@@ -22,7 +22,12 @@ export type Mishaps = {
 export type Beside = { readonly on: string; readonly from: number; readonly to: number; readonly cores: number; readonly memory_mb: number };
 /** What goes wrong at a time that the test names, so that two days that differ in something else have the same mishaps. In seconds of the day. */
 export type Planned = { /** A computer without a network. */ readonly cuts?: readonly { readonly on: string; readonly from: number; readonly to: number }[]; /** The queue begins anew on what it has kept. */ readonly restarts?: readonly number[] };
-export type DayAsk = { readonly planned?: Planned; /** What is done with each job before anybody types it. */ readonly hands?: (asks: Handed) => Handed; /** Hears the second of the day before anything happens in it. */ readonly begins?: (second: number) => void; readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free: in a group the one around the others for all of them, and each machine inside for itself alone. */ readonly memory?: boolean };
+/** Hears what each line says to a computer, and sees the queue each time it has looked at the time. */
+export type Watch = {
+  readonly hears?: (line: Line, now: Moment, settings: Settings, to: Name, tells: readonly Tell[]) => void;
+  readonly looks?: (line: Line, now: Moment, settings: Settings) => void;
+};
+export type DayAsk = { readonly watch?: Watch; readonly planned?: Planned; /** What is done with each job before anybody types it. */ readonly hands?: (asks: Handed) => Handed; /** Hears the second of the day before anything happens in it. */ readonly begins?: (second: number) => void; readonly seed: number; readonly jobs: number; readonly hours: number; readonly mishaps: Mishaps; readonly settings?: Settings; /** One in so many jobs wants quiet. */ readonly quiet?: number; /** Each job takes so many times as long as on other days. */ readonly longer?: number; readonly computers?: readonly string[] | Readonly<Record<string, Its>>; readonly beside?: readonly Beside[]; /** The virtual machines on a computer, which sees what each of them uses. One that is not among the computers stands in no queue, and does only what `beside` says. */ readonly machines?: Readonly<Record<string, readonly string[]>>; /** What a computer says of itself from one second of the day to another, for a reason that keeps jobs away and passes by itself. */ readonly passing?: readonly { readonly on: string; readonly from: number; readonly to: number; readonly says: Partial<Facts> }[]; /** Jobs fill memory, from half a gigabyte to nine, and their computers say how much is free: in a group the one around the others for all of them, and each machine inside for itself alone. */ readonly memory?: boolean };
 /** `own`: how many words each computer has said of its runs. */
 export type Day = Judged & { readonly journal: readonly string[]; readonly moves: number; readonly own: Readonly<Record<string, number>>; /** Each run that began, in this order. */ readonly runs: readonly { readonly mark: Mark; readonly run: Mark; readonly on: string; readonly second: number }[]; /** The jobs that are set aside when the day is over, in any line. */ readonly aside: readonly Mark[] };
 
@@ -60,6 +65,8 @@ export async function days(ask: DayAsk): Promise<Day> {
   const byUse = settings.everywhere.room === 'by-use';
   const judged = judge(computers, byUse);
 
+  const momentOf = ({ state }: Holding): Moment => ({ now, awake: state.awake, key: '0'.repeat(40) as Fresh });
+  const hears = (one: Holding, to: string, tells: readonly Tell[]) => { ask.watch?.hears?.(one.state, momentOf(one), settings, called(to), tells); return tells; };
   const opens = async (shelf: ReturnType<typeof shelfForState>, of: string | null, clock: () => number, expects: readonly string[]): Promise<Holding | null> => {
     const held = await hold({
       keeper: shelf.keeper, clock: { now: () => now, awake: clock, ring: () => () => {} }, chance: keys, settings: () => settings,
@@ -186,7 +193,7 @@ export async function days(ask: DayAsk): Promise<Day> {
         if (tell.tell === 'hand-in') { const job = nature.get(tell.mark); if (job) { if (!await ofQueue({ what: 'handed-in', asks: job.asks, code_here: false })) return false; codes.set(tell.mark, awake + events(4) * LOOK_MS); } }
         if (tell.tell === 'code' && awake >= (codes.get(tell.mark) ?? 0) && !await ofQueue({ what: 'code-here', mark: tell.mark })) return false;
       }
-      const answer: Happened | null = queue ? { what: 'told', tells: queue.standing(called(name)), beside: queue.neighbours(called(name)), changes: queue.state.changes, highest: queue.state.count } : null;
+      const answer: Happened | null = queue ? { what: 'told', tells: hears(queue, name, queue.standing(called(name))), beside: queue.neighbours(called(name)), changes: queue.state.changes, highest: queue.state.count } : null;
       // The answer can be lost on its way, and the queue does not know it.
       if (!answer || happens(mishaps.cuts)) return false;
       await line.move(answer);
@@ -221,7 +228,7 @@ export async function days(ask: DayAsk): Promise<Day> {
         await line?.move({ what: 'said', computer: called(name), facts: factsNow(), there: there(), open: null, highest: 0, knows: [], changes: null, had: null });
         if (await asksQueue()) heard = awake;
         else if (awake - heard > 30_000 && !line?.state.queue?.silent) { note(`${name} goes on by itself`); await line?.move({ what: 'silent' }); }
-        if (line) await obeys(line.standing(called(name)));
+        if (line) await obeys(hears(line, name, line.standing(called(name))));
       },
     };
   }
@@ -264,6 +271,7 @@ export async function days(ask: DayAsk): Promise<Day> {
     shelf.isFull(now < fullUntil);
     if (now % 1_800_000 === 0) older = shelf.rows;
     if (queue) await ofQueue({ what: 'time' });
+    if (queue) ask.watch?.looks?.(queue.state, momentOf(queue), settings);
     for (const one of typed) {
       if (one.was || now < one.at) continue;
       const at = all.find(({ name }) => name === one.asks.typed_on);

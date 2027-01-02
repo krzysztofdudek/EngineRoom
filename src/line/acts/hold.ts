@@ -3,6 +3,7 @@ import type { Mark, Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Keeper, Kept } from '../../shared/ports/keeper.ts';
+import { without } from '../domain/among.ts';
 import { besideOf, movedTo } from '../domain/follow.ts';
 import { asideOf, placeOf, reckoned, searched, spared, standingStill, standingWith, type Found } from '../domain/spare.ts';
 import type { Facts, There } from '../domain/computer.ts';
@@ -143,7 +144,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
     }
     if (how === 'shows' && unshown.size && clock.awake() - shown >= SHOWS_AGAIN_MS) unshown.clear();
     if (how === 'shows' && !unshown.size) shown = clock.awake();
-    const came = how === 'reckons' ? blames((marks) => at(sparedOf(marks))) : searched(state, new Set(unshown.keys()), (marks) => at(marks.size ? { ...state, jobs: state.jobs.filter(({ asks, share }) => !marks.has(asks.mark) && !(share && marks.has(share.of))) } : state), false);
+    const came = how === 'reckons' ? blames((marks) => at(sparedOf(marks))) : searched(state, new Set(unshown.keys()), (marks) => at(without(state, ({ asks, share }) => marks.has(asks.mark) || (share !== undefined && marks.has(share.of)))), false);
     if (how === 'shows') {
       for (const { mark, number, at: where } of came.blamed) unshown.set(mark, notes({ at: where, number, does: 'not-shown' }));
       // What is shown says too what is missing.

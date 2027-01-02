@@ -194,3 +194,98 @@ test('a job in shares, a landing, one in the person\'s folder and one with a way
     assert.deepEqual([new Set(began).size, one.holding.faults.filter(({ does }) => does === 'set-aside')], [began.length, []], `${kind}: nothing began twice`);
   }
 });
+
+/** What a computer names of a run that has begun there. */
+const begun = (mark: string, run: string, cores = 4): There => ({ run: run as There['run'], mark: mark as There['mark'], begun: true, cores, alone: false, gpu: false, most_seconds: 1_800, core_seconds: null, memory_mb: null });
+test('no run is told to end because its job, a twin that waits for it or another job is set aside', async () => {
+  const twin = { exactly: mark('same') };
+  const CASES: Readonly<Record<string, readonly (readonly [name: string, some: Parameters<typeof asked>[1], isBad: boolean])[]>> = {
+    'one with its twin': [['a', { ...twin, typed_on: 'Anvil', may_go: ['Anvil'] }, true], ['t', { ...twin, typed_on: 'Anvil', may_go: ['Anvil'] }, false]],
+    'two on one computer': [['a', { may_go: ['Anvil'] }, true], ['b', { may_go: ['Anvil'] }, true]],
+    'two on two computers': [['a', { may_go: ['Anvil'] }, true], ['b', { may_go: ['Heron'] }, true]],
+    'two in the folder of a person': [['a', { runs: 'asked', no_job: true, typed_on: 'Anvil' }, true], ['b', { runs: 'asked', no_job: true, typed_on: 'Anvil' }, true]],
+    'a healthy one with a faulty twin': [['a', { ...twin, typed_on: 'Anvil', may_go: ['Anvil'] }, false], ['t', { ...twin, typed_on: 'Anvil', may_go: ['Anvil'] }, true]],
+  };
+  for (const [what, jobs] of Object.entries(CASES)) {
+    const one = await held();
+    one.fault.only.clear();
+    for (const [name, , isBad] of jobs) if (isBad) one.fault.only.add(name);
+    await one.moves({ what: 'begins', expects: [HERON, ANVIL] });
+    for (const name of [HERON, ANVIL]) await one.says(name);
+    for (const [name, some] of jobs) await one.hands(name, some);
+    const runs = jobs.flatMap(([name]) => { const run = one.its(name)?.run; return run ? [{ name, run }] : []; });
+    assert.equal(runs.length, what.includes('twin') ? 1 : 2, what);
+    one.fault.in(...LIFE);
+    for (let round = 0; round < 3; round += 1) {
+      for (const on of [HERON, ANVIL]) {
+        await one.says(on, { there: runs.filter(({ run }) => run.on === on).map(({ name, run }) => begun(name, run.run, run.cores)) });
+        assert.deepEqual(one.hears(on).filter((tell) => tell === 'end'), [], `${what}: ${on}`);
+      }
+      await one.passes(15_000);
+    }
+    assert.ok(one.fault.met > 0, what);
+    if (what === 'a healthy one with a faulty twin') assert.deepEqual([one.its('a')?.aside, one.its('t')?.aside !== undefined], [undefined, true], 'only the one that brings the fault pays for it');
+  }
+});
+
+test('healthy jobs begin beside several faulty ones that run and wait', async () => {
+  const one = await held();
+  one.fault.only.clear();
+  for (const name of ['r', 'w1', 'w2', 'w3']) one.fault.only.add(name);
+  await one.moves({ what: 'begins', expects: [HERON, ANVIL] });
+  await one.says(ANVIL);
+  await one.says(HERON);
+  await one.hands('r', { may_go: ['Anvil'] });
+  await one.hands('last', { may_go: ['Heron'], alone: true });
+  const last = one.its('last')?.run?.run;
+  assert.ok(last && one.its('r')?.run);
+  for (const name of ['w1', 'w2', 'w3', 'g1', 'g2', 'g3', 'g4']) await one.hands(name, { may_go: ['Heron'] });
+  one.fault.in(...LIFE);
+  await one.moves({ what: 'over', computer: HERON, run: last, end: { how: 'ran', exit: 0 }, used: null });
+  await one.moves({ what: 'gone', computer: HERON, run: last });
+  assert.ok(['g1', 'g2', 'g3', 'g4'].some((name) => one.its(name)?.run?.on === 'Heron'), one.holding.faults.map(({ does }) => does).join());
+  assert.deepEqual(['g1', 'g2', 'g3', 'g4'].filter((name) => one.its(name)?.aside), []);
+});
+
+test('while no job is the cause, a computer hears that its jobs wait, and does not hand them in again at each look', async () => {
+  const one = await held();
+  await one.moves({ what: 'begins', expects: [HERON] });
+  await one.says(HERON, { facts: one.fault.facts(facts()) });
+  one.fault.in(...LIFE, 'line/domain/tell.ts', 'line/domain/lacks.ts', 'line/domain/programs.ts');
+  for (const name of ['a', 'b', 'c', 'd']) await one.hands(name, { needs: { programs: [{ name: called('node'), least: null }], arm: false, memory: false, docker: false } });
+  await one.moves({ what: 'time' });
+  assert.deepEqual(one.holding.faults.map(({ does }) => does).filter((does) => does === 'nothing-begins'), ['nothing-begins']);
+  assert.deepEqual(one.hears(HERON), ['waits a', 'waits b', 'waits c', 'waits d']);
+});
+
+test('a twin that is set aside while the line ends its job without a run waits for a place of its own', async () => {
+  const one = await held();
+  one.fault.only.clear();
+  one.fault.only.add('t');
+  await one.moves({ what: 'begins', expects: [HERON, ANVIL] });
+  for (const name of [HERON, ANVIL]) await one.says(name);
+  const twin = { exactly: mark('same') };
+  await one.hands('a', twin);
+  await one.hands('t', twin);
+  assert.equal(one.its('t')?.with, 'a');
+  one.fault.in(...LIFE);
+  for (let times = 0; times < 2; times += 1) {
+    const its = one.its('a')?.run;
+    assert.ok(its);
+    await one.moves({ what: 'over', computer: its.on, run: its.run, end: { how: 'not-prepared', command: 'npm ci', exit: 1, said: null } as never, used: null });
+    await one.moves({ what: 'gone', computer: its.on, run: its.run });
+  }
+  assert.deepEqual([one.its('a')?.over?.how, one.its('a')?.aside, one.its('t')?.over], ['did-not-run', undefined, null]);
+  one.fault.in();
+  for (let round = 0; round < 50; round += 1) { await one.passes(15_000); for (const name of [HERON, ANVIL]) await one.says(name); }
+  assert.ok(one.its('t')?.run, JSON.stringify(one.its('t')?.with));
+});
+
+test('a rented computer has worked, also when the job that it ran is set aside', () => {
+  const RENTED = 'Rented 1';
+  const RENTS = { sizes: { default: { cores: 4, memory_mb: 7168 }, large: { cores: 8, memory_mb: 16_384 } }, lets: { has: () => true }, there: new Map([[called(RENTED), { project: called('brook/tidebook'), size: 'default', takes: true, goes_at: NOW.now + 3_600_000, prepares: 0 } as const]]), came: [], comes: [], pays: null, halts: null, until: null, too_large: [], no_large: false, lacks: new Set(), in_vain: new Map(), aside: new Map() } as unknown as Rents;
+  const before = line([computer(RENTED)], [job('1', {}, { run: run('r1', RENTED, 600, { end: { how: 'ran', exit: 0 }, gone: true }) })]);
+  const began = (one: Line) => atRented(one, NOW, { ...SETTINGS, rents: RENTS }).get(called(RENTED))?.begun_at;
+  assert.ok(began(before));
+  assert.equal(began(spared(before, new Set([mark('m1')]), NOW, SETTINGS)), began(before), 'or it would count as one on which nothing ever ran');
+});

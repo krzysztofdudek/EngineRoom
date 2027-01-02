@@ -1,6 +1,6 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { openIn } from './among.ts';
+import { isOfLeftOut, openIn } from './among.ts';
 import { groupHead, isMeantFor, landingBefore, reasonsOf, waitsShortly, type Kept } from './bars.ts';
 import { projectOf } from './by-hand.ts';
 import { atQueue, keyOf, pausedKey } from './follow.ts';
@@ -46,7 +46,7 @@ export function sayings(view: View, to: Name, keeps: () => readonly Kept[], of: 
       }
     }
     // Those of a computer in a queue are the queue's.
-    if (line.listens === null && line.queue === null) for (const { run } of strangersOn(view, computer)) say(`end ${run}`, () => ({ tell: 'end', to, run, why: 'not-counting' }));
+    if (line.listens === null && line.queue === null) for (const { run, mark } of strangersOn(view, computer)) if (!isOfLeftOut(line, { run, mark })) say(`end ${run}`, () => ({ tell: 'end', to, run, why: 'not-counting' }));
   }
 
   const led = line.queue !== null && !line.queue.silent;

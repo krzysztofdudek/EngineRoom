@@ -1,7 +1,9 @@
 // What stands among the jobs of a line. A line keeps each job for a day after its end, so most of them are over, and most moves leave all
 // of them as they are. So what is found here is found once for the same list. A list never changes: whoever changes a job makes a new one.
 import type { Name } from '../../shared/domain/texts.ts';
+import type { There } from './computer.ts';
 import type { Job, Run } from './job.ts';
+import type { Line } from './line.ts';
 
 type Jobs = readonly Job[];
 export type Held = { readonly job: Job; readonly run: Run };
@@ -34,3 +36,13 @@ export const heldIn = onceFor((jobs: Jobs): ReadonlyMap<Name, readonly Held[]> =
   }
   return held;
 });
+
+/** The only way to leave jobs out of a line from which somebody is told something: it goes on knowing which runs are theirs. */
+export function without(line: Line, isOut: (job: Job) => boolean): Line {
+  const those = new Set(line.jobs.filter(isOut));
+  if (those.size === 0) return line;
+  const { marks = [], runs = [] } = line.left_out ?? {};
+  return { ...line, jobs: line.jobs.filter((job) => !those.has(job)), left_out: { marks: new Set([...marks, ...[...those].map(({ asks }) => asks.mark)]), runs: [...runs, ...[...those].flatMap(({ run, before }) => run ? [run, ...before] : before)] } };
+}
+/** Whose run it is this line cannot say, and nobody is told to end it for that. */
+export const isOfLeftOut = ({ left_out: out }: Line, { run, mark }: Pick<There, 'run' | 'mark'>) => out !== undefined && (out.marks.has(mark) || out.runs.some((one) => one.run === run));

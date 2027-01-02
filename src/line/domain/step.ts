@@ -1,5 +1,5 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { heldIn, openIn, waitingIn, type Held } from './among.ts';
+import { heldIn, isOfLeftOut, openIn, waitingIn, type Held } from './among.ts';
 import { closed, groupHead, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
@@ -410,9 +410,8 @@ export function lostOn(view: View, run: Run, isOwnFolder: boolean): 'silent' | '
   if (isSilent(view, computer)) return !isOwnFolder || run.ends ? 'silent' : 'waits';
   return !run.heard && listens === null && (computer.heard ?? 0) - run.asked > TAKES_MS ? 'not-taken' : null;
 }
-const NOBODY: ReadonlySet<Mark> = new Set();
-/** What time alone changes, before anything is given. `known`: jobs of this line that are left out of it. */
-export function passed(line: Line, filled: Name | null, now: Moment, settings: Settings, known: ReadonlySet<Mark> = NOBODY): Line {
+/** What time alone changes, before anything is given. */
+export function passed(line: Line, filled: Name | null, now: Moment, settings: Settings): Line {
   // What its shares have printed is read for as long as their job is there.
   const stays = (job: Job) => job.over === null || (!isLed(line) && isUnderWay(job) && !job.run?.gone) || now.now - (job.over_at ?? 0) < DAY || (now.now - (job.over_at ?? 0) < UNHEARD_MS && isUnheard(line, job));
   let next: Line = {
@@ -425,7 +424,7 @@ export function passed(line: Line, filled: Name | null, now: Moment, settings: S
   // What a job has brought itself is forgotten after the same time. It may be the very reason why it waits.
   for (const job of waitingIn(next.jobs)) if (job.asks.measured && now.awake - job.since >= KNOWN_MS) next = withJob(next, { ...job, asks: { ...job.asks, measured: null } });
   // Whoever typed a job that runs there and is not known here hands it in again. Until then nobody ends its run.
-  const isKnown = ({ mark }: There) => known.has(mark) || jobOf(next, mark) !== undefined;
+  const isKnown = (one: There) => isOfLeftOut(next, one) || jobOf(next, one.mark) !== undefined;
   if (next.listens !== null && ((next.expects.length === 0 && next.computers.every(({ heard, there, owes }) => heard !== null && !owes && there.every(isKnown))) || now.awake - next.listens >= LISTENS_MS))
     // Nothing was told while it listened, so all are asked from now on.
     next = { ...next, listens: null, jobs: next.jobs.map((job) => job.run && !job.run.heard ? { ...job, run: { ...job.run, asked: now.awake } } : job) };
@@ -595,10 +594,10 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   return typeof next === 'string' ? { state, tells: [], refused: next } : follows(state, next, happened, now, settings);
 }
 /** All that follows from what was said: who ends, who gets a place, what the others wait for, and what is told. */
-export function follows(state: Line, next: Line, happened: Happened, now: Moment, settings: Settings, known: ReadonlySet<Mark> = NOBODY): Step {
+export function follows(state: Line, next: Line, happened: Happened, now: Moment, settings: Settings): Step {
   const isNew = happened.what === 'meanwhile' && happened.jobs.some(({ run }) => !findRun(state, happened.computer, run.run) && findRun(next, happened.computer, run.run));
   // Before any place is given, so that it can keep one back once it acts.
-  let view = viewOf(passed(next, isNew ? happened.computer : null, now, settings, known), now, settings);
+  let view = viewOf(passed(next, isNew ? happened.computer : null, now, settings), now, settings);
   const { line: slowed, changes } = braked(view);
   view = view.of(slowed);
   const { line: judged, changes: lacking } = shortened(view);

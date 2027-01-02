@@ -1,9 +1,9 @@
 // Days of a queue that rents computers: one computer of its own, a Mac that works last, three projects, and a renting service that is
 // slow, refuses, loses its answers, forgets a computer and tells an old sum. The computers here do what a receiver does, as simply as
 // it can be done. What everything really costs is counted by the invented service.
-import { DEFAULTS, hold, isRentedName, NOTHING_KNOWN, type Facts, type Handed, type Holding, type There } from '../../src/line/offers.ts';
+import { DEFAULTS, hold, isRentedName, NOTHING_KNOWN, type Facts, type Handed, type Holding, type Moment, type There } from '../../src/line/offers.ts';
 import { holdRent, TUNING, type HoldingRent, type Limits, type Order, type Tuning } from '../../src/rent/offers.ts';
-import type { Mark } from '../../src/shared/domain/texts.ts';
+import type { Fresh, Mark } from '../../src/shared/domain/texts.ts';
 import type { Rows } from '../../src/shared/ports/keeper.ts';
 import { invented, OFFER, type Fate } from '../ports/rent/renting.ts';
 import { keysFrom } from '../ports/shared/chance.ts';
@@ -11,6 +11,7 @@ import { shelfForState } from '../ports/shared/keeper.ts';
 import { chanceOf } from '../things/chance.ts';
 import { inventedClock } from '../things/clock.ts';
 import { asked, called } from '../things/queued.ts';
+import type { Watch } from './queue-days.ts';
 
 export type RentMishaps = {
   /** One in so many words is refused, or lost with its answer. */
@@ -38,6 +39,11 @@ export type RentDay = {
   readonly needy?: number;
   /** Computers of its own. */
   readonly own?: Readonly<Record<string, Partial<Facts> & { readonly cores: number }>>;
+  readonly watch?: Watch;
+  /** What is done with each job before anybody types it. */
+  readonly hands?: (asks: Handed) => Handed;
+  /** Hears the second of the day before anything happens in it. */
+  readonly begins?: (second: number) => void;
 };
 export type RentJudged = {
   readonly wrong: readonly string[]; readonly journal: readonly string[];
@@ -56,7 +62,7 @@ const MIDNIGHT = new Date(2027, 3, 14).getTime();
 type Run = { readonly run: Mark; readonly mark: Mark; readonly cores: number; left: number; readonly began: number; isOver: boolean };
 type Machine = { readonly name: string; readonly facts: Facts; readonly runs: Map<Mark, Run>; readonly isThere: () => boolean; readonly up_at: number; isDead: boolean };
 
-export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day: 6_000_000, month: 40_000_000 }, tuning = {}, orders = [], typed: more = [], needy, own = { Anvil: { cores: 8 }, Heron: { cores: 6, system: 'macos', last: true } } }: RentDay): Promise<RentJudged> {
+export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day: 6_000_000, month: 40_000_000 }, tuning = {}, orders = [], typed: more = [], needy, own = { Anvil: { cores: 8 }, Heron: { cores: 6, system: 'macos', last: true } }, watch, hands, begins: hearsSecond }: RentDay): Promise<RentJudged> {
   const [dice, events, keys] = [chanceOf(seed), chanceOf(seed + 2), keysFrom(chanceOf(seed + 1))];
   const clock = inventedClock();
   const now = () => MIDNIGHT + clock.now();
@@ -90,8 +96,9 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
   const [cameUp, ran] = [new Set<string>(), new Set<string>()];
   /** Copies of the state, the newest last. */
   const copies: Rows[] = [];
+  const settings = () => ({ ...DEFAULTS, rents: rent?.rents() ?? null });
+  const momentOf = ({ state }: Holding): Moment => ({ now: now(), awake: state.awake, key: '0'.repeat(40) as Fresh });
   async function begins() {
-    const settings = () => ({ ...DEFAULTS, rents: rent?.rents() ?? null });
     const held = await hold({
       keeper: shelf.keeper, clock: { now, awake: clock.now, ring: () => () => {} }, chance: keys, settings, of: null, queue: null, expects: [],
       tells(tells) { for (const tell of tells) if (tell.tell === 'ended') { const { over, asks } = tell.job; ends[asks.mark] = over ? `${over.how}${'on' in over ? ` ${over.on}` : 'because' in over ? ` ${over.because}` : ''}` : '?'; note(`${asks.mark} is over: ${ends[asks.mark]}`); } },
@@ -117,7 +124,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
       rent: dice(5) === 0 ? 'no' : dice(12) === 0 ? 'large' : 'default', limits: { minutes: 20, quiet_minutes: null },
       ...NEEDS[need],
     });
-    return { at: dice(hours * 3600) * 1000, asks, seconds: [20, 300, 500, 150, 700][kind] ?? 60 };
+    return { at: dice(hours * 3600) * 1000, asks: hands?.(asks) ?? asks, seconds: [20, 300, 500, 150, 700][kind] ?? 60 };
   })].sort((a, b) => a.at - b.at);
 
   async function works(one: Machine) {
@@ -132,7 +139,9 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
     if (!holding) return;
     const there: There[] = [...one.runs.values()].map((run) => ({ run: run.run, mark: run.mark, begun: true, cores: run.cores, alone: false, gpu: false, most_seconds: 1200, core_seconds: null, memory_mb: null }));
     await holding.move({ what: 'said', computer: name, facts: one.facts, there, open: one.name === 'Anvil' ? [...nature.values()].filter(({ asks }) => !ends[asks.mark]).map(({ asks }) => asks.mark) : null, highest: 0, knows: [], changes: null, had: null });
-    for (const tell of holding.standing(name)) {
+    const tells = holding.standing(name);
+    watch?.hears?.(holding.state, momentOf(holding), settings(), name, tells);
+    for (const tell of tells) {
       if (tell.tell === 'end') one.runs.delete(tell.run);
       if (tell.tell !== 'start' || one.runs.has(tell.run)) continue;
       const job = nature.get(tell.mark);
@@ -157,6 +166,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
   const strict = !mishaps.losesState;
   const givenUp = new Set<Mark>();
   for (let step = 0; clock.now() < last; step += 1) {
+    hearsSecond?.(clock.now() / 1000);
     if (clock.now() >= end) calm = true;
     if (!holding && clock.now() >= back) { await begins(); note('the queue is there'); }
     while (orderly[0] && orderly[0].at * HOUR_MS <= clock.now()) { const [{ order }] = orderly as [typeof orders[number]]; orderly.shift(); await (rent as HoldingRent | null)?.order(order); note(`a person types ${order.do}`); }
@@ -167,6 +177,7 @@ export async function rentDay({ seed, jobs, hours, mishaps = {}, limits = { day:
       for (const { asks } of nature.values()) if (!ends[asks.mark] && !line.state.jobs.some((job) => job.asks.mark === asks.mark)) await line.move({ what: 'handed-in', asks, code_here: true });
       await mine.tick();
       await line.move({ what: 'time' });
+      watch?.looks?.(line.state, momentOf(line), settings());
       // One that works and takes nothing more has been given up for another project, unless a person has said so.
       if (orders.length === 0) for (const one of mine.state.computers) {
         if (one.phase !== 'empties' || givenUp.has(one.called) || !line.state.jobs.some(({ run }) => run?.on === one.name && !run.gone)) continue;

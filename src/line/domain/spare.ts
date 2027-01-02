@@ -1,7 +1,7 @@
 // A fault of this program harms the job that brings it, and no other one (architecture 5). Whatever the line decides is worked out here,
 // so that a throw in it finds its job, and the rest goes on without that.
 import { isName, type Mark, type Name } from '../../shared/domain/texts.ts';
-import { heldIn, onceFor, waitingIn } from './among.ts';
+import { heldIn, isWaiting, onceFor, waitingIn, without } from './among.ts';
 import type { Computer } from './computer.ts';
 import { withJob } from './give.ts';
 import type { Aside, Job, Run } from './job.ts';
@@ -58,7 +58,7 @@ function lasts({ settings, now }: { readonly settings: Settings; readonly now: M
 /** The line without them. What they run stays taken, as the run of somebody whom nobody knows. */
 export function spared(line: Line, marks: Marks, now: Moment, settings: Settings): Line {
   if (marks.size === 0) return line;
-  const { those, rest } = lotOf(line, marks);
+  const { those } = lotOf(line, marks);
   const held = heldIn(those);
   const withTheirs = (one: Computer): Computer => {
     const theirs = held.get(one.name) ?? [];
@@ -70,7 +70,8 @@ export function spared(line: Line, marks: Marks, now: Moment, settings: Settings
     ] };
   };
   const computers = line.computers.map(withTheirs);
-  return { ...line, jobs: rest, computers: computers.every((one, at) => one === line.computers[at]) ? line.computers : computers };
+  const isTheirs = new Set(those);
+  return { ...without(line, (job) => isTheirs.has(job)), computers: computers.every((one, at) => one === line.computers[at]) ? line.computers : computers };
 }
 /** Nobody waits longer for a run of theirs than for any other one, whether its computer says nothing any more or never took it. */
 function withoutLost(line: Line, now: Moment, settings: Settings): readonly Job[] {
@@ -99,44 +100,47 @@ function rejoined(from: Line, marks: Marks, done: Line, now: Moment, settings: S
     .filter(({ over, over_at, share }) => share || !over || now.now - (over_at ?? 0) < DAY_MS).map((job) => [job.asks.mark, job]));
   const had = new Set(from.jobs.map(({ asks }) => asks.mark));
   const next = new Map(done.jobs.map((job) => [job.asks.mark, job]));
+  // The run for which it waited may have gone to nobody while it was left out. Then it waits for a place of its own.
+  for (const [mark, job] of done.jobs === rest || isLed(from) ? [] : kept) {
+    const main = job.with === null || job.over ? undefined : next.get(job.with);
+    if (main && (main.over || main.with !== null)) kept.set(mark, { ...job, with: null });
+  }
   const isSame = done.jobs === rest && kept.size === those.length && those.every((job) => kept.get(job.asks.mark) === job);
   const said = new Map(from.computers.map((one) => [one.name, one.there]));
   const own = (one: Computer): Computer => one.there.some(({ run }) => runs.has(run)) ? { ...one, there: said.get(one.name) ?? [] } : one;
-  return { ...done, computers: done.computers.map(own), jobs: isSame ? from.jobs : [...from.jobs.flatMap(({ asks: { mark } }) => kept.get(mark) ?? next.get(mark) ?? []), ...done.jobs.filter(({ asks }) => !had.has(asks.mark))] };
+  const { left_out: _, ...line } = done;
+  return { ...line, computers: done.computers.map(own), jobs: isSame ? from.jobs : [...from.jobs.flatMap(({ asks: { mark } }) => kept.get(mark) ?? next.get(mark) ?? []), ...done.jobs.filter(({ asks }) => !had.has(asks.mark))] };
 }
 
 const isPlaceless = ({ over, run, split }: Job) => !over && !run && !split;
+/** That it waits, from its own row alone. */
+const waitsPlainly = (line: Line, { asks: { mark, typed_on, system, limits }, number, refused, with: of, waited }: Job, place: number): Extract<Tell, { tell: 'waits' }> => ({
+  tell: 'waits', to: typed_on, mark, number, place, after: null, lone: line.of !== null || line.computers.length === 1, system, usual_seconds: null, minutes: limits.minutes ?? 0, why: waited.at(-1)?.why ?? 'listens',
+  reasons: [], with: of === null ? null : jobOf(line, of)?.number ?? null, renting: null, never_rented: null, stays: refused,
+});
 /** What is told of them comes from their own rows alone. */
 function asideSayings(line: Line, marks: Marks, to: Name, now: Moment, settings: Settings): readonly Saying[] {
-  const { those, rest, runs } = lotOf(line, marks);
+  const { those, rest } = lotOf(line, marks);
   const its = those.filter(({ share }) => !share);
   const place = waitingIn(rest).length + 1;
   return its.flatMap((job): readonly Saying[] => {
-    const { asks: { mark, typed_on, system, limits }, number, refused } = job;
+    const { asks: { mark, typed_on, limits }, number } = job;
     if (isLed(line) && !job.over && !job.run) {
       // The queue decides about it, and its command hears what that says.
       const { kept, said } = atQueue(line, mark);
       return typed_on !== to || job.missed >= 2 ? [] : [...kept ? [] : [{ key: `hand-in ${mark}`, tell: () => ({ tell: 'hand-in', to, mark } as const) }], ...said.map((one) => ({ key: keyOf(one), tell: () => one }))];
     }
     if (isPlaceless(job)) {
-      const main = job.with === null ? null : those.find((one) => one.asks.mark === job.with)?.number ?? null;
-      return typed_on !== to || job.missed >= 2 ? [] : [{ key: `aside ${mark}`, tell: () => ({
-        tell: 'waits', to, mark, number, place, after: null, lone: line.of !== null || line.computers.length === 1, system, usual_seconds: null, minutes: limits.minutes ?? 0, why: 'listens', reasons: [], with: main, renting: null, never_rented: null, stays: refused, aside: true,
-      }) }, ...runsOnly(job)];
+      return typed_on !== to || job.missed >= 2 ? [] : [{ key: `aside ${mark}`, tell: () => ({ ...waitsPlainly({ ...line, jobs: those }, job, place), why: 'listens', aside: true }) }, ...runsOnly(job)];
     }
     const [says, { over }] = [runsOnly(job), job];
     if (!over || typed_on !== to || job.missed >= 2 || says.some(({ key }) => key === `over ${mark}`)) return says;
     return [...says, { key: `over ${mark}`, tell: () => ({ tell: 'over', to, mark, number, over, minutes: limits.minutes ?? 0, quiet_minutes: limits.quiet_minutes ?? 0 }) }];
   });
   function runsOnly(job: Job): readonly Saying[] {
-    const only: Line = { ...line, queue: line.queue && { ...line.queue, orders: [] }, jobs: [job, ...those.filter(({ share }) => share?.of === job.asks.mark)] };
-    return calmly(() => sayings(viewOf(only, now, settings), to, () => [], isPlaceless(job) ? [] : [job]).filter(({ tell }) => { const one = tell(); return 'mark' in one ? marks.has(one.mark) || those.some(({ asks }) => asks.mark === one.mark) : 'run' in one && runs.has(one.run); }), []);
+    const only = without({ ...line, queue: line.queue && { ...line.queue, orders: [] } }, (one) => one !== job && one.share?.of !== job.asks.mark);
+    return calmly(() => sayings(viewOf(only, now, settings), to, () => [], isPlaceless(job) ? [] : [job]).filter(({ tell }) => { const one = tell(); return 'mark' in one || one.tell === 'end'; }), []);
   }
-}
-/** To its computer such a run is one that nobody knows, and it is not to be ended for that. */
-function notTheirs(line: Line, marks: Marks) {
-  const runs = new Set([...lotOf(line, marks).runs, ...line.computers.flatMap(({ there }) => there.flatMap(({ run, mark }) => marks.has(mark) ? [run] : []))]);
-  return (tell: Tell) => tell.tell !== 'end' || !runs.has(tell.run);
 }
 function asideNews(before: Line, after: Line, marks: Marks, now: Moment, settings: Settings): readonly Tell[] {
   const { those } = lotOf(after, marks);
@@ -156,11 +160,16 @@ function asideNews(before: Line, after: Line, marks: Marks, now: Moment, setting
 /** All that a computer has to know now, of those that are set aside too. */
 export function standingWith(line: Line, marks: Marks, computer: Name, now: Moment, settings: Settings, looks = false): readonly Tell[] {
   if (marks.size === 0) return standing(line, computer, now, settings, looks);
-  return [...standing(spared(line, marks, now, settings), computer, now, settings, looks).filter(notTheirs(line, marks)), ...asideSayings(line, marks, computer, now, settings).map(({ tell }) => tell())];
+  return [...standing(spared(line, marks, now, settings), computer, now, settings, looks), ...asideSayings(line, marks, computer, now, settings).map(({ tell }) => tell())];
 }
-/** What is told when no job is the cause: of those that wait nothing, and of all others what there is to start, to end and to hear. */
-export const standingStill = (line: Line, computer: Name, now: Moment, settings: Settings): readonly Tell[] =>
-  calmly(() => standing({ ...line, jobs: line.jobs.filter((job) => !isPlaceless(job)) }, computer, now, settings), []);
+/** What is told when no job is the cause: of those that wait that they do, or their computers would hand them in again at each look, and of all others what there is to start, to end and to hear. */
+export function standingStill(line: Line, computer: Name, now: Moment, settings: Settings): readonly Tell[] {
+  const waits = isLed(line) ? [] : waitingIn(line.jobs);
+  return [
+    ...calmly(() => standing(without(line, isPlaceless), computer, now, settings), []),
+    ...isLed(line) ? [] : line.jobs.flatMap((job) => isPlaceless(job) && !job.share && job.asks.typed_on === computer && job.missed < 2 ? calmly(() => [waitsPlainly(line, job, Math.max(0, waits.indexOf(job)) + 1)], []) : []),
+  ];
+}
 
 export type Blamed = { readonly mark: Mark; readonly number: Name; readonly at: Name | null };
 /** `freed`: those that were set aside before, and only because another one is the cause. */
@@ -174,28 +183,30 @@ export function searched<T>({ jobs }: Line, marks: Marks, does: (marks: Marks) =
   if ('is' in came) return { ...came, blamed: [], freed: [] };
   let blamed: Blamed[] = [];
   const freed = new Set<Mark>();
-  const without = (left: Iterable<Mark>, ...some: readonly (readonly Job[])[]) => attempt(() => does(new Set([...left, ...some.flat().map(({ asks }) => asks.mark)])));
+  const leaving = (left: Iterable<Mark>, ...some: readonly (readonly Job[])[]) => attempt(() => does(new Set([...left, ...some.flat().map(({ asks }) => asks.mark)])));
+  /** Whoever is left out takes those with it that wait for its run. So each of them stands behind it, or it would pay for them. */
+  const mainOf = (job: Job) => (job.with === null ? null : jobs.find(({ asks }) => asks.mark === job.with)) ?? job;
   const isHeld = (job: Job, left: Marks) => !job.share && isPlaceless(job) && left.has(job.asks.mark);
   /** One that brings the fault only beside another is mostly the younger of the two. When it is not the first one that would pay, that other one is asked for. */
   function other(its: Job, left: Marks, before: readonly Job[], after: readonly Job[]): { readonly cause: Job; readonly back: readonly Mark[] } | null {
     const held = jobs.filter((job) => isHeld(job, left));
     if (held.length < 2) return null;
     const rest = new Set([...left].filter((mark) => mark !== its.asks.mark));
-    const isAlone = (most: number) => 'fault' in without(rest, after, before.slice(0, most));
+    const isAlone = (most: number) => 'fault' in leaving(rest, after, before.slice(0, most));
     if (isAlone(before.length)) return null;
     let [bad, well] = [0, before.length];
     while (well - bad > 1) { const most = (well + bad) >> 1; if (isAlone(most)) bad = most; else well = most; }
     const cause = before[bad];
     if (!cause) return null;
     const theirs = held.slice(-BACK).map(({ asks }) => asks.mark);
-    const goes = (back: readonly Mark[]) => 'is' in without([...left].filter((mark) => !back.includes(mark)), after, [cause]);
+    const goes = (back: readonly Mark[]) => 'is' in leaving([...left].filter((mark) => !back.includes(mark)), after, [cause]);
     const back = goes(theirs) ? theirs : theirs.reduce<readonly Mark[]>((all, mark) => goes([...all, mark]) ? [...all, mark] : all, []);
     return back.length >= 2 && back.includes(its.asks.mark) ? { cause, back } : null;
   }
   /** The jobs that are over without which it goes well with this one. Nobody waits for them, so they are set aside before one that does. */
   function ended(left: Marks, before: readonly Job[], after: readonly Job[]): readonly Job[] | null {
     const all = before.filter(({ over }) => over !== null);
-    const goes = (some: readonly Job[]) => 'is' in without(left, after, some);
+    const goes = (some: readonly Job[]) => 'is' in leaving(left, after, some);
     if (all.length === 0 || !goes(all)) return null;
     const causes: Job[] = [];
     while (causes.length < MOST_FOUND) {
@@ -211,8 +222,8 @@ export function searched<T>({ jobs }: Line, marks: Marks, does: (marks: Marks) =
   while ('fault' in came) {
     const left = new Set([...[...marks].filter((mark) => !freed.has(mark)), ...blamed.map(({ mark }) => mark)]);
     // Of those that only together bring the fault the last one in this row is taken.
-    const row = jobs.filter(({ share, asks }) => !share && !left.has(asks.mark)).toSorted((a, b) => rank(a) - rank(b) || a.since - b.since);
-    const first = (most: number) => without(left, row.slice(most));
+    const row = jobs.filter(({ share, asks }) => !share && !left.has(asks.mark)).toSorted((a, b) => rank(mainOf(a)) - rank(mainOf(b)) || mainOf(a).since - mainOf(b).since || Number(a.with !== null) - Number(b.with !== null));
+    const first = (most: number) => leaving(left, row.slice(most));
     const none = first(0);
     if ('fault' in none) return { ...none, goesOn: false, blamed, freed: [...freed] };
     if (blamed.length >= MOST_FOUND) return { ...came, goesOn: true, blamed, freed: [...freed] };
@@ -239,8 +250,9 @@ export function searched<T>({ jobs }: Line, marks: Marks, does: (marks: Marks) =
       left.add(cause.asks.mark);
       for (const mark of back) { left.delete(mark); if (marks.has(mark)) freed.add(mark); }
     }
-    const waits = row.filter((job) => isPlaceless(job) && !left.has(job.asks.mark));
-    if (isForAll && isPlaceless(its) && jobs.filter((job) => isHeld(job, left)).length >= MANY && !waits.toReversed().some((one) => 'is' in without(left, waits.filter((job) => job !== one)))) return { fault: at, goesOn: false, blamed: [], freed: [] };
+    const others = row.filter((job) => !left.has(job.asks.mark));
+    const waits = others.filter((job) => isPlaceless(job) || (job.split && jobs.some((one) => one.share?.of === job.asks.mark && isWaiting(one))));
+    if (isForAll && isPlaceless(its) && jobs.filter((job) => isHeld(job, left)).length >= MANY && !waits.toReversed().some((one) => 'is' in leaving(left, others.filter((job) => job !== one)))) return { fault: at, goesOn: false, blamed: [], freed: [] };
     came = attempt(() => does(left));
   }
   return { ...came, blamed, freed: [...freed] };
@@ -430,10 +442,10 @@ export function reckoned(before: Line, happened: Happened, now: Moment, settings
   }
   const goes = (line: Line, marks: Marks): Step => {
     if (marks.size === 0) return follows(before, line, happened, now, settings);
-    const done = follows(spared(before, marks, now, settings), spared(line, marks, now, settings), happened, now, settings, marks);
+    const done = follows(spared(before, marks, now, settings), spared(line, marks, now, settings), happened, now, settings);
     const state = rejoined(line, marks, done.state, now, settings);
     const all = { ...state, changes: state.jobs === before.jobs ? before.changes : before.changes + 1 };
-    return { ...done, state: all, tells: [...done.tells.filter(notTheirs(all, marks)), ...asideNews(before, all, marks, now, settings)] };
+    return { ...done, state: all, tells: [...done.tells, ...asideNews(before, all, marks, now, settings)] };
   };
   const all = searched(taken, asideOf(taken), (marks) => goes(taken, marks));
   if ('is' in all && all.blamed.length === 0) return { ...all.is, faults };
@@ -445,7 +457,7 @@ export function reckoned(before: Line, happened: Happened, now: Moment, settings
   const isNobodys = !('goesOn' in came) || !came.goesOn;
   if (isNobodys) faults.push({ at: placeOf(came.fault), number: null, does: 'nothing-begins' });
   // Nobody gets a place, and for all that runs the time goes on.
-  const still = (marks: Marks) => rejoined(line, marks, passed(spared(line, marks, now, settings), null, now, settings, marks), now, settings);
+  const still = (marks: Marks) => rejoined(line, marks, passed(spared(line, marks, now, settings), null, now, settings), now, settings);
   const rests = searched(line, new Set([...asideOf(line), ...line.jobs.flatMap((job) => isPlaceless(job) ? [job.asks.mark] : [])]), still, false);
   if ('is' in rests) { sets(rests); line = marked(rests.is, rests, now, release, before); }
   const state: Line = { ...line, ...isNobodys && { jobs: line.jobs.map((job): Job => {
@@ -457,7 +469,7 @@ export function reckoned(before: Line, happened: Happened, now: Moment, settings
 }
 /** What is new of all that do not wait. When not even that can be told, each computer asks for it again by itself, and only the record has to hear it now. */
 function stillNews(before: Line, after: Line, now: Moment, settings: Settings): readonly Tell[] {
-  const without = (line: Line): Line => ({ ...line, jobs: line.jobs.filter((job) => !isPlaceless(job)) });
-  return calmly(() => news(without(before), without(after), { view: viewOf(without(after), now, settings), kept: [] }),
+  const [was, is] = [without(before, isPlaceless), without(after, isPlaceless)];
+  return calmly(() => news(was, is, { view: viewOf(is, now, settings), kept: [] }),
     after.jobs.flatMap((job): readonly Tell[] => !job.share && isDone(job) && !before.jobs.some((one) => one.asks.mark === job.asks.mark && isDone(one)) ? [{ tell: 'ended', to: null, job }] : []));
 }

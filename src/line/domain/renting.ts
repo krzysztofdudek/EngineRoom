@@ -76,7 +76,7 @@ export function atRented(line: Line, now: Moment, settings: Settings): ReadonlyM
   const waiting = line.listens === null ? inOrder(stays) : [];
   return new Map(line.computers.filter(({ name }) => rents.there.has(name)).map((computer) => {
     const held = heldOn(stays, computer.name);
-    const all = line.jobs.flatMap(({ run, before }) => run ? [run, ...before] : before).filter((one) => one.on === computer.name);
+    const all = [...line.left_out?.runs ?? [], ...line.jobs.flatMap(({ run, before }) => run ? [run, ...before] : before)].filter((one) => one.on === computer.name);
     const last = (times: readonly (number | null)[]) => times.reduce((most, one) => one === null ? most : Math.max(most ?? one, one), null);
     const stand = waiting.map((job) => ({ mark: job.asks.mark, reason: closed(stays, job, computer) }));
     return [computer.name, {

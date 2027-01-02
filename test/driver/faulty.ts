@@ -24,13 +24,12 @@ export function faulty() {
     if (at.length && isHere(readers(1)[0] ?? '')) { met += 1; throw new Error(SECRET); }
     return Reflect.get(its, key, self);
   } });
-  const [FOLLOW, STEP] = ['line/domain/follow.ts', 'line/domain/step.ts'];
+  const [FOLLOW, STEP] = ['line/domain/follow.ts', 'line/domain/step.ts'] as const;
   /** Throws only where a move of a line with a queue reads the name, and where a move reads on which computer it was typed. Anywhere else no job would be found without them. */
   const nameless = <T extends OfLine>(asks: T): T => new Proxy(asks, { get(its, key, self): unknown {
-    if (at.length && (key === 'mark' || key === 'typed_on')) {
-      const [reader = '', ...callers] = readers(8);
-      if (isHere(reader) && (key === 'mark' ? reader.endsWith(FOLLOW) && callers.some((one) => one.endsWith(STEP)) : reader.endsWith(STEP))) { met += 1; throw new Error(SECRET); }
-    }
+    const from = key === 'mark' ? FOLLOW : key === 'typed_on' ? STEP : null;
+    // The whole stack is dear, and a name is read all the time.
+    if (from && at.includes(from) && readers(1)[0]?.endsWith(`/src/${from}`) && (key !== 'mark' || readers(8).slice(1).some((one) => one.endsWith(STEP)))) { met += 1; throw new Error(SECRET); }
     return Reflect.get(its, key, self);
   } });
   const broken = <T extends OfLine>(asks: T): T => ({ ...asks, needs: breaks(asks.needs), limits: breaks(asks.limits), ...typeof asks.may_go === 'object' && { may_go: breaks(asks.may_go) } });
