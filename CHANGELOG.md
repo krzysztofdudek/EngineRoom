@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.0
+## 0.18.0 (2027-01-02)
 
 All that is said of computers now stands in one file, and what changes from day to day is set with one command. The computer that keeps the queue needs 0.18.0 for it, and so does each computer where somebody types `lease settings` or `lease set`. With an older one on either side these two commands name the one to update, and change nothing.
 
