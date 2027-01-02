@@ -69,6 +69,7 @@ test('whoever may not see one hears only how many there are, and may change noth
   assert.ok(!JSON.stringify(settings).includes(FERRIES));
   assert.deepEqual([settings.find(({ id }) => id === 'rent.month')?.why_not, settings.find(({ id }) => id === 'rented')?.of.name], ['may-not-steer', OWN]);
   const before = lies(queue);
+  assert.ok(!JSON.stringify([await list(queue, HERON), await sets(queue, 'rent.month', 50, {}, HERON)]).includes(KETTLE), 'nor where one was set');
   assert.equal(refused(await sets(queue, 'rent.month', 50, {}, HERON)), 'may-not-steer');
   assert.equal(refused(await sets(queue, 'in_queue', false, { of: ANVIL }, HERON)), 'may-not-steer');
   assert.deepEqual(await sets(queue, 'in_queue', false, { of: KETTLE }, HERON), { form: 1, refused: 'unknown-setting' }, 'of a hidden one not even that it is there');
@@ -343,4 +344,131 @@ test('a value that ends in the file says what comes then, and one that somebody 
 test('a sum is taken to the cent, whatever the stride of a button is', async () => {
   const queue = await kettle();
   for (const sum of [2.9, 0.01, 999.99]) { await sets(queue, 'rent.day', sum); assert.deepEqual([await value(queue, 'rent.day'), (await queue.status(KETTLE)).rented?.limit_day], [sum, sum]); }
+});
+test('the last word is the one that holds, also when it says the same value or comes before the next look at the clock', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  const limit = (month: number) => rent(queue, { do: 'limit', day: 6_000_000, month: month * 1_000_000, key: null });
+  await sets(queue, 'rent.month', 10, { until: at });
+  await limit(10);
+  await sets(queue, 'rent.most', 5, { until: at });
+  await rent(queue, { do: 'size', most: 5 });
+  await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: null, as: null, because: null });
+  await sets(queue, 'in_queue', true, { of: ANVIL, until: at });
+  await queue.asks.order(KETTLE, { do: 'in', of: ANVIL, as: null });
+  assert.deepEqual([(await one(queue, 'rent.month')).until, (await one(queue, 'rent.most')).until, (await one(queue, 'in_queue', ANVIL)).until], [null, null, null]);
+  await until(queue, at);
+  assert.deepEqual([await value(queue, 'rent.month'), await value(queue, 'rent.most'), await value(queue, 'in_queue', ANVIL)], [10, 5, true]);
+  await limit(40);
+  const then = queue.clock.now() + HOUR;
+  await sets(queue, 'rent.month', 30, { until: then });
+  await limit(20);
+  await sets(queue, 'rent.month', 15, { until: then + HOUR });
+  await until(queue, then + HOUR);
+  assert.equal(await value(queue, 'rent.month'), 20, 'by a command');
+  const last = queue.clock.now() + HOUR;
+  await sets(queue, 'rent.month', 30, { until: last });
+  queue.place.sets((queue.place.lies('computers') ?? '').replace('"month": 30', '"month": 25'));
+  await sets(queue, 'rent.month', 15, { until: last + HOUR });
+  await until(queue, last + HOUR);
+  assert.equal(await value(queue, 'rent.month'), 25, 'and by hand in the file');
+  await sets(queue, 'rent.month', 10, { until: last + 3 * HOUR });
+  await limit(20);
+  await limit(10);
+  await until(queue, last + 3 * HOUR);
+  assert.equal(await value(queue, 'rent.month'), 10, 'and by two commands at once');
+});
+test('without the entry of the rented ones nothing of them comes back, and nothing writes it again', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  await sets(queue, 'rent.on', false, { until: at });
+  await sets(queue, 'rent.month', 90, { until: at });
+  const { Rented: _, ...computers } = file(queue).computers;
+  queue.place.sets(JSON.stringify({ ...file(queue), computers }));
+  await queue.later(10_000);
+  await until(queue, at);
+  assert.deepEqual([rented(queue), await value(queue, 'rent.on')], [undefined, false]);
+});
+test('whoever took a computer out before comes back into force after it was out for an hour', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  const tomorrow = at + 20 * HOUR;
+  const now = async () => { const { value: is, until: ends, then } = await one(queue, 'in_queue', ANVIL); return [is, ends && Date.parse(ends), then]; };
+  await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: tomorrow, as: null, because: name('a talk') });
+  assert.equal((await sets(queue, 'in_queue', false, { of: ANVIL, until: at, tries: true }) as TriedForm).then, false);
+  await sets(queue, 'in_queue', false, { of: ANVIL, until: at });
+  assert.deepEqual(await now(), [false, at, false]);
+  await until(queue, at);
+  assert.deepEqual(await now(), [false, tomorrow, true]);
+  assert.equal((await queue.status(KETTLE)).groups.find((some) => some.name === ANVIL)?.held?.[0]?.why, 'a talk');
+  for (const [to, hours] of [[false, 4], [true, 3], [false, 2]] as const) await sets(queue, 'in_queue', to, { of: ANVIL, until: at + hours * HOUR });
+  const all = [];
+  for (const hours of [2, 3, 4]) { all.push((await now())[0]); await until(queue, at + hours * HOUR); }
+  assert.deepEqual([all, await now()], [[false, true, false], [false, tomorrow, true]], 'also out of several');
+});
+test('what a program says of its own pause changes only what comes back of that', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  const game = { of: ANVIL, as: name('game') } as const;
+  await queue.asks.order(KETTLE, { do: 'out', until: null, because: null, ...game });
+  await sets(queue, 'in_queue', true, { of: ANVIL, until: at });
+  await queue.asks.order(KETTLE, { do: 'in', ...game });
+  await until(queue, at);
+  assert.equal(await value(queue, 'in_queue', ANVIL), true);
+});
+test('no job begins in between on a computer that stays out', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  await queue.asks.order(KETTLE, { do: 'out', of: ANVIL, until: null, as: null, because: null });
+  await sets(queue, 'in_queue', false, { of: ANVIL, until: at });
+  await queue.later(at - queue.clock.now() - 2_000);
+  await queue.later(2_001);
+  await queue.types(HERON, job('j1', { may_go: { computers: [ANVIL], rented: false } }));
+  assert.deepEqual(await queue.begins(ANVIL), []);
+});
+test('what was refused as not kept does not hold later, and where nobody can promise that, it is said', async () => {
+  const queue = await kettle();
+  const later = async () => { await queue.again(); await queue.speak(); await queue.later(10_000); return [await value(queue, 'rent.month'), rented(queue)?.['month']]; };
+  const { state } = queue.place;
+  state.lacksRoomFor('beside rent');
+  assert.equal(refused(await sets(queue, 'rent.month', 90)), 'not-kept');
+  assert.deepEqual(await queue.asks.rent(KETTLE, { ...LIMIT, month: 80_000_000, key: null }), { refused: 'not-kept' });
+  state.lacksRoomFor(null);
+  assert.deepEqual(await later(), [40, 40]);
+  const other = (month: number) => JSON.stringify({ ...file(queue), computers: { ...file(queue).computers, Rented: { rented: { ...rented(queue), month } } } });
+  state.lacksRoomFor('beside rent');
+  // Looked at, written, looked at again: by then somebody else has written the file.
+  queue.place.setsAfter(READS_TO_TAKE_BACK, other(70));
+  assert.equal(refused(await sets(queue, 'rent.month', 90)), 'may-still-hold');
+  assert.equal(rented(queue)?.['month'], 70, 'and what that one wrote stays');
+});
+/** One look at the file by the order, two before it writes, one at what it wrote, and one before it takes that back. */
+const READS_TO_TAKE_BACK = 5;
+test('what somebody writes by hand while a change is written stays, and the change is refused', async () => {
+  const queue = await kettle();
+  for (const [id, to, of] of [['rent.month', 90], ['person', 5, ANVIL]] as const) {
+    const written = JSON.stringify({ ...file(queue), all: { room: of ? 'by-limits' : 'by-use' } });
+    queue.place.setsAfter(2, written);
+    assert.equal(refused(await sets(queue, id, to, of && { of })), 'not-kept', id);
+    assert.equal(queue.place.lies('computers'), written, id);
+  }
+});
+test('whoever sets the value that holds already finds it in the file too', async () => {
+  const queue = await kettle();
+  queue.place.sets((queue.place.lies('computers') ?? '').replace('"month": 40', '"month": 90'));
+  queue.place.state.puts(new Map([...queue.place.state.rows].filter(([row]) => row !== 'beside money')));
+  await queue.again();
+  await queue.speak();
+  assert.deepEqual([await value(queue, 'rent.month'), rented(queue)?.['month']], [40, 90], 'the lower one holds');
+  assert.equal(refused(await sets(queue, 'rent.month', 40)), 'done');
+  assert.equal(rented(queue)?.['month'], 40);
+});
+test('when the state is damaged the ends are gone with it, and the values that the file says stay', async () => {
+  const queue = await kettle();
+  await sets(queue, 'person', 25, { of: ANVIL, until: queue.clock.now() + HOUR });
+  queue.place.state.damages();
+  await queue.again();
+  await queue.speak();
+  const now = await one(queue, 'person', ANVIL);
+  assert.deepEqual([now.value, now.until], [25, null]);
 });

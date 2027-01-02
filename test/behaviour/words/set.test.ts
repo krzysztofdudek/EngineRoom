@@ -80,7 +80,7 @@ test('each refusal ends with 1, says that nothing changed, and is a form for a p
     const form: SetForm = notSetForm(why, one);
     const person = await says('set rent.month 60', [bytes(form)]);
     assert.deepEqual([person.exit, person.out], [1, ''], why);
-    assert.match(person.err, why === 'connection-ended' ? /^lease: no answer came\. .*lease settings\n$/ : /^lease: [^\n]+\. Nothing changed\n$/, why);
+    assert.match(person.err, why === 'connection-ended' ? /^lease: no answer came\. .*lease settings\n$/ : why === 'may-still-hold' ? /^lease: [^\n]+ it may hold all the same\. [^\n]+ lease settings\n$/ : /^lease: [^\n]+\. Nothing changed\n$/, why);
     const program = await says('set rent.month 60 --json', [bytes(form)]);
     const { setting, ...rest } = JSON.parse(program.out) as { setting?: { label: string } };
     assert.deepEqual([program.exit, rest, !!setting?.label], [1, { form: 1, refused: why }, one !== undefined], why);

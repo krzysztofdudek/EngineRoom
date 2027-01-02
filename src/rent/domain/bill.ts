@@ -30,6 +30,21 @@ export const monthNow = ({ billed }: State, now: number): Period => monthOf(now,
 export const today = (state: State, now: number): Sum => sumOf(state, dayOf(now), now, false);
 export const thisMonth = (state: State, now: number): Sum => sumOf(state, monthNow(state, now), now, true);
 
+/** When the money ends if so much goes on being spent in a millisecond, and which limit ends it. On the days after this one that of the day is whole again. Nothing when a new month comes first. */
+export function moneyEnds(state: State, now: number, rate: number): { readonly at: number; readonly of: 'day' | 'month' } | null {
+  const { limits } = state;
+  if (!limits || rate === 0) return null;
+  const { to: over } = monthNow(state, now);
+  let [day, month] = [limits.day - today(state, now).spent, limits.month - thisMonth(state, now).spent];
+  for (let from = now; from < over; from = dayOf(from).to) {
+    const to = Math.min(dayOf(from).to, over);
+    const at = from + Math.max(0, Math.min(day, month)) / rate;
+    if (at < to) return { at: Math.round(at), of: day <= month ? 'day' : 'month' };
+    [day, month] = [limits.day, month - (to - from) * rate];
+  }
+  return null;
+}
+
 export type NoMoney = 'money-set-aside' | 'money-of-the-day' | 'money-of-the-month';
 /** Whether a computer can be paid from now until then beside all others, in each day and month that this touches. */
 export function noMoneyFor(state: State, from: number, to: number, per_minute: Millionths): NoMoney | null {

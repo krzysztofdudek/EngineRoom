@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NOTHING_RENTED, rentedNow, TUNING, type Computer, type State } from '../../../src/rent/offers.ts';
+import { expectedWith, type Other } from '../../../src/rent/domain/what-if.ts';
 import type { Mark, Name } from '../../../src/shared/domain/texts.ts';
 import { AFTERNOON, desk } from '../../driver/renting.ts';
 
@@ -53,4 +54,19 @@ test('while computers are there it is told when the money ends with them, also w
   assert.equal(ends(60), NOW + 21 * MINUTE, 'until what is set aside is over');
   assert.equal(ends(83, { computers: [] }), null, 'nothing is spent');
   assert.equal(ends(2_000), null, 'midnight comes first');
+});
+
+test('what would follow of another limit names no less than what is spent and set aside, and the first hour at which the money ends', () => {
+  const HOUR_OF_ONE = 60 * PRICE;
+  const then = (other: Other, its: Partial<State> = {}) => expectedWith(state({ computers: [one(1, { paid_until: NOW + 20 * MINUTE })], went: [went(60)], ...its }), other, () => ({ listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 9' as Name }), { now: NOW, offer, tuning: TUNING });
+  const few: Other = { limits: { day: 1000 * CENT, month: 10 * PRICE } };
+  assert.equal(then(few).costs_at_most, 80 * PRICE, 'an hour is spent, and twenty minutes are set aside');
+  assert.equal(then({ limits: { day: 0, month: 1000 * CENT } }).costs_at_most, 80 * PRICE);
+  // Ten hours are left of today. Tomorrow twelve of 24 can be paid, long before the month is used up.
+  const day = { day: 12 * HOUR_OF_ONE, month: 30 * HOUR_OF_ONE };
+  assert.equal(then({ limits: day }).ends_at, MIDNIGHT + 12 * HOUR);
+  assert.equal(then({ limits: { ...day, day: 24 * HOUR_OF_ONE } }).ends_at, NOW + 29 * HOUR, 'the month, when each day has enough');
+  assert.equal(then({ limits: { ...day, day: 9 * HOUR_OF_ONE } }).ends_at, NOW + 8 * HOUR);
+  const now = told({ computers: [one(1)], went: [went(60)], limits: day });
+  assert.deepEqual([now.money_ends, now.ends_with_these], [null, null], 'and no end of the month is told that a day comes before');
 });

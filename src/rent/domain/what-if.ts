@@ -1,5 +1,5 @@
 // What would be so with other limits, another number or with renting switched on. It asks the questions that decide about the next computer, of a state that nobody keeps.
-import { leastFor, thisMonth, today, monthNow, MINUTE_MS } from './bill.ts';
+import { leastFor, moneyEnds, thisMonth, today, monthNow, MINUTE_MS } from './bill.ts';
 import { dayOf, type Limits, type Millionths } from './money.ts';
 import type { Around, Sees, State } from './state.ts';
 import { mostOf, nextToRent, whyNot } from './step.ts';
@@ -45,16 +45,15 @@ export function expectedWith(state: State, { on, most, limits: other }: Other, s
   if (!limits || state.billed === null) return { ends_at: null, costs_at_most: null, until };
   const wanted = mostOf(next, tuning);
   const cost = (): Millionths => {
-    if (on === false || wanted === 0) return month.spent + month.aside;
+    const least = month.spent + month.aside;
+    if (on === false || wanted === 0) return least;
     let all = month.spent + Math.max(0, limits.day - day.spent);
     for (let at = dayOf(now).to; at < its.to; at = dayOf(at).to) all += limits.day;
-    return Math.max(month.spent, Math.min(limits.month, all));
+    return Math.max(least, Math.min(limits.month, all));
   };
   const there = next.computers.length;
   const waits = sees(next).waits.filter(({ not }) => not === null).length;
   const price = next.computers.reduce((sum, one) => sum + one.per_minute, 0);
   const rate = (there > wanted ? price * wanted / there : price + Math.min(wanted - there, waits) * offer.sizes.default.per_minute) / MINUTE_MS;
-  const ends = !next.on || rate === 0 ? [] : ([[limits.day - day.spent, dayOf(now).to], [limits.month - month.spent, its.to]] as const)
-    .flatMap(([left, over]) => { const at = now + Math.max(0, left) / rate; return at < over ? [Math.round(at)] : []; });
-  return { ends_at: ends.length ? Math.min(...ends) : null, costs_at_most: cost(), until };
+  return { ends_at: next.on ? moneyEnds(next, now, rate)?.at ?? null : null, costs_at_most: cost(), until };
 }

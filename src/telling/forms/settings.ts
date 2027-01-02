@@ -16,7 +16,7 @@ export type SettingForm = {
   /** With `money` alone. */
   readonly currency?: Currency; readonly decimals?: number;
   readonly used: number | null; readonly spends: boolean; readonly daily: boolean; readonly can: boolean; readonly why_not: WhyFixed | null;
-  /** `by`, `on` and `from` are `null` for a change that somebody made in the file. `null` for all of it: nobody has changed it since 0.18. */
+  /** `by`, `on` and `from` are `null` for a change that somebody made in the file. `on` and `from` alone: this reader may not see that computer. `null` for all of it: nobody has changed it since 0.18. */
   readonly set: { readonly by: HeldBy | null; readonly on: Name | null; readonly since: Instant; readonly from: Name | null } | null;
   /** `then`: the value that comes back at `until`. */
   readonly until: Instant | null; readonly then: SettingValue | null;

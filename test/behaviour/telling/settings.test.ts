@@ -86,3 +86,10 @@ test('another end is a change too', () => {
   const ends = new Map([['rent.limit.day', NOW + 1]]);
   assert.deepEqual(changedIn(holds({ day: 6 }, true), holds({ day: 6 }, true, { ends }), NOW).map(({ from, to, until }) => [from, to, until]), [[6, 6, NOW + 1]]);
 });
+
+test('whoever may not see the computer where one was set hears only that a person did it', () => {
+  const sets = new Map([['rent.month', { by: 'person', on: name('Heron'), from: name('page'), since: NOW }] as const]);
+  const reads = (self: string, areas: readonly string[]) => listed({ self: name(self), areas: areas.map(name), steers: false }, { ...MORE, sets }).settings.find(({ id }) => id === 'rent.month')?.set;
+  assert.deepEqual(reads('Anvil', ['Own work']), { by: 'person', on: null, from: null, since: NOW });
+  for (const [self, areas] of [['Anvil', ['Own work', 'Osprey Ferries']], ['Heron', ['Own work']]] as const) assert.deepEqual(reads(self, areas), sets.get('rent.month'), self);
+});

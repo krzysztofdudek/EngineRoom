@@ -1646,7 +1646,7 @@ export const FAULTS = [
   { what: 'the lower of the two sums of a month counts', at: BILL, swap: ['spent: Math.max(own, told)', 'spent: isMonth && told ? Math.min(own, told) : Math.max(own, told)'], tests: [MONEY] },
   { what: 'nobody says when the money of the day is there again', at: RENT_STANDS, swap: ["'money-of-the-day': dayOf(now).to, 'money-of-the-month'", "'money-of-the-day': dayOf(now).from, 'money-of-the-month'"], tests: [RENTED_STANDS] },
   { what: 'it says that renting goes on after the hour at which it ends', at: RENT_STANDS, swap: ['goes_on_at !== null && until !== null && goes_on_at >= until ? null : goes_on_at', 'goes_on_at'], tests: [RENTED_STANDS] },
-  { what: 'it says that the money ends today although it lasts until midnight', at: RENT_STANDS, swap: ['left > 0 && at < over ?', 'left > 0 ?'], tests: [RENTED_STANDS] },
+  { what: 'it says that the money ends today although it lasts until midnight', at: RENT_STANDS, swap: ['end.at < dayOf(now).to) ?', 'end.at > 0) ?'], tests: [RENTED_STANDS] },
   { what: 'it says that one more comes when the first goes, though the money of two is needed', at: RENT_STANDS, swap: ['around) === null) return many;', 'around) === null) return 1;'], tests: [RENTED_STANDS] },
   { what: 'a job of a client goes to a rented computer', at: LINE_RENTS, swap: ["if (asks.may_go === 'home' || !asks.may_go.rented) return 'card-says-no';", ''], tests: [RENT_IN_LINE, RENTING] },
   { what: 'a command that cannot work on a rented computer brings one', at: LINE_RENTS, swap: ["if (its === 'no') return 'project-says-no';", ''], tests: [RENT_IN_LINE, RENTING] },

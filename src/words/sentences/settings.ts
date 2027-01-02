@@ -63,9 +63,10 @@ export function settingNotSet({ why, id, of, setting, lacks }: Of<'setting-not-s
       case 'card-says-no': case 'no-effect-now': return more ? `${what} cannot be changed here. ${more.replace(/\.$/, '')}` : `a change of ${what} would have no effect now`;
       case 'unknown-setting': return `there is no setting ${what} here. All of them: lease settings`;
       case 'not-kept': return `${what} could not be kept. The disk is full, or computers.json is not there, cannot be read or cannot be written. Look with: lease check`;
+      case 'may-still-hold': return `${what} could not be kept, because the disk is full or takes no change, and it may hold all the same. Make room, then look with: lease settings`;
       case 'too-old': return `${lacks === 'receiver' ? 'the part of Engine Room that keeps the jobs of this computer' : 'the queue'} is older than 0.18.0 and knows no settings. Update Engine Room ${lacks === 'receiver' ? 'here' : 'on the computer that keeps the queue'}`;
       case 'connection-ended': return 'no answer came. If you changed something, nobody can say whether that was done. Look with: lease settings';
     }
   };
-  return `lease: ${says()}${why === 'connection-ended' ? '' : '. Nothing changed'}`;
+  return `lease: ${says()}${why === 'connection-ended' || why === 'may-still-hold' ? '' : '. Nothing changed'}`;
 }

@@ -41,7 +41,10 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   const service_key = inventedServiceKey();
   const files = new Map<WholePath, string>();
   let [hasKeys, isFixed, isLocked] = [true, false, false];
-  const settingsAt = (path: WholePath) => ({ ...inventedSettings(() => files.get(path) ?? 'absent', (text) => { files.set(path, text); }), ...isLocked && { write: async () => 'could not ask' as const, make: async () => 'could not ask' as const } });
+  /** What somebody writes by hand once the file was read so many times more. */
+  let byHand: { readonly written: string; after: number } | null = null;
+  const reads = (path: WholePath) => { const now = files.get(path) ?? 'absent'; if (path === starts.computers && byHand && (byHand.after -= 1) === 0) { files.set(path, byHand.written); byHand = null; } return now; };
+  const settingsAt = (path: WholePath) => ({ ...inventedSettings(() => reads(path), (text) => { files.set(path, text); }), ...isLocked && { write: async () => 'could not ask' as const, make: async () => 'could not ask' as const } });
   const listed = new Set(expects);
   const keys: KeyFiles = { one: async () => 'absent', all: async (folder) => folder !== KEYS || !hasKeys ? 'absent' : keysOf([...listed].map((name) => ({ name, key: net.keyOf(name) }))), drop: async (_, name) => { if (isFixed) return 'could not ask'; listed.delete(name); return 'gone'; } };
   const renting: Around['renting'] = (key) => {
@@ -56,7 +59,7 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
   const atDoor = (): AtDoor => { const { expects: _, judge: __, self: ___, keyed: ____, ...more } = around(); return { ...more, code, wire: net.queue, here: doorway.receiver(doorway.next()), keys, keys_in: starts.keys_in, computer: settingsAt(starts.computer) }; };
-  return { person, service, service_key, state, shelf, store, record, net, around, port, /** The file of before 0.18, and the one that holds since. */ tunes(written: string) { files.set(TUNING, written); }, sets(written: string) { files.set(starts.computers, written); }, lies: (name: 'computers' | 'moved' | 'tuning') => files.get(starts[name]), removes(name: 'computers' | 'moved' | 'tuning') { files.delete(starts[name]); }, /** From its next start on the queue cannot write into the folder of its settings. */ locks(is = true) { isLocked = is; },
+  return { person, service, service_key, state, shelf, store, record, net, around, port, /** The file of before 0.18, and the one that holds since. */ tunes(written: string) { files.set(TUNING, written); }, sets(written: string) { files.set(starts.computers, written); }, /** The same after so many looks at the file, so between two steps of the queue. */ setsAfter(after: number, written: string) { byHand = { written, after }; }, lies: (name: 'computers' | 'moved' | 'tuning') => files.get(starts[name]), removes(name: 'computers' | 'moved' | 'tuning') { files.delete(starts[name]); }, /** From its next start on the queue cannot write into the folder of its settings. */ locks(is = true) { isLocked = is; },
     /** Who looks at code from now on. */
     judges(next: Judge | 'could not ask') { judge = async () => next; },
     begin: (more: Partial<AtDoor> = {}) => queue({ ...atDoor(), ...more }),

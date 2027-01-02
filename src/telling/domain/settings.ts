@@ -45,8 +45,11 @@ export const keyOf = (id: SettingId, of: Name | null) => of === null ? id : `${i
 /** What this reader may see of them, in the order of the table, and how many more there are. */
 export function listed(sees: Sees, { rented, computers, areas, sets, ends }: HoldsNow): { readonly settings: readonly Standing[]; readonly hidden: number } {
   const rows: readonly (Row & { readonly id: SettingId })[] = SETTINGS;
+  const names = (name: Name | null) => name !== null && (sees.steers || name === sees.self || computers.some((one) => one.name === name && seesComputer(sees, one)));
+  /** A reader that may not see where it was typed learns only that a person did it. */
+  const setBy = (its: SetBy | undefined): SetBy | null => !its ? null : its.on === null || names(its.on) ? its : { ...its, on: null, from: null };
   const stands = (row: typeof rows[number], of: Name | null, { value, until = null, then = null, used = null }: Holds, whyNot: WhyFixed | null): Standing =>
-    ({ row, id: row.id, of, value, max: row.max === undefined ? null : Math.max(row.max, typeof value === 'number' ? value : 0), used, whyNot, set: sets.get(keyOf(row.id, of)) ?? null, ...ends.get(keyOf(row.id, of)) ?? { until, then: until === null ? null : then } });
+    ({ row, id: row.id, of, value, max: row.max === undefined ? null : Math.max(row.max, typeof value === 'number' ? value : 0), used, whyNot, set: setBy(sets.get(keyOf(row.id, of))), ...ends.get(keyOf(row.id, of)) ?? { until, then: until === null ? null : then } });
   const every = [
     ...rows.filter(({ of }) => of === 'rented').map((row) => { const holds = rented.holds[row.id as Of<'rented'>]; return { isSeen: seesMoney(sees, rented), its: stands(row, null, holds, !sees.steers ? 'may-not-steer' : holds.idle ? 'no-effect-now' : null) }; }),
     ...computers.flatMap((one) => rows.filter(({ of }) => of === 'computer').map((row) => {

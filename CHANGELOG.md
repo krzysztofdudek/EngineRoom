@@ -45,6 +45,10 @@ All that is said of computers now stands in one file, and what changes from day 
 - The line that the record gets for a changed setting says who changed it with a command, on which computer, and until when. For a change by hand in `computers.json` these fields stay `null`. Switching renting on or off, and taking a computer out or in, now leave such a line too.
 - `lease help agents` says when to write `any` and when `linux`, and that an agent changes what costs money only when its person asked for exactly that.
 
+### Fixed
+
+- `lease status` and `lease rent` could name an hour at which the money of the month ends, although the money of an earlier day ran out before it. They name no such hour any more.
+
 ### Removed
 
 - `ahead`, and the numbers for the former brakes for memory and load, are not taken along into the new file. They had no effect any more.

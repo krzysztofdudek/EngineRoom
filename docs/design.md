@@ -2085,7 +2085,7 @@ With `--json` each entry has all that a page needs:
 - **`max` is never under `value`.** `lease rent limit` takes more than 1,000 dollars, so a limit that stands higher is its own highest.
 - **`spends`** means that more of it raises the most that can be spent: `rent.day` and `rent.month` alone.
 - **`can: false`** comes with `why_not`, and with `why_says` where the code is not enough. `may-not-steer`: this reader decides only about the computer where it types, and of that only `in_queue`. `card-says-no`: the card of the area does not allow it. `no-effect-now`: it would change nothing, as `gives.shared` while `room` is `by-limits` there, each of the rented ones before the first `lease rent limit`, and `rented` of an area that may already.
-- **`set`** says who changed it last, on which computer, when, and in `from` the word behind `--from`. That word gives no right to anything. All but `since` is `null` when somebody wrote it into the file, because a file does not say who did. `set` is `null` when nobody has changed it since 0.18.0.
+- **`set`** says who changed it last, on which computer, when, and in `from` the word behind `--from`. That word gives no right to anything. All but `since` is `null` when somebody wrote it into the file, because a file does not say who did. `on` and `from` are `null` beside `person` when this reader may not see that computer. `set` is `null` when nobody has changed it since 0.18.0.
 - **`hidden`** counts what this reader may not see. Money is for whoever may see it in `lease status`, a computer for whoever may see it, and an area for whoever works for it.
 - **The words** of each setting come from the command. For an `id` that an older command does not know, `label` is the `id`, and `says` is empty.
 
@@ -2110,7 +2110,7 @@ $ lease set rent.month 60 --was 30 --json
 [1]
 ```
 
-**`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already: the limit of the month, or less when the limits of its days that are left come to less. `until` is when that month ends. `then` is the value that would come back at the end of the order, and `null` when it has no `--until`. `ends_at` is when the money ends if as many work then as jobs need now. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
+**`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already: the limit of the month, or less when the limits of its days that are left come to less, and never less than what is spent and set aside already. `until` is when that month ends. `then` is the value that would come back at the end of the order, and `null` when it has no `--until`. `ends_at` is the first moment at which the money of a day or of the month ends if as many work then as jobs need now, also on a later day of this month. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
 
 | `refused` | When |
 |---|---|
@@ -2118,14 +2118,15 @@ $ lease set rent.month 60 --was 30 --json
 | `changed-meanwhile` | `--was` names another value than the one that holds |
 | `may-not-steer`, `card-says-no`, `no-effect-now` | as in `why_not` |
 | `unknown-setting` | there is none of that `id` and name, or this reader may not see it |
-| `not-kept` | the disk is full, or `computers.json` is not there, cannot be read or cannot be written |
+| `not-kept` | the disk is full, or `computers.json` is not there, cannot be read or cannot be written, or somebody has changed it by hand while this was being written. What held holds, and the file says it |
+| `may-still-hold` | the disk took one part of the change and not the other, and what was written could not be taken back. It may hold now or later. Make room, and read the list again |
 | `too-old` | the queue, or the receiver of this computer, is from before 0.18.0 |
 | `connection-ended` | no answer came. Read the list again before you try once more |
 
 `setting` stands beside a refusal when this reader may see it.
 
 - **One place for each, and the last word wins.** A change from the page is written into `computers.json` itself, as `lease rent limit` does. So the file and the page cannot differ, and a number that somebody writes there by hand later holds from then on. `rent.on` and `in_queue` stand in the state of the queue, and no file says them. So an update, a restart, another program and a card that is laid again change none of them.
-- **When `--until` comes, what stood there before comes back.** The queue keeps that beside the line from the moment of the change. It comes back only while the value of the change still holds: whoever has said another one meanwhile, in any way, has the last word. A second change with an end before that of the first one goes back to the first one, and with a later end it takes its place. When the queue was not running at that moment, it puts the value back at its next start, before it rents anything. The same value without `--until` stays for good.
+- **When `--until` comes, what stood there before comes back.** The queue keeps that beside the line from the moment of the change. It comes back only while the value of the change still holds: whoever has said another one meanwhile, in any way, has the last word. So does a command that says the same value: `lease rent limit`, `lease rent size`, `lease rent on`, `lease rent off`, `lease out` and `lease in` are for good, unless they name an end of their own. A computer that was out already is out again after `in_queue off --until`, for as long as it was meant to be. Once the entry of the rented ones is taken out of `computers.json`, nothing of them comes back. A second change with an end before that of the first one goes back to the first one, and with a later end it takes its place. When the queue was not running at that moment, it puts the value back at its next start, before it rents anything. The same value without `--until` stays for good. When the file with the state of the queue is damaged, the ends are lost with it, and the values that `computers.json` says stay without an end.
 - **Money never rises by itself.** The one higher limit that comes back at an end is the one that somebody had set, and that a lower one took the place of for a while. An update changes no limit. `--default` never touches `rent.day` and `rent.month`, because they have none.
 - **Nothing ends a running job.** Fewer rented computers, less money or `rent.on` with `off` let those that are there finish, also at the end of `--until`. (`lease rent on --until` is another order: it ends them at its hour, as part 13 says.)
 - **The way back to 0.15.1.** It reads the old files and not `computers.json`, so `person`, `gives.shared` and `rent.stays` are again what those files say. Renting on or off, the limits of money, the number of rented ones and `in_queue` stay as they are, also those set with `--until`, because 0.15.1 does not know the ends. So set such a limit of money back before you go back.
