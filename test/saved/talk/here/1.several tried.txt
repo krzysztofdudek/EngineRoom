@@ -2,6 +2,8 @@ settings 153 0
 {"form":1,"order":{"together":[{"id":"rent.day","of":null,"value":4,"was":3},{"id":"rent.month","of":null,"value":20,"was":null}],"until":1807826400000}}
 settings 119 0
 {"form":1,"order":{"id":"rent.pace","of":null,"value":"fast","until":null,"was":"slow","tries":false,"through":"page"}}
+settings 145 0
+{"form":1,"order":{"id":"rent.month","of":null,"value":60,"held":{"value":40,"until":1807826400000},"until":null,"tries":false,"through":"page"}}
 
 refused 36 0
 {"form":1,"refused":"may-not-steer"}

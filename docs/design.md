@@ -2165,7 +2165,7 @@ Change one with: lease set <id> <value>, and --of "<name>" for one of a computer
 With `--json` each entry has all that a page needs:
 
 ```json
-{ "form": 1, "at": "2027-04-14T12:10:00Z", "hidden": 0, "settings": [
+{ "form": 1, "at": "2027-04-14T12:10:00Z", "hidden": 0, "hidden_of": { "rented": 0, "computer": 0, "area": 0 }, "settings": [
   { "id": "rent.month", "of": { "kind": "rented", "name": null }, "label": "Money for rented computers in a month", "says": "No other computer is rented once this is used up, until the month of the bill ends.",
     "value": 40, "default": null, "kind": "number", "min": 0, "max": 1000, "step": 0.5, "unit": "money", "currency": "USD", "decimals": 2, "used": 21.4,
     "spends": true, "daily": true, "can": true, "why_not": null, "why_says": null,
@@ -2188,9 +2188,9 @@ With `--json` each entry has all that a page needs:
 - **`then`** is the value that comes back at `until`, and `null` without an `until`. Of money it is the limit that will really hold.
 - **`max` is never under `value`.** `lease rent limit` takes more than 1,000 dollars, so a limit that stands higher is its own highest.
 - **`spends`** means that more of it raises the most that can be spent: `rent.day` and `rent.month` alone.
-- **`can: false`** comes with `why_not`, and with `why_says` where the code is not enough. `may-not-steer`: this reader decides only about the computer where it types, and of that only `in_queue`. `card-says-no`: the card of the area does not allow it. `no-effect-now`: it would change nothing, as `gives.shared` while `room` is `by-limits` there, each of the rented ones before the first `lease rent limit`, and `rented` of an area that may already.
+- **`can: false`** comes with `why_not`, and with `why_says` where the code is not enough. `may-not-steer`: this reader decides only about the computer where it types, and of that only `in_queue`. `card-says-no`: the card of the area does not allow it. `no-effect-now`: it would change nothing, as `gives.shared` where the queue counts cores by fixed numbers or the computer runs inside another one, each of the rented ones before the first `lease rent limit`, and `rented` of an area that may already. No `why_says` names a file, because whoever reads it may hold a phone. For `gives.shared` it says which of the two it is: `It has no effect yet: this queue still counts cores by fixed numbers.`, or `It has no effect here: this computer runs inside another one, and the share of that one counts.` Of a queue before 0.20.0, which does not say the cause, it is `It has no effect there now.`
 - **`set`** says who changed it last, on which computer, when, and in `from` the word behind `--from`. That word gives no right to anything. All but `since` is `null` when somebody wrote it into the file, because a file does not say who did. `on` and `from` are `null` beside `person` when this reader may not see that computer. `set` is `null` when nobody has changed it since 0.18.0.
-- **`hidden`** counts what this reader may not see. Money is for whoever may see it in `lease status`, a computer for whoever may see it, and an area for whoever works for it. An area whose card keeps its jobs on the computer where they are typed has its name only on the computers that work for it. Everywhere else it is only counted here, also on the computer that keeps the queue.
+- **`hidden`** counts what this reader may not see, and `hidden_of` counts the same for each `of.kind`, so that a page can say where something is missing. A queue before 0.20.0 does not say `hidden_of`. Money is for whoever may see it in `lease status`, a computer for whoever may see it, and an area for whoever works for it. An area whose card keeps its jobs on the computer where they are typed has its name only on the computers that work for it. Everywhere else it is only counted here, also on the computer that keeps the queue.
 - **The words** of each setting come from the command. For an `id` that an older command does not know, `label` is the `id`, and `says` is empty.
 
 **`lease set <id> <value>`** answers with the setting as it stands then, in the field `setting`. A switch takes `on` and `off`.
@@ -2202,6 +2202,7 @@ With `--json` each entry has all that a page needs:
 | `--of "<name>"` | the computer; without it the one where it is typed |
 | `--until <when>` | an hour, a day of the week, or a full moment with its zone. Then the earlier value comes back |
 | `--was <value>` | changes it only while this value holds |
+| `--was-until <moment\|never>` | goes with `--was`: and only while that value ends at this moment, or `never` by itself. The moment is the `until` of the list, with its zone |
 | `--default` | in place of the value: what holds when nobody says anything |
 | `--try` | changes nothing at all, and says what would follow |
 | `--from <word>` | kept beside who did it, as `page` |
@@ -2216,21 +2217,21 @@ $ lease set rent.month 60 --was 30 --json
 [1]
 ```
 
-**Several at once** go only with `--try`, and count as one change: `lease set rent.day 4 rent.month 20 --try --json`. For money that is often more than each of them alone says, because the lower of two limits holds back what the other one would allow. There is one answer, of the same form. `--was` stands either not at all or once for each, in the same order. `--until` and `--of` stand once and hold for all of them, and `--default` goes only with one. `then` is `null`, because each has its own. The first that is refused refuses all of them, and `setting` says which one it is. The same `id` twice is no command.
+**Several at once** go only with `--try`, and count as one change: `lease set rent.day 4 rent.month 20 --try --json`. For money that is often more than each of them alone says, because the lower of two limits holds back what the other one would allow. There is one answer, of the same form. `--was` stands either not at all or once for each, in the same order, and so does `--was-until`. `--until` and `--of` stand once and hold for all of them, and `--default` goes only with one. `then` is `null`, because each has its own. The first that is refused refuses all of them, and `setting` says which one it is. The same `id` twice is no command.
 
-Without `--try` each is a change of its own. Some stand in `computers.json`, some in the state of the queue and some in that of renting, and no single write reaches all of them. So several could not be kept all or none when the queue stops halfway. A page that raises two limits sends one after the other, each with its `--was`. Until the second one is there, the lower one still holds.
+Without `--try` each is a change of its own. Some stand in `computers.json`, some in the state of the queue and some in that of renting, and no single write reaches all of them. So several could not be kept all or none when the queue stops halfway. A page that raises two limits sends one after the other, each with its `--was` and `--was-until`. Until the second one is there, the lower one still holds.
 
 **`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already and with what comes back at each `--until`: the limit of the month, or less when the limits of its days that are left come to less, and never less than what is spent and set aside already. `until` is when that month ends. `then` is the value that would come back at the end of the order, and `null` when it has no `--until`. `ends_at` is the first moment at which the money of a day or of the month ends if as many work then as jobs need now, also on a later day of this month. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
 
 | `refused` | When |
 |---|---|
 | `out-of-bounds` | another kind of value, outside the bounds, an `--until` that is over, or `--default` where there is none |
-| `changed-meanwhile` | `--was` names another value than the one that holds |
+| `changed-meanwhile` | `--was` names another value than the one that holds, or `--was-until` another end. So a limit that somebody has set until the evening is not made lasting by a page that did not see the end |
 | `may-not-steer`, `card-says-no`, `no-effect-now` | as in `why_not` |
 | `unknown-setting` | there is none of that `id` and name, or this reader may not see it |
 | `not-kept` | the disk is full, or `computers.json` is not there, cannot be read or cannot be written, or somebody has changed it by hand while this was being written. What held holds, and the file says it |
 | `may-still-hold` | the disk took one part of the change and not the other, and what was written could not be taken back. It may hold now or later. Make room, and read the list again |
-| `too-old` | the queue, or the receiver of this computer, is from before 0.18.0, or from before 0.20.0 when several are tried at once or the value is a word of a `choice` |
+| `too-old` | the queue, or the receiver of this computer, is from before 0.18.0, or from before 0.20.0 when several are tried at once, the value is a word of a `choice`, or `--was-until` is typed |
 | `connection-ended` | no answer came. Read the list again before you try once more |
 
 `setting` stands beside a refusal when this reader may see it.

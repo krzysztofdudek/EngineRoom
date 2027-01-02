@@ -43,9 +43,16 @@ export type RentOrder =
 export type SettingValue = number | boolean | Name;
 /** One setting to change. `value`: `null` puts back what holds without a word. `until` is a moment of the wall clock. `was`: only while this holds. `tries`: nothing changes. `through`: what the program calls itself that asks. */
 export type SettingOrder = { readonly id: Name; readonly of: Name | null; readonly value: SettingValue | null; readonly until: number | null; readonly was: SettingValue | null; readonly tries: boolean; readonly through: Name | null };
+/**
+ * The same only while that value holds until that moment, or for good with `null`. It has no `was`, so that a queue that would pass over
+ * the moment refuses the order and does not make the end of a limit go away.
+ */
+export type SettingHeld = Omit<SettingOrder, 'was'> & { readonly held: { readonly value: SettingValue; readonly until: number | null } };
+/** What is wanted of one of them, without all that is said once for several. */
+export type SettingWish = Pick<SettingOrder, 'id' | 'of' | 'value' | 'was'> | Pick<SettingHeld, 'id' | 'of' | 'value' | 'held'>;
 /** What would follow if all of these were set as one change. Nothing changes. */
-export type SettingsTried = { readonly together: readonly Pick<SettingOrder, 'id' | 'of' | 'value' | 'was'>[]; readonly until: number | null };
-export type SettingAsked = SettingOrder | SettingsTried;
+export type SettingsTried = { readonly together: readonly SettingWish[]; readonly until: number | null };
+export type SettingAsked = SettingOrder | SettingHeld | SettingsTried;
 
 /** What a person types about the guard of this computer. `only-says`: it notes what it would end, and ends nothing. Nothing: it only asks. */
 export type GuardOrder = 'on' | 'only-says' | 'off' | null;
@@ -90,9 +97,12 @@ export const readRentOrder: Read<RentOrder> = either(
   record<Extract<RentOrder, { do: 'size' }>>({ do: oneOf('size'), most: size }),
 );
 const settingValue: Read<SettingValue> = either(amount, yesOrNo, name);
-const wish = { id: name, of, value: orNull(settingValue), was: orNull(settingValue) };
-export const readSettingAsked: Read<SettingAsked> = either(record<SettingOrder>({ ...wish, until: orNull(amount), tries: yesOrNo, through: orNull(name) }),
-  record<SettingsTried>({ together: someOf(record<SettingsTried['together'][number]>(wish)), until: orNull(amount) }));
+const wanted = { id: name, of, value: orNull(settingValue) }, was = { was: orNull(settingValue) };
+const held = { held: record<SettingHeld['held']>({ value: settingValue, until: orNull(amount) }) };
+const how = { until: orNull(amount), tries: yesOrNo, through: orNull(name) };
+const readWish: Read<SettingWish> = either(record<Extract<SettingWish, { was: unknown }>>({ ...wanted, ...was }), record<Extract<SettingWish, { held: unknown }>>({ ...wanted, ...held }));
+export const readSettingAsked: Read<SettingAsked> = either(record<SettingOrder>({ ...wanted, ...was, ...how }), record<SettingHeld>({ ...wanted, ...held, ...how }),
+  record<SettingsTried>({ together: someOf(readWish), until: orNull(amount) }));
 export const readGuardOrder: Read<GuardOrder> = orNull(oneOf('on', 'only-says', 'off'));
 const what = oneOf('code', 'packages');
 export const readKept = record<Kept>({ number: name, wants: listOf(what), has });

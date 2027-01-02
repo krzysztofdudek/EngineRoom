@@ -11,11 +11,14 @@ A fault in Engine Room itself no longer stops the queue for everybody. Only the 
 - `lease check`, on the computer that keeps the queue, names the place of such a fault in the program and the number of the job. Somebody can report it with that.
 - `lease status --json` has the new fields `set_aside` for a job, and `in_itself` and `faults` for the queue.
 - `lease set` with `--try` takes several settings at once, such as `lease set rent.day 4 rent.month 20 --try`, and says what they would cost together. `--was` then stands once for each, in the same order. Without `--try` the command still changes one setting at a time. The queue and the computer where it is typed both need 0.20.0 for it.
+- `lease set` takes `--was-until <moment>` or `--was-until never` beside `--was`. The change is made only when the earlier value ends then, or never. So nobody makes a limit lasting that somebody else has set for a while. The queue and the computer where it is typed both need 0.20.0 for it.
+- `lease settings --json` says in `hidden_of` how many of the hidden settings are of rented computers, of a computer and of an area. `hidden` still counts all of them.
 - `lease settings --json` can have a setting of the kind `choice`, with its values and their labels in `choices`. There is none yet.
 
 ### Fixed
 
 - A job for the graphics card waited beside three jobs of its own project when the queue did not know how long it takes. One that was known to take 50 minutes did not wait. Now neither waits for that reason, because such a job takes no cores from others.
+- When the share of cores while you work at a computer has no effect, `why_says` now says which of the two reasons it is, and names no file any more.
 - `lease check --json` had other lines in the `say` of an entry than the one that belongs to it.
 
 ## 0.19.1 (2027-01-02)

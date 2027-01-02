@@ -72,6 +72,8 @@ export const SETTING_KINDS = ['number', 'switch', 'choice'] as const;
 export const UNITS = ['cores', 'computers', 'minutes', 'percent', 'money'] as const;
 /** Why a setting is only shown. */
 export const WHY_FIXED = ['card-says-no', 'may-not-steer', 'no-effect-now'] as const;
+/** Why a share of the cores changes nothing on a computer: the queue counts fixed numbers there, or it runs inside another one, and that one has a share. */
+export const WHY_IDLE = ['fixed-cores', 'inside-another'] as const;
 /** Why nothing was set. `too-old`: only the command says it, of a queue that knows no settings. `may-still-hold`: it was not kept, and what was written of it could not be taken back. */
 export const NOT_SET = [...WHY_FIXED, 'out-of-bounds', 'changed-meanwhile', 'unknown-setting', 'not-kept', 'may-still-hold', 'too-old', 'connection-ended'] as const;
 /** Why another computer does not come, as far as a setting can change that. */
@@ -80,6 +82,7 @@ export type SettingOf = typeof SETTING_OF[number];
 export type SettingKind = typeof SETTING_KINDS[number];
 export type Unit = typeof UNITS[number];
 export type WhyFixed = typeof WHY_FIXED[number];
+export type WhyIdle = typeof WHY_IDLE[number];
 export type NotSet = typeof NOT_SET[number];
 export type MendedWhy = typeof MENDED_WHY[number];
 

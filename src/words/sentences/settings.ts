@@ -1,5 +1,5 @@
 // All words about the settings that somebody changes from day to day: how each is called, what it does, why it cannot be changed here, and what came of a change.
-import type { SettingForm, SettingId, WhyFixed } from '../../telling/offers.ts';
+import type { SettingForm, SettingId, WhyFixed, WhyIdle } from '../../telling/offers.ts';
 import type { Says } from '../domain/says.ts';
 import { atTime, untilTime } from './pieces.ts';
 import { money } from './rented.ts';
@@ -15,15 +15,18 @@ const WORDS: Readonly<Record<SettingId, Words>> = {
   'rent.month': { label: 'Money for rented computers in a month', says: 'No other computer is rented once this is used up, until the month of the bill ends.', why: NO_LIMIT },
   'rent.stays': { label: 'Keep an empty rented computer', says: 'It stays and costs money until a job needs its place or its money.', why: NO_LIMIT },
   in_queue: { label: 'Takes new jobs', says: 'When it is off, no new job begins there, and those that run go on to their end.' },
-  'gives.shared': { label: 'Share of cores while you work there', says: 'Jobs may use so much of its processor while somebody is there.', why: { 'no-effect-now': 'It counts only where "room" is "by-use" in computers.json, and never for a computer that runs inside another one.' } },
+  'gives.shared': { label: 'Share of cores while you work there', says: 'Jobs may use so much of its processor while somebody is there.', why: { 'no-effect-now': 'It has no effect there now.' } },
   person: { label: 'Nobody is there after', says: 'So long after the last touch jobs may use more of it. 0 means that nobody ever sits there.', why: { 'no-effect-now': 'It runs inside another computer, so nobody sits at it.' } },
   rented: { label: 'May use rented computers', says: 'Whether work of this area may go to rented computers.', why: { 'no-effect-now': 'The card of the area allows it, and only the card can change that.', 'card-says-no': 'The card of the area does not allow it, and only the card can change that.' } },
 };
+const IDLE: Readonly<Record<WhyIdle, string>> = {
+  'fixed-cores': 'It has no effect yet: this queue still counts cores by fixed numbers.', 'inside-another': 'It has no effect here: this computer runs inside another one, and the share of that one counts.',
+};
 const wordsOf = (id: string): Words | undefined => Object.hasOwn(WORDS, id) ? WORDS[id as SettingId] : undefined;
 /** Of one that only a newer queue knows: how it is called there, and no sentence. */
-export const settingWords = ({ id, part, why }: Of<'setting-words'>): string => {
+export const settingWords = ({ id, part, why, idle_for }: Of<'setting-words'>): string => {
   const its = wordsOf(id);
-  return part === 'why' ? why ? its?.why?.[why] ?? '' : '' : its?.[part] ?? (part === 'label' ? id : '');
+  return part === 'why' ? idle_for && id === 'gives.shared' ? IDLE[idle_for] : why ? its?.why?.[why] ?? '' : '' : its?.[part] ?? (part === 'label' ? id : '');
 };
 
 export const settingChoice = ({ id, value }: Of<'setting-choice'>): string => wordsOf(id)?.choices?.[value] ?? value;
@@ -51,10 +54,10 @@ export function settingTried({ tried, now }: Of<'setting-tried'>): string {
   const lasts = ends_at === null ? [] : [`with as many at work as jobs need now the money lasts until ${atTime(Date.parse(ends_at), now).replace(/^at /, '')}`];
   return `nothing changed${[...cost, ...lasts].map((one) => `. ${one.slice(0, 1).toUpperCase()}${one.slice(1)}`).join('')}`;
 }
-export function settingNotSet({ why, ids, since, of, setting, lacks }: Of<'setting-not-set'>): string {
+export function settingNotSet({ why, ids, since, of, setting, lacks, now: at }: Of<'setting-not-set'>): string {
   const what = `${ids.length ? ids.join(' or ') : 'this'}${of === null ? '' : ` of ${of}`}`;
-  const now = setting ? `. It stands at ${shown(setting.value, setting)}` : '';
-  const more = setting?.why_not ? settingWords({ say: 'setting-words', id: setting.id, part: 'why', why: setting.why_not }) : '';
+  const now = setting ? `. It stands at ${shown(setting.value, setting)}${end(setting, at)}` : '';
+  const more = setting?.why_not ? settingWords({ say: 'setting-words', id: setting.id, part: 'why', why: setting.why_not, idle_for: setting.idle_for }) : '';
   const says = (): string => {
     switch (why) {
       case 'out-of-bounds': {

@@ -6,7 +6,7 @@ import { at, name } from './alice.ts';
 const OWN = name('Own work'), FERRIES = name('Osprey Ferries');
 export const STEERS: Sees = { self: name('Anvil'), areas: 'all', steers: true };
 const one = (called: string, area: typeof OWN, more: Partial<HoldsNow['computers'][number]['holds']> = {}): HoldsNow['computers'][number] =>
-  ({ name: name(called), areas: [area], holds: { in_queue: { value: true }, 'gives.shared': { value: 70, idle: true }, person: { value: 10 }, ...more } });
+  ({ name: name(called), areas: [area], holds: { in_queue: { value: true }, 'gives.shared': { value: 70, idle: true, idle_for: 'fixed-cores' }, person: { value: 10 }, ...more } });
 export const HOLDS: HoldsNow = {
   rented: { areas: [OWN], holds: { 'rent.on': { value: true }, 'rent.most': { value: 3, used: 3 }, 'rent.day': { value: 6, used: 4.65 }, 'rent.month': { value: 40, used: 21.4 }, 'rent.stays': { value: false } } },
   computers: [one('Anvil', OWN)], areas: [{ name: OWN, rented: true }],

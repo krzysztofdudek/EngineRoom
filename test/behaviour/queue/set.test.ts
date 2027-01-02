@@ -493,3 +493,23 @@ test('when the state is damaged the ends are gone with it, and the values that t
   const now = await one(queue, 'person', ANVIL);
   assert.deepEqual([now.value, now.until], [25, null]);
 });
+
+test('a change that holds only while the earlier value ends then is refused once it ends at another time or never, also when it is tried', async () => {
+  const queue = await kettle();
+  const ends = queue.clock.now() + 3 * HOUR;
+  const held = async (value: number, until: number | null, tries = false) => {
+    const said = await queue.asks.settings(KETTLE, { id: name('rent.month'), of: null, value: 50, until: null, tries, through: null, held: { value, until } });
+    assert.ok('form' in said);
+    return refused(JSON.parse(read(said.form)) as SetForm);
+  };
+  assert.deepEqual([await held(40, ends), await held(30, null), await held(40, null, true)], ['changed-meanwhile', 'changed-meanwhile', 'done']);
+  await sets(queue, 'rent.month', 60, { until: ends });
+  const shown = (await one(queue, 'rent.month')).until;
+  assert.deepEqual([await held(60, null), await held(60, null, true), await held(60, ends + 1_000)], ['changed-meanwhile', 'changed-meanwhile', 'changed-meanwhile'], 'nobody makes it lasting who did not see the end');
+  assert.equal((await one(queue, 'rent.month')).until, shown);
+  const all = await queue.asks.settings(KETTLE, { together: [{ id: name('rent.day'), of: null, value: 4, was: null }, { id: name('rent.month'), of: null, value: 50, held: { value: 60, until: null } }], until: null });
+  assert.ok('form' in all);
+  assert.equal(refused(JSON.parse(read(all.form)) as SetForm), 'changed-meanwhile');
+  assert.equal(await held(60, Date.parse(shown ?? '')), 'done', 'the end as the list shows it');
+  assert.deepEqual([(await one(queue, 'rent.month')).value, (await one(queue, 'rent.month')).until], [50, null]);
+});

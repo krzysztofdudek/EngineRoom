@@ -21,9 +21,10 @@ test('what is typed to set one, and what is no such command', () => {
   for (const [line, more] of [
     ['rent.month 60', { value: 60 }], ['rent.month $6.50', { value: 6.5 }], ['rent.month on', { value: true }], ['rent.month OFF', { value: false }], ['rent.month --default', { value: null }], ['--default rent.month --json', { value: null, json: true }],
     ['rent.month 60 --was 40 --try --from page --json', { value: 60, was: 40, tries: true, from: 'page', json: true }], ['rent.month --was=off --of=Anvil on', { value: true, was: false, of: 'Anvil' }],
+    ['rent.month 60 --was 40 --was-until never', { value: 60, was: 40, was_until: null }], ['rent.month --was-until=2027-04-14T20:00+02:00 60 --was 40', { value: 60, was: 40, was_until: at('18:00:00') }],
     ['rent.month 60 --until 18:00', { value: 60, until: { minutes: 1080 } }], ['rent.month 60 --until 2027-04-14T18:00:00Z', { value: 60, until: { at: at('18:00:00') } }], ['rent.month 60 --until 2027-04-14T20:00+02:00', { value: 60, until: { at: at('18:00:00') } }],
   ] as const) assert.deepEqual(set(line), { id: 'rent.month', ...NONE, ...more }, line);
-  for (const line of ['', 'rent.month', 'rent.month 60 70', 'rent.month 60 --default', 'rent.month many', 'rent.month -1', 'rent.month 6,5', 'rent.month 60 --until', 'rent.month 60 --until never', 'rent.month 60 --until 2027-04-14T18:00:00', 'rent.month 60 --until 2027-14-14T18:00:00Z', 'rent.month 60 --was some', 'rent.month 60 --try --try', 'rent.month 60 --try=yes', 'rent.month 60 --with 5'])
+  for (const line of ['', 'rent.month 60 --was-until never', 'rent.month 60 --was 40 --was-until 18:00', 'rent.month 60 --was 40 --was-until', 'rent.month 60 --was 40 --was-until never --was-until never', 'rent.month', 'rent.month 60 70', 'rent.month 60 --default', 'rent.month many', 'rent.month -1', 'rent.month 6,5', 'rent.month 60 --until', 'rent.month 60 --until never', 'rent.month 60 --until 2027-04-14T18:00:00', 'rent.month 60 --until 2027-14-14T18:00:00Z', 'rent.month 60 --was some', 'rent.month 60 --try --try', 'rent.month 60 --try=yes', 'rent.month 60 --with 5'])
     assert.deepEqual(set(line), { do: 'wrong', wrong: { why: 'usage', of: 'set' } }, line);
   assert.deepEqual([typed(['settings']), typed(['settings', '--json'])], [{ do: 'settings', json: false }, { do: 'settings', json: true }]);
   for (const line of [['settings', 'rent'], ['settings', '--json', 'rent']]) assert.deepEqual(typed(line), { do: 'wrong', wrong: { why: 'usage', of: 'settings' } });
@@ -40,10 +41,11 @@ test('a program gets the words beside each of them, and of one that this command
   const newer = { ...form, settings: [...form.settings, { ...form.settings[0], id: 'rent.week', kind: 'choice', why_not: 'not-today' }] };
   const { exit, out } = await says('settings --json', [bytes(newer)]);
   const { settings, ...rest } = JSON.parse(out) as { settings: readonly Record<string, unknown>[] };
-  assert.deepEqual([exit, rest], [0, { form: 1, at: '2027-04-14T12:10:00Z', hidden: 0 }]);
+  assert.deepEqual([exit, rest], [0, { form: 1, at: '2027-04-14T12:10:00Z', hidden: 0, hidden_of: { rented: 0, computer: 0, area: 0 } }]);
   for (const [nth, one] of form.settings.entries()) {
     const { label, says: sentence, why_says, ...more } = settings[nth] ?? {};
-    assert.deepEqual(more, JSON.parse(JSON.stringify(one)));
+    const { idle_for: _, ...its } = one;
+    assert.deepEqual(more, JSON.parse(JSON.stringify(its)));
     assert.ok(label && sentence);
     assert.equal(typeof why_says === 'string', one.why_not === 'card-says-no' || one.why_not === 'no-effect-now', one.id);
   }
@@ -100,7 +102,7 @@ test('an older queue and an older receiver are named, and an answer that never c
 test('a computer without a queue says so, and has nothing to set', async () => {
   const json = await says('settings --json', [], { mine: LONE });
   const { at: _, ...rest } = JSON.parse(json.out) as Record<string, unknown>;
-  assert.deepEqual([json.exit, rest], [0, { form: 1, settings: [], hidden: 0 }]);
+  assert.deepEqual([json.exit, rest], [0, { form: 1, settings: [], hidden: 0, hidden_of: { rented: 0, computer: 0, area: 0 } }]);
   const set = await says('set rent.month 60', [], { mine: LONE });
   assert.equal(set.exit, 1);
   assert.match(set.err, /there is no setting rent\.month here/);
@@ -116,11 +118,13 @@ test('several are typed with --try alone, and count as one', async () => {
   const { exit, out, asked } = await says(`${line} --json`, [bytes(triedForm({ ends_at: null, costs_at_most: 20_000_000, until: null }, NOW))]);
   assert.deepEqual([exit, (JSON.parse(out) as { costs_at_most: number }).costs_at_most], [0, 20]);
   assert.deepEqual(asked, [{ together: [{ id: 'rent.day', of: null, value: 4, was: 3 }, { id: 'rent.month', of: null, value: 20, was: 10 }], until: null }]);
-  assert.match((await says(line, [bytes(notSetForm('changed-meanwhile', standing('rent.month')))])).err, /^lease: somebody has changed rent\.month meanwhile\. It stands at \$40\.00\. Nothing changed\n$/);
+  const both = await says(`${line} --was-until never --was-until 2027-04-14T18:00:00Z`, [bytes(triedForm(null, NOW))]);
+  assert.deepEqual(both.asked, [{ together: [{ id: 'rent.day', of: null, value: 4, held: { value: 3, until: null } }, { id: 'rent.month', of: null, value: 20, held: { value: 10, until: at('18:00:00') } }], until: null }]);
+  assert.match((await says(line, [bytes(notSetForm('changed-meanwhile', standing('rent.month')))])).err, /^lease: somebody has changed rent\.month meanwhile\. It stands at \$40\.00 until [^.]+\. Nothing changed\n$/);
   assert.match((await says(line, [bytes(notSetForm('unknown-setting'))])).err, /^lease: there is no setting rent\.day or rent\.month here\./);
 });
 test('a version that knows the settings and not several at once, or no word as a value, is named', async () => {
-  for (const line of ['set rent.day 4 rent.month 20 --try', 'set rent.pace fast']) {
+  for (const line of ['set rent.day 4 rent.month 20 --try', 'set rent.pace fast', 'set rent.month 60 --was 40 --was-until never']) {
     assert.match((await says(line, [{ refused: 'connection-ended' }, list()])).err, /^lease: the queue is older than 0\.20\.0 and does not know such a change\. .* on the computer that keeps the queue\. Nothing changed\n$/);
     assert.match((await says(line, ['no answer', list()])).err, /^lease: the part of Engine Room that keeps the jobs of this computer is older than 0\.20\.0 .* here\. Nothing changed\n$/);
   }
@@ -134,8 +138,30 @@ test('one of a few words is taken, shown and refused with the words that it can 
   assert.deepEqual(judged(pace, { ...wish, value: name('fast'), was: name('fast') }, NOW), { refused: 'changed-meanwhile' });
   for (const [id, value] of [['rent.month', name('40')], ['rent.on', name('on')]] as const) assert.deepEqual(judged(standing(id), { ...wish, value }, NOW), { refused: 'out-of-bounds' }, id);
   const { asked, out } = await says('set rent.pace fast --was slow --json', [bytes(setForm({ ...pace, value: name('fast') }, NOW))]);
-  assert.deepEqual(asked.map((one) => one && 'id' in one && [one.id, one.value, one.was]), [['rent.pace', 'fast', 'slow']]);
+  assert.deepEqual(asked.map((one) => one && 'was' in one && [one.id, one.value, one.was]), [['rent.pace', 'fast', 'slow']]);
   const { setting } = JSON.parse(out) as { setting: Record<string, unknown> };
   assert.deepEqual([setting['kind'], setting['value'], setting['choices']], ['choice', 'fast', [{ value: 'slow', label: 'slow' }, { value: 'fast', label: 'fast' }]]);
   assert.match((await says('set rent.pace quick', [bytes(notSetForm('out-of-bounds', pace))])).err, /^lease: rent\.pace takes slow or fast, and --until .* Nothing changed\n$/);
+});
+
+test('the queue hears when what it was has to end, in an order that an older queue refuses and does not read as another one', async () => {
+  const line = 'set rent.month 60 --was 40 --was-until 2027-04-14T22:00:00Z';
+  const { asked } = await says(line, [bytes(setForm(standing('rent.month'), NOW))]);
+  assert.deepEqual(asked, [{ id: 'rent.month', of: null, value: 60, held: { value: 40, until: at('22:00:00') }, until: null, tries: false, through: null }]);
+  const { hidden_of: _, ...older } = settingsForm(listed(STEERS, HOLDS), NOW);
+  const own = await says(line, [{ refused: 'connection-ended' }, bytes(older)], { mine: LONE, keepsQueue: true });
+  assert.match(own.err, /^lease: the queue is older than 0\.20\.0 and does not know such a change\. /);
+  const json = await says(`${line} --json`, [{ refused: 'connection-ended' }, bytes(older)]);
+  assert.deepEqual([json.exit, JSON.parse(json.out)], [1, { form: 1, refused: 'too-old' }]);
+});
+test('why a share changes nothing there is said in a sentence for a person, and no sentence sends anybody to a file', async () => {
+  const why = async (idle_for?: 'fixed-cores' | 'inside-another') => {
+    const holds = { ...MORE, computers: MORE.computers.map((one) => ({ ...one, holds: { ...one.holds, 'gives.shared': { value: 70, idle: true, ...idle_for && { idle_for } } } })) };
+    const { settings } = JSON.parse((await says('settings --json', [list(holds)])).out) as { settings: readonly { id: string; why_says: string | null }[] };
+    for (const { id, why_says } of settings) assert.ok(!/\.json|\//.test(why_says ?? ''), id);
+    return settings.find(({ id }) => id === 'gives.shared')?.why_says;
+  };
+  assert.equal(await why('fixed-cores'), 'It has no effect yet: this queue still counts cores by fixed numbers.');
+  assert.equal(await why('inside-another'), 'It has no effect here: this computer runs inside another one, and the share of that one counts.');
+  assert.equal(await why(), 'It has no effect there now.', 'an older queue does not say which of the two it is');
 });

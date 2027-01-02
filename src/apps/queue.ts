@@ -11,7 +11,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { From, Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsTried, type SettingsFile, type Wire, type Work, type Wrong, workOn, workThere } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingHeld, type SettingOrder, type SettingsTried, type SettingWish, type SettingsFile, type Wire, type Work, type Wrong, workOn, workThere } from '../talk/offers.ts';
 import { changedIn, courseOf, dueIn, endedOf, expectedOf, firstIn, heldOf, judged, keyOf, latelyIn, listed, notSetForm, outUntil, piled, setForm, settingsForm, settingsSet, triedForm, withSets, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Change, type Holds, type HoldsNow, type Lately, type NotSet, type Pile, type Record as Ends, type Sees, type SetForm, type Setting, type SettingId, type SettingValue, type Standing, type Stands, type Word } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects' | 'release'> & {
@@ -898,7 +898,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       // Inside another one nobody sits, and that one alone says how much of the processor jobs may have.
       const isInner = one.facts.group !== null && one.facts.group.alone !== one.name;
       return {
-        in_queue: { value: out === undefined, until: out ?? null, then: true }, 'gives.shared': { value: gives?.shared ?? GIVES.shared, ...saidEnd('gives.shared', one.name, ahead(saidUntil('computers', one.name, 'gives', 'shared'), now)), idle: isInner || !tuning.rooms?.has(one.name) },
+        in_queue: { value: out === undefined, until: out ?? null, then: true }, 'gives.shared': { value: gives?.shared ?? GIVES.shared, ...saidEnd('gives.shared', one.name, ahead(saidUntil('computers', one.name, 'gives', 'shared'), now)), idle: isInner || !tuning.rooms?.has(one.name), idle_for: isInner ? 'inside-another' : 'fixed-cores' },
         person: { value: person === 'never' ? 0 : person ?? PERSON_MINUTES, ...saidEnd('person', one.name, ahead(saidUntil('computers', one.name, 'person'), now)), idle: isInner },
       } satisfies Record<string, Holds>;
     };
@@ -996,9 +996,10 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   }
   const standingOf = (from: Name, { id, of }: Pick<SettingOrder, 'id' | 'of'>) => listed(seesOf(from), holdsNow()).settings.find((some) => id === some.id && some.of === (of ?? (some.row.of === 'computer' ? from : null)));
   /** What a change would leave, or why it is none. */
-  function wouldBe(from: Name, order: Pick<SettingOrder, 'id' | 'of' | 'value' | 'was' | 'until'>): { readonly one: Standing; readonly key: string; readonly value: SettingValue; readonly pile: Pile<Back> } | { readonly refused: SetForm } {
+  function wouldBe(from: Name, order: SettingWish & Pick<SettingOrder, 'until'>): { readonly one: Standing; readonly key: string; readonly value: SettingValue; readonly pile: Pile<Back> } | { readonly refused: SetForm } {
     const one = standingOf(from, order);
-    const may = judged(one, order, clock.now());
+    const was = 'held' in order ? { was: order.held.value, was_until: order.held.until } : { was: order.was };
+    const may = judged(one, { value: order.value, until: order.until, ...was }, clock.now());
     if (!one || 'refused' in may) return { refused: notSetForm('refused' in may ? may.refused : 'unknown-setting', one) };
     const key = keyOf(one.id, one.of);
     return { one, key, value: may.value, pile: piled(ends()[key] ?? [], { value: may.value, until: order.until, back: backOf(one.id, one) }) };
@@ -1016,7 +1017,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     return triedForm(all.some(({ one }) => one.row.of === 'rented') ? renter.expected(phasesWith(new Map(all.map(({ key, value, pile }) => [key, { value, pile }])))) : null, clock.now());
   }
   /** Sets one, in the turn of all that is set here, so that what was judged still holds. */
-  async function sets(from: Name, order: SettingOrder): Promise<SetForm> {
+  async function sets(from: Name, order: SettingOrder | SettingHeld): Promise<SetForm> {
     if (isClosed) return notSetForm('not-kept');
     await readies();
     const its = wouldBe(from, order);

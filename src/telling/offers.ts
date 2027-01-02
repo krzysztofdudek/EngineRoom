@@ -2,7 +2,7 @@ export { changedIn, outUntil, settingsSet, withSets, type Setting, type Word } f
 export type { Lately } from './domain/today.ts';
 export { latelyIn, rented, report, status, writeDown } from './acts/tell.ts';
 export { endedOf, expectedOf, firstIn, standsOf, tellFor } from './domain/line.ts';
-export type { MendedWhy, NotSet, SettingOf, Unit, WhyFixed } from './domain/codes.ts';
+export type { MendedWhy, NotSet, SettingOf, Unit, WhyFixed, WhyIdle } from './domain/codes.ts';
 export type { Because, ComputerState, CouldNot, Fault, HeldBy, How, JobState, Limit, NotRented, Refusal, RunEndedBy, Stays, WaitedFor, What, WhyNotMore, WhyWaiting } from './domain/codes.ts';
 export type { Ended, Known, Try, Waited } from './domain/ended.ts';
 export { courseOf, dueIn, heldOf, piled, type Change, type Pile } from './domain/ends.ts';

@@ -15,7 +15,10 @@ const HERE = name('Anvil');
 const NOW = at('12:10:00');
 
 test('the list is written as its first number wrote it', () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(settingsForm(listed(STEERS, MORE), NOW))), JSON.parse(savedOf('telling/settings', 1)));
+  // Of what kinds the hidden ones are and why a share has no effect came with 0.20.0.
+  const { hidden_of, settings, ...first } = JSON.parse(JSON.stringify(settingsForm(listed(STEERS, MORE), NOW))) as Record<string, unknown> & { readonly settings: readonly Record<string, unknown>[] };
+  assert.deepEqual({ ...first, settings: settings.map(({ idle_for, ...one }) => one) }, JSON.parse(savedOf('telling/settings', 1)));
+  assert.deepEqual([hidden_of, settings.flatMap(({ idle_for }) => idle_for ?? [])], [{ rented: 0, computer: 0, area: 0 }, ['fixed-cores']]);
 });
 test('whoever sees no area hears nothing but how many there are, and a computer always sees itself', () => {
   const all = listed(STEERS, MORE);
@@ -24,6 +27,7 @@ test('whoever sees no area hears nothing but how many there are, and a computer 
   const itself = listed({ self: name('Heron'), areas: [], steers: false }, MORE);
   assert.deepEqual(itself.settings.map(({ id, of, whyNot }) => [id, of, whyNot]), [['in_queue', 'Heron', null], ['gives.shared', 'Heron', 'may-not-steer'], ['person', 'Heron', 'may-not-steer']]);
   assert.equal(itself.hidden, 10);
+  assert.deepEqual([all, nobody, itself].map(({ hidden_of }) => hidden_of), [{ rented: 0, computer: 0, area: 0 }, { rented: 5, computer: 6, area: 2 }, { rented: 5, computer: 3, area: 2 }]);
 });
 test('a limit that stands above the bounds is its own highest', () => {
   const high = listed(STEERS, { ...HOLDS, rented: { ...HOLDS.rented, holds: { ...HOLDS.rented.holds, 'rent.month': { value: 2_500 } } } }).settings.find(({ id }) => id === 'rent.month');
@@ -101,7 +105,9 @@ test('an area whose mark nobody here can read is only counted, also in what an o
   const reads = (some: object) => { const said = namedForm({ form: new TextEncoder().encode(JSON.stringify(some)) }, new Map()); assert.ok('form' in said); return JSON.parse(new TextDecoder().decode(said.form as Uint8Array)); };
   const before = settingsForm(all, NOW);
   assert.equal(before.settings.at(-1)?.of.name, mark);
-  assert.deepEqual(readHere(reads(before)), { ...before, settings: before.settings.slice(0, -1), hidden: 1 });
+  assert.deepEqual(readHere(reads(before)), { ...before, settings: before.settings.slice(0, -1), hidden: 1, hidden_of: { rented: 0, computer: 0, area: 1 } });
+  const { hidden_of: _, ...older } = before;
+  assert.deepEqual(readHere(reads(older)), { ...older, settings: before.settings.slice(0, -1), hidden: 1 }, 'an older queue does not say of what they are');
   const one = all.settings.at(-1);
   assert.ok(one);
   assert.deepEqual(readHere(reads(setForm(one, NOW))), { form: 1, refused: 'unknown-setting' });

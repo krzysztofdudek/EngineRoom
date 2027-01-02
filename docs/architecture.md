@@ -666,7 +666,7 @@ Each field is judged by itself. A wrong one keeps the last good value, or the de
 
 **What is unusual** is one list with one form, whoever reads it. An entry has a code, since when, how it ends and the computer. The queue writes to nobody. A person reads it in `lease status`, a program with `--json`. A silent computer is on it only when it has to be on (`mustBeOn`, design 14).
 
-**The list of the settings** goes the way of `lease rent`, as the word `settings` of both talks, and its refusals stand in the form itself. An older queue or receiver closes the connection at a word that it does not know. The command then asks for the status: when that is answered, the other side is too old, and the command says so.
+**The list of the settings** goes the way of `lease rent`, as the word `settings` of both talks, and its refusals stand in the form itself. An older queue or receiver closes the connection at a word that it does not know. The command then asks for the status: when that is answered, the other side is too old, and the command says so. What came with 0.20.0 is an order of another shape, and never one more field, because an older reader passes over a field that it does not know and would then do less than was asked: `together` for several, and `held` in place of `was` when an end goes with it. An older side refuses these and still answers with its list, and a list without `hidden_of` is one of before 0.20.0. Why a share has no effect (`idle_for`) is for the words of the command alone, and no program reads it.
 
 **The codes that another program reads** stand in `src/telling/domain/codes.ts` and are closed for each number of the form (`codes-are-closed`). What fits none of them is `null`.
 

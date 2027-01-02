@@ -2,6 +2,8 @@ settings 208 0
 {"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":20},"order":{"together":[{"id":"rent.day","of":null,"value":4,"was":3},{"id":"rent.month","of":null,"value":20,"was":null}],"until":1807826400000}}
 settings 174 0
 {"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":21},"order":{"id":"rent.pace","of":null,"value":"fast","until":null,"was":"slow","tries":false,"through":"page"}}
+settings 200 0
+{"form":1,"computer":"Heron","place":{"series":"s3r1e5","at":22},"order":{"id":"rent.month","of":null,"value":60,"held":{"value":40,"until":1807826400000},"until":null,"tries":false,"through":"page"}}
 
 refused 36 0
 {"form":1,"refused":"may-not-steer"}

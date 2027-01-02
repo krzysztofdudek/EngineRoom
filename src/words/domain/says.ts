@@ -6,7 +6,7 @@ import type { KeptFrom, OfShare } from '../../shared/domain/noted.ts';
 import type { FileName, Name, WholePath } from '../../shared/domain/texts.ts';
 import type { Kind } from '../../shared/domain/ways.ts';
 import type { CannotBegin, Fault, KeptFor, Over, OwnJob, Reason, Refusal, State, Trouble, Was } from '../../talk/offers.ts';
-import type { FaultForm, NotSet, RentForm, SettingForm, SettingId, SettingsForm, Status, TriedForm, WhyFixed } from '../../telling/offers.ts';
+import type { FaultForm, NotSet, RentForm, SettingForm, SettingId, SettingsForm, Status, TriedForm, WhyFixed, WhyIdle } from '../../telling/offers.ts';
 import type { Report } from './report.ts';
 import type { ComputerKey, Wrong } from './check.ts';
 import type { OfQueue } from './computers.ts';
@@ -161,14 +161,14 @@ export type Says =
   | { readonly say: 'rent-not-kept'; readonly off: 'now' | 'later' | null }
   | { readonly say: 'rent-not-written'; readonly why: 'computers-not-there' | 'computers-unread' | 'computers-not-written' }
   /** One text of a setting, for a program. `why`: why it cannot be changed. */
-  | { readonly say: 'setting-words'; readonly id: Name | SettingId; readonly part: 'label' | 'says' | 'why'; readonly why: WhyFixed | null }
+  | { readonly say: 'setting-words'; readonly id: Name | SettingId; readonly part: 'label' | 'says' | 'why'; readonly why: WhyFixed | null; /** An older queue does not say it. */ readonly idle_for?: WhyIdle | undefined }
   | { readonly say: 'setting-choice'; readonly id: Name | SettingId; readonly value: string }
   | { readonly say: 'settings'; readonly form: SettingsForm; readonly now: number }
   | { readonly say: 'no-settings-here' }
   | { readonly say: 'setting-set'; readonly setting: SettingForm; readonly now: number }
   | { readonly say: 'setting-tried'; readonly tried: TriedForm; readonly now: number }
   /** `setting`: how it stands, when whoever asks may see it. `lacks`: what is too old. */
-  | { readonly say: 'setting-not-set'; readonly why: NotSet; /** `since`: the version that first took such a change. */ readonly ids: readonly (Name | SettingId)[]; readonly since: string; readonly of: Name | null; readonly setting: SettingForm | null; readonly lacks: 'queue' | 'receiver' | null }
+  | { readonly say: 'setting-not-set'; readonly why: NotSet; /** `since`: the version that first took such a change. */ readonly ids: readonly (Name | SettingId)[]; readonly since: string; readonly of: Name | null; readonly setting: SettingForm | null; readonly lacks: 'queue' | 'receiver' | null; readonly now: number }
   | { readonly say: 'rent-alone' | 'only-queue-rents' | 'asks-key' }
   | { readonly say: 'no-key'; readonly why: 'nobody' | 'no-key' | 'cut' }
   | { readonly say: 'wrong-words'; readonly wrong: WrongWords }
