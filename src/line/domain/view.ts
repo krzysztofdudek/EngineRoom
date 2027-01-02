@@ -7,6 +7,7 @@ import type { Ceiling, Fewer, Handed, Job, Measured, NoCores, Run } from './job.
 import type { Known, Line, Moment } from './line.ts';
 import { isSilent, withRooms, type Room } from './room.ts';
 import { of, on, type Settings } from './tuning.ts';
+import { asksOfRun, asksOn, latestWay } from './ways.ts';
 
 export type Held = { readonly job: Job; readonly run: Run };
 type Seen = {
@@ -188,8 +189,9 @@ const usesOfRun = ({ minute }: Computer, name: Run['run']): { readonly cores: nu
  * a half. In its first minute, and when it has got fewer than it takes, what it was given stands in the place of the second.
  */
 export function countOf(view: View, computer: Computer, held: Held): number {
-  const { job: { asks }, run } = held;
+  const { run } = held;
   if (!roomAt(view, computer)) return takenBy(computer, held);
+  const asks = asksOn(held.job.asks, computer.facts.system);
   const { cores: now, last } = usesOfRun(computer, run.run);
   if (asks.gpu) return last ?? 0;
   if (now === null || !hasShown(run, computer) || run.cores < run.wants) return Math.max(LEAST_CORES, run.cores, last ?? 0);
@@ -359,16 +361,25 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
 };
 const HELD = 0.75;
 const knownBy = once(({ line }, _: void) => Map.groupBy(line.known, ({ command }) => command));
-const shownBy = once((view, { project, command, entry, gpu, needs: { arm } }: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
-  const find = (words: Handed['command']) => project === null || words === null ? undefined : knownBy(view).get(words)?.find((one) => one.project === project && one.arm === arm);
+const shownBy = once((view, asks: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
+  if (asks.on) return shownBy(view, latestWay(view.line, asks));
+  const { project, command, entry, gpu, needs: { arm }, way } = asks;
+  const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(view).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
+  const find = (words: Handed['command']) => all(words).find(({ system }) => system === way);
   const own = find(command);
   const sure = own ? byItself(own) : null;
   // Of a command that has only run on fewer cores than it wants nothing but the memory is known.
   if (own && [own.cores, own.seconds, own.red_seconds].some((numbers) => numbers.length > 0)) return { sure, shown: sure };
   const others = find(entry);
   // One high run of a few would keep every new command for the card waiting, and none of them could lower the number.
-  const guess = others ? byOthers(others, gpu) : null;
+  const guess = others ? byOthers(others, gpu) : way === undefined ? null : elsewhere();
   return { sure, shown: sure && guess ? { ...guess, last_mb: sure.last_mb, memory_mb: sure.memory_mb, by_cores: sure.by_cores } : sure ?? guess };
+  /** On the other system, or before there was a way for each: only a guess, whatever it was. */
+  function elsewhere(): Shown | null {
+    const latest = (words: Handed['command']) => all(words).filter((one) => one.system !== way && one.cores.length + one.seconds.length + one.red_seconds.length > 0).toSorted((a, b) => b.at - a.at)[0];
+    const [same, like] = [latest(command), latest(entry)];
+    return same ? byItself(same) : like ? byOthers(like, gpu) : null;
+  }
 });
 /** Those of its own words. Only when there is none, those of the entry that named it, which are a guess about this command. `sure`: no guess. */
 function shownOf(view: View, asks: Handed, sure = false): Shown | null {
@@ -469,8 +480,9 @@ export const runsThere = (view: View, job: Job, computer: Computer, count: Count
  * measured, what its entry suggests or else a large guess counts, because a model fills the memory in minutes, but never more than a
  * quarter of the memory, so that it can start and be measured. `null`: it wants no card.
  */
-export function cardFor(view: View, asks: Handed, { facts: { memory_mb } }: Computer, count: Count = 'now'): { readonly takes_mb: number; readonly spare_mb: number; readonly guess: boolean } | null {
-  if (!asks.gpu) return null;
+export function cardFor(view: View, all: Handed, { facts: { memory_mb, system } }: Computer, count: Count = 'now'): { readonly takes_mb: number; readonly spare_mb: number; readonly guess: boolean } | null {
+  if (!all.gpu) return null;
+  const asks = asksOn(all, system);
   const runs = count === 'late' ? 'last' : 'most';
   const guess = memoryKnown(view, asks, true, runs) === null;
   const takes_mb = Math.max(memoryFor(view, asks, true, runs) ?? 0, guess ? Math.floor(Math.min(memoryKnown(view, asks, false, runs) ?? CARD_GUESS_MB, (memory_mb ?? Infinity) / 4)) : 0);
@@ -478,7 +490,7 @@ export function cardFor(view: View, asks: Handed, { facts: { memory_mb } }: Comp
 }
 /** What has to be free there before it starts. `sure`: without a guess, but for a job on the graphics card nothing ends that. */
 export function memoryAwaited(view: View, job: Job, computer: Computer, sure: boolean, count: Count = 'now'): number {
-  const { asks } = job;
+  const asks = asksOn(job.asks, computer.facts.system);
   const card = cardFor(view, asks, computer, count);
   // The tenth is taken off what is free, for every job.
   if (card) return card.takes_mb + (count === 'late' ? card.spare_mb : 0);
@@ -495,7 +507,7 @@ function seenBy(view: View, { name, heard }: Computer, held: Held): number {
 export function memoryReckoned(view: View, computer: Computer): { readonly jobs_mb: number; readonly reckoned_mb: number; readonly over_mb: number } {
   let [jobs_mb, reckoned_mb, over_mb] = [0, 0, 0];
   for (const held of stillOn(view, computer)) {
-    const [holds, reckoned] = [usesMemory(view, held), memoryFor(view, held.job.asks, true, runsFor(view, computer, 'now', () => held.run.cores)) ?? GUESS_MB];
+    const [holds, reckoned] = [usesMemory(view, held), memoryFor(view, asksOn(held.job.asks, computer.facts.system), true, runsFor(view, computer, 'now', () => held.run.cores)) ?? GUESS_MB];
     jobs_mb += holds; reckoned_mb += reckoned; over_mb += Math.max(0, holds - reckoned);
   }
   return { jobs_mb, reckoned_mb, over_mb };
@@ -515,7 +527,8 @@ const [SHOWN_MS, CARD_SHOWN_MS] = [60_000, 300_000];
 export const hasShown = ({ begun }: Run, { heard }: Computer, within = SHOWN_MS): boolean => begun !== null && heard !== null && heard - begun >= within;
 /** What its earlier runs held is set aside for it from the start, or what it holds when that is more. */
 const memoryBy = (count: Count) => once((view, held: Held): number => {
-  const { job: { asks }, run } = held;
+  const { run } = held;
+  const asks = asksOfRun(view.line, held.job.asks, run);
   const there = view.line.computers.find(({ name }) => name === run.on);
   return Math.max(memoryFor(view, asks, true, there ? runsFor(view, there, count, () => run.cores) : 'last') ?? 0, usesMemory(view, held));
 });
@@ -530,12 +543,13 @@ export type Guesses = ReadonlyMap<Name, number>;
  */
 export function guessesFor(view: View, job: Job, computer: Computer): Guesses {
   const { line, now, settings } = view;
-  const isUnknown = memoryFor(view, job.asks, true) === null;
+  const isUnknown = memoryFor(view, asksOn(job.asks, computer.facts.system), true) === null;
   const guesses = new Map<Name, number>();
   for (const one of besides(line, computer)) {
     if (isSilent(view, one)) continue;
     for (const held of heldOn(view, one.name)) {
-      const { run, job: { asks, since } } = held;
+      const { run, job: { since } } = held;
+      const asks = asksOn(held.job.asks, one.facts.system);
       const from = run.begun ?? run.given;
       if (run.end || hasShown(run, one, asks.gpu ? CARD_SHOWN_MS : SHOWN_MS) || (!asks.gpu && (job.asks.now || (run.begun === null && now.awake - run.given >= SHOWN_MS)))) continue;
       if (from >= job.since + (asks.gpu ? settings.agedMinutes * 60_000 : SHOWN_MS) && !(isUnknown && since <= job.since)) continue;
@@ -624,14 +638,16 @@ const setFor = ({ settings }: View, { project, command, limits }: Handed, name: 
 /** Cores that its runs show there: what they usually use, or the most of the last ones. */
 const shownCores = ({ settings }: View, shown: Shown | null, name: Name) => settings.rooms?.has(name) ? shown?.middle : shown?.cores;
 /** What it is reckoned with, a guess that it takes more included. */
-export function measuredFor(view: View, asks: Handed, name: Name, sure = false): number | null {
+export function measuredFor(view: View, all: Handed, name: Name, sure = false): number | null {
+  const asks = asksOfRun(view.line, all, { on: name });
   const shown = shownOf(view, asks, sure);
   return shown?.grows?.to ?? shownCores(view, shown, name) ?? saidOf(asks, sure)?.cores ?? null;
 }
 /** Where what is used decides, a command that nobody has measured gets so many. */
 const UNKNOWN_CORES = 2;
 /** Cores for a job on a computer that stands empty. None there can hold more than there are. */
-export function mostFor(view: View, asks: Handed, computer: Computer): number {
+export function mostFor(view: View, all: Handed, computer: Computer): number {
+  const asks = asksOn(all, computer.facts.system);
   const room = roomAt(view, computer);
   if (asks.gpu && (room || computer.facts.cores !== null)) return 0;
   const { guessCores, briefSeconds, briefCores } = on(view.settings, computer.name);
@@ -644,14 +660,15 @@ export function mostFor(view: View, asks: Handed, computer: Computer): number {
   return Math.max(1, Math.min(cores, limitOf(view.settings, computer) || computer.facts.processors, groupLimit(view, computer)));
 }
 /** Those to set aside for it now. That a command which still grows can use twice as many is a guess, so it waits for no more than it had. */
-export function wantsFor(view: View, asks: Handed, computer: Computer): number {
+export function wantsFor(view: View, all: Handed, computer: Computer): number {
+  const asks = asksOn(all, computer.facts.system);
   const [most, shown] = [mostFor(view, asks, computer), shownOf(view, asks)];
   if (!shown?.grows || setFor(view, asks, computer.name) !== undefined) return most;
   return Math.min(most, Math.max(whole(shownCores(view, shown, computer.name) ?? 0), shown.grows.had, freeOn(view, computer)));
 }
 /** Seconds until a run is usually over, less than none when it is late, or nothing when nobody knows it. */
 const leftOf = once((view, { job, run }: Held): number | null => {
-  const usual = usualSeconds(view, job.asks);
+  const usual = usualSeconds(view, asksOfRun(view.line, job.asks, run));
   return usual === null ? null : usual * slowed(run) - (view.now.awake - (run.begun ?? run.given)) / 1000;
 });
 /** The same, and nothing when it is late. */
@@ -684,7 +701,7 @@ const FEWER_MS = 300_000;
  * itself, for a number that a person has set nobody else decides, and of an unknown command nobody knows what half of it is.
  */
 export function isSoonerOn(view: View, job: Job, computer: Computer): boolean {
-  const { asks } = job;
+  const asks = asksOn(job.asks, computer.facts.system);
   const { own, group } = roomOf(view, computer);
   const [wants, free] = [wantsFor(view, asks, computer), freeThroughout(view, computer)];
   const half = Math.ceil(wants / 2);
@@ -714,7 +731,8 @@ export const slowed = ({ cores, wants }: Run) => cores > 0 && cores < wants ? wa
  * twice its cores: a command that waits a lot is given few, and with many processes on them each test would reach its limit. One that
  * gets fewer cores than it takes is told so too, and from such a run nobody learns.
  */
-export function toldFor(view: View, asks: Handed, computer: Computer, cores: number): number {
+export function toldFor(view: View, its: Handed, computer: Computer, cores: number): number {
+  const asks = asksOn(its, computer.facts.system);
   const all = setFor(view, asks, computer.name) ?? of(view.settings, computer.name).told ?? (limitOf(view.settings, computer) || computer.facts.processors);
   const isHeld = (roomAt(view, computer) !== undefined || computer.facts.cores !== null) && cores > 0;
   const isOpen = measuredFor(view, asks, computer.name) === null || !!shownOf(view, asks)?.grows;
@@ -732,7 +750,8 @@ const [STEP_MB, STEP_SECONDS] = [256, 30];
  * out on the computer where it was typed, with what is free there now. More memory than it ever has for jobs would keep the job waiting
  * for good, and nobody would measure it again. A job for the graphics card says it all the same, or it would start into a lack of memory. This line knows no run that the queue gave out, so what is free now would say too little.
  */
-export function measuredFrom(now: View, asks: Handed, its: Computer): Measured | null {
+export function measuredFrom(now: View, all: Handed, its: Computer): Measured | null {
+  const asks = asksOn(all, its.facts.system);
   // A program of the person goes again, so what it takes is no reason to say less.
   const [view, computer] = withoutPrograms(now, its);
   // What only others under its entry suggest goes along when nothing is known of its own words, and is called a guess.

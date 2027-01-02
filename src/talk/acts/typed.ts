@@ -3,12 +3,13 @@ import { fault } from '../../shared/domain/fault.ts';
 import { newBell, type Bell } from '../../shared/domain/bell.ts';
 import { rowOf, type Row } from '../../shared/domain/row.ts';
 import { isName, isWholePath, type Bytes, type CommitNumber, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
+import { KINDS, type Kind } from '../../shared/domain/ways.ts';
 import type { Handed, Tell } from '../../line/offers.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Disk } from '../../shared/ports/disk.ts';
 import type { Shelf } from '../../shared/ports/shelf.ts';
 import { noteOf, overOf, ownStateOf, silentOf, stateOf, type Quiet, type Standing } from '../domain/becomes.ts';
-import { asksOf, forQueue, knownHere, staysHome, type HandIn, type Picture } from '../domain/handed.ts';
+import { asksOf, forQueue, knownHere, staysHome, type Found, type HandIn, type JobPart, type Picture, type Way } from '../domain/handed.ts';
 import { redIn } from '../domain/red.ts';
 import type { Order } from '../domain/asked.ts';
 import type { ToComputer } from '../domain/said.ts';
@@ -262,7 +263,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     one.ends = true;
     const its = tell.over;
     const hasRun = 'run' in its;
-    if (hasRun && its.from_memory) one.notes.set(FROM_MEMORY, { what: 'same', number: tell.number, how: 'from-memory', of: its.of ?? tell.number, title: null, on: its.on, at: null, exit: its.exit });
+    if (hasRun && its.from_memory) one.notes.set(FROM_MEMORY, { what: 'same', number: tell.number, how: 'from-memory', of: its.of ?? tell.number, title: null, on: its.on, ...its.system && { system: its.system }, at: null, exit: its.exit });
     // Of a job in shares those that did run have brought what they have.
     const gathered = 'gathered' in its ? its.gathered : undefined;
     const isHere = hasRun || gathered !== undefined;
@@ -305,12 +306,20 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
   async function withRed(job: HandIn): Promise<HandIn> {
     const { typed: { again, alone }, found } = job;
     if (again || alone) return job;
-    const ran = [...all.values()].filter((one) => !isPast(one)).map(({ row }) => row.now).filter(({ job: { found: { same } }, over }) => same === found.same && over !== null && RAN.includes(over.how));
+    const { on } = found;
+    if (!on) return { ...job, found: { ...found, job: await redBefore(found, found.job) } };
+    const ways: readonly (readonly [Kind, Way])[] = await Promise.all(KINDS.flatMap((kind) => { const way = on[kind]; return way ? [redBefore(found, way.job, kind).then((its) => [kind, { ...way, job: its }] as const)] : []; }));
+    return { ...job, found: { ...found, on: Object.fromEntries(ways) } };
+  }
+  /** `kind`: only what ran on that system counts, because on another one something else is red. */
+  async function redBefore(found: Found, its: JobPart, kind?: Kind): Promise<JobPart> {
+    const isThere = ({ system, shares }: Over) => kind === undefined || system === kind || shares?.on?.[kind] !== undefined;
+    const ran = [...all.values()].filter((one) => !isPast(one)).map(({ row }) => row.now).filter(({ job: { found: { same } }, over }) => same === found.same && over !== null && RAN.includes(over.how) && isThere(over));
     const last = ran.toSorted((one, other) => (one.over_at ?? 0) - (other.over_at ?? 0)).at(-1);
     const { how, exit } = last?.over ?? {};
-    if (!last?.result || (how === 'ran' && (exit === 0 || exit === found.gap))) return job;
+    if (!last?.result || (how === 'ran' && (exit === 0 || exit === found.gap))) return its;
     const red = redIn(await lastOf(shelf, last.result, READS * (last.over?.shares?.ks.length ?? 1)));
-    return red ? { ...job, found: { ...found, job: { ...found.job, variables: [...found.job.variables, red] } } } : job;
+    return red ? { ...its, variables: [...its.variables, red] } : its;
   }
 
   const answers: TypedHere['answers'] = {
@@ -373,7 +382,9 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
       const ks = its?.shares ? [...its.shares.red, ...its.shares.not_run].sort((a, b) => a - b) : [];
       if (its?.how === 'ran' && (its.exit === 0 || its.exit === gap)) return { refused: 'nothing-red' };
       if (!its || (!RAN.includes(its.how) && !ks.length)) return { refused: 'no-result' };
-      return words ? { words, folder, only: its.shares && ks.length ? { n: its.shares.n, ks } : null } : { refused: 'words-not-kept' };
+      const on = its.shares?.on;
+      const there = on && { on: Object.fromEntries(KINDS.flatMap((kind) => { const red = on[kind]?.filter((k) => ks.includes(k)) ?? []; return red.length ? [[kind, red]] : []; })) };
+      return words ? { words, folder, only: its.shares && ks.length ? { n: its.shares.n, ks, ...there && Object.keys(there.on).length && there } : null, ...its.system && { system: its.system } } : { refused: 'words-not-kept' };
     },
     async order(order) {
       const one = 'which' in order ? find(order.which) : undefined;

@@ -24,8 +24,8 @@ const isOn = (view: View, one: Computer) => !isSilent(view, one) && one.outs.len
 export function otherSystemFor(view: View, job: Job, kept: readonly Kept[]): OtherSystem | null {
   const { line } = view;
   const { asks } = job;
-  // The line of one computer knows nothing of the others.
-  if (asks.system === 'any' || isOwn(job) || !isWaiting(job) || line.of !== null || line.listens !== null) return null;
+  // One with a way for each system has said itself where it may run, and the line of one computer knows nothing of the others.
+  if (asks.system === 'any' || asks.on || isOwn(job) || !isWaiting(job) || line.of !== null || line.listens !== null) return null;
   if (line.computers.some((one) => one.facts.system === asks.system && isForJobs(view, one) && isOn(view, one) && mayTake(view, job, one))) return null;
   const free = freeFor({ view, kept }, { ...job, asks: { ...asks, system: 'any' } }).flatMap(({ name }) => isRentedName(name) ? [] : [name]);
   return free.length > 0 ? { has: asks.system === 'linux' ? 'macos' : 'linux', free } : null;

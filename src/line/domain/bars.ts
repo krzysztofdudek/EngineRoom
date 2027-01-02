@@ -2,7 +2,7 @@
 import type { Name } from '../../shared/domain/texts.ts';
 import { avoidOf } from './by-hand.ts';
 import type { Computer } from './computer.ts';
-import { BARS, type Alone, type Bar, type HeldTo, type Job, type Program, type Reason, type Run } from './job.ts';
+import { BARS, type Alone, type Bar, type HeldTo, type Job, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
 import { isForOthers, shutSince } from './places.ts';
@@ -10,6 +10,7 @@ import { cameAt, isInTime, isPromised, neverRented, sizeFor } from './rents.ts';
 import { HOLDS_MINUTES } from './shortage.ts';
 import { isForGood } from './soonest.ts';
 import { of, on } from './tuning.ts';
+import { asksOfRun, asksOn, programsOf } from './ways.ts';
 import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunThere, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
 
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
@@ -65,11 +66,10 @@ export function isOlder(has: string, least: string) {
   for (const [at, wanted] of theirs.entries()) if ((mine[at] ?? 0) !== wanted) return (mine[at] ?? 0) < wanted;
   return false;
 }
-export const programsOf = (job: Job): readonly Program[] => [...job.asks.needs.programs, ...job.also_needs];
 function lacking(job: Job, computer: Computer): Reason | null {
   const missed = endedOn(job, computer.name, 'lacks')?.end;
   if (missed?.how === 'lacks') return { on: computer.name, why: 'lacks', program: missed.program, least: null, has: null };
-  for (const { name, least } of programsOf(job)) {
+  for (const { name, least } of programsOf(job, computer.facts.system)) {
     const has = computer.facts.programs.find((one) => one.name === name);
     if (has && (has.version === null || (least !== null && isOlder(has.version, least)))) return { on: computer.name, why: 'lacks', program: name, least, has: has.version };
   }
@@ -101,8 +101,8 @@ export function isMeantFor(view: View, job: Job, computer: Computer): boolean {
 const takesCard = (view: View, { asks }: Job, { name, facts }: Computer) => asks.gpu && view.settings.rooms?.has(name) === true && facts.cores !== 0;
 /** What stands in the way whatever else runs: the job and the computer do not go together, or it is not there. */
 export function closed(view: View, job: Job, computer: Computer, hasCores = false): Reason | null {
-  const { asks } = job;
   const { facts, name } = computer;
+  const asks = asksOn(job.asks, facts.system);
   const own = isOwn(job);
   const guest = !isTypedOn(job, computer);
   const its = on(view.settings, name);
@@ -210,7 +210,8 @@ function lacksBy(view: View, job: Job, computer: Computer, sure: boolean, count:
   const kept = memoryKept(view, computer);
   const isEmptyThere = isEmpty(view, computer);
   const isSure = sure || job.asks.now || isEmptyThere || isAged(view, job);
-  const [awaited, card] = [memoryAwaited(view, job, computer, isSure, count), cardFor(view, job.asks, computer, count)];
+  const asks = asksOn(job.asks, computer.facts.system);
+  const [awaited, card] = [memoryAwaited(view, job, computer, isSure, count), cardFor(view, asks, computer, count)];
   // Beside a program of the person that leaves nothing there is no room for a job of which nobody knows the memory either.
   const needs = awaited || (kept > 0 ? 1 : 0);
   const isShort = lately(view, computer).some(({ memory_short, memory_spent }) => memory_spent || (memory_short && !isEmptyThere));
@@ -219,7 +220,7 @@ function lacksBy(view: View, job: Job, computer: Computer, sure: boolean, count:
   const isEnough = needs === 0 || left === null || left >= needs;
   if (isEnough && !isShort) return null;
   const isForPerson = !isEnough && kept > 0 && (memoryLeft(...withoutPrograms(view, computer), count) ?? Infinity) >= needs;
-  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view, job.asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, job, computer, card) };
+  return { on: computer.name, why: 'short-memory', free_mb: left === null ? null : Math.max(0, Math.round(left + (count === 'now' ? card?.spare_mb ?? 0 : 0))), needs_mb: isEnough ? null : card ? card.takes_mb : memoryKnown(view, asks, isSure) === null ? null : awaited, kept_mb: isForPerson ? Math.round(kept) : null, ...!isEnough && cardThere(view, job, computer, card) };
 }
 /** That it can never begin there is said only when that is true by each count. */
 function cardThere(view: View, { asks }: Job, computer: Computer, card: ReturnType<typeof cardFor>) {
@@ -236,7 +237,7 @@ function lacksBesideGuesses(view: View, job: Job, computer: Computer): Reason | 
   const guesses = guessesFor(view, job, computer);
   if (guesses.size === 0) return null;
   return leastOf(countsFor(view, job, computer).map((count): Lacks | null => {
-    const [known, card] = [memoryFor(view, job.asks, isAged(view, job), runsThere(view, job, computer, count)), cardFor(view, job.asks, computer, count)];
+    const [known, card] = [memoryFor(view, asksOn(job.asks, computer.facts.system), isAged(view, job), runsThere(view, job, computer, count)), cardFor(view, job.asks, computer, count)];
     const needs = card || known !== null ? memoryAwaited(view, job, computer, isAged(view, job), count) : GUESS_MB;
     const left = memoryLeft(view, computer, count, false, guesses);
     if (needs === 0 || left === null || left >= needs) return null;
@@ -375,7 +376,7 @@ export function startsWithin(view: View, job: Job, computer: Computer, late = ({
 export function openWithin(view: View, job: Job, computer: Computer): number {
   const { settings, now } = view;
   return startsWithin(view, job, computer, ({ job: { asks }, run }) => {
-    const usual = usualSeconds(view, asks);
+    const usual = usualSeconds(view, asksOfRun(view.line, asks, run));
     const runs = (now.awake - (run.begun ?? run.given)) / 1000;
     const left = Math.min(limitsOf(settings, asks, run).minutes * 60 - runs, settings.agedMinutes * 60);
     if (run.fills) return usual === null ? Math.max(0, left) : 0;
@@ -410,7 +411,7 @@ const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
  */
 function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   const { line, now, settings } = view;
-  const seconds = secondsKnown(view, job.asks, true);
+  const seconds = secondsKnown(view, asksOn(job.asks, computer.facts.system), true);
   const needs = coresFor(view, job, computer);
   if (seconds === null || seconds * wantsFor(view, job.asks, computer) / needs > BEYOND_SECONDS) return true;
   if (needs <= freeOn(view, computer) && needs > freeThroughout(view, computer)) return true;
@@ -432,7 +433,7 @@ const takesLast = (view: View, job: Job, there: Name, { job: first, computer }: 
  */
 function mayFill(view: View, job: Job, on: Computer, kept: Kept) {
   const { computer, within, job: { asks: { alone } } } = kept;
-  const usual = usualSeconds(view, job.asks) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
+  const usual = usualSeconds(view, asksOn(job.asks, on.facts.system)) ?? (alone ? minutesFor(view.settings, job.asks, on.name) * 60 : Infinity);
   // With fewer cores than it takes it runs longer. Reckoned without that, each one would put off the end and let the next one in.
   const seconds = usual * Math.max(1, wantsFor(view, job.asks, on) / coresFor(view, job, on));
   return !takesLast(view, job, on.name, kept) && seconds <= within
@@ -461,7 +462,7 @@ const heldUpBy = (view: View, job: Job, computer: Computer, kept: readonly Kept[
 function unheard(job: Job, computer: Computer): Reason | null {
   const { facts } = computer;
   if (computer.heard === null) return bar(computer, 'not-heard-yet');
-  if (programsOf(job).some((one) => !facts.programs.some(({ name: known }) => known === one.name))) return bar(computer, 'looks-for-program');
+  if (programsOf(job, facts.system).some((one) => !facts.programs.some(({ name: known }) => known === one.name))) return bar(computer, 'looks-for-program');
   return null;
 }
 /** Why it leaves the job to another one, whatever room it has itself. */
@@ -490,7 +491,8 @@ const waitsForMore = (view: View, job: Job, computer: Computer, kept: readonly K
     : cores(view, computer, wantsFor(view, job.asks, computer), freeOn(view, computer), null);
 /** Whether another computer has more of its cores now, or is known to have them so soon that the job ends there before it would here. */
 function isSoonerElsewhere(view: View, job: Job, computer: Computer, kept: readonly Kept[]): boolean {
-  const usual = usualSeconds(view, job.asks);
+  const usualOn = ({ facts }: Computer) => usualSeconds(view, asksOn(job.asks, facts.system));
+  const usual = usualOn(computer);
   const slower = (one: Computer, given: number) => wantsFor(view, job.asks, one) / given;
   const here = slower(computer, coresFor(view, job, computer));
   return view.line.computers.some((one) => {
@@ -499,7 +501,7 @@ function isSoonerElsewhere(view: View, job: Job, computer: Computer, kept: reado
     if (reason === null) return slower(one, coresFor(view, job, one)) < here;
     if (reason.why !== 'cores' || usual === null) return false;
     const within = freeWithin(view, one, reason.needs);
-    return within !== null && within + usual * slower(one, reason.needs) < usual * here;
+    return within !== null && within + (usualOn(one) ?? usual) * slower(one, reason.needs) < usual * here;
   });
 }
 /** What stands in the way without what it leaves to others: whether the job fits there. */
@@ -567,7 +569,7 @@ function heldToCores(view: View, computer: Computer, needs: number): number | nu
   return needs <= freeOn(untuned, computer) ? most : null;
 }
 const holdsOn = once((view, computer: Computer) => besides(view.line, computer).flatMap((one) => stillOn(view, one).map(({ job, run }) => ({
-  number: job.number, project: job.asks.project, cores: Math.round(countOf(view, one, { job, run }) * 10) / 10, usual_seconds: usualSeconds(view, job.asks),
+  number: job.number, project: job.asks.project, cores: Math.round(countOf(view, one, { job, run }) * 10) / 10, usual_seconds: usualSeconds(view, asksOn(job.asks, one.facts.system)),
   runs_seconds: Math.round((view.now.awake - (run.begun ?? run.given)) / 1000),
 }))));
 const cores = (view: View, computer: Computer, needs: number, free: number, tuned: HeldTo | null): Reason => ({ on: computer.name, why: 'cores', free, needs, tuned, holds: holdsOn(view, computer) });

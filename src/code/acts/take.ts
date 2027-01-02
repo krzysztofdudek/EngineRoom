@@ -1,5 +1,6 @@
 import { isMark, type CommitNumber, type FileName, type Mark, type Sum, type WholePath } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
+import { KINDS } from '../../shared/domain/ways.ts';
 import type { Found, Note, Picture, Refused, Stays, Step } from '../domain/found.ts';
 import { isCopy, LICENCE_MOST, metIn, sharedWith } from '../domain/strangers.ts';
 import { unrented } from '../domain/whose.ts';
@@ -55,7 +56,7 @@ export async function take(around: Around, found: Found, what: Takes, tells: Tel
   if (refused) { await folder.drop(store, mark); return refused; }
   const { work, head, brought, branches, tree, commit, branch, changed, numbers } = taken;
   // What the job has as packages, or makes anew, is missing nowhere.
-  const has = [...what.packages, ...found.job.prepare ? found.job.keep : []];
+  const has = [...what.packages, ...[found.job, ...found.on ? KINDS.flatMap((kind) => found.on?.[kind]?.job ?? []) : []].flatMap(({ prepare, keep }) => prepare ? keep : [])];
   const out = [...new Set([...taken.notes.flatMap((one) => one.what === 'link-out' ? one.names : []), ...what.out])].filter((name) => !has.some((one) => name === one || (!what.out.includes(name) && name.startsWith(`${one}/`))));
   const notes: readonly Note[] = [...taken.notes.filter((one) => one.what !== 'link-out'), ...out.length ? [{ what: 'link-out', names: out } as const] : []];
   return {
@@ -115,8 +116,8 @@ async function packed(around: Around, store: Mark, from: Repository, folders: re
 }
 
 /** The numbers of the files, and never those of the commits that hold them: they change with the moment. */
-const exactly = ({ folder }: Around, { repository, project, system, job }: Found, { tree, numbers, branches }: Taken, packages: Sum | null): Mark =>
-  folder.sum(JSON.stringify([repository ?? project, tree, numbers.map(({ name, number }): readonly [string, CommitNumber] => [name, number]), branches, system, job, packages]));
+const exactly = ({ folder }: Around, { repository, project, system, job, on }: Found, { tree, numbers, branches }: Taken, packages: Sum | null): Mark =>
+  folder.sum(JSON.stringify([repository ?? project, tree, numbers.map(({ name, number }): readonly [string, CommitNumber] => [name, number]), branches, system, job, packages, ...on ? [on] : []]));
 
 /** Looks through all that would leave, the history too. Whatever could not be looked through stays. */
 async function looksLikeSecret(around: Around, store: Mark, mark: Mark, not_secret: Takes['settings']['not_secret'], tells: Tells): Promise<Stays | null> {

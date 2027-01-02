@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 /** All that the command says of a job that came home whole and was not held up. */
 const GOOD: readonly RegExp[] = [
-  /^job \S+ (is handed in|waits|runs, on|runs in your folder|runs on (\S+|this computer) on \d+ of its|failed|ran on)\b/, /, so it runs on a copy of your code; only its output comes back/, /^the files it brought back are in /, /^this red result comes from /,
+  /^job \S+ (is handed in|waits|runs, on|runs in your folder|runs on (\S+|this computer) on \d+ of its|runs on \S+ \((Linux|macOS)\), on|failed|ran on)\b/, /, so it runs on a copy of your code; only its output comes back/, /^the files it brought back are in /, /^this red result comes from /,
 ];
 /** What it may say besides when a test has ended one of the programs on the way. */
 export const HELD_UP: readonly RegExp[] = [/^the queue does not answer/, /^the queue answers again$/];

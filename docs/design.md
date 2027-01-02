@@ -808,8 +808,6 @@ A project needs no settings. With them its agents type less, its files come back
 
 ### One command, and another way on each system
 
-(not built yet)
-
 The check of `brook/harbour` runs directly on a Mac, with the compiler there. On Linux it runs in a container, and needs nothing but Git and Docker. It is one check, and its entry says both ways:
 
 ```json
@@ -832,7 +830,7 @@ The agent types what it always typed, and the first computer that can take the j
 ```
 $ lease cpu -- npm run check --only tides
 lease: job 418 is handed in. If this command breaks off, type: lease wait 418
-lease: job 418 runs on Anvil (Linux), on commit b27e04f1 of main with no uncommitted files, as the folder was at 10:12 (tree 5e0b7c41d9a2)
+lease: job 418 runs on Anvil (Linux), on commit b27e04f1 of main with nothing uncommitted, as the folder was at 10:12 (tree 5e0b7c41d9a2)
 …
 lease: job 418 ran on Anvil (Linux)
 [0]
@@ -845,9 +843,9 @@ lease: job 418 ran on Anvil (Linux)
 - **The command of a way is split into words at its blanks, and no shell reads it.** Quotes hold a word together. What only a shell understands, such as `&&`, `>`, `$HOME` or `CI=1` before the command, is a mistake in the file. Whoever needs it writes the shell down: `sh -c 'npm run build && npm test -- "$@"' sh *`.
 - **Each way is prepared, kept and measured by itself.** The copies that stay for the next job differ for each system. So do the cores, the memory and the time that earlier runs have shown, and what was red last (`LEASE_RED_LAST`). What one system has shown counts on the other only as a guess, while nothing is known there. The first run there replaces it.
 - **Nothing of one way reaches the other.** When a job goes back to the queue, because its computer is gone or its memory was too little, it may begin on the other system. It gets a fresh copy there with the other preparation, variables and files. What it lacked in memory was learned on one system, so the other starts with what is known of it there.
-- **The words that are typed decide first.** `--system linux` or `--system macos` takes only that way, and `--here` takes that of the computer where it is typed. Code that may not leave its computer runs in the way of that computer. The guard (part 8) looks at what was typed, as before.
+- **The words that are typed decide first.** `--system linux` or `--system macos` takes only that way, and `--here` takes that of the computer where it is typed. Code that may not leave its computer runs in the way of that computer. The guard (part 8) looks at what was typed, as before. Inside another job the command runs as it was typed, like any other there. When no queue can be reached and the command runs in the folder, it takes the way of that computer, and nothing is prepared.
 
-**What has passed already** is asked for the same words and the same files. Whoever types the command without `--system` has said that either system will do, so a green of either counts: `lease: nothing ran: this is the result of job 418, which ran on Anvil (Linux) at 10:31 …`. With `--system macos` only a green that was asked for with `--system macos` counts. So whoever needs to know of the Mac can ask for it, and never hears of Linux.
+**What has passed already** is asked for the same words and the same files. Whoever types the command without `--system` has said that either system will do, so a green of either counts, and the line names the system: `lease: a result from the queue's memory, not a new run: the same command on exactly this code ended green on Anvil (Linux), as job 418. For a new run: lease --again`. With `--system macos` only a green that was asked for with `--system macos` counts. So whoever needs to know of the Mac can ask for it, and never hears of Linux.
 
 **In shares** each share goes to either system, and is prepared for the one that it gets. Its line says which: `lease: share 3 of 8, on Anvil (Linux), 2 min 10 s, red`. The result is one. `lease --red` runs each red share again on the system where it was red, and a share that did not run on either. A job without shares runs again on the system where it was red.
 
@@ -855,11 +853,11 @@ lease: job 418 ran on Anvil (Linux)
 
 **A rented computer** takes the way of Linux. Its `rent` counts, and without one that of the entry.
 
-**An older Engine Room never runs the wrong way.** An older `lease` calls `lease.json` wrong for the field `on` and runs nothing. So a project adds it only when every computer where its commands are typed has 0.19.0. A computer that is older gets no such job, and the command names it:
+**An older Engine Room never runs the wrong way.** An older `lease` calls `lease.json` wrong for the field `on` and runs nothing. So a project adds it only when every computer where its commands are typed has 0.19.0. A computer that is older gets no such job, and the job goes to another one. When no other one can take it, or when an older Engine Room keeps the queue, the command says so:
 
 ```
-lease: job 418 waits: Gable has an older Engine Room, which does not know "on" in lease.json. Whoever looks after Gable has to update it; tell the person if nobody does.
-lease: job 418 waits: Kettle keeps the queue with an older Engine Room, which does not know "on" in lease.json. Whoever looks after Kettle has to update it. With --system linux or --system macos it can begin before that. No longer needed: lease cancel 418
+lease: job 418 can never run: Gable has an older Engine Room, which does not know "on" in lease.json. Withdrawn
+lease: job 418 can never run: the queue is kept by an older Engine Room, which does not know "on" in lease.json. Withdrawn
 ```
 
 **Both ways can be looked at** before anything runs:
@@ -868,7 +866,7 @@ lease: job 418 waits: Kettle keeps the queue with an older Engine Room, which do
 $ lease project try -- npm run check --only tides
 Project brook/harbour, job "npm run check *", settings in lease.json
   runs on a copy of your code
-  runs on Linux and on a Mac, and may go to Anvil, Heron or a rented computer
+  runs on Linux and a Mac, and may go to Anvil, Heron, or a rented computer
   is ended after 20 min
   on Linux:
     runs "sh tools/in-container.sh check --only tides"

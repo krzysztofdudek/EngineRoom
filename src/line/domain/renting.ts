@@ -1,12 +1,13 @@
 // What whoever rents computers has to know of the line: the jobs that wait, and what the rented ones do.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
-import { closed, isBusy, programsOf, reasonsOf, restsFor, waitsShortly } from './bars.ts';
+import { closed, isBusy, reasonsOf, restsFor, waitsShortly } from './bars.ts';
 import type { Facts } from './computer.ts';
 import { KILLED, type Job, type Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
 import { cameAt, coresThere, isRentedName, isSmall, noneComes, sizeFor, type NotThere, type Size } from './rents.ts';
 import type { Settings } from './tuning.ts';
+import { asksOn, programsOf } from './ways.ts';
 import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, strangersOn, viewOf, type View } from './view.ts';
 
 export type Rentable = {
@@ -34,9 +35,9 @@ export function toRent(line: Line, now: Moment, settings: Settings): readonly Re
   return inOrder(view).filter((job) => !line.computers.some((one) => waitsShortly(view, job, one))).map((job) => {
     return {
       mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size: sizeFor(settings, job.asks),
-      waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, job.asks), minutes: minutesFor(settings, job.asks, job.asks.typed_on),
+      waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, asksOn(job.asks, 'linux')), minutes: minutesFor(settings, job.asks, job.asks.typed_on),
       cores: coresThere(view, job.asks),
-      small: isSmall(view, job.asks), others_can: reasonsOf(view, job).some(isBusy), programs: programsOf(job).map(({ name }) => name), not: notRented(view, job),
+      small: isSmall(view, job.asks), others_can: reasonsOf(view, job).some(isBusy), programs: programsOf(job, 'linux').map(({ name }) => name), not: notRented(view, job),
     };
   });
 }

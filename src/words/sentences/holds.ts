@@ -1,9 +1,8 @@
 // The one sentence of a job that waits: what it waits for, when it is likely to begin, and what whoever waits can do.
 import { isTooBig, rankOf } from '../../line/offers.ts';
-import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
 import type { Reason, State } from '../../talk/offers.ts';
 import { isBehind, isForRented, isRentedOn, ofRented, type OfRented } from '../domain/holds.ts';
-import { name, NEVER_RENTED, reasons, t3Late } from './because.ts';
+import { isOlder, name, NEVER_RENTED, reasons, t3Late } from './because.ts';
 import { atTime, called, listed, many, sinceTime, untilTime } from './pieces.ts';
 
 type Waits = Extract<State, { what: 'waits' }>;
@@ -165,7 +164,7 @@ export function neverRuns(all: readonly Never[], now: number): string {
   if (!first) return 'no computer may run it';
   if (those.every((one) => one.why === first.why)) {
     if (first.why === 'system') return `it needs ${called(first.has === 'linux' ? 'macos' : 'linux')}, and no computer has it`;
-    if (first.why === 'lacks' && first.program !== KNOWS_VOLUMES && those.every((one) => one.why === 'lacks' && one.program === first.program)) return `it needs ${first.program}${first.least === null ? '' : ` ${first.least} or newer`}, and no computer has it`;
+    if (first.why === 'lacks' && !isOlder(first.program) && those.every((one) => one.why === 'lacks' && one.program === first.program)) return `it needs ${first.program}${first.least === null ? '' : ` ${first.least} or newer`}, and no computer has it`;
     if (Object.hasOwn(LACKS, first.why)) return LACKS[first.why] ?? '';
   }
   return reasons(those, now);

@@ -1,8 +1,9 @@
 // What a line says of its computers and jobs, in the words of the status and of the record. What stands in the line and has no
 // field here is told to nobody.
-import { coresTogether, isRed, mayRunThere, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
+import { asksOfRun, latestWay, coresTogether, isRed, mayRunThere, isTunedOut, sharesOf, settingsFor, noCoresOn, processorOf, isRentedName, rankOf, resortedIn, whoseIs, wholeOf, type Alone as OfLine, type Computer as Kept, type Handed, type Job as Of, type First, type Line, type Mode, type Moment, type RanShares, type Reason, type Run, type Settings, type Tell } from '../../line/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
+import { isSign, KINDS } from '../../shared/domain/ways.ts';
 import { COULD_NOT, type Because, type ComputerState, type How, type Limit, type RunEndedBy, type WaitedFor, type WhyWaiting } from './codes.ts';
 import type { Ended, HeldFor, RanInShares, Try, Waited } from './ended.ts';
 import { moneyOf, notRentedOf, unusualIn, type Renting } from './rented.ts';
@@ -104,8 +105,8 @@ function groupsOf(line: Line, now: Moment, tuned: Settings): readonly Group[] {
 }
 
 /** The longest of the last three green runs of the command, and of the red ones while there is none. */
-function usualOf(line: Line, { project, command, measured, needs: { arm } }: Handed): number | null {
-  const known = line.known.find((one) => one.project === project && one.command === command && one.arm === arm);
+function usualOf(line: Line, { project, command, measured, way, needs: { arm } }: Handed): number | null {
+  const known = line.known.find((one) => one.project === project && one.command === command && one.arm === arm && one.system === way);
   const seconds = known?.seconds.length ? known.seconds : known?.red_seconds ?? [];
   return seconds.length ? Math.max(...seconds) : measured?.seconds ?? null;
 }
@@ -121,7 +122,7 @@ function jobOf({ number, asks: its }: Of): Job {
   };
 }
 function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
-  const usual = usualOf(line, job.asks);
+  const usual = usualOf(line, asksOfRun(line, job.asks, run));
   const drags = usual !== null && run.begun !== null && (now.awake - run.begun) / 1_000 > dragsAfter(usual);
   const isFewer = run.cores > 0 && run.cores < run.wants;
   return {
@@ -183,7 +184,7 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
   // Of a job in shares the first that waits stands for all.
   const its = sharesOf(line, job).find(({ run, over }) => !run && !over) ?? job, { mark } = its.asks;
   const shares = inShares(line, job);
-  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, job.asks), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
+  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, latestWay(line, job.asks)), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 /** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
@@ -265,7 +266,8 @@ function heldFor({ held }: Of, runs: readonly Run[], end: number): readonly Held
 }
 /** A command that names a place from the root or from a home is not written down: the record holds no path. */
 const commandOf = ({ command }: Handed) => command !== null && !/(^|[\s=:,'"])[/~]/.test(command) ? command : null;
-const needsOf = ({ needs }: Handed): readonly Name[] => needs.programs.map(({ name }) => name).filter((name) => name !== KNOWS_VOLUMES);
+/** Of a job with a way for each system, what any of them needs. */
+const needsOf = ({ needs, on }: Handed): readonly Name[] => [...new Set([...needs.programs, ...KINDS.flatMap((kind) => on?.[kind]?.programs ?? [])].map(({ name }) => name))].filter((name) => name !== KNOWS_VOLUMES && !isSign(name));
 
 function howOf({ how }: NonNullable<Of['over']>): How {
   if (how === 'full-disk' || how === 'full-queue') return 'short-disk';
@@ -305,7 +307,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null, shares: read
     },
   };
 }
-export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, job.asks);
+export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, latestWay(line, job.asks));
 
 const OF_RENTED: readonly Reason['why'][] = ['lacks', 'rented-in-vain', 'over-the-limit', 'kept-off'];
 /** Without what this reader may not see: computers and jobs of other areas. Nothing when nothing of it is left. */

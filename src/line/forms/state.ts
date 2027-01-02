@@ -1,5 +1,6 @@
 // A line as it lies on the disk, in rows: one for the line itself, and one for each job, computer and known command.
 import { isMark, isName, type CommandWord, type Mark, type Name } from '../../shared/domain/texts.ts';
+import type { Kind } from '../../shared/domain/ways.ts';
 import { MODES, type Avoid, type ByHand, type First, type ModeOf, type Pause, type Span } from '../domain/by-hand.ts';
 import { NO_USE, type Ended, type Facts, type Out } from '../domain/computer.ts';
 import type { Job, Reason } from '../domain/job.ts';
@@ -28,7 +29,7 @@ export type OneComputer = { readonly name: Name; readonly heard_at: number; read
 /** `reasons`: all of them, when some of those in `over` were left out for 0.2.0. */
 export type KeptJob = Job & { readonly reasons?: readonly Reason[] };
 export type Row = { readonly kind: 'line'; readonly key: null; readonly holds: Head } | { readonly kind: 'job'; readonly key: Mark; readonly holds: KeptJob }
-  | { readonly kind: 'computer'; readonly key: Name; readonly holds: OneComputer } | { readonly kind: 'known'; readonly key: readonly [Name, CommandWord, 'arm' | 'any']; readonly holds: Known };
+  | { readonly kind: 'computer'; readonly key: Name; readonly holds: OneComputer } | { readonly kind: 'known'; readonly key: readonly [Name, CommandWord, 'arm' | 'any', ...Kind[]]; readonly holds: Known };
 
 /** What changes with every word of a computer is not kept. It says it again before anybody asks for it. */
 const PASSING = { memory_free_mb: null, memory_short: false, memory_spent: false, kept_memory: null, disk_free_mb: null, battery: false, hot: false, untouched_minutes: null, t3: null, load_percent: null, load: null, outside_cores: null, outside_memory_mb: null, inside_cores: null, inside_memory_mb: null, used_cores: null, used_memory_mb: null, asleep: false };
@@ -54,7 +55,7 @@ function keptOf(job: Job): KeptJob {
   return { ...job, over: { ...job.over, reasons: reasons.filter(({ why }) => !SINCE.includes(why)) }, reasons };
 }
 
-const keyOf = ({ project, command, arm }: Known) => [project, command, arm ? 'arm' : 'any'] as const;
+const keyOf = ({ project, command, arm, system }: Known) => [project, command, arm ? 'arm' as const : 'any' as const, ...system ? [system] : []] as const;
 
 /** The rows that a move has changed, and the names of those that it took away. */
 export function changed(before: Line | null, after: Line): { readonly puts: readonly Row[]; readonly drops: readonly Exclude<Row, { kind: 'line' }>[] } {
@@ -78,7 +79,7 @@ export function changed(before: Line | null, after: Line): { readonly puts: read
   for (const one of after.known) if (!before?.known.includes(one)) puts.push({ kind: 'known', key: keyOf(one), holds: one });
   const names = new Set(after.computers.map(({ name }) => name));
   for (const one of before?.computers ?? []) if (!names.has(one.name)) drops.push({ kind: 'computer', key: one.name, holds: computerOf(one) });
-  for (const one of before?.known ?? []) if (!after.known.some(({ project, command, arm }) => project === one.project && command === one.command && arm === one.arm)) drops.push({ kind: 'known', key: keyOf(one), holds: one });
+  for (const one of before?.known ?? []) if (!after.known.some(({ project, command, arm, system }) => project === one.project && command === one.command && arm === one.arm && system === one.system)) drops.push({ kind: 'known', key: keyOf(one), holds: one });
   // Jobs that came, went or changed their order are among the rows above, or the lists differ.
   const isSame = before !== null && puts.length === 0 && drops.length === 0 && Math.floor(before.awake / STEP_MS) === Math.floor(after.awake / STEP_MS) && before.holder === after.holder && before.count === after.count && before.changes === after.changes && before.pause === after.pause && before.modes === after.modes && before.first === after.first && before.avoids === after.avoids
     && isSameBrakes(before, after)

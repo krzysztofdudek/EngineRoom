@@ -2,6 +2,23 @@
 
 ## 0.19.0
 
+One command can now be done in another way on Linux and on a Mac. A check that runs directly on a Mac and in a container on Linux is one job, and the first computer that can take it gets it. A project that does not use this has nothing to do.
+
+### Before you upgrade
+
+- Add `on` to a `lease.json` only when every computer where its commands are typed has 0.19.0. An older `lease` calls the file wrong and runs nothing.
+- Update the computer that keeps the queue too. While it is older, a job with `on` never runs, and the command says why. An older computer that only runs jobs gets no such job.
+
+### Added
+
+- An entry of `lease.json` with `"system": "any"` may have `on` with `linux` and `macos`. Each may have `command`, `programs`, `prepare`, `prepareAgainFor`, `keep`, `volumes`, `bring` and `env`, and `linux` also `rent`. What a system leaves out holds as the entry says it.
+- The words behind the `*` of such a command go to the command of either system as they were typed, and no shell reads them.
+- `lease` says on which computer and system such a job begins and ends, as in `job 418 runs on Anvil (Linux)`. Each share says it too.
+- The queue keeps the cores, the memory, the time and the tests that failed last of such a job for each system.
+- A green result from either system counts for the same command on the same files. Type `--system macos` when it has to come from a Mac.
+- `lease --red` runs what was red in such a job again on the system where it was red.
+- `lease project try` shows both ways, `lease project format` lists the field, and a mistake in `on` is named with its job and its system.
+
 ### Fixed
 
 - A job that waits for a computer that is not on also begins when a rented computer becomes free. The command now says so while no more may be rented.

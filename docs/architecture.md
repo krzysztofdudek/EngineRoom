@@ -290,7 +290,7 @@ So `nice` changes the number that the system shows and nothing else, because eac
 
 **The volumes that jobs share** travel among the variables of a job, and a computer that gets such a job has to know them. So an older one never gets it.
 
-**One job for either system** (`on` in `lease.json`; not built yet) stays one job with one mark and one picture. What differs goes beside it, in a field `on` with one part for each system that may run it. `code` makes them, because only it has the file and the folder:
+**One job for either system** (`on` in `lease.json`) stays one job with one mark and one picture. What differs goes beside it, in a field `on` with one part for each system that may run it. `code` makes them, because only it has the file and the folder:
 
 | Where | What `on` holds for a system |
 |---|---|

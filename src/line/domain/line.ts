@@ -1,6 +1,7 @@
 // The state of a line, what can happen to it, and what it tells. The same three hold for the queue of many computers, for a
 // laptop alone, and for a computer whose queue is silent.
 import type { CommandWord, Fresh, Mark, Name } from '../../shared/domain/texts.ts';
+import type { Kind } from '../../shared/domain/ways.ts';
 import type { Brake, Braking } from './brake.ts';
 import type { Resorted } from './last-resort.ts';
 import type { Lacking, Shortage } from './shortage.ts';
@@ -23,6 +24,8 @@ export type Known = {
   readonly project: Name; readonly command: CommandWord;
   /** Whether it needs a processor of that kind. The same words then are another command. */
   readonly arm: boolean;
+  /** Only of a job that has a way for each system: the one on which these runs were. An older version passes over it. */
+  readonly system?: Kind;
   readonly at: number;
   readonly seconds: readonly number[]; readonly red_seconds: readonly number[];
   readonly cores: readonly number[];
@@ -229,7 +232,7 @@ export type Tell =
     }
   | { readonly tell: 'given'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly shares?: number }
   /** `again`: a run of it had begun before. */
-  | { readonly tell: 'begun'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; readonly run: Mark; readonly again: boolean; readonly own_folder: boolean; /** `null`: it has its usual cores. */ readonly fewer: Fewer | null; readonly smaller: Smaller | null; /** It runs in so many shares, and `on` is where the first one began. */ readonly shares?: number }
+  | { readonly tell: 'begun'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly on: Name; /** Of a job that has a way for each system: the one of `on`. */ readonly system?: Kind; readonly run: Mark; readonly again: boolean; readonly own_folder: boolean; /** `null`: it has its usual cores. */ readonly fewer: Fewer | null; readonly smaller: Smaller | null; /** It runs in so many shares, and `on` is where the first one began. */ readonly shares?: number }
   | { readonly tell: 'note'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly nth: number; readonly note: Note }
   | { readonly tell: 'over'; readonly to: Name; readonly mark: Mark; readonly number: Name; readonly over: NonNullable<Job['over']>; readonly minutes: number; readonly quiet_minutes: number }
   /** For the keeper of the record, once for each job, with all of it: when it was typed, got its places, began and ended, what it waited for, and what it used. */

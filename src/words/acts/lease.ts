@@ -4,6 +4,7 @@ import { fault } from '../../shared/domain/fault.ts';
 import { readKept } from '../../guard/offers.ts';
 import { notesIn } from '../../shared/domain/noted.ts';
 import { isMark, isName, isServiceKey, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
+import { KINDS } from '../../shared/domain/ways.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import { isDone, knownAs, type Asks as Who, type ByHand, type Fault, type GuardOrder, type Hears, type Over, type Refusal, type Repeats, type SeesEnded, type ToOwnQueue, type ToReceiver, type Unsure, type Was, type Which } from '../../talk/offers.ts';
@@ -16,7 +17,7 @@ import { rentOrder, type RentTyped } from '../domain/rent.ts';
 import { nextOf } from '../domain/hours.ts';
 import { reportOf } from '../domain/report.ts';
 import { ranHere, REFUSED_RESULT, resultOf, type Result } from '../domain/result.ts';
-import { cannotBeJob, isKeptHere } from '../domain/here.ts';
+import { cannotBeJob, inFolder, isKeptHere } from '../domain/here.ts';
 import { withOwn } from '../domain/own.ts';
 import { standsOf } from '../domain/stands.ts';
 import { wholeOf, whoIn, wordsOf, typed as read, type Options, type ByHandTyped, type Own, type Typed } from '../domain/typed.ts';
@@ -323,6 +324,13 @@ function askedOf({ system: said, needs, minutes, here }: Options, resource: 'cpu
 /** A script that came along and that no settings name says nothing about what it is for. */
 const isOwnScript = ({ kind, job: { command } }: Found) => kind.command === null && command.some((word) => typeof word !== 'string');
 
+/** What its copy is prepared with. Before the job begins nobody knows which of two ways it takes, so they count only when both have the same. */
+function preparedBy(found: Found): string | null {
+  const ways = KINDS.flatMap((kind) => found.on?.[kind] ?? []);
+  const [first, ...more] = new Set((ways.length ? ways : [found]).map(({ job }) => (job.prepare ?? found.made_there?.prepare)?.text ?? null));
+  return more.length ? null : first ?? null;
+}
+
 /** What has to be known of a job before it runs, beside its number. */
 function before(found: Found, picture: Picture | null, mine: Mine): readonly Says[] {
   const { project, repository, settings, settings_at, kind } = found;
@@ -367,7 +375,8 @@ async function repeats(number: Name, shown: Show, parts: Parts): Promise<number>
   const came = await parts.receiver.red({ number });
   if (came === 'no answer' || !('words' in came)) return notDone(shown, came, number, parts.clock, null);
   const what = read(came.words);
-  return what.do === 'job' ? job(what, came.words, came.only, shown, { ...parts, folder: came.folder }) : notDone(shown, { refused: 'words-not-kept' }, number, parts.clock, null);
+  const { system } = came;
+  return what.do === 'job' ? job(system ? { ...what, options: { ...what.options, system } } : what, came.words, came.only, shown, { ...parts, folder: came.folder }) : notDone(shown, { refused: 'words-not-kept' }, number, parts.clock, null);
 }
 type AsJob = { readonly found: Found; readonly picture: Picture };
 /** `words`: all that was typed. `only`: of its shares no others. */
@@ -433,13 +442,13 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
   const exit = await follows(shown, parts, {
     which: { mark }, number: null, tied: own.tied, most: null, was: picture, first: before(found, picture, mine), faults: parts.faults,
     ...stamped !== null && stamped !== 'could not ask' && { changed: async () => { const now = await code.stamp(folder); return now !== 'could not ask' && now !== stamped; } },
-    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)), card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: (found.job.prepare ?? found.made_there?.prepare)?.text ?? null, gap: found.gap, ...clean && { clean } },
+    asker: { by: 'new', here: mine.name, key: mine.key, copies: found.runs === 'copy', in_container: isInContainer(found.job.command.map(String)) && !found.on, card: found.runs === 'card' ? { area: found.area, project: found.project } : null, prepare: preparedBy(found), gap: found.gap, ...clean && { clean } },
     asks: (tells) => receiver.handIn(hands, tells),
   });
   if (typeof exit === 'number') return exit;
   if (found.system !== 'any' && found.system !== mine.system) return refuses({ say: 'no-receiver', number: null, asked: 'job', kept: false });
   await shown.lines([{ say: 'no-line', why: exit.noLine }]);
-  return inPlace(command, mark, shown, parts);
+  return inPlace(inFolder(found, mine.system, command), mark, shown, parts);
 }
 /** Runs a command where it was typed, without a place and without a copy. Without a `run` it is inside of one, and knows it already. */
 async function inPlace(command: readonly string[], run: Mark | null, shown: Show, parts: Parts): Promise<number> {

@@ -1,11 +1,13 @@
 // What `lease report` prints.
-import type { MayGo } from '../../code/offers.ts';
+import type { Found, MayGo } from '../../code/offers.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { KNOWS_VOLUMES, volumesIn } from '../../shared/domain/volumes.ts';
+import { isSign, KINDS } from '../../shared/domain/ways.ts';
 import type { AreaReport, WaitedRow, Without } from '../domain/report.ts';
 import type { Says } from '../domain/says.ts';
-import { BEHIND_FOLDER, clock, listed, long, many } from './pieces.ts';
+import { BEHIND_FOLDER, clock, listed, long, many, quoted } from './pieces.ts';
 
+type Way = NonNullable<NonNullable<Found['on']>['linux']>;
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
 const two = (count: number) => String(count).padStart(2, '0');
@@ -73,6 +75,7 @@ const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'
   ['  command', 'the command as it is typed in the root, with * at the end for any more words; * alone is every command that no other entry names'],
   ['  name', 'what it is, in a few words'],
   ['  system', 'linux, macos, or any for what runs the same everywhere', 'several'],
+  ['  on', 'for a command that is done in another way on each system: what differs there, such as { "linux": { "command": "sh tools/in-container.sh check *", "programs": ["git", "docker"] }, "macos": { "prepare": "npm ci" } }. Each may have command, programs, prepare, prepareAgainFor, keep, volumes, bring and env, and linux also rent. What it leaves out holds as the entry says it. It needs "system": "any"', 'several'],
   ['  needs', 'arm, memory (over 7 GB)'],
   ['  programs', 'what has to be there, such as "node>=24"; docker means Linux'],
   ['  prepare', 'what runs in the copy before the first job there'],
@@ -100,26 +103,44 @@ function mayGo({ computers, rented }: Exclude<MayGo, 'home'>, knows: readonly Na
   if (!there.length && !rented) return `may go to none of the computers in the queue: the card names ${listed(computers)}`;
   return `may go to ${listed([...there, ...rented ? ['a rented computer'] : []], 'or')}${knows === null && computers.length ? ', as the card names them, and the queue does not say which are there' : ''}`;
 }
+const needed = ({ programs, docker }: Pick<Way, 'programs' | 'docker'>): readonly string[] => {
+  const all = [...programs.filter(({ name }) => name !== KNOWS_VOLUMES && !isSign(name)).map(({ name, least }) => least === null ? name : `${name} ${least} or newer`), ...docker ? ['docker'] : []];
+  return all.length ? [`  needs ${listed(all)}`] : [];
+};
+function shares({ variables }: Way['job'], isAway: boolean): readonly string[] {
+  const volumes = volumesIn(variables);
+  return volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${isAway ? '; away from this computer it gets its own, which go with it' : ''}`] : [];
+}
+const bringsBack = ({ bring }: Way['job']): readonly string[] => bring.length ? [`  brings back ${listed(bring)}`] : [];
+const wordOf = (word: Way['job']['command'][number]) => quoted(typeof word === 'string' ? word : `${word.before ?? ''}${word.brought}`);
+/** What only this system has. */
+function way({ programs, docker, job }: Way, { job: { command } }: Found, isAway: boolean): readonly string[] {
+  const own = job.command.map(wordOf).join(' ');
+  const runs = `  runs ${own === command.map(wordOf).join(' ') ? 'as it was typed' : `"${own}"`}${job.prepare ? `, prepared with "${job.prepare.text}"` : ''}`;
+  return [runs, ...needed({ programs, docker }), ...shares(job, isAway), ...bringsBack(job)];
+}
+const ON = { linux: 'Linux', macos: 'a Mac' } as const;
 /** What would become of a command, one line for each thing that somebody can change. */
 export function tried({ found, may_go, knows, mine }: Of<'tried'>): string {
   const { project, repository, settings, kind, runs, system, needs, limits, job } = found;
   const file = settings === null ? `without settings${found.settings_at === null ? `, because ${BEHIND_FOLDER}` : ''}` : `settings in ${settings === 'repository' ? 'lease.json' : `~/.oma/engine-room/config/projects/${found.settings_at ?? repository}.json`}`;
   const which = settings === null ? '' : kind.command === null ? ', a command that they do not name' : `, job "${kind.command}"`;
-  const programs = [...needs.programs.filter(({ name }) => name !== KNOWS_VOLUMES).map(({ name, least }) => least === null ? name : `${name} ${least} or newer`), ...needs.docker ? ['docker'] : []];
-  const volumes = volumesIn(job.variables);
   const stays = `stays on ${mine.name ?? 'this computer'}`;
   const where = may_go === 'home' ? stays : mayGo({ ...may_go, rented: may_go.rented && found.to_rented !== 'no' }, knows, stays);
+  const isAway = found.of_client && may_go !== 'home';
+  // What cannot leave this computer runs only in the way of its system.
+  const ways = KINDS.flatMap((kind) => { const its = found.on?.[kind]; return its && ((may_go !== 'home' && !mine.lone) || kind === mine.system) ? [{ kind, its }] : []; });
+  const systems = ways.length ? `runs on ${listed(ways.map(({ kind }) => ON[kind]))}` : system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`;
   return [
     `Project ${project}${which}, ${file}`,
     runs === 'copy' ? `  runs on a copy of your code${job.prepare ? `, prepared with "${job.prepare.text}"` : ''}` : '  runs in your folder',
-    ...mine.lone ? [] : [`  ${system === 'any' ? 'runs the same on every system' : `needs ${system === 'linux' ? 'Linux' : 'macOS'}`}, and ${where}`],
+    ...mine.lone ? [] : [`  ${systems}, and ${where}`],
     ...found.to_rented === 'no' && !mine.lone ? ['  cannot work on a rented computer, as its "rent": false says'] : [],
     ...found.to_rented === 'packages' && !mine.lone ? ['  goes to no rented computer, because it runs with the packages from its folder'] : [],
     ...found.shares && !mine.lone ? [`  is cut into up to ${found.shares.most} shares, each with "${found.shares.words}" behind the command`] : [],
-    ...programs.length ? [`  needs ${listed(programs)}`] : [],
-    ...volumes.length ? [`  shares the Docker ${volumes.length === 1 ? 'volume' : 'volumes'} ${listed(volumes)}${found.of_client && may_go !== 'home' ? '; away from this computer it gets its own, which go with it' : ''}`] : [],
+    ...ways.length ? [] : [...needed(needs), ...shares(job, isAway)],
     ...limits.minutes === null ? [] : [`  is ended after ${limits.minutes} min`],
-    ...job.bring.length ? [`  brings back ${listed(job.bring)}`] : [],
+    ...ways.length ? ways.flatMap(({ kind, its }) => [`  on ${ON[kind]}:`, ...way(its, found, isAway).map((line) => `  ${line}`)]) : bringsBack(job),
     'Nothing ran',
   ].join('\n');
 }

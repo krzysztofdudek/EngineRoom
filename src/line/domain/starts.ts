@@ -4,13 +4,15 @@ import type { Computer } from './computer.ts';
 import type { Job, Reason, Run, Starts } from './job.ts';
 import { inOrder } from './order.ts';
 import { rankOf } from './soonest.ts';
+import { asksOfRun } from './ways.ts';
 import { besides, freeOn, once, slowed, stillBeside, stillOn, strangersStillOn, type Held, type View } from './view.ts';
 
 /** So many runs of a command have to be measured, and the longest took at most so many times as long as the shortest. */
 const [RUNS, APART] = [5, 2];
 /** When a run is likely to be over, in the time of the line. Nothing when that cannot be foreseen, or when it should be over already. */
-function endOf({ line, now }: View, { job: { asks }, run }: Held): number | null {
-  const lasted = line.known.find((one) => one.project === asks.project && one.command === asks.command && one.arm === asks.needs.arm)?.lasted ?? [];
+function endOf({ line, now }: View, { job, run }: Held): number | null {
+  const asks = asksOfRun(line, job.asks, run);
+  const lasted = line.known.find((one) => one.project === asks.project && one.command === asks.command && one.arm === asks.needs.arm && one.system === asks.way)?.lasted ?? [];
   const [least = 0, , middle = 0, , most = 0] = [...lasted].sort((a, b) => a - b);
   if (run.begun === null || run.end || lasted.length < RUNS || most > APART * least) return null;
   const at = run.begun + middle * slowed(run) * 1000;

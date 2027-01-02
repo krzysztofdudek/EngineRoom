@@ -3,7 +3,8 @@ import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Handed, Job, Reason, Run, Smaller, ToRented } from './job.ts';
 import type { Line } from './line.ts';
 import type { Settings } from './tuning.ts';
-import { expectedSeconds, isOwn, isWaiting, memoryFor, mostFor, minutesFor, spareOf, type View } from './view.ts';
+import { asksOn, programsOf } from './ways.ts';
+import { expectedSeconds as secondsOf, isOwn, isWaiting, memoryFor, mostFor, minutesFor, spareOf, type View } from './view.ts';
 
 export type Size = 'default' | 'large';
 /** What a rented computer has, in the two sizes that a project may ask for. */
@@ -78,6 +79,8 @@ const SYSTEM_MB = 512;
 export const isRentedName = (name: Name): boolean => /^Rented [1-9]\d*$/.test(name);
 /** `older`: an older version typed it, and its project does not name it. By the rule of that version it stays away. */
 export function rentOf({ rent, to_rented }: Handed): ToRented | 'older' { return to_rented ?? (rent === 'no' ? 'older' : rent); }
+/** Only Linux is rented, so of a job with a way for each system that one counts. */
+const expectedSeconds = (view: View, asks: Handed) => secondsOf(view, asksOn(asks, 'linux'));
 const wantsLarge = (asks: Handed) => rentOf(asks) === 'large';
 export const sizeFor = ({ rents }: Settings, asks: Handed): Size => wantsLarge(asks) && !rents?.no_large ? 'large' : 'default';
 export const isSmall = (view: View, asks: Handed): boolean => asks.short || expectedSeconds(view, asks) < SMALL_SECONDS;
@@ -91,7 +94,8 @@ export const cameAt = ({ rents }: Settings, on: Name, at: number): number => Mat
 /** What stands in the way on every rented computer. */
 export function neverRented(view: View, job: Job): NeverRented | null {
   const { settings, settings: { rents } } = view;
-  const { asks, before } = job;
+  const { before } = job;
+  const asks = asksOn(job.asks, 'linux');
   if (asks.system === 'macos' || asks.needs.arm) return 'needs-a-mac';
   if (isOwn(job)) return 'own-folder';
   // One that stays at home has no name here.
@@ -118,7 +122,7 @@ export function neverRented(view: View, job: Job): NeverRented | null {
   return rents?.in_vain.has(asks.mark) ? 'came-in-vain' : null;
 }
 /** The words that its project has written and those that it has met, compared as they stand: a pattern or a path is the same only as itself. */
-const lackedBy = ({ settings }: View, { asks, also_needs }: Job): Name | undefined => [...asks.needs.programs, ...also_needs].find(({ name }) => settings.rents?.lacks.has(name))?.name;
+const lackedBy = ({ settings }: View, job: Job): Name | undefined => programsOf(job, 'linux').find(({ name }) => settings.rents?.lacks.has(name))?.name;
 /** What keeps a new one from being rented for it. One that is there may have the program all the same, and says so itself. */
 export const noneComes = (view: View, job: Job): NeverRented | null => neverRented(view, job) ?? (lackedBy(view, job) === undefined ? null : 'lacks-there');
 /** The same for whoever waits, as long as computers are rented. */
@@ -134,7 +138,7 @@ export function isInTime(view: View, job: Job, goes_at: number, minutes: number)
 export function coresThere(view: View, asks: Handed): number {
   const { line, settings } = view;
   const [most, any] = [settings.rents?.sizes[sizeFor(settings, asks)].cores ?? 1, line.computers[0]];
-  return any ? Math.min(most, mostFor(view, asks, { ...any, facts: { ...any.facts, cores: most, group: null } })) : most;
+  return any ? Math.min(most, mostFor(view, asksOn(asks, 'linux'), { ...any, facts: { ...any.facts, cores: most, group: null } })) : most;
 }
 const waitsSince = ({ since, before }: Job) => Math.max(since, ...before.map(({ ended }) => ended ?? 0));
 /** What a new one has to be paid for: the limit of the job, and the time until it begins. */

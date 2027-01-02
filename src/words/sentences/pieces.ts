@@ -40,6 +40,8 @@ export function sinceTime(at: number | null, now: number): string {
   return ` since ${same ? '' : `${day(at)} `}${clock(at)}`;
 }
 export const called = (system: Exclude<System, 'any'>): string => system === 'linux' ? 'Linux' : 'macOS';
+/** The computer, and the system of it where a job has a way for each. */
+export const placed = (on: string, system: Exclude<System, 'any'> | undefined): string => system === undefined ? on : `${on} (${called(system)})`;
 /** `Heron is free and runs macOS`. */
 export const areFree = (on: readonly string[], has: Exclude<System, 'any'>): string => `${listed(on)} ${on.length === 1 ? 'is free and runs' : 'are free and run'} ${called(has)}`;
 /** Below the home folder of a person, as everybody writes it. */

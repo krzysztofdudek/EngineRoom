@@ -61,6 +61,7 @@ const WANTS: Readonly<Record<Wants, string>> = {
   'files-inside': 'a list of files inside the repository', 'folders-inside': 'a list of folders inside the repository, without *', 'files-that-come': 'a list of files inside the repository, or below $TMPDIR/',
   branches: 'a list of branches', volumes: 'a list of names of Docker volumes, and never a path', variables: 'names with their values', minutes: 'a whole number of minutes, at most 600', cores: 'a whole number of cores, at most 64', 'yes-or-no': 'true or false', 'exit-code': 'an exit code from 1 to 123',
   rent: 'true, false or "large"', shares: 'like { "words": "--share {k}/{n}", "most": 10 }, with both signs, no quotes, and from 2 to 64 shares at the most', jobs: 'a list of jobs', comma: 'a comma', names: 'a list of names', addresses: 'a list of addresses', folders: 'a list of folders', kind: '"own" or "client"', 'seen-outside': '"nothing", "counts" or "all"',
+  ways: 'an object with "linux" and "macos"',
 };
 /** One mistake in a file, without the place where it stands. */
 function fault({ why, field, line, wants }: Wrong): string {
@@ -77,10 +78,15 @@ function fault({ why, field, line, wants }: Wrong): string {
     case 'looks-like-password': return `${at}${it} holds something that looks like a password`;
     case 'version-of-path': return `${at}${it} gives a whole path a version, and a whole path takes none: name the program alone, or leave the version out`;
     case 'without-docker': return `${at}${it} needs "docker" among the "programs"`;
+    case 'only-with-any': return `${at}${it} needs "system": "any"`;
+    case 'docker-on-a-mac': return `${at}${it} names docker, and no job has Docker on a Mac`;
+    case 'needs-a-shell': return `${at}${it} holds what only a shell understands, and no shell reads it here. Write sh -c '...' for that`;
+    case 'ends-with-star': return `${at}${it} has to end with * as the command of the entry does`;
+    case 'ends-without-star': return `${at}${it} ends with *, and the command of the entry does not`;
   }
 }
 function settingsWrong({ file, wrong }: Extract<Refused, { refused: 'settings-wrong' }>): string {
-  const lines = wrong.map((one) => `  ${one.job === undefined ? '' : `job ${one.job}${one.command ? ` (${one.command})` : ''}: `}${fault(one)}${one.why === 'no-such-field' ? '; lease project format lists them' : ''}`);
+  const lines = wrong.map((one) => `  ${one.job === undefined ? '' : `job ${one.job}${one.command ? ` (${one.command})` : ''}${one.on === undefined ? '' : `, on ${one.on}`}: `}${fault(one)}${one.why === 'no-such-field' ? '; lease project format lists them' : ''}`);
   return [`lease: ${file} is wrong:`, ...lines, 'Mend it there and type the command again. Nothing ran'].join('\n');
 }
 

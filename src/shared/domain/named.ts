@@ -13,6 +13,9 @@ export function isMeant(command: string, words: readonly string[]): boolean {
   return (open || words.length === wanted.length) && wanted.every((one, at) => [one, unquoted(one)].some((word) => at === 0 ? program(word) === program(words[0] ?? '') : word === words[at]));
 }
 
+/** How many words a command in a file has before its star. Whatever was typed behind so many stands for the star. */
+export const fixedIn = (command: string): number => wordsIn(command).filter((word, at, all) => word !== '*' || at < all.length - 1).length;
+
 /** Whether the command as it was typed names a share already. */
 export function namesShare(words: string, command: readonly string[]): boolean {
   const wanted = words.split(/\s+/).filter((one) => one !== '' && one !== '--');

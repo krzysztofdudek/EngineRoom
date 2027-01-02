@@ -12,6 +12,7 @@ import { rowOf, type Row } from '../shared/domain/row.ts';
 import { inOne, roomTogether } from '../shared/domain/together.ts';
 import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../shared/domain/volumes.ts';
+import { KNOWS_WAYS } from '../shared/domain/ways.ts';
 import type { Chance } from '../shared/ports/chance.ts';
 import type { Clock } from '../shared/ports/clock.ts';
 import type { Disk } from '../shared/ports/disk.ts';
@@ -20,7 +21,7 @@ import type { Caretaker } from '../shared/ports/caretaker.ts';
 import type { Machine, Now, Room } from '../shared/ports/machine.ts';
 import type { Keeper } from '../shared/ports/keeper.ts';
 import type { Shelf } from '../shared/ports/shelf.ts';
-import { askedOfQueue, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work, type SettingOrder } from '../talk/offers.ts';
+import { askedOfQueue, foundOn, DAY, fileOf, fileOn, isUnnamed, named, namedForm, newUnnamed, readUnnamed, readHeard, staysHome, writtenHeard, writtenUnnamed, newTaken, lastOf, makesWay, openHere, SILENT_AFTER, outputOf, type Brought, isByHand, isDone, knownFrom, orderedAlso, readLeft, readOrdered, readRan, readTaken, readTyped, toQueue, typedHere, writtenLeft, writtenOrdered, writtenRan, writtenTaken, writtenTyped, type DoneHere, type Ended, type HandIn, type Here, type ComputerSettings, type Leave, type Left, type Ran, type No, type Order, type OutOrIn, type OwnRun, type Refusal, type Server, type SettingsFile, type Start, type TakenRun, type ToQueue, type Wire, type Work, type SettingOrder } from '../talk/offers.ts';
 import { endedOf, expectedOf, latelyIn, readHere, report, standsOf, status, writeDown, type Record, type Sees } from '../telling/offers.ts';
 import { say } from '../words/offers.ts';
 
@@ -78,6 +79,8 @@ const HOUR = 60 * MINUTE;
 const READS = 16_384;
 /** So long after a refusal that may pass the same is asked again. */
 const LATER = 5 * SECOND;
+/** They stand for what this version knows, and are no programs. */
+const SIGNS: readonly Name[] = [KNOWS_VOLUMES, KNOWS_WAYS];
 /** So long an order waits for the queue before it holds here alone. The command that brings it waits for five seconds. */
 const ANSWERS_WITHIN = 3 * SECOND;
 /** After so long a program is looked for again, because a person can install another one. */
@@ -489,7 +492,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   async function mayWorkElsewhere(one: Live): Promise<boolean> {
     const its = typed.jobOf(one.row.now.start.mark);
     if (!its || its.picture || its.found.limits.quiet_minutes !== null) return false;
-    if (isInContainer(its.found.job.command.map(String))) return true;
+    if (isInContainer(foundOn(its.found, around.own().system).job.command.map(String))) return true;
     const all = await Promise.all((await namesOf(one)).map((name) => starts.words(name)));
     return all.some((some) => some === 'could not ask' || some.some(handsOn));
   }
@@ -549,14 +552,16 @@ export async function receiver(around: Around): Promise<Stopped> {
   const cuts = (one: Live, why: NonNullable<Live['cut']>) => { if (!one.watched?.over) one.cut ??= why; };
   const isWithdrawn = ({ row: { now } }: Live) => now.ends || typed.isWithdrawn(now.start.mark);
 
-  function ownJob(run: Mark, seconds: number, { found: { job, copy }, picture }: HandIn): Job {
+  function ownJob(run: Mark, seconds: number, { found, picture }: HandIn): Job {
+    const { job, copy } = foundOn(found, around.own().system);
     if (!picture) return { ...job, run, copy: null, code: null, packages: null, seconds, leaves_nothing: false };
     const { store, work, head, brought, branches, packages } = picture;
     return { ...job, run, copy: copy ?? run, code: { store, work, head, brought, branches }, packages, seconds, leaves_nothing: false };
   }
   const theirJob = (run: Mark, seconds: number, { job, copy, code: its, packages, leaves_nothing }: Work): Job => ({ ...job, run, copy: copy ?? run, code: its, packages, seconds, leaves_nothing });
 
-  const copyOf = ({ run, row: { now: { start, work } } }: Live): Mark => (typed.jobOf(start.mark)?.found.copy ?? work?.copy) ?? run;
+  const copyHere = (own: HandIn | undefined) => own && foundOn(own.found, around.own().system).copy;
+  const copyOf = ({ run, row: { now: { start, work } } }: Live): Mark => (copyHere(typed.jobOf(start.mark)) ?? work?.copy) ?? run;
   /** The runs that are not over and work on copies of the same folder. */
   const sharing = (one: Live): readonly Mark[] => [...taken.values()].filter((other) => other !== one && !other.row.now.over && copyOf(other) === copyOf(one)).map(({ run }) => run);
   /** Before a run ends for what the queue has refused. Its job may get the next one at once. */
@@ -960,7 +965,7 @@ export async function receiver(around: Around): Promise<Stopped> {
       wanted.add(one);
       if (looked.has(one)) continue;
       looked.add(one);
-      const [old, found] = [programs.get(one), one === KNOWS_VOLUMES ? { version: '0' as Name } : await around.machine.program(one)];
+      const [old, found] = [programs.get(one), SIGNS.includes(one) ? { version: '0' as Name } : await around.machine.program(one)];
       looked.delete(one);
       if (found === 'could not ask') continue;
       const { version } = found;

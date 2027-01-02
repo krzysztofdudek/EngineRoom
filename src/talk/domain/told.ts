@@ -1,5 +1,6 @@
 // What becomes of a job, as the command hears it. The names and numbers of a sentence, and never the sentence.
 import { isCommandWord, isMark, isName, isWholePath, type CommandWord, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
+import { KINDS, type Kind } from '../../shared/domain/ways.ts';
 import { BARS as OF_LINE, CEILING_BY, COMES_FIRST, NEVER_RENTED, readInVain, readLastResort, readRanShares, REFUSED as OF_CODE, RENTING, type Alone, type Bar, type Brakes, type Ceiling, type ComesFirst, type Fewer, type HeldTo, type InVain, type KeptOff, type Late, type NoCores, type NeverRented, type OnCard, type OtherSystem, type RanShares, type Refused, type Renting, type Resort, type Shares, type Smaller, type Starts, type System } from '../../line/offers.ts';
 import { amount, count, either, fieldsOf, later, listOf, oneOf, orNull, orUnsaid, record, text, whole, withLater, yesOrNo, type Read, type With } from './fields.ts';
 import { readOnly, readWas, type Was } from './handed.ts';
@@ -10,7 +11,7 @@ export type Which = { readonly mark: Mark } | { readonly number: Name };
 /** What is kept for programs of the person that run on this computer. Only whoever asks here hears their names, and the words `with` which the setting knows them. */
 export type KeptFor = { readonly program: Name; readonly with: readonly Name[]; readonly memory_mb: number };
 /** What was typed in a folder, for whoever wants what was red in it once more. `only`: those of its shares that were red or did not run, and nothing for a job that ran as a whole. */
-export type Repeats = { readonly words: readonly CommandWord[]; readonly folder: WholePath; readonly only: NonNullable<Shares['only']> | null };
+export type Repeats = { readonly words: readonly CommandWord[]; readonly folder: WholePath; readonly only: NonNullable<Shares['only']> | null; /** It was red on this system, and has a way for each. */ readonly system?: Kind };
 /** How far somebody has read. `at` counts the bytes of this run. */
 export type From = { readonly run: Mark; readonly at: number };
 
@@ -75,13 +76,13 @@ export type State =
   }
   | { readonly what: 'given'; readonly number: Name; readonly on: Name | null }
   /** `again`: it had begun before. `own`: in the folder of the person. `fewer`: it has fewer cores than usual. `smaller`: it was to have a large rented computer, and has a usual one. */
-  | { readonly what: 'begun'; readonly number: Name; readonly on: Name | null; readonly run: Mark; readonly again: boolean; readonly folder: 'copy' | 'own'; readonly code: Was | null; readonly fewer: Fewer | null; readonly smaller: Smaller | null; /** It is cut into so many shares, and the first of them has begun on `on`. */ readonly shares?: number }
+  | { readonly what: 'begun'; readonly number: Name; readonly on: Name | null; /** Its way for this system runs. */ readonly system?: Kind; readonly run: Mark; readonly again: boolean; readonly folder: 'copy' | 'own'; readonly code: Was | null; readonly fewer: Fewer | null; readonly smaller: Smaller | null; /** It is cut into so many shares, and the first of them has begun on `on`. */ readonly shares?: number }
   /** The run ended without a result, and the job is back in its place. */
   | { readonly what: 'back'; readonly number: Name; readonly on: Name | null } & Back
   /** Another job had the same command on the same code. `shares`: it is under way, and both get its result. */
   | {
     readonly what: 'same'; readonly number: Name; readonly how: 'from-memory' | 'was-red' | 'shares';
-    readonly of: Name; readonly title: Name | null; readonly on: Name | null; readonly at: number | null; readonly exit: number | null;
+    readonly of: Name; readonly title: Name | null; readonly on: Name | null; /** Its way for this system ran there. */ readonly system?: Kind; readonly at: number | null; readonly exit: number | null;
   }
   /** The same command on older code, `of`, still runs. */
   | { readonly what: 'older-runs'; readonly number: Name; readonly of: Name }
@@ -139,6 +140,8 @@ export type Over = {
   readonly lacks: 'output' | 'files' | null;
   /** Nothing was noted on that computer while the run was there. An older queue does not say it. */
   readonly in_order?: boolean;
+  /** The system of `on`, for a job that has a way for each. */
+  readonly system?: Kind;
   /** With `lost-twice`: what waited in the person's folder for the place of the job was gone when that came, or was there and did not answer. An older receiver does not say it. */
   readonly no_worker?: 'gone' | 'silent';
   /** Beside `nowhere`: its runs all ended at once, and for this reason. */
@@ -211,7 +214,7 @@ const known = <T>(field: 'why' | 'refused', codes: Readonly<Record<string, Read<
 const same = <T>(codes: readonly string[], read: Read<T>): Readonly<Record<string, Read<T>>> => Object.fromEntries(codes.map((code) => [code, read]));
 
 const on = orNull(name);
-export const readRepeats = record<Repeats>({ words: listOf(text(isCommandWord)), folder: text(isWholePath), only: orNull(readOnly) });
+export const readRepeats: Read<Repeats> = withLater<Omit<Repeats, 'system'>, Required<Pick<Repeats, 'system'>>>(record<Omit<Repeats, 'system'>>({ words: listOf(text(isCommandWord)), folder: text(isWholePath), only: orNull(readOnly) }), { system: oneOf(...KINDS) });
 export const readOwn = listOf(record<OwnJob>({ number: orNull(name), state: orNull(oneOf(...OWN_STATES)), whole: orNull(text(isCommandWord)), folder: text(isWholePath), run: orUnsaid(text(isMark)), session: orUnsaid(name), title: orUnsaid(name) }));
 export const readKeptFor: Read<readonly KeptFor[]> = later(listOf(record<KeptFor>({ program: name, with: later(listOf(name), []), memory_mb: amount })), []);
 const holds = listOf(record<Holds>({ number: orNull(name), project: orNull(name), cores: amount, runs_seconds: amount, usual_seconds: orNull(amount) }));
@@ -263,11 +266,11 @@ export const readState: Read<State> = either(
     usual_seconds: orNull(amount), minutes: orNull(amount), reasons: listOf(readReason), renting: readRenting, never_rented: readNever, stays: later(orNull(oneOf(...OF_CODE)), null),
   }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: record<NonNullable<Of<'waits'>['other_system']>>({ ...OTHER, settings: orNull(name) }) }),
   record<Of<'given'>>({ what: oneOf('given'), number: name, on }),
-  withLater(record<Omit<Of<'begun'>, 'shares'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }), { shares: count }),
+  withLater(record<Omit<Of<'begun'>, 'shares' | 'system'>>({ what: oneOf('begun'), number: name, on, run: mark, again: yesOrNo, folder: oneOf('copy', 'own'), code: orNull(readWas), fewer: readFewer, smaller: readSmaller }), { shares: count, system: oneOf(...KINDS) }),
   readBack,
-  record<Of<'same'>>({
+  withLater(record<Omit<Of<'same'>, 'system'>>({
     what: oneOf('same'), number: name, how: oneOf('from-memory', 'was-red', 'shares'), of: name, title: orNull(name), on, at: orNull(amount), exit: orNull(whole),
-  }),
+  }), { system: oneOf(...KINDS) }),
   record<Of<'older-runs'>>({ what: oneOf('older-runs'), number: name, of: name }),
   record<Of<'without-its-pair'>>({ what: oneOf('without-its-pair'), number: name, of: name, on, was_on: on }),
   record<Of<'queue'>>({
@@ -292,11 +295,11 @@ export const readFiles: Read<Files> = either(withLater(record<{ readonly count: 
 const WHY = ['nowhere', 'lost-twice', 'not-believed', 'not-prepared', 'own-folder', 'stays-home', 'looks-like-password', 'let-go'] as const;
 /** `null` is said, and what this version does not know is `other`. */
 const why: Read<Over['why']> = (some) => some === null ? null : typeof some === 'string' ? WHY.find((one) => one === some) ?? 'other' : undefined;
-export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 'in_order' | 'no_worker' | 'shares' | 'in_vain'>>({
+export const readOver: Read<Over> = withLater(record<Omit<Over, 'last_resort' | 'in_order' | 'no_worker' | 'shares' | 'in_vain' | 'system'>>({
   what: oneOf('over'), number: name, how: oneOf(...HOW), on, exit: orNull(whole), elsewhere: yesOrNo, minutes: orNull(amount), quiet_minutes: orNull(amount),
   by: orNull(name), result_of: orNull(name), files: orNull(either(withLater(record<{ readonly count: number; readonly folder: WholePath }>({ count, folder: text(isWholePath) }), BEHIND), left)), why,
   stays: later(orNull(oneOf(...OF_CODE)), null), reasons: listOf(readReason), missing: orNull(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount), lacks: orUnsaid(oneOf('output', 'files')),
-}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: oneOf('gone', 'silent'), shares: readRanShares, in_vain: readInVain });
+}), { last_resort: readLastResort, in_order: yesOrNo, no_worker: oneOf('gone', 'silent'), shares: readRanShares, in_vain: readInVain, system: oneOf(...KINDS) });
 
 const plainly = record<{ readonly refused: (typeof REFUSED)[number] }>({ refused: oneOf(...REFUSED) });
 export const readRefusal: Read<Refusal> = known<Refusal>('refused', {

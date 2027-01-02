@@ -1,7 +1,9 @@
 // A large job in shares: into how many it is cut, what each of them is, and what the whole is when they are over.
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
+import { KINDS } from '../../shared/domain/ways.ts';
 import type { Handed, Job, Measured, Over, Shares } from './job.ts';
 import type { Line, Moment } from './line.ts';
+import { narrowed } from './ways.ts';
 
 /** What a share costs before it begins with its part of the work, while nobody has measured it. */
 const EACH_SECONDS = 20;
@@ -15,16 +17,17 @@ export const wordsOf = (shares: Shares, k: number, n: number): readonly CommandW
 export const commandOf = ({ command, shares }: Handed, n: number): CommandWord | null => command === null || !shares || n === 1 ? command : `${command} ${filled(shares, '{k}', n)}` as CommandWord;
 /** The seconds of work that there are in all, and what each share costs before that. `like`: how many shares the last runs were. */
 export type Work = { readonly seconds: number; readonly each: number; readonly like: number };
-/** From the runs of the whole and of shares, whatever their number was, the last ones first. Two numbers of shares together say what one costs. */
+/** For a job with a way for each system those of its own are asked for, and those of the other one only while there are none. From the runs of the whole and of shares, whatever their number was, the last ones first. Two numbers of shares together say what one costs. */
 export function workOf(line: Line, asks: Handed): Work | null {
-  const { shares, project, needs: { arm } } = asks;
+  const { shares, project, needs: { arm }, way } = asks;
   if (!shares || project === null || asks.command === null) return null;
-  const rows = Array.from({ length: shares.most }, (_, at) => at + 1).flatMap((n) => {
-    const its = line.known.find((one) => one.project === project && one.arm === arm && one.command === commandOf(asks, n));
+  const rowsOn = (system: typeof way) => Array.from({ length: shares.most }, (_, at) => at + 1).flatMap((n) => {
+    const its = line.known.find((one) => one.project === project && one.arm === arm && one.system === system && one.command === commandOf(asks, n));
     const seconds = its && [...its.seconds].sort((a, b) => a - b)[Math.floor(its.seconds.length / 2)];
     return its && seconds ? [{ n, seconds, at: its.at }] : [];
   }).sort((a, b) => b.at - a.at);
-  const [last, other] = rows;
+  const own = rowsOn(way);
+  const [last, other] = own.length || way === undefined ? own : [way === 'linux' ? 'macos' as const : 'linux' as const, undefined].map(rowsOn).find((rows) => rows.length > 0) ?? [];
   if (!last) return null;
   const most = Math.min(last.seconds, other?.seconds ?? Infinity) / 2;
   const each = Math.min(most, Math.max(0, other ? (other.n * other.seconds - last.n * last.seconds) / (other.n - last.n) : EACH_SECONDS));
@@ -58,7 +61,7 @@ export function howMany(work: Work | null, most: number, placesFor: (seconds: nu
 export function shareOf(job: Job, k: number, n: number, mark: Mark, measured: Measured | null): Job {
   const { shares: _, ...asks } = job.asks;
   return {
-    ...job, asks: { ...asks, mark, command: commandOf(job.asks, n), entry: null, same: null, exactly: null, again: true, now: false, measured }, share: { of: asks.mark, k, n },
+    ...job, asks: { ...asks, ...narrowed(asks, k, job.asks.shares), mark, command: commandOf(job.asks, n), entry: null, same: null, exactly: null, again: true, now: false, measured }, share: { of: asks.mark, k, n },
     with: null, run: null, missed: 0, before: [], waited: [], notes: [], over: null, over_at: null, let_go: false,
   };
 }
@@ -110,8 +113,10 @@ export function wholeOver(line: Line, job: Job): Over | 'torn' | null {
   const failed = overs.find((over) => over?.how === 'did-not-run');
   const found = inTurn.find(({ over }) => over.exit !== 0);
   const [its] = [...red, ...failed ? [] : [found ?? inTurn.at(-1)]].filter((one) => one !== undefined);
-  const shares = { n: split.n, ks: split.ks, red: red.map(({ k }) => k).sort((a, b) => a - b), not_run };
+  const on = Object.fromEntries(KINDS.flatMap((kind) => { const ks = inTurn.filter(({ over }) => over.system === kind).map(({ k }) => k).sort((a, b) => a - b); return ks.length > 0 ? [[kind, ks]] : []; }));
+  const shares = { n: split.n, ks: split.ks, red: red.map(({ k }) => k).sort((a, b) => a - b), not_run, ...Object.keys(on).length > 0 && { on } };
   if (!its) return failed?.how === 'did-not-run' ? { ...failed, shares, ...split.got.length > 0 && { gathered: split.run } } : 'torn';
   const still = Math.max(0, ...inTurn.map(({ over }) => over.still_seconds ?? 0));
-  return { ...its.over, run: split.run, of: null, from_memory: false, had_company: null, still_seconds: still || its.over.still_seconds, shares };
+  const { system: _, ...first } = its.over;
+  return { ...first, run: split.run, of: null, from_memory: false, had_company: null, still_seconds: still || its.over.still_seconds, shares };
 }

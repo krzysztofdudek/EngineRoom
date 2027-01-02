@@ -1,14 +1,15 @@
 // How each part of a line is read again, from the disk or from another computer.
 import { isCommandWord, isCommitNumber, isMark, isName, isWholePath, type Mark, type Name } from '../../shared/domain/texts.ts';
+import { readOn, type Kind } from '../../shared/domain/ways.ts';
 import type { Group, Ended, Facts, Out, There } from './computer.ts';
-import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type Why, type ToRented } from './job.ts';
+import { BARS, CEILING_BY, REFUSED, RESULTS, type Alone, type Bar, type Brakes, type Because, type ByUse, type Ceiling, type Handed, type HeldBy, type HeldTo, type Holds, type InVain, type Job, type KnownAs, type KnownBy, type LastResort, type Late, type Measured, type NamedAs, type Note, type NoCores, type NoResult, type OnCard, type Over, type Program, type RanShares, type Reason, type Refused, type Resort, type Result, type Run, type Share, type Shares, type Split, type Used, type Waited, type WayNeeds, type Why, type ToRented } from './job.ts';
 import type { AtQueue, Known, Meanwhile, RunBeside } from './line.ts';
 import { amount, count, either, flag, list, one, orNull, orUnsaid, shape, sift, text, whole, withLater, type Read } from './read.ts';
 
 const [mark, name, command] = [text(isMark), text(isName), text(isCommandWord)];
 const names = list(name);
 const system = one('any', 'linux', 'macos');
-const programs = list(shape<Program>({ name, least: orNull(name) }));
+const program = shape<Program>({ name, least: orNull(name) }), programs = list(program), kind = one('linux', 'macos');
 const readNumbers = shape<Required<Omit<Measured, 'guess' | 'reckoned'>>>({ cores: orNull(amount), memory_mb: orNull(amount), seconds: orNull(amount) });
 export const readMeasured: Read<Measured> = (some) => {
   const numbers = readNumbers(some);
@@ -19,7 +20,8 @@ export const readMeasured: Read<Measured> = (some) => {
 
 /** What nobody here can read keeps the job from rented computers. */
 export const readToRented = (some: unknown): ToRented => one('no', 'unknown', 'packages', 'client-file', 'not-compared', 'default', 'large')(some) ?? 'unknown';
-const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 'shares'>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 'shares'>>({
+type Since = 'also' | 'known_as' | 'shares' | 'on' | 'way';
+const readRentable = withLater<Omit<Handed, 'to_rented' | Since>, Required<Pick<Handed, 'to_rented'>>>(shape<Omit<Handed, 'to_rented' | Since>>({
   mark, typed_on: name, typed_at: whole, gpu: flag, project: orNull(name), command: orNull(command), entry: orUnsaid(command), title: orNull(name), what: orNull(name),
   folder: orNull(text(isWholePath)), tree: orNull(text(isCommitNumber)), area: orNull(name), client: flag,
   may_go: either<Handed['may_go']>(one('home'), shape<Exclude<Handed['may_go'], 'home'>>({ computers: names, rented: flag })),
@@ -30,8 +32,8 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | 'also' | 'known_as' | 
   landing: flag, short: flag, alone: flag, pair: orNull(name), again: flag, now: flag, measured: orNull(readMeasured),
 }), 'to_rented', readToRented);
 const ks = list(count);
-export const readShares: Read<Shares> = withLater<Omit<Shares, 'only'>, Required<Pick<Shares, 'only'>>>(shape<Omit<Shares, 'only'>>({ words: command, most: count }), 'only', shape<NonNullable<Shares['only']>>({ n: count, ks }));
-const readNameless = withLater<Omit<Handed, 'known_as' | 'shares'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, 'also' | 'known_as' | 'shares'>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares);
+export const readShares: Read<Shares> = withLater<Omit<Shares, 'only'>, Required<Pick<Shares, 'only'>>>(shape<Omit<Shares, 'only'>>({ words: command, most: count }), 'only', withLater<Omit<NonNullable<Shares['only']>, 'on'>, { readonly on: NonNullable<NonNullable<Shares['only']>['on']> }>(shape<Omit<NonNullable<Shares['only']>, 'on'>>({ n: count, ks }), 'on', readOn(ks)));
+const readNameless = withLater<Omit<Handed, 'known_as' | 'on' | 'way'>, Required<Pick<Handed, 'on'>>>(withLater<Omit<Handed, 'known_as' | 'shares' | 'on' | 'way'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, Since>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares), 'on', readOn(shape<WayNeeds>({ programs, docker: flag })));
 const readNamedAs = shape<NamedAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
 const readKnownBy = shape<KnownBy>({ project: name, area: name, seen_outside: one('nothing', 'counts', 'all') });
 const OF_COMMAND = ['command', 'title', 'what', 'programs'] as const;
@@ -100,12 +102,12 @@ const readNotNow: Read<Over> = (some) => {
   const [over, reasons] = [shape<{ readonly how: 'not-now' }>({ how: one('not-now') })(some), readReasons((some as { readonly reasons?: unknown } | null)?.reasons)];
   return over && reasons ? { ...over, reasons } : over;
 };
-type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order' | 'shares'>;
+type OnePlain = Omit<Extract<Over, { on: unknown }>, 'last_resort' | 'in_order' | 'shares' | 'system'>;
 type NotRun = Omit<Extract<Over, { how: 'did-not-run' }>, 'in_vain' | 'shares' | 'gathered'>;
-export const readRanShares = shape<RanShares>({ n: count, ks, red: ks, not_run: ks });
+export const readRanShares: Read<RanShares> = withLater<Omit<RanShares, 'on'>, Required<Pick<RanShares, 'on'>>>(shape<Omit<RanShares, 'on'>>({ n: count, ks, red: ks, not_run: ks }), 'on', readOn(ks));
 export const readInVain = shape<InVain>({ how: one('no-code', 'no-room'), times: count });
 export const readOver: Read<Over> = either<Over>(
-  withLater<OnePlain & Resort & { readonly in_order?: boolean }, { readonly shares: RanShares }>(withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag), 'shares', readRanShares),
+  withLater<OnePlain & Resort & { readonly in_order?: boolean; readonly shares?: RanShares }, { readonly system: Kind }>(withLater<OnePlain & Resort & { readonly in_order?: boolean }, { readonly shares: RanShares }>(withLater<OnePlain & Resort, { readonly in_order: boolean }>(orResort(shape<OnePlain>({ how: one(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: flag, missing: orUnsaid(name), had_company: orUnsaid(flag), still_seconds: orUnsaid(amount) })), 'in_order', flag), 'shares', readRanShares), 'system', kind),
   shape<{ readonly how: 'withdrawn' | 'not-for-here' }>({ how: one('withdrawn', 'not-for-here') }), readNotNow, shape<Extract<Over, { how: 'replaced' }>>({ how: one('replaced'), by: name }),
   withLater<NotRun & { readonly in_vain?: InVain; readonly shares?: RanShares }, { readonly gathered: Mark }>(withLater<NotRun & { readonly in_vain?: InVain }, { readonly shares: RanShares }>(withLater<NotRun, { readonly in_vain: InVain }>(
     shape<NotRun>({ how: one('did-not-run'), because, reasons: list(readReason), stays: readRefused }), 'in_vain', readInVain), 'shares', readRanShares), 'gathered', mark),
@@ -127,7 +129,7 @@ const readRows: Read<readonly HeldBy[]> = (some) => Array.isArray(some) ? sift(s
 type Plain = Omit<Job, 'held' | 'by_use' | 'split' | 'share' | 'turn'>;
 const readPlain = withLater<Plain & Pick<Job, 'held'>, { readonly by_use: ByUse }>(withLater<Plain, { readonly held: readonly HeldBy[] }>(shape<Plain>({
   number: name, asks: readHanded, since: whole, code_here: flag, code_since: whole, refused: readRefused, first: orNull(whole), with: orNull(mark), run: orNull(readRun), missed: count, before: list(readRun),
-  also_needs: programs, waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
+  also_needs: list(withLater<Program, { readonly system: Kind }>(program, 'system', kind)), waited: list(readWaited), notes: list(readNote), over: orNull(readOver), over_at: orNull(whole), let_go: flag,
 }), 'held', readRows), 'by_use', shape<ByUse>({ from: orNull(whole), from_at: orNull(whole), on: orNull(name), cores: orNull(amount) }));
 export const readJob: Read<Job> = withLater<Omit<Job, 'turn'>, { readonly turn: number }>(withLater<Omit<Job, 'share' | 'turn'>, { readonly share: Share }>(
   withLater<Omit<Job, 'split' | 'share' | 'turn'>, { readonly split: Split }>(readPlain, 'split', shape<Split>({ n: count, ks, run: mark, on: name, at: whole, got: ks })), 'share', shape<Share>({ of: mark, k: count, n: count })), 'turn', whole);
@@ -153,7 +155,7 @@ export const readThere: Read<There> = withLater<Omit<There, 'blind'>, { readonly
 export const readOut = shape<Out>({ since: whole, until: orNull(whole), as: orNull(name), because: orNull(name), of_group: orUnsaid(flag), by: orUnsaid(name) });
 export const readEnded = shape<Ended>({ as: name, at: whole, of_group: orUnsaid(flag) });
 const readByCores: Read<NonNullable<Known['by_cores']>> = (some) => Array.isArray(some) ? sift(some, shape<NonNullable<Known['by_cores']>[number]>({ cores: amount, memory_mb: amount, on: name })).all : undefined;
-export const readKnown: Read<Known> = withLater<Omit<Known, 'uses'>, Required<Pick<Known, 'uses'>>>(withLater<Omit<Known, 'uses' | 'by_cores'>, Required<Pick<Known, 'by_cores'>>>(withLater<Omit<Known, 'lasted' | 'uses' | 'by_cores'>, { readonly lasted: readonly number[] }>(shape<Omit<Known, 'lasted' | 'uses' | 'by_cores'>>({ project: name, command, arm: flag, at: whole, seconds: list(amount), red_seconds: list(amount), cores: list(amount), given: list(amount), memory_mb: list(amount) }), 'lasted', list(amount)), 'by_cores', readByCores), 'uses', list(amount));
+export const readKnown: Read<Known> = withLater<Omit<Known, 'system'>, Required<Pick<Known, 'system'>>>(withLater<Omit<Known, 'uses' | 'system'>, Required<Pick<Known, 'uses'>>>(withLater<Omit<Known, 'uses' | 'by_cores' | 'system'>, Required<Pick<Known, 'by_cores'>>>(withLater<Omit<Known, 'lasted' | 'uses' | 'by_cores' | 'system'>, { readonly lasted: readonly number[] }>(shape<Omit<Known, 'lasted' | 'uses' | 'by_cores' | 'system'>>({ project: name, command, arm: flag, at: whole, seconds: list(amount), red_seconds: list(amount), cores: list(amount), given: list(amount), memory_mb: list(amount) }), 'lasted', list(amount)), 'by_cores', readByCores), 'uses', list(amount)), 'system', kind);
 export const readMeanwhile = shape<Meanwhile>({ number: name, asks: readHanded, run: readRun });
 export const readAtQueue = shape<Omit<AtQueue, 'said'>>({ mark, kept: flag, on: orNull(name), agreed: flag });
 export const readBeside = shape<RunBeside>({ run: mark, cores: amount, gpu: orUnsaid(flag), alone: orUnsaid(flag), until: whole });

@@ -16,6 +16,7 @@ export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from '.
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
 export { countsAgain, endOfOut, holdsFor, isForGroup, jobsWith, meant, mayNotLeave, namedBy, newLine, standing, step } from './domain/step.ts';
 export { isForGood, isTooBig, isTunedOut, rankOf, soonest, STEPS_BACK, TO_MEND, UNHEARD } from './domain/soonest.ts';
+export { asksOfRun, latestWay } from './domain/ways.ts';
 export { coresTogether, mayRunOn, mayRunThere, noCoresOn, settingsFor } from './domain/view.ts';
 export { wholeOf, type InUse, type Whole } from './domain/whole.ts';
 export { DEFAULTS, isAlmostFull, NO_PLACES, idleIn, GIVES, PERSON_MINUTES, saysAt, settingsAt, UNTUNED, type OfComputer, type OnComputer, type Entry, type Gone, type Limit, type Settings, type Tuned, type Wrong } from './domain/tuning.ts';

@@ -138,10 +138,10 @@ export function hears(told: Told, state: State, asker: Asker, awake: number, now
     return { told: { ...next, kept: null, clean: false, large: false }, shows: [...held, { say: 'back', state, prepare: asker.prepare }] };
   }
   if (told.run === state.run) return { told: next, shows: [] };
-  const { number, folder, code, fewer, smaller, shares } = state;
+  const { number, folder, code, fewer, smaller, shares, on, system } = state;
   const line: Says = told.run !== null ? { say: 'runs-again', number }
     : folder === 'own' ? { say: 'runs-in-folder', number, card: asker.card }
-      : { say: 'runs', number, code, now, own: told.own, ...shares !== undefined && { shares } };
+      : { say: 'runs', number, code, now, own: told.own, ...shares !== undefined ? { shares } : asker.here !== null && on !== null && system !== undefined && { there: { on, system } } };
   return { told: { ...next, run: state.run, silent: null, kept: null }, shows: [line, ...told.kept ? [{ say: 'began-on-kept', number, on: asker.here && state.on, kept: told.kept } as const] : [], ...smaller ? [{ say: 'usual-size', number, smaller } as const] : [], ...fewer ? [{ say: 'fewer-cores', number, fewer, on: asker.here && state.on } as const] : []] };
 }
 

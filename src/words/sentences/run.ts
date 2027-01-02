@@ -1,6 +1,6 @@
 import type { FileName, CommitNumber } from '../../shared/domain/texts.ts';
 import type { Says } from '../domain/says.ts';
-import { atTime, listed, many } from './pieces.ts';
+import { atTime, listed, many, placed } from './pieces.ts';
 
 type Of<S extends Says['say']> = Extract<Says, { say: S }>;
 
@@ -10,9 +10,9 @@ const brought = (along: readonly { readonly name: FileName; readonly number: Com
 export const NO_ANSWER = 'lease: the queue does not answer (no answer for 30 s)';
 /** `2 min 10 s`: of a share whoever reads compares the times. */
 const exactly = (seconds: number) => seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
-export const share = ({ k, n, on, seconds, red }: Of<'share'>): string => `lease: share ${k} of ${n}, on ${on}, ${exactly(seconds)}, ${red ? 'red' : 'green'}`;
-export function runs({ number, code, now, own, shares }: Of<'runs'>): string {
-  const front = own ? `${NO_ANSWER}: job ${number} runs here, in this computer's own line` : `lease: job ${number} runs${shares === undefined ? '' : ` in ${many(shares, 'share')}`}`;
+export const share = ({ k, n, on, system, seconds, red }: Of<'share'>): string => `lease: share ${k} of ${n}, on ${placed(on, system)}, ${exactly(seconds)}, ${red ? 'red' : 'green'}`;
+export function runs({ number, code, now, own, shares, there }: Of<'runs'>): string {
+  const front = own ? `${NO_ANSWER}: job ${number} runs here, in this computer's own line` : `lease: job ${number} runs${shares === undefined ? '' : ` in ${many(shares, 'share')}`}${there ? ` on ${placed(there.on, there.system)}` : ''}`;
   if (code === null) return front;
   const { commit, branch, changed, at, tree, along } = code;
   const which = commit === null ? 'on a folder without a commit' : `on commit ${commit.slice(0, 8)}${branch === null ? '' : ` of ${branch}`} with ${changed ? many(changed, 'uncommitted file') : 'nothing uncommitted'}`;
@@ -58,8 +58,8 @@ export function back({ state, prepare }: Of<'back'>): string {
 
 const as = ({ of, title }: Of<'same'>['state']) => `job ${of}${title === null ? '' : ` of "${title}"`}`;
 export function same({ state, now }: Of<'same'>): string {
-  const { how, on, at, exit } = state;
-  const ended = `${at === null ? '' : ` ${atTime(at, now)}`}${on === null ? '' : ` on ${on}`}`;
+  const { how, on, system, at, exit } = state;
+  const ended = `${at === null ? '' : ` ${atTime(at, now)}`}${on === null ? '' : ` on ${placed(on, system)}`}`;
   switch (how) {
     case 'from-memory': return `lease: a result from the queue's memory, not a new run: the same command on exactly this code ended green${ended}, as ${as(state)}. For a new run: lease --again`;
     case 'was-red': return `lease: the same command on the same code ended red${ended} (${as(state)}${exit === null ? '' : `, exit ${exit}`}); a red result is not taken from memory`;

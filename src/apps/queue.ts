@@ -11,7 +11,7 @@ import { inOne, partsOf, roomTogether, type Lies as LiesTogether } from '../shar
 import { FILES_STAY, RESULTS_BYTES_MOST, TIGHT_ROOM } from '../shared/domain/room.ts';
 import type { From, Shelf } from '../shared/ports/shelf.ts';
 import type { Came, Looks, Store } from '../shared/ports/store.ts';
-import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workThere } from '../talk/offers.ts';
+import { COMPUTER_DEFAULTS, follows, isByHand, isUnnamed, openHere, openWire, readComputer, type Done, type AllPrinted, type AtQueue, type Computer, type Ended, type FileUp, type Here, type KeyFiles, type Keys, type Leave, type Look, type NoKey, type OpenWire, type Order, type Parcel, type Refusal, type RentOrder, type SettingOrder, type SettingsFile, type Wire, type Work, type Wrong, workOn, workThere } from '../talk/offers.ts';
 import { changedIn, courseOf, dueIn, endedOf, expectedOf, firstIn, heldOf, judged, keyOf, latelyIn, listed, notSetForm, outUntil, piled, setForm, settingsForm, settingsSet, triedForm, withSets, rented, report, seesProject, standsOf, status, tellFor, writeDown, type Change, type Holds, type HoldsNow, type Lately, type NotSet, type Pile, type Record as Ends, type Sees, type SetForm, type Setting, type SettingId, type SettingValue, type Standing, type Stands, type Word } from '../telling/offers.ts';
 
 export type Around = Pick<HoldsLine, 'keeper' | 'clock' | 'chance' | 'expects'> & {
@@ -622,7 +622,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       if (isAlmostFull(settings(), self(), await shelf.free())) { noRoom(); return; }
       if (await shelf.length(into) > before.printed && await shelf.cut(into, before.printed) === 'no room') { noRoom(); return; }
       const seconds = Math.max(0, Math.round(((ended_at ?? 0) - (begun_at ?? ended_at ?? 0)) / 1_000));
-      if (await adds('programs', asNote({ note: 'share', k, n, on, seconds, red: isRed(next, over) }))) { noRoom(); return; }
+      if (await adds('programs', asNote({ note: 'share', k, n, on, ...'system' in over && over.system && { system: over.system }, seconds, red: isRed(next, over) }))) { noRoom(); return; }
       const open = new Set<From>();
       for (let at = 0, piece; (piece = await shelf.piece(from, at)) !== 'nothing'; at = piece.at + piece.bytes.length) {
         if (await adds(piece.from, piece.bytes)) { noRoom(); return; }
@@ -724,8 +724,11 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
       const its = runsFor(from, mark);
       const job = its && jobOf(holding.state, its);
       const whole = job && wholeOf(holding.state, job);
-      const all = whole && lies<Kept>(beside.work(whole.asks.mark))?.work;
-      if (!all) { if (job?.run) notGiven.set(job.run.run, 'gone'); return no('unknown-job'); }
+      const kept = whole && lies<Kept>(beside.work(whole.asks.mark))?.work;
+      const kind = holding.state.computers.find(({ name }) => name === from)?.facts.system;
+      const all = kept && kind ? workOn(kept, kind) : kept;
+      // What was typed is not what runs where the job has a way for each system.
+      if (!job || !whole || !all || all.on) { if (job?.run) notGiven.set(job.run.run, 'gone'); return no('unknown-job'); }
       const { share } = job, { shares } = whole.asks;
       const work: Work = share && shares ? { ...all, job: { ...all.job, command: [...all.job.command, ...wordsOf(shares, share.k, share.n)] } } : all;
       if (!isRentedName(from)) return work;

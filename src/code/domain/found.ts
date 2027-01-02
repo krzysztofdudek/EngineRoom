@@ -1,3 +1,4 @@
+import type { Kind, On } from '../../shared/domain/ways.ts';
 import type { Address, CommandWord, CommitNumber, FileName, FolderName, Mark, Name, Sum, Variable, WholePath } from '../../shared/domain/texts.ts';
 
 export type System = 'any' | 'linux' | 'macos';
@@ -40,13 +41,14 @@ export type SecretKind = 'private-key' | 'token' | 'password' | 'file-of-passwor
 
 /** What is wrong with one field, or with the whole file when it names none. `job` counts from 1. */
 export type Wrong = {
-  readonly why: 'not-json' | 'said-twice' | 'unknown-form' | 'missing' | 'no-such-field' | 'wrong-value' | 'acts-outside' | 'looks-like-password' | 'version-of-path' | 'without-docker';
-  readonly field: Name | null; readonly job?: number; readonly command?: Name | null; readonly line?: number; readonly wants?: Wants;
+  readonly why: 'not-json' | 'said-twice' | 'unknown-form' | 'missing' | 'no-such-field' | 'wrong-value' | 'acts-outside' | 'looks-like-password' | 'version-of-path' | 'without-docker'
+    | 'only-with-any' | 'docker-on-a-mac' | 'needs-a-shell' | 'ends-with-star' | 'ends-without-star';
+  readonly field: Name | null; readonly job?: number; /** In the way of this system. */ readonly on?: Kind; readonly command?: Name | null; readonly line?: number; readonly wants?: Wants;
 };
 /** What a field takes, for the sentence about it. */
 export type Wants =
   | 'text' | 'short-text' | 'texts' | 'object' | 'system' | 'needs' | 'files-inside' | 'folders-inside' | 'files-that-come' | 'branches' | 'variables'
-  | 'volumes' | 'minutes' | 'cores' | 'yes-or-no' | 'exit-code' | 'rent' | 'shares' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside';
+  | 'volumes' | 'minutes' | 'cores' | 'yes-or-no' | 'exit-code' | 'rent' | 'shares' | 'jobs' | 'comma' | 'names' | 'addresses' | 'folders' | 'kind' | 'seen-outside' | 'ways';
 
 /** The words that a share has behind the command, with `{k}` and `{n}` for its number and how many there are. */
 export type InShares = { readonly words: CommandWord; readonly most: number };
@@ -61,6 +63,8 @@ export type JobPart = {
   readonly prepare: Prepare | null; readonly keep: readonly FileName[]; readonly command: readonly Word[]; readonly folder: FolderName | WholePath;
   readonly variables: readonly Variable[]; readonly docker: boolean; readonly bring: readonly FileName[];
 };
+/** How the job is done on one system, where its project names a way for each. `programs` has neither Docker nor what stands for it. */
+export type Way = { readonly programs: readonly Program[]; readonly docker: boolean; readonly copy: Mark | null; readonly job: JobPart };
 
 export type Found = {
   /** `brook/tidebook`, or the name of the folder when it has no address. */
@@ -105,7 +109,10 @@ export type Found = {
   readonly same: Mark;
   /** The copy that such a job may use again. */
   readonly copy: Mark | null;
+  /** What was typed, where the project names a way for each system: then only `on` says how it is done. */
   readonly job: JobPart;
+  /** The ways on those systems that may run it. */
+  readonly on?: On<Way>;
 };
 
 /** What the person has to know of a picture that is not all of their folder. */

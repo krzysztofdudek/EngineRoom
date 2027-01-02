@@ -8,6 +8,7 @@ import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
 import { commandOf, cut, hadTurn, howMany, shareOf, workOf, type Places, type Work } from './shares.ts';
 import { on } from './tuning.ts';
+import { asksOfRun } from './ways.ts';
 import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, isWaiting, measuredFor, memoryAwaited, memoryKnown, memoryLeft, remaining, stillOn, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 const once = <T>(count: () => T) => { let its: { readonly is: T } | null = null; return () => (its ??= { is: count() }).is; };
@@ -32,7 +33,8 @@ function pick(view: View, job: Job, free: readonly Computer[]): Computer | 'wait
 
 const mayShare = ({ asks: { shares, may_go, runs, alone, pair }, refused, before, share }: Job) => !!shares && !share && runs === 'copy' && may_go !== 'home' && refused === null && !alone && pair === null && !before.some(({ begun }) => begun !== null);
 /** What a share is reckoned with until shares of that number have run: what the last runs took, and its part of the time. */
-function guessOf(view: View, { asks }: Job, n: number, work: Work | null, on: Name): Measured {
+function guessOf(view: View, job: Job, n: number, work: Work | null, on: Name): Measured {
+  const asks = asksOfRun(view.line, job.asks, { on });
   const { shares: _, ...whole } = asks;
   const like = { ...whole, command: commandOf(asks, work?.like ?? 1) };
   return { cores: measuredFor(view, like, on) ?? measuredFor(view, whole, on), memory_mb: memoryKnown(view, like) ?? memoryKnown(view, whole), seconds: work && work.seconds / n + work.each, guess: true, ...work && { reckoned: true } };
@@ -42,7 +44,7 @@ function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[])
   const { shares } = job.asks;
   if (!shares || !mayShare(job) || !job.code_here) return null;
   if (shares.only) return shares.only.n;
-  const work = workOf(view.line, job.asks);
+  const work = workOf(view.line, asksOfRun(view.line, job.asks, { on: first.name }));
   const most = shares.most;
   const isOpen = (one: Computer) => !closed(view, job, one);
   const placesFor = (n: number): Places => {
@@ -116,7 +118,7 @@ export function give(from: View, cuts = 0): Given {
     }
     const n = best ? numberFor(view, job, best, kept) : null;
     if (best && n !== null) {
-      next = view.of(cut(view.line, job, n, best.name, guessOf(view, job, n, workOf(view.line, job.asks), best.name), `${view.now.key.slice(0, 19)}${cuts.toString(36)}`, view.now));
+      next = view.of(cut(view.line, job, n, best.name, guessOf(view, job, n, workOf(view.line, asksOfRun(view.line, job.asks, { on: best.name })), best.name), `${view.now.key.slice(0, 19)}${cuts.toString(36)}`, view.now));
       return;
     }
     if (best) {

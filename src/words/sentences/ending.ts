@@ -1,6 +1,6 @@
 import type { Says } from '../domain/says.ts';
 import { isRentedName, type Refused } from '../../line/offers.ts';
-import { inGigabytes, listed, long, many } from './pieces.ts';
+import { inGigabytes, listed, long, many, placed } from './pieces.ts';
 import { reasons } from './because.ts';
 import { neverRuns } from './holds.ts';
 
@@ -36,7 +36,8 @@ export const notFound = ({ program, lone }: Of<'not-found'>): string =>
 /** `share 2 of 3`, `shares 2 and 3 of 3`. */
 const those = (ks: readonly number[], of?: number): string => `${ks.length === 1 ? 'share' : 'shares'} ${listed(ks.map(String))}${of === undefined ? '' : ` of ${of}`}`;
 /** The last line of a run that came to an end. */
-export function over({ over: { number, how, on, exit, result_of, shares }, red, in_order }: Of<'over'>): string {
+export function over({ over: { number, how, on: its, system, exit, result_of, shares }, red, in_order }: Of<'over'>): string {
+  const on = its && placed(its, system);
   if (result_of !== null) return `lease: job ${number} took the result of job ${result_of}`;
   if (shares && !shares.red.length && !shares.not_run.length) return `lease: job ${number} ran in ${many(shares.ks.length, 'share')}`;
   if (shares) return `lease: job ${number} ${red ? `failed (exit ${exit})` : 'was ended'}. Red: ${those(shares.red, shares.n)}. ${shares.not_run.length ? `Did not run: ${those(shares.not_run)}. To run only these` : 'To run only what was red'} once more: lease --red ${number}`;

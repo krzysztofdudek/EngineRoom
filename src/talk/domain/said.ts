@@ -39,7 +39,7 @@ const reasons = listOf(readReason) as Read<readonly Reason[]>;
 const readStays = later(orNull(oneOf(...REFUSED)), null);
 type OverOf<H extends Over['how']> = With<Over, 'how', H>;
 const over: Read<Over> = either(
-  withLater(record<Omit<OverOf<'ran'>, 'last_resort' | 'in_order' | 'shares'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }), { last_resort: readLastResort, in_order: yesOrNo, shares: readRanShares }),
+  withLater(record<Omit<OverOf<'ran'>, 'last_resort' | 'in_order' | 'shares' | 'system'>>({ how: oneOf(...RESULTS), exit: whole, on: name, run: mark, of: orNull(name), from_memory: yesOrNo, missing: orUnsaid(name), had_company: orUnsaid(yesOrNo), still_seconds: orUnsaid(amount) }), { last_resort: readLastResort, in_order: yesOrNo, shares: readRanShares, system: oneOf('linux', 'macos') }),
   record<OverOf<'withdrawn'>>({ how: oneOf('withdrawn', 'not-for-here') }),
   withLater(record<Omit<OverOf<'not-now'>, 'reasons'>>({ how: oneOf('not-now') }), { reasons }),
   record<OverOf<'replaced'>>({ how: oneOf('replaced'), by: name }),
@@ -68,7 +68,7 @@ const readKnownTell: Read<ToComputer> = either(
     why: readWhy, reasons, with: orNull(name), renting: readRenting, never_rented: readNever, stays: readStays,
   }), { starts: readStarts, alone: readYes, comes_first: readFirst, left_out: readYes, paused: readPaused, other_system: readOther }),
   withLater(record<Omit<TellOf<'given'>, 'shares'>>({ tell: oneOf('given'), to: name, mark, number: name, on: name, run: mark }), { shares: count }),
-  withLater(record<Omit<TellOf<'begun'>, 'shares'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }), { shares: count }),
+  withLater(record<Omit<TellOf<'begun'>, 'shares' | 'system'>>({ tell: oneOf('begun'), to: name, mark, number: name, on: name, run: mark, again: yesOrNo, own_folder: yesOrNo, fewer: readFewer, smaller: readSmaller }), { shares: count, system: oneOf('linux', 'macos') }),
   record<TellOf<'note'>>({ tell: oneOf('note'), to: name, mark, number: name, nth: count, note: readNote }),
   record<TellOf<'over'>>({ tell: oneOf('over'), to: name, mark, number: name, over, minutes: amount, quiet_minutes: amount }),
 );

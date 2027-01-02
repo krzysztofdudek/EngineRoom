@@ -20,6 +20,7 @@ import { isForGood } from './soonest.ts';
 import { sayings } from './tell.ts';
 import { on, type Settings } from './tuning.ts';
 import { besideNow, freeOn, hasShown, isOwn, isSilent, isWeighed, isWaiting, mayRunOn, measuredFrom, minutesOf, settingsFor, strangersOn, viewOf, weighed, type View } from './view.ts';
+import { kindOf } from './ways.ts';
 
 const LISTENS_MS = 60_000;
 /** A computer that speaks so long after it got a run, and has not kept it, never will. */
@@ -534,11 +535,12 @@ function sorted(view: View): Line {
   return next;
 }
 /** The last run of a job, when it lacked a program and a computer that is there can still say whether it has it. */
-function looksOn(view: View, { before }: Job): boolean {
+function looksOn(view: View, { asks, before }: Job): boolean {
   const last = before.at(-1);
   if (last?.end?.how !== 'lacks' || view.now.awake - (last.ended ?? 0) >= LOOKS_MS) return false;
   const { program } = last.end;
-  return view.line.computers.some((one) => one.name !== last.on && !isSilent(view, one) && !one.facts.programs.some(({ name }) => name === program));
+  const kind = asks.on && kindOf(view.line, last.on);
+  return view.line.computers.some((one) => one.name !== last.on && (!kind || one.facts.system === kind) && !isSilent(view, one) && !one.facts.programs.some(({ name }) => name === program));
 }
 /** Says of a job that waits again why it does, once it is known who has the program that was missing. One that is over by then has said it with its end. */
 function lackingSaid(view: View): Line {
@@ -548,7 +550,7 @@ function lackingSaid(view: View): Line {
   for (const job of line.jobs) {
     const last = job.before.at(-1);
     if (!isWaiting(job) || !last || last.end?.how !== 'lacks' || job.notes.some((one) => one.note === 'back' && one.run === last.run)) continue;
-    const there_is = whoHas(line, job, last.end.program);
+    const there_is = whoHas(line, job, last.end.program, last.on);
     if (there_is !== null || !looksOn(view, job)) next = withJob(next, noted(job, { note: 'back', on: last.on, run: last.run, end: last.end, there_is }));
   }
   return next;

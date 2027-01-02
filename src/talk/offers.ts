@@ -28,6 +28,7 @@ export { askedOfQueue, asksOf, forQueue, knownAs, staysHome, workThere, type Cod
 export type { Ended, HowFar, Look, Start, ToComputer } from './domain/said.ts';
 export { isDone } from './domain/told.ts';
 export type { Back, CannotBegin, Done, DoneHere, Files, From, Holds, How, KeptFor, Over, OwnJob, Piece, Reason, Refusal, Repeats, Source, State, Which } from './domain/told.ts';
+export { foundOn, workOn } from './domain/ways.ts';
 // What this computer is.
 export type { Key, Keys, NoKey, Trouble } from './domain/key.ts';
 export type { KeyFiles } from './ports/keys.ts';

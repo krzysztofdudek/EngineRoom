@@ -1,6 +1,6 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
-import { groupHead, isMeantFor, landingBefore, programsOf, reasonsOf, waitsShortly, type Kept } from './bars.ts';
+import { groupHead, isMeantFor, landingBefore, reasonsOf, waitsShortly, type Kept } from './bars.ts';
 import { projectOf } from './by-hand.ts';
 import { atQueue, keyOf, pausedKey } from './follow.ts';
 import type { ComesFirst, Job } from './job.ts';
@@ -11,6 +11,7 @@ import { noneRented, rentingFor, rentingOnceWaited, saysNever, smallerOf, smallT
 import { sharesOf } from './shares.ts';
 import { startsAbout } from './starts.ts';
 import { on } from './tuning.ts';
+import { programsOf, wayOf } from './ways.ts';
 import { fewerOf, heldOn, isSilent, isWaiting, limitsOf, mayGoOnAlone, minutesFor, quietMinutesFor, strangersOn, usualSeconds, type View } from './view.ts';
 
 /** Another end or another reason is news for whoever waits. */
@@ -28,7 +29,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
   if (computer) {
     if (computer.owes) say('what-ended', () => ({ tell: 'what-ended', to }));
     const missing = new Set<Name>();
-    for (const job of line.jobs) if (!job.over && !job.run && isMeantFor(view, job, computer)) for (const { name } of programsOf(job)) if (!computer.facts.programs.some((one) => one.name === name)) missing.add(name);
+    for (const job of line.jobs) if (!job.over && !job.run && isMeantFor(view, job, computer)) for (const { name } of programsOf(job, computer.facts.system)) if (!computer.facts.programs.some((one) => one.name === name)) missing.add(name);
     if (missing.size > 0) say(`look-for ${[...missing].join(' ')}`, () => ({ tell: 'look-for', to, programs: [...missing] }));
 
     const head = groupHead(line, computer);
@@ -77,7 +78,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
     const main = job.with === null ? undefined : line.jobs.find((one) => one.asks.mark === job.with);
     if (run) {
       if (run.begun === null) say(`given ${mark} ${run.run}`, () => ({ tell: 'given', to, mark, number, on: run.on, run: run.run }));
-      else say(`begun ${mark} ${run.run}`, () => ({ tell: 'begun', to, mark, number, on: run.on, run: run.run, again: job.before.some(({ begun }) => begun !== null), own_folder: job.asks.runs !== 'copy', fewer: fewerOf(settings, job.asks, run), smaller: smallerOf(settings, job.asks, run) }));
+      else say(`begun ${mark} ${run.run}`, () => ({ tell: 'begun', to, mark, number, on: run.on, run: run.run, again: job.before.some(({ begun }) => begun !== null), own_folder: job.asks.runs !== 'copy', ...wayOf(line, job.asks, run.on), fewer: fewerOf(settings, job.asks, run), smaller: smallerOf(settings, job.asks, run) }));
       continue;
     }
     const all = sharesOf(line, job);

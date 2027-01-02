@@ -1,6 +1,8 @@
 // A job as the line knows it: what it was handed in with, where it stands, and each try of it.
 import type { CommandWord, CommitNumber, Mark, Name, WholePath } from '../../shared/domain/texts.ts';
 
+import type { Kind, On } from '../../shared/domain/ways.ts';
+
 export type System = 'any' | 'linux' | 'macos';
 /** `no`: its project says that the command cannot work there. `unknown`: nobody can tell what its project says. */
 export type ToRented = 'no' | 'unknown' | 'packages' | 'client-file' | 'not-compared' | 'default' | 'large';
@@ -44,6 +46,10 @@ export type Handed = {
   readonly agent: Mark | null;
   readonly system: System;
   readonly needs: { readonly programs: readonly Program[]; readonly arm: boolean; readonly memory: boolean; readonly docker: boolean };
+  /** Where its project names a way for each system: what it needs on those that may run it, in place of the programs and the Docker in `needs`. `asksOn` takes one. */
+  readonly on?: On<WayNeeds>;
+  /** The system whose way this is. Only what `asksOn` has made has it, and that is never sent or kept. */
+  readonly way?: Kind;
   /** Nothing where the tuning decides. `cores`: those that its project asks for. An older version does not say them. */
   readonly limits: { readonly minutes: number | null; readonly quiet_minutes: number | null; readonly cores?: number };
   /** What an older version goes by. `rentOf` says what holds. */
@@ -66,8 +72,9 @@ export type Handed = {
   /** Of a job that stays only because of `--here`. The line decides nothing by it, so all else of such a job is as nameless as of any other that stays. */
   readonly known_as?: KnownAs;
 };
-/** `words` go behind the command, with `{k}` and `{n}` in them. `only`: these shares of so many, and no others. */
-export type Shares = { readonly words: CommandWord; readonly most: number; readonly only?: { readonly n: number; readonly ks: readonly number[] } };
+export type WayNeeds = { readonly programs: readonly Program[]; readonly docker: boolean };
+/** `words` go behind the command, with `{k}` and `{n}` in them. `only`: these shares of so many, and no others. `on`: those of them that run again on that system, because they were red there. */
+export type Shares = { readonly words: CommandWord; readonly most: number; readonly only?: { readonly n: number; readonly ks: readonly number[]; readonly on?: On<readonly number[]> } };
 /**
  * What the status and the record say of a job that stays at home and need not be hidden: what the same command says without `--here`, or
  * only whose work it is, when no job could do it. An older version cannot read the second one, and then the job has no name there.
@@ -155,7 +162,7 @@ export type Over =
    * `of` is the job whose run it was, when it took the result of another one, and `from_memory` says that the run had ended before.
    * `missing`: a program that the command did not find, and that no computer has.
    */
-  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null ; /** Nothing was noted on that computer while the run was there: no lack of memory, no silence, no restart. An older version has not said it. */ readonly in_order?: boolean; /** It ran in `n` shares, those of `ks`, and these of them were red. An older version has not said it. */ readonly shares?: RanShares } & Pick<Used, 'still_seconds'>)
+  | (Result & { readonly on: Name; readonly run: Mark; readonly of: Name | null; readonly from_memory: boolean; readonly missing: Name | null; /** It wanted quiet, and jobs ran beside it on its processor that owe it none. `null`: it did not ask, or an older version has not said it. */ readonly had_company: boolean | null ; /** Nothing was noted on that computer while the run was there: no lack of memory, no silence, no restart. An older version has not said it. */ readonly in_order?: boolean; /** It ran in `n` shares, those of `ks`, and these of them were red. An older version has not said it. */ readonly shares?: RanShares; /** The system whose way it ran, for a job that has one for each. Of shares `on` says it. */ readonly system?: Kind } & Pick<Used, 'still_seconds'>)
   /** `not-for-here`: it asked for the person's folder, and neither repeats what went red as a job nor is something that cannot be one. */
   | { readonly how: 'withdrawn' | 'not-for-here' }
   /** `reasons`: the computers that lack only the memory which a job for the graphics card has to find. */
@@ -166,7 +173,7 @@ export type Over =
   | { readonly how: 'did-not-run'; readonly because: Because; readonly reasons: readonly Reason[]; readonly stays: Refused | null; /** It was started so many times, and each time it got no further for this reason. An older version reads that it was lost. */ readonly in_vain?: InVain; /** A share of it did not run, and none was red. */ readonly shares?: RanShares; /** Under this run the output and the files of its green shares stand together. */ readonly gathered?: Mark };
 
 /** `not_run`: those of `ks` that ended without a result. A job with one of them is never green. */
-export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[]; readonly not_run: readonly number[] };
+export type RanShares = { readonly n: number; readonly ks: readonly number[]; readonly red: readonly number[]; readonly not_run: readonly number[]; /** Which of them ran on each system, for a job that has a way for each. */ readonly on?: On<readonly number[]> };
 /** The last runs of a job all ended at once, for this reason. */
 export type InVain = { readonly how: 'no-code' | 'no-room'; readonly times: number };
 
@@ -220,8 +227,8 @@ export type Job = {
   readonly before: readonly Run[];
   /** How many times in a row its computer has not named it among those without a result. After two nobody waits for it. */
   readonly missed: number;
-  /** Programs that a run found missing, beside those that the settings name. */
-  readonly also_needs: readonly Program[];
+  /** Programs that a run found missing, beside those that the settings name. `system`: only the way of that system needs it. */
+  readonly also_needs: readonly (Program & { readonly system?: Kind })[];
   readonly waited: readonly Waited[];
   /** What held it, one row for each change. Nothing when an older version wrote it down. */
   readonly held?: readonly HeldBy[];
