@@ -1,6 +1,7 @@
 // What can be read from a line at one moment: who holds what where, and what a job will need.
 import { isMeant } from '../../shared/domain/named.ts';
 import type { Name } from '../../shared/domain/texts.ts';
+import { heldIn, isWaiting, type Held } from './among.ts';
 import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
 import type { Ceiling, Fewer, Handed, Job, Measured, NoCores, Run } from './job.ts';
@@ -9,7 +10,7 @@ import { isSilent, withRooms, type Room } from './room.ts';
 import { of, on, type Settings } from './tuning.ts';
 import { asksOfRun, asksOn, latestWay } from './ways.ts';
 
-export type Held = { readonly job: Job; readonly run: Run };
+export { isWaiting, type Held };
 type Seen = {
   readonly line: Line; readonly now: Moment; readonly settings: Settings;
   /** The runs of each computer that hold a place there, those that do not count any more too. */
@@ -51,17 +52,9 @@ export function forBoth<One, Other, Answer>(work: (one: One, other: Other) => An
 /** What holds at this moment on each computer: the settings, what was said by hand, and who is there. */
 export const settingsFor = (line: Line, now: Moment, settings: Settings): Settings => withRooms({ line, now, settings: withModes(line, settings) });
 export function viewOf(line: Line, now: Moment, settings: Settings): View {
-  const held = new Map<Name, Held[]>();
-  const note = (job: Job, run: Run | null) => {
-    if (!run || run.gone) return;
-    const there = held.get(run.on);
-    if (there) there.push({ job, run }); else held.set(run.on, [{ job, run }]);
-  };
-  for (const job of line.jobs) { for (const run of job.before) note(job, run); note(job, job.run); }
-  return new View({ line, now, settings: settingsFor(line, now, settings), held });
+  return new View({ line, now, settings: settingsFor(line, now, settings), held: heldIn(line.jobs) });
 }
 export const heldOn = (view: View, name: Name): readonly Held[] => view.held.get(name) ?? [];
-export const isWaiting = (job: Job) => job.over === null && job.run === null && job.with === null && !job.split;
 export const isTypedOn = (job: Job, computer: Computer) => job.asks.typed_on === computer.name;
 /** It works in the person's folder, so it is that computer or none. */
 export const isOwn = (job: Job) => job.asks.runs !== 'copy';
@@ -700,7 +693,8 @@ const FEWER_MS = 300_000;
  * Whether it is over sooner on the cores that are free now than on all of those that it could wait for. One that wants quiet measures
  * itself, for a number that a person has set nobody else decides, and of an unknown command nobody knows what half of it is.
  */
-export function isSoonerOn(view: View, job: Job, computer: Computer): boolean {
+export const isSoonerOn = (view: View, job: Job, computer: Computer): boolean => soonerBy(view)(job, computer);
+const soonerBy = once((view, _: void) => forBoth((job: Job, computer: Computer): boolean => {
   const asks = asksOn(job.asks, computer.facts.system);
   const { own, group } = roomOf(view, computer);
   const [wants, free] = [wantsFor(view, asks, computer), freeThroughout(view, computer)];
@@ -710,19 +704,20 @@ export function isSoonerOn(view: View, job: Job, computer: Computer): boolean {
   const [usual, within] = [usualSeconds(view, asks), freeWithin(view, computer, all)];
   if (usual === null || within === null) return view.now.awake - job.since >= FEWER_MS;
   return usual * wants / free < within + usual * wants / all;
-}
+}));
 /**
  * Those that it gets. Where something else always runs a wide job would never fit, so it may start with half of what it takes. Beside
  * other jobs that holds when it is over sooner so, and after a long wait in any case. After twice as long it takes whatever is free.
  */
-export function coresFor(view: View, job: Job, computer: Computer): number {
+export const coresFor = (view: View, job: Job, computer: Computer): number => coresBy(view)(job, computer);
+const coresBy = once((view, _: void) => forBoth((job: Job, computer: Computer): number => {
   const wants = wantsFor(view, job.asks, computer);
   const { own, group } = roomOf(view, computer);
   const mayShare = isAged(view, job) && limitOf(view.settings, computer) !== 0;
   const room = mayShare ? freeOn(view, computer) : isSoonerOn(view, job, computer) ? freeThroughout(view, computer) : fullOf(view, computer, Math.min(own, group));
   const isAnyEnough = isAged(view, job, 2) || (roomAt(view, computer) !== undefined && isEmpty(view, computer));
   return Math.min(wants, Math.max(isAnyEnough ? 1 : Math.ceil(wants / 2), room));
-}
+}));
 /** A run with fewer cores than it takes needs so many times as long. */
 export const slowed = ({ cores, wants }: Run) => cores > 0 && cores < wants ? wants / cores : 1;
 /**

@@ -1,5 +1,6 @@
 // Why a computer does not take a job now.
 import type { Name } from '../../shared/domain/texts.ts';
+import { waitingIn } from './among.ts';
 import { avoidOf } from './by-hand.ts';
 import type { Computer } from './computer.ts';
 import { QUEUE_KNOWS_WAYS, TYPED_KNOWS_WAYS } from '../../shared/domain/ways.ts';
@@ -12,7 +13,7 @@ import { HOLDS_MINUTES } from './shortage.ts';
 import { isForGood } from './soonest.ts';
 import { of, on } from './tuning.ts';
 import { asksOfRun, asksOn, programsOf } from './ways.ts';
-import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, isWaiting, limitOf, limitsOf, mayGoOnAlone, mayRunThere, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
+import { besides, cardFor, ceilingOf, coresFor, countOf, COUNTS, countsFor, coresSpared, forBoth, freeOn, freeThroughout, freeWithin, heldOn, isAged, isEmpty, isInItsTime, isOwn, isQuietFor, isSilent, isSoonerOn, isTypedOn, limitOf, limitsOf, mayGoOnAlone, mayRunThere, noCoresOn, guessesFor, GUESS_MB, insideOf, memoryAwaited, memoryFor, memoryKept, memoryKnown, memoryLeft, memorySpared, minutesFor, once, remaining, runsThere, secondsKnown, slowed, spareOf, stillBeside, stillOn, strangersOn, strangersStillOn, strangerWantsQuietOn, usesOf, usualSeconds, wantsFor, wantsQuietOn, withoutPrograms, type Count, type Held, type View } from './view.ts';
 
 export const isBusy = ({ why }: Reason) => (BARS.busy as readonly string[]).includes(why);
 const bar = (computer: Computer, why: Bar): Reason => ({ on: computer.name, why });
@@ -420,8 +421,8 @@ function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   const growing = besides(line, computer).reduce((sum, one) => sum + strangersOn(view, one).length
     + heldOn(view, one.name).filter((held) => !isOwn(held.job) && (held.run.begun === null || now.awake - held.run.begun < GROWS_MS)).length, 1);
   if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb - growing * COPY_MB < on(settings, computer.name).guestDiskGb * 1024)) return true;
-  return line.jobs.some((one) => {
-    if (!isWaiting(one) || one.asks.alone || one.asks.project === job.asks.project || afterLanding(view, one) || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
+  return waitingIn(line.jobs).some((one) => {
+    if (one.asks.alone || one.asks.project === job.asks.project || afterLanding(view, one) || !wouldTake(view, one, computer) || fullFor(view, one, computer) === 'enough-copies') return false;
     const reason = onceEmpty(view, one, computer);
     return !reason || isForCode(reason);
   });

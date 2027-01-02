@@ -1,5 +1,6 @@
 // What a computer has to know: everything that holds for it, each with a key by which two moments can be compared.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { openIn } from './among.ts';
 import { groupHead, isMeantFor, landingBefore, reasonsOf, waitsShortly, type Kept } from './bars.ts';
 import { projectOf } from './by-hand.ts';
 import { atQueue, keyOf, pausedKey } from './follow.ts';
@@ -29,7 +30,7 @@ export function sayings(view: View, to: Name, kept: readonly Kept[], of: readonl
   if (computer) {
     if (computer.owes) say('what-ended', () => ({ tell: 'what-ended', to }));
     const missing = new Set<Name>();
-    for (const job of line.jobs) if (!job.over && !job.run && isMeantFor(view, job, computer)) for (const { name } of programsOf(job, computer.facts.system)) if (!computer.facts.programs.some((one) => one.name === name)) missing.add(name);
+    for (const job of openIn(line.jobs)) if (!job.run && isMeantFor(view, job, computer)) for (const { name } of programsOf(job, computer.facts.system)) if (!computer.facts.programs.some((one) => one.name === name)) missing.add(name);
     if (missing.size > 0) say(`look-for ${[...missing].join(' ')}`, () => ({ tell: 'look-for', to, programs: [...missing] }));
 
     const head = groupHead(line, computer);

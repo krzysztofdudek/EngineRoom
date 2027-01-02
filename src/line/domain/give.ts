@@ -1,5 +1,6 @@
 // Gives places to those that wait, and says of the others what they wait for.
 import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { waitingIn } from './among.ts';
 import { afterLanding, BEYOND_SECONDS, busy, closed, holdsUp, isBusy, isForCode, keeps, leavesIt, openWithin, pairOf, reasonsOf, silentOn, runsOn, startsWithin, turnOf, waitsForGuess, without, type Kept } from './bars.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Measured, Note, Reason, Run, Waited } from './job.ts';
@@ -9,7 +10,7 @@ import { mayBeRented } from './rents.ts';
 import { commandOf, cut, hadTurn, howMany, shareOf, workOf, type Places, type Work } from './shares.ts';
 import { on } from './tuning.ts';
 import { asksOfRun } from './ways.ts';
-import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, isWaiting, measuredFor, memoryAwaited, memoryKnown, memoryLeft, remaining, stillOn, toldFor, viewOf, wantsFor, type View } from './view.ts';
+import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, measuredFor, memoryAwaited, memoryKnown, memoryLeft, remaining, stillOn, toldFor, viewOf, wantsFor, type View } from './view.ts';
 
 const once = <T>(count: () => T) => { let its: { readonly is: T } | null = null; return () => (its ??= { is: count() }).is; };
 /** So long a job waits for its code to get to a better computer than the one where it was typed. */
@@ -89,7 +90,7 @@ function placed(view: View, job: Job, computer: Computer, run: Mark, fills: bool
 
 /** A measurement needs a whole computer, so until it has waited for long it takes one that nobody else wants. */
 const isPatient = (view: View, job: Job) => job.asks.alone && !isAged(view, job) && !isLanding(view, job);
-const isWanted = (view: View, computer: Computer, kept: readonly Kept[]) => view.line.jobs.some((one) => isWaiting(one) && !one.asks.alone && !closed(view, one, computer) && !leavesIt(view, one, computer, kept));
+const isWanted = (view: View, computer: Computer, kept: readonly Kept[]) => waitingIn(view.line.jobs).some((one) => !one.asks.alone && !closed(view, one, computer) && !leavesIt(view, one, computer, kept));
 /** Where a job would begin now, by the rules by which `give` gives places. */
 export const freeFor = ({ view, kept }: Given, job: Job): readonly Computer[] => afterLanding(view, job) ? []
   : view.line.computers.filter((one) => !closed(view, job, one) && !(isPatient(view, job) && isWanted(view, one, kept)) && !busy(view, job, one, kept));

@@ -1,12 +1,13 @@
 // Who is next.
 import type { Name } from '../../shared/domain/texts.ts';
+import { openIn, waitingIn } from './among.ts';
 import { projectOf } from './by-hand.ts';
 import type { Job, Run } from './job.ts';
-import { expectedSeconds, isAged, isWaiting, once, type View } from './view.ts';
+import { expectedSeconds, isAged, once, type View } from './view.ts';
 
 const HOUR = 3_600_000;
 /** The jobs for whose run a landing waits. */
-const withLanding = once(({ line }, _: void) => new Set(line.jobs.flatMap((one) => one.over === null && one.asks.landing ? one.with ?? [] : [])));
+const withLanding = once(({ line }, _: void) => new Set(openIn(line.jobs).flatMap((one) => one.asks.landing ? one.with ?? [] : [])));
 export const isLanding = (view: View, job: Job) => job.asks.landing || withLanding(view).has(job.asks.mark);
 
 /** What is not named here belongs to whoever typed it. */
@@ -43,7 +44,7 @@ function landingsInTurns(view: View, landings: readonly Job[]): readonly Job[] {
 export const inOrder = once((view, _: void): readonly Job[] => {
   const { line } = view;
   // Sorting keeps the order in which they came for those that are equal.
-  const waiting = line.jobs.filter(isWaiting).sort((a, b) => a.since - b.since);
+  const waiting = waitingIn(line.jobs).toSorted((a, b) => a.since - b.since);
   if (waiting.length < 2) return waiting;
   const landings = waiting.filter((job) => isLanding(view, job));
   const others = waiting.filter((job) => !landings.includes(job));

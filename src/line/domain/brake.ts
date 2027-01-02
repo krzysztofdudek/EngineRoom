@@ -1,12 +1,13 @@
 // The brake: while more programs want the processor of a group than it can serve, no new job should start there. It is on trial, so it
 // is judged, told and shown, and nothing that gives places reads it.
 import type { Name } from '../../shared/domain/texts.ts';
+import { waitingIn } from './among.ts';
 import { busy, closed, isClosedForGood } from './bars.ts';
 import type { Computer } from './computer.ts';
 import { isLed } from './follow.ts';
 import type { Line } from './line.ts';
 import { isRentedName } from './rents.ts';
-import { besides, isSilent, isWaiting, togetherOn, usualTogether, type View } from './view.ts';
+import { besides, isSilent, togetherOn, usualTogether, type View } from './view.ts';
 
 /** One group whose load is high, or was high until a moment ago. Times are those of the line, but for `since`. */
 export type Brake = {
@@ -43,9 +44,9 @@ export const nameOf = ({ name, facts }: Computer) => facts.group?.name ?? name;
 export const speaksFor = ({ name, facts }: Computer) => !isRentedName(name) && (facts.group === null || facts.group.alone === name);
 /** So many jobs wait and could run there. */
 export const waitingFor = (view: View, head: Computer): number =>
-  view.line.jobs.filter((job) => isWaiting(job) && besides(view.line, head).some((one) => !isClosedForGood(view, job, one))).length;
+  waitingIn(view.line.jobs).filter((job) => besides(view.line, head).some((one) => !isClosedForGood(view, job, one))).length;
 /** Whether a job waits for cores of that processor, because jobs or other work have them. */
-export const isFullFor = (view: View, computer: Computer): boolean => view.line.jobs.some((job) => isWaiting(job) && besides(view.line, computer).some((one) => {
+export const isFullFor = (view: View, computer: Computer): boolean => waitingIn(view.line.jobs).some((job) => besides(view.line, computer).some((one) => {
   const reason = closed(view, job, one) === null ? busy(view, job, one) : null;
   return reason?.why === 'cores' || (reason?.why === 'busy-beside' && !reason.late);
 }));

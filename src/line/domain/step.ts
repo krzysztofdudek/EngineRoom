@@ -1,4 +1,5 @@
 import type { Mark, Name } from '../../shared/domain/texts.ts';
+import { openIn, waitingIn } from './among.ts';
 import { closed, isClosedForGood, lacksRoom, reasonsOf } from './bars.ts';
 import { braked } from './brake.ts';
 import { resortedBetween } from './last-resort.ts';
@@ -405,12 +406,12 @@ function passed(line: Line, filled: Name | null, now: Moment, settings: Settings
   let next: Line = {
     ...stillSaid(line, now.now), awake: now.awake,
     computers: line.computers.map((one) => one.outs.some(({ until }) => until !== null && now.now >= until) ? { ...one, outs: one.outs.filter(({ until }) => until === null || now.now < until) } : one),
-    jobs: only(line.jobs, (job) => stays(line.jobs.find((one) => one.asks.mark === job.share?.of) ?? job)),
+    jobs: only(line.jobs, (job) => stays(job.share ? jobOf(line, job.share.of) ?? job : job)),
     had: only(line.had, ({ at }) => now.now - at < DAY),
     known: only(line.known, ({ at }) => now.now - at < KNOWN_MS),
   };
   // What a job has brought itself is forgotten after the same time. It may be the very reason why it waits.
-  for (const job of next.jobs) if (isWaiting(job) && job.asks.measured && now.awake - job.since >= KNOWN_MS) next = withJob(next, { ...job, asks: { ...job.asks, measured: null } });
+  for (const job of waitingIn(next.jobs)) if (job.asks.measured && now.awake - job.since >= KNOWN_MS) next = withJob(next, { ...job, asks: { ...job.asks, measured: null } });
   // Whoever typed a job that runs there and is not known here hands it in again. Until then nobody ends its run.
   const isKnown = ({ mark }: There) => jobOf(next, mark) !== undefined;
   if (next.listens !== null && ((next.expects.length === 0 && next.computers.every(({ heard, there, owes }) => heard !== null && !owes && there.every(isKnown))) || now.awake - next.listens >= LISTENS_MS))
@@ -456,8 +457,8 @@ function fitted(line: Line, on: Name | null, now: Moment, settings: Settings): L
 function withoutAbsent(view: View): Line {
   const { line } = view;
   let next = line;
-  for (const job of line.jobs) {
-    if (!isWaiting(job) || job.code_here || !line.computers.some((one) => one.name === job.asks.typed_on && isSilent(view, one))) continue;
+  for (const job of waitingIn(line.jobs)) {
+    if (job.code_here || !line.computers.some((one) => one.name === job.asks.typed_on && isSilent(view, one))) continue;
     const those = line.jobs.filter((one) => one.over === null && one.with === job.asks.mark);
     const first = those.find((one) => one.code_here);
     if (first) for (const one of those) next = withJob(next, { ...one, with: one === first ? null : first.asks.mark });
@@ -514,9 +515,9 @@ function sorted(view: View): Line {
   if (line.queue !== null) return line;
   const isHeard = line.listens === null && line.expects.length === 0;
   let next = line;
-  for (const job of line.jobs) {
+  for (const job of waitingIn(line.jobs)) {
     // What the others may say changes nothing for a job that only its own computer can run.
-    if (!isWaiting(job) || (!isHeard && job.refused === null)) continue;
+    if (!isHeard && job.refused === null) continue;
     const those = job.refused === null ? line.computers : line.computers.filter(({ name }) => name === job.asks.typed_on);
     const isClosed = those.length > 0 ? those.every((one) => isClosedForGood(view, job, one)) : job.refused !== null && !mayRunOn(job.asks, job.asks.typed_on);
     if (job.before.filter(({ end }) => end?.how === 'not-prepared').length >= 2) next = failed(next, job, 'not-prepared', reasonsOf(view, job), now);
@@ -547,9 +548,9 @@ function lackingSaid(view: View): Line {
   const { line } = view;
   if (isLed(line)) return line;
   let next = line;
-  for (const job of line.jobs) {
+  for (const job of waitingIn(line.jobs)) {
     const last = job.before.at(-1);
-    if (!isWaiting(job) || !last || last.end?.how !== 'lacks' || job.notes.some((one) => one.note === 'back' && one.run === last.run)) continue;
+    if (!last || last.end?.how !== 'lacks' || job.notes.some((one) => one.note === 'back' && one.run === last.run)) continue;
     const there_is = whoHas(line, job, last.end.program, last.on);
     if (there_is !== null || !looksOn(view, job)) next = withJob(next, noted(job, { note: 'back', on: last.on, run: last.run, end: last.end, there_is }));
   }
@@ -592,7 +593,7 @@ export function step(state: Line, happened: Happened, now: Moment, settings: Set
   view = view.of(sorted(view));
   const before = view.of(lackingSaid(view));
   const given = give(before);
-  let line = given.view.line.jobs.reduce((so, { asks, run, over }) => run && !over ? parted(so, asks.mark, run.on) : so, given.view.line);
+  let line = openIn(given.view.line.jobs).reduce((so, { asks, run }) => run ? parted(so, asks.mark, run.on) : so, given.view.line);
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
