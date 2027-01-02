@@ -6,8 +6,16 @@ Only the computer that keeps the queue needs 0.21.0 for this.
 
 ### Changed
 
-- A job with `shares` in `lease.json` is now cut into more shares than there are free places when it begins. Each place that comes free while it runs can take one of them. Before, a job that found a single free place ran there as a whole, even when other computers were empty a minute later.
-- When no other place comes free, the additional shares make the job at most a tenth longer, and never more than two minutes.
+- A job with `shares` in `lease.json` whose command has run before is now cut into more shares than there are free places when it begins. Each place that comes free while it runs can take one of them. Before, a job that found a single free place mostly ran there as a whole, even when other computers were empty a minute later. The first run of a command is cut as before.
+- A job in shares keeps one place until none of its shares waits. Before, another job could take that place after each share.
+- A landing in shares, or a job in shares that has waited for long, keeps at most one computer free for itself, and none while one of its shares runs. Before, it could keep several.
+- A share that usually takes less than five minutes rents no computer while another share of its job runs.
+
+### Fixed
+
+- The queue did not use the time of red runs when it picked the number of shares. So a check that was always red was cut as if nobody had ever run it.
+- A share was reckoned with too little memory when another share of the same job already held more.
+- A job could be cut into shares on a place where it could begin itself and none of its shares could. They then waited beside free cores.
 
 ## 0.20.0 (2027-01-02)
 

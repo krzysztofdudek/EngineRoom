@@ -401,3 +401,19 @@ test('what a job on the graphics card may still take brings no rented computer f
   queue.hands('a', { typed_on: 'Anvil', may_go: ['Anvil'], command: 'a', measured: { cores: 1, memory_mb: 14_336, seconds: 600 } });
   assert.deepEqual([queue.on('card'), queue.on('a'), toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, settings)], ['Anvil', null, []]);
 });
+
+test('a short share brings no computer while another one of its job runs, and a long one or a job whose place is lost does', () => {
+  for (const [seconds, isLost, comes] of [[120, false, 0], [1_200, false, 2], [120, true, 3]] as const) {
+    const queue = hand();
+    queue.begins('Anvil');
+    const speaks = () => queue.says('Anvil', { system: 'linux', cores: 1 }, queue.state.jobs.flatMap(({ run, asks }) => run && !run.gone ? [queue.there(asks.mark)] : []));
+    speaks();
+    queue.hands('check', { command: 'check', shares: { words: '--share {k}/{n}' as never, most: 4, only: { n: 3, ks: [1, 2, 3] } } });
+    const first = queue.state.jobs.find(({ run }) => run)?.asks.mark ?? '';
+    queue.starts(first); speaks();
+    if (isLost) { queue.move({ what: 'out', of: called('Anvil'), out: { until: null, as: null, because: null }, by: null }); queue.ends(first, { how: 'lost' }); }
+    const known = [{ project: called('brook/tidebook'), command: 'check --share {k}/3' as never, arm: false, at: NOW, seconds: [seconds], red_seconds: [], cores: [1], given: [2], memory_mb: [500] }];
+    const all = toRent({ ...queue.state, known }, { now: NOW, awake: queue.awake, key: '' }, setting({ rents: RENTS }));
+    assert.equal(all.length, comes, `${seconds} s${isLost ? ', and its place is lost' : ''}`);
+  }
+});

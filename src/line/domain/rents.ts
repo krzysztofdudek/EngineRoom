@@ -2,9 +2,10 @@
 import type { CommandWord, Mark, Name } from '../../shared/domain/texts.ts';
 import type { Handed, Job, Reason, Run, Smaller, ToRented } from './job.ts';
 import type { Line } from './line.ts';
+import { isBesideOthers } from './shares.ts';
 import type { Settings } from './tuning.ts';
 import { asksOn, programsOf } from './ways.ts';
-import { expectedSeconds as secondsOf, isOwn, isWaiting, memoryFor, mostFor, minutesFor, spareOf, type View } from './view.ts';
+import { expectedSeconds as secondsOf, isOwn, isWaiting, memoryFor, mostFor, minutesFor, spareOf, usualSeconds, type View } from './view.ts';
 
 export type Size = 'default' | 'large';
 /** What a rented computer has, in the two sizes that a project may ask for. */
@@ -84,6 +85,10 @@ const expectedSeconds = (view: View, asks: Handed) => secondsOf(view, asksOn(ask
 const wantsLarge = (asks: Handed) => rentOf(asks) === 'large';
 export const sizeFor = ({ rents }: Settings, asks: Handed): Size => wantsLarge(asks) && !rents?.no_large ? 'large' : 'default';
 export const isSmall = (view: View, asks: Handed): boolean => asks.short || expectedSeconds(view, asks) < SMALL_SECONDS;
+
+/** So short a share brings no computer while another one of its job runs. Until the computer has come up and prepared the code, the shares that run have mostly done it. */
+const SHARE_SECONDS = 300;
+export const isLeftToOthers = (view: View, job: Job): boolean => job.share !== undefined && (usualSeconds(view, asksOn(job.asks, 'linux')) ?? Infinity) < SHARE_SECONDS && isBesideOthers(view.line, job);
 
 /** What a job can have there when nothing else runs. */
 const roomIn = ({ memory_mb }: Sizes[Size]) => memory_mb - spareOf(memory_mb) - SYSTEM_MB;
@@ -171,7 +176,7 @@ const isComing = ({ settings }: View, { asks }: Job) => settings.rents?.comes.so
  * it holds for a short time only.
  */
 export function isPromised(view: View, job: Job): boolean {
-  if (noneComes(view, job)) return false;
+  if (noneComes(view, job) || isLeftToOthers(view, job)) return false;
   const waits = view.now.awake - waitsSince(job);
   return (waits < STEPS_ASIDE_MS && !isSmall(view, job.asks) && isPaid(view, job, 'now')) || (waits < ON_ITS_WAY_MS && isComing(view, job));
 }
@@ -209,6 +214,7 @@ export function rentingOnceWaited(view: View, job: Job): Renting | null {
   const { rents } = settings;
   if (!mayBeRented(view, job)) return null;
   if (isComing(view, job)) return 'comes';
+  if (isLeftToOthers(view, job)) return null;
   const { pays, halts } = rents ?? { pays: null, halts: null };
   // Then no other one comes when one has ended either.
   if (halts === 'none-wanted') return null;

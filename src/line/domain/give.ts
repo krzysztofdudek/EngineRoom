@@ -7,7 +7,7 @@ import type { Job, Measured, Note, Reason, Run, Waited } from './job.ts';
 import type { Line } from './line.ts';
 import { inOrder, isLanding } from './order.ts';
 import { mayBeRented } from './rents.ts';
-import { commandOf, cut, hadTurn, howMany, shareOf, workOf, type Places, type Work } from './shares.ts';
+import { commandOf, cut, hadTurn, heirs, howMany, isBesideOthers, shareOf, workOf, type Places, type Work } from './shares.ts';
 import { on } from './tuning.ts';
 import { asksOfRun } from './ways.ts';
 import { coresFor, freeOn, isAged, isSoonerOn, isTypedOn, measuredFor, memoryAwaited, memoryKnown, memoryLeft, remaining, stillOn, toldFor, viewOf, wantsFor, type View } from './view.ts';
@@ -81,7 +81,7 @@ function numberFor(view: View, job: Job, first: Computer, kept: readonly Kept[])
   };
   // Only short shares may take more places of a computer than the limit for one project, so there are two counts.
   const [long, short] = [once(() => placesFor(1)), once(() => placesFor(most))];
-  const n = howMany(work, most, (seconds) => !work || seconds > BEYOND_SECONDS ? long() : short());
+  const n = howMany(work, most, (seconds) => seconds > BEYOND_SECONDS ? long() : short());
   // The job may have a place that none of its shares gets, and cut up it would wait there.
   return n > 1 && fill(view, kept, n).size > 0 ? n : null;
 }
@@ -116,7 +116,7 @@ export function give(from: View, cuts = 0): Given {
   let [count, next]: [number, View | null] = [0, null];
   // What the queue has given to another computer goes on there.
   const order = inOrder(view).filter(({ asks }) => !queue?.jobs.some(({ mark, on }) => mark === asks.mark && on !== null));
-  const serve = (job: Job, takes: (computer: Computer) => boolean) => {
+  const serve = (job: Job, takes: (computer: Computer) => boolean, isHeir = false) => {
     if (afterLanding(view, job)) return;
     const open = view.line.computers.filter((one) => !closed(view, job, one) && takes(one));
     const free = open.filter((one) => !busy(view, job, one, kept));
@@ -136,7 +136,7 @@ export function give(from: View, cuts = 0): Given {
     if (best) {
       const fills = holdsUp(view, job, best, kept);
       view = viewOf(placed(view, job, best, `${view.now.key.slice(0, 20)}${cuts ? `c${cuts.toString(36)}` : view.now.key.slice(20, 22)}${(count += 1).toString(36)}` as Mark, fills), view.now, view.settings);
-    } else if (isAged(view, job) || isLanding(view, job)) {
+    } else if ((isHeir || isAged(view, job) || isLanding(view, job)) && !isBesideOthers(view.line, job) && !kept.some(({ job: { share } }) => share && share.of === job.share?.of)) {
       // The one where it can start first, or a new one would be kept each time that another has more cores free.
       // It waits for what runs there, so that is over when it begins.
       const isKept = (one: Computer) => kept.some(({ computer }) => computer.name === one.name) || holdsUp(without(view, runsOn(view, [one])), job, one, kept);
@@ -145,7 +145,11 @@ export function give(from: View, cuts = 0): Given {
       if (soon) kept = [...kept, job.asks.alone ? { ...soon, within: openWithin(view, job, soon.computer) } : soon];
     }
   };
-  for (const job of order) if (!isPatient(from, job)) {
+  for (const { of, on } of heirs(view.line)) {
+    const job = order.find(({ share }) => share?.of === of);
+    if (job) serve(job, ({ name }) => name === on, true);
+  }
+  for (const job of order) if (!isPatient(from, job) && view.line.jobs.includes(job)) {
     serve(job, () => true);
     // Its shares stand in the line now, and each has the place there that its project has left to it.
     if (next) return give(next, cuts + 1);

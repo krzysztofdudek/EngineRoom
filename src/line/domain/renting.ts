@@ -5,7 +5,7 @@ import type { Facts } from './computer.ts';
 import { KILLED, type Job, type Run } from './job.ts';
 import type { Line, Moment } from './line.ts';
 import { inOrder } from './order.ts';
-import { cameAt, coresThere, isRentedName, isSmall, noneComes, sizeFor, type NotThere, type Size } from './rents.ts';
+import { cameAt, coresThere, isLeftToOthers, isRentedName, isSmall, noneComes, sizeFor, type NotThere, type Size } from './rents.ts';
 import type { Settings } from './tuning.ts';
 import { asksOn, programsOf } from './ways.ts';
 import { expectedSeconds, freeOn, heldOn, isSilent, limitsOf, minutesFor, strangersOn, viewOf, type View } from './view.ts';
@@ -28,11 +28,11 @@ export type Rentable = {
 const isSpared = ({ ends, end }: Run) => ends !== null || end?.how === 'withdrawn' || end?.how === 'not-prepared';
 const notRented = (view: View, job: Job): Rentable['not'] => noneComes(view, job) ?? (job.code_here && !restsFor(view, job) ? null : 'code-on-its-way');
 
-/** All that wait for a place and for no other job, the next one first. One that only a guess or the brake for memory holds back starts soon, so none is rented for it. */
+/** All that wait for a place and for no other job, the next one first. One that only a guess or the brake for memory holds back starts soon, so none is rented for it, and none for a short share beside others. */
 export function toRent(line: Line, now: Moment, settings: Settings): readonly Rentable[] {
   if (line.listens !== null || line.pause) return [];
   const view = viewOf(line, now, settings);
-  return inOrder(view).filter((job) => !line.computers.some((one) => waitsShortly(view, job, one))).map((job) => {
+  return inOrder(view).filter((job) => !isLeftToOthers(view, job) && !line.computers.some((one) => waitsShortly(view, job, one))).map((job) => {
     return {
       mark: job.asks.mark, number: job.number, project: job.asks.project, area: job.asks.area, size: sizeFor(settings, job.asks),
       waits_seconds: Math.round((now.awake - job.since) / 1000), expected_seconds: expectedSeconds(view, asksOn(job.asks, 'linux')), minutes: minutesFor(settings, job.asks, job.asks.typed_on),

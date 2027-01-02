@@ -1,6 +1,6 @@
 // What can be read from a line at one moment: who holds what where, and what a job will need.
 import { isMeant } from '../../shared/domain/named.ts';
-import type { Name } from '../../shared/domain/texts.ts';
+import type { Mark, Name } from '../../shared/domain/texts.ts';
 import { heldIn, isWaiting, onceFor, type Held } from './among.ts';
 import { withModes } from './by-hand.ts';
 import type { Computer, Use } from './computer.ts';
@@ -493,13 +493,16 @@ export function cardFor(view: View, all: Handed, { facts: { memory_mb, system } 
   const takes_mb = Math.max(memoryFor(view, asks, true, runs) ?? 0, guess ? Math.floor(Math.min(memoryKnown(view, asks, false, runs) ?? CARD_GUESS_MB, (memory_mb ?? Infinity) / 4)) : 0);
   return { takes_mb, spare_mb: takes_mb === 0 ? 0 : count === 'late' ? Math.floor(Math.min(LATE_CARD_SPARE_MB, (memory_mb ?? Infinity) / 6)) : Math.round(spareOf(memory_mb)), guess };
 }
+/** The most that the shares of one job hold just now. They do the same work, so the next one will hold about as much. */
+const heldBySharesOf = once((view, of: Mark): number => Math.max(0, ...[...view.held.values()].flatMap((all) => all.flatMap((held) => held.job.share?.of === of ? usesMemory(view, held) : []))));
+const leastOfShare = (view: View, { share }: Job): number => share ? heldBySharesOf(view, share.of) : 0;
 /** What has to be free there before it starts. `sure`: without a guess, but for a job on the graphics card nothing ends that. */
 export function memoryAwaited(view: View, job: Job, computer: Computer, sure: boolean, count: Count = 'now'): number {
   const asks = asksOn(job.asks, computer.facts.system);
   const card = cardFor(view, asks, computer, count);
   // The tenth is taken off what is free, for every job.
   if (card) return card.takes_mb + (count === 'late' ? card.spare_mb : 0);
-  return memoryFor(view, asks, sure, runsThere(view, job, computer, count)) ?? (sure ? 0 : GUESS_MB);
+  return Math.max(memoryFor(view, asks, sure, runsThere(view, job, computer, count)) ?? (sure ? 0 : GUESS_MB), leastOfShare(view, job));
 }
 
 const usesMemory = (view: View, { run }: Held) => view.line.computers.find(({ name }) => name === run.on)?.there.find((one) => one.run === run.run)?.memory_mb ?? 0;
@@ -535,7 +538,7 @@ const memoryBy = (count: Count) => once((view, held: Held): number => {
   const { run } = held;
   const asks = asksOfRun(view.line, held.job.asks, run);
   const there = view.line.computers.find(({ name }) => name === run.on);
-  return Math.max(memoryFor(view, asks, true, there ? runsFor(view, there, count, () => run.cores) : 'last') ?? 0, usesMemory(view, held));
+  return Math.max(leastOfShare(view, held.job), memoryFor(view, asks, true, there ? runsFor(view, there, count, () => run.cores) : 'last') ?? 0, usesMemory(view, held));
 });
 const memoryOf: Readonly<Record<Count, ReturnType<typeof memoryBy>>> = { now: memoryBy('now'), late: memoryBy('late') };
 /** What runs that have just begun may still take beside what they hold, by computer. */
