@@ -80,8 +80,9 @@ export { isSilent };
 /** All that share its processor, itself among them. */
 export const besides = (line: Line, computer: Computer): readonly Computer[] => {
   const name = computer.facts.group?.name;
-  return name === undefined ? [computer] : line.computers.filter((one) => one.facts.group?.name === name);
+  return name === undefined ? [computer] : groupsIn(line.computers).get(name) ?? [];
 };
+const groupsIn = onceFor((computers: readonly Computer[]) => Map.groupBy(computers, ({ facts }) => facts.group?.name));
 /** The computer around a silent one, when it answers and sees what the systems inside it use. A virtual machine sees nothing around it. */
 function around(view: View, computer: Computer): Computer | undefined {
   const all = besides(view.line, computer);

@@ -439,7 +439,7 @@ export function passed(line: Line, filled: Name | null, now: Moment, settings: S
     if (!job?.run || job.run.end) continue;
     const lost = lostOn(view, job.run, isOwn(job));
     if (lost) next = lost === 'waits' ? next : putBack(next, job, { how: lost }, now);
-    else { const computer = next.computers.find(({ name }) => name === job.run?.on); if (computer) next = weigh(next, job, computer, now, settings); }
+    else { const computer = next.computers.find(({ name }) => name === job.run?.on); if (computer) next = weigh(view = view.of(next), job, computer); }
   }
   return next.listens !== null ? next : line.listens !== null ? fitted(next, null, now, settings) : filled !== null ? fitted(next, filled, now, settings) : next;
 }
@@ -495,13 +495,13 @@ function foundAgain(view: View): Line {
   return next;
 }
 /** After a minute it shows what an unknown command needs. It gets no more than what is free beside it. */
-function weigh(line: Line, job: Job, computer: Computer, now: Moment, settings: Settings): Line {
+function weigh(view: View, job: Job, computer: Computer): Line {
+  const { line, settings } = view;
   const { run } = job;
   const its = computer.there.find((one: There) => one.run === run?.run);
   // An old number over a longer time would say less than the run uses.
   const used = its?.blind && settings.rooms?.has(computer.name) ? null : its?.core_seconds;
   if (!run || run.begun === null || run.cores < run.wants || computer.heard === null || used == null || computer.facts.cores === null) return line;
-  const view = viewOf(line, now, settings);
   if (!hasShown(run, computer) || !isWeighed(view, job.asks, computer.name)) return line;
   const cores = Math.min(weighed(used / ((computer.heard - run.begun) / 1000)), run.cores + freeOn(view, computer));
   return cores === run.cores ? line : withJob(line, { ...job, run: { ...run, cores, wants: cores } });
@@ -605,7 +605,8 @@ export function follows(state: Line, next: Line, happened: Happened, now: Moment
   view = view.of(sorted(view));
   const before = view.of(lackingSaid(view));
   const given = give(before);
-  let line = openIn(given.view.line.jobs).reduce((so, { asks, run }) => run?.on === asks.typed_on ? parted(so, asks.mark, run.on) : so, given.view.line);
+  const open = openIn(given.view.line.jobs);
+  let line = open.some((one) => one.with !== null) ? open.reduce((so, { asks, run }) => run?.on === asks.typed_on ? parted(so, asks.mark, run.on) : so, given.view.line) : given.view.line;
   const typed = happened.what === 'handed-in' ? happened.asks.mark : happened.what === 'code-refused' ? happened.mark : null;
   if (typed !== null && !isLed(line)) {
     const job = jobOf(line, typed);
