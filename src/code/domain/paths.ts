@@ -37,10 +37,14 @@ export function partsOf(word: string): { readonly before: string; readonly path:
 }
 /** Another computer has these of its own. */
 export const isOfSystem = (path: string): boolean => /^\/(bin|sbin|lib\d*|usr|opt|etc|dev|proc|sys|run|nix|System|Library|Applications)(\/|$)/.test(path);
-/** An option without a path or a number, such as `--steps 20`: it names nothing on the disk. Any other word can be the name of a link. */
+/** An option without a path, or a number with a point or without one: nobody has to look for it on the disk. */
 export const namesNothing = (word: string): boolean => /^-[^=/]*$/.test(word) || /^\d+(\.\d+)?$/.test(word);
-/** A path that only a shell or the program itself would find, in the middle of a text or of an option. */
-export const hidesPath = (word: string): boolean => (/\s/.test(word) && /[/$~]|\.\./.test(word)) || (word.startsWith('-') && partsOf(word).before === '' && word.includes('/'));
+/** A path that only a shell or the program itself would find, in the middle of a text or of an option, and one that goes back behind a name, which may be a link. */
+export const hidesPath = (word: string): boolean => (/\s/.test(word) && /[/$~]|\.\./.test(word)) || (word.startsWith('-') && partsOf(word).before === '' && word.includes('/')) || /(^|\/)(?!\.\.?\/)[^/]+\/\.\.(\/|$)/.test(word);
+/** `MINUTES=15`, as it stands behind `env`. */
+export const variableIn = (word: string): string | null => /^[A-Za-z_]\w*=([\s\S]*)$/.exec(word)?.[1] ?? null;
+/** A program that begins in another folder finds other files under the same names. */
+export const movesFolder = (word: string): boolean => /^(-C|--chdir|--directory|--cwd)(=|$)/.test(word);
 /** A program in the home of the person, by its whole path. A job gets a copy, which it finds by the name alone. */
 export const isProgram = (path: string): boolean => /\/bin\/[^/]+$/.test(path);
 

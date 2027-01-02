@@ -389,7 +389,7 @@ async function job({ resource, command, options }: Extract<Typed, { do: 'job' }>
     const typed = await code.find(folder, command, plain);
     const asksSystem = 'refused' in typed && typed.refused === 'no-system';
     const tried = asksSystem ? await code.find(folder, command, { ...plain, system }) : typed;
-    if ('refused' in tried) return { no_job: cannotBeJob(tried), as_job: null, known_by: code.knownBy(tried) };
+    if ('refused' in tried) return { no_job: cannotBeJob(tried), as_job: null, known_by: await code.knownBy(tried) };
     // Its card has changed since the first look, and keeps it in the folder now.
     if (tried.runs !== 'copy') return { no_job: true, as_job: null };
     // Whether a card keeps the same code elsewhere shows only in its files.

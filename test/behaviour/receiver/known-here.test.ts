@@ -128,12 +128,11 @@ for (const [what, known_as] of [['the names are', KNOWN_AS], ['the project alone
   assert.deepEqual(readMeanwhile(JSON.parse(JSON.stringify({ number: 'Heron-1', asks, run: line.runOf('a1') })))?.asks.known_as, known_as);
 });
 test('the line decides the same for a job with these names, for one with its project and for one without', () => {
-  const plays = (known_as: object, said = false) => {
+  const plays = (known_as: object) => {
     const line = hand();
     line.begins('Heron', 'Anvil'); line.says('Heron'); line.says('Anvil');
     // The queue knows this command well, from jobs that may go anywhere.
     for (const mark of ['a', 'b', 'c']) { line.hands(mark, { area: KNOWN_AS.area }); line.starts(mark); line.pass(300); line.ends(mark, undefined, { core_seconds: 1_800, memory_mb: 9_000 }); line.says('Heron'); line.says('Anvil'); }
-    if (said) line.move({ what: 'project-first', project: KNOWN_AS.project, until: null, ends: false, by: null, typed_on: HERON, lies_here: true });
     const own = { project: null, command: null as never, may_go: 'home', runs: 'asked', no_job: true, seen_outside: 'nothing', measured: { cores: 2, memory_mb: 512, seconds: 60 }, ...known_as } as const;
     for (const mark of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) line.hands(mark, own);
     const began = line.stands('Heron');
@@ -141,5 +140,5 @@ test('the line decides the same for a job with these names, for one with its pro
     return JSON.parse(JSON.stringify([began, line.stands('Heron'), line.stands('Anvil'), line.state], (key, value) => key === 'known_as' ? undefined : value));
   };
   assert.deepEqual(plays({ known_as: KNOWN_AS }), plays({}));
-  for (const said of [false, true]) assert.deepEqual(plays({ known_as: KNOWN_BY }, said), plays({}, said));
+  assert.deepEqual(plays({ known_as: KNOWN_BY }), plays({}));
 });

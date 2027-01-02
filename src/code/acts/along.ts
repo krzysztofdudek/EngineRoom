@@ -3,7 +3,7 @@ import { isTask } from '../domain/command.ts';
 import { isIn } from '../domain/folders.ts';
 import type { Card } from '../domain/cards.ts';
 import type { MayGo, Refused, Stays, Word } from '../domain/found.ts';
-import { folderOf, isOfMany, isOfSystem, hidesPath, isProgram, isTemporary, joined, nameOf, namesNothing, partsOf, pathsIn, relative } from '../domain/paths.ts';
+import { folderOf, isOfMany, isOfSystem, hidesPath, isProgram, isTemporary, joined, movesFolder, nameOf, namesNothing, partsOf, pathsIn, relative, variableIn } from '../domain/paths.ts';
 import { says } from '../domain/strangers.ts';
 import { besides, both, whose, type Laid } from '../domain/whose.ts';
 import type { Along } from '../ports/folder.ts';
@@ -12,8 +12,8 @@ import { wordsFor } from './kept.ts';
 
 /** `areas` are the cards of the repositories from which something goes along. */
 export type Went = { readonly words: readonly Word[]; readonly along: readonly Along[]; readonly ignored: readonly FileName[]; readonly plain: readonly Plain[]; readonly may_go: MayGo; readonly stays: Stays | null; readonly areas: readonly (Card | null)[] };
-/** A file in the home of the person and in no repository, so no job gets it. `ours`: nothing that the command names can be of another area, as far as anybody has looked. */
-export type Outside = { readonly outside: Refused; readonly ours: boolean };
+/** A file in the home of the person and in no repository, so no job gets it. `isOurs` looks whether nothing that the command names can be of another area. */
+export type Outside = { readonly outside: Refused; isOurs(): Promise<boolean> };
 /** A folder that a word names without a `/`, by its place in the repository and as it was typed. */
 export type Plain = { readonly name: FileName; readonly typed: FileName };
 export type At = { readonly top: WholePath; readonly folder: WholePath; readonly isRepository: boolean };
@@ -38,6 +38,8 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
   let alone: WholePath | null = null;
   /** Nobody has looked whose this is that the command names. */
   let isUnclear = false;
+  /** Folders of programs, and of links to what no job gets, of which nobody has asked yet whose they are. */
+  const unasked: WholePath[] = [];
   const text = (word: string) => isCommandWord(word) ? word : undefined;
 
   /** Whether this may go along, and what it does to where the job may go. */
@@ -78,18 +80,29 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
   }
 
   /**
-   * Whether all that the command names is of this area. The words behind the file were not looked for on the disk, and are not now: one that
-   * may be a path leaves a doubt, because a link can lead to the code of somebody else.
+   * Whether all that the command names is of this area. A name in the repository is looked for once, because a link can lead to the code of
+   * somebody else. A path outside of it behind the file leaves a doubt, and nobody looks for it.
    */
-  function isOurs(file: WholePath, place: number): boolean {
+  async function isOurs(file: WholePath, place: number): Promise<boolean> {
     const others = cards === 'could not ask' ? null : wordsFor(cards, may.area?.name ?? null);
     if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || says(file, others.all) || says(words.join(' '), others.all)) return false;
-    return besides(file, cards, may.area) !== 'home' && words.every((word, its) => {
-      if (hidesPath(word)) return false;
-      const { path } = partsOf(word), whole = joined(at.folder, path);
-      if (its > place && !namesNothing(word) && !(path.startsWith('/') && isOfSystem(whole) && !isIn(whole, here.home) && !isTemporary(whole, here))) return false;
-      return namesNothing(word) || (isWholePath(whole) && besides(whole, cards, may.area) !== 'home');
-    });
+    const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others.all);
+    if (!isFree(file) || !unasked.every(isFree)) return false;
+    const names = new Set<WholePath>();
+    for (const [its, word] of words.entries()) {
+      if (hidesPath(word) || (its < place && movesFolder(word))) return false;
+      const variable = variableIn(word);
+      if (variable !== null && !/^[\w.%+-]*$/.test(variable)) return false;
+      const path = variable ?? partsOf(word).path, whole = joined(at.folder, path);
+      if (path === '' || namesNothing(path) || namesNothing(word)) continue;
+      if (!isWholePath(whole) || !isFree(whole)) return false;
+      if (path.startsWith('/') && isOfSystem(whole) && !isIn(whole, here.home) && !isTemporary(whole, here)) continue;
+      // What stands before the file was looked at on the way to it, and the first word is a program.
+      if (isIn(whole, at.top)) { if (its > 0) names.add(whole); } else if (its > place) return false;
+    }
+    for (const one of names) if (await folder.staysIn(at.top, one) !== 'yes') return false;
+    for (const one of new Set(unasked)) { const where = await folder.where(one); if (typeof where === 'string' || where.kind !== 'folder') return false; }
+    return true;
   }
 
   for (const [place, word] of words.entries()) {
@@ -131,11 +144,16 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
       continue;
     }
     // A program of the person by its whole path. Jobs have a copy of it under its name.
-    if (place === 0 && isWhole && isProgram(whole) && lies.kind === 'file' && !isTemporary(lies.path, here)) { isUnclear = true; out.push(text(nameOf(whole)) ?? keeps); continue; }
+    if (place === 0 && isWhole && isProgram(whole) && lies.kind === 'file' && !isTemporary(lies.path, here)) { unasked.push(folderOf(whole) as WholePath, ...isOfSystem(lies.path) ? [] : [folderOf(lies.path) as WholePath]); out.push(text(nameOf(whole)) ?? keeps); continue; }
     if (lies.kind === 'other') return refuse('nobody-gets-it', lies.path);
     const first = !along.length;
     const brought = await takes(lies.path, lies.kind, lies.bytes);
-    if (typeof brought !== 'string') return alone === null ? brought : { outside: brought, ours: isOurs(alone, place) };
+    if (typeof brought !== 'string') {
+      const file = alone;
+      if (file === null) return brought;
+      if (whole !== lies.path) unasked.push(folderOf(whole) as WholePath);
+      return { outside: brought, isOurs: () => isOurs(file, place) };
+    }
     if (first && lies.kind === 'file' && lies.bytes <= SCRIPT_MOST) {
       const script = await folder.text(lies.path, SCRIPT_MOST);
       if (typeof script === 'string') return refuse('cannot-read', lies.path);

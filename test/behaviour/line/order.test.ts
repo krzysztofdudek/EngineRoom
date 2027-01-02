@@ -76,12 +76,22 @@ test('a job whose code stays at home goes first by the name that may be known of
   leads(queue, 'brook/a');
   assert.equal(queue.order(), 'a b');
 });
-test('a job of which others know the project alone keeps its turn when a word about that project is said', () => {
-  const queue = full();
-  queue.hands('b', takes(10, { project: 'brook/b' }));
-  queue.hands('a', takes(500, { project: null, typed_on: 'Anvil', may_go: 'home', known_as: { project: called('brook/a'), area: called('Own work'), seen_outside: 'nothing' } } as never), false);
-  leads(queue, 'brook/a');
-  assert.equal(queue.order(), 'b a');
+test('a word about a project reaches a job of which others know the project alone', () => {
+  const known_as = { project: called('brook/a'), area: called('Own work'), seen_outside: 'nothing' };
+  const own = (mark: string, queue: ReturnType<typeof hand>) => queue.hands(mark, takes(500, { project: null, typed_on: 'Anvil', may_go: 'home', known_as } as never), false);
+  const first = full();
+  first.hands('b', takes(10, { project: 'brook/b' }));
+  own('a', first);
+  leads(first, 'brook/a');
+  assert.equal(first.order(), 'a b');
+  const off = hand();
+  off.begins('Anvil', 'Heron'); off.says('Anvil'); off.says('Heron');
+  const avoids = (what: 'avoid' | 'avoid-ends') => off.move({ what, of: called('Anvil'), project: called('brook/a'), until: 1_003_600_000, because: called('a demo'), anyway: true, by: null, typed_on: called('Kettle'), lies_here: false } as never);
+  avoids('avoid');
+  own('a', off);
+  assert.equal(off.on('a'), null);
+  avoids('avoid-ends');
+  assert.equal(off.on('a'), 'Anvil');
 });
 test('what goes first ends nothing, and a job of another project begins on cores that are free', () => {
   const queue = full(DEFAULTS, 4);

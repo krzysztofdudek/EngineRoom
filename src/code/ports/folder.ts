@@ -53,6 +53,8 @@ export type Folder = {
   where(path: WholePath): Promise<Where | 'could not ask' | 'not there'>;
   /** Where a path really leads, through every link, and what stands there. `no path`: nothing can ever stand there, because it is longer than the system takes, or goes through a file or round in links. */
   lies(path: WholePath): Promise<Lies | 'could not ask' | 'not there' | 'no path'>;
+  /** Whether a name stays in this folder, which is named without a link, also when nothing lies there. Asks for that name, and where nothing lies for the folder above it. `no`: a link on the way leads out, or to nothing. */
+  staysIn(top: WholePath, path: WholePath): Promise<'yes' | 'no' | 'could not ask'>;
   text(path: WholePath, most: number): Promise<{ readonly text: string } | 'not there' | 'too large' | 'could not ask'>;
   /** Those of these names that Git ignores. */
   ignored(from: Repository, names: readonly FileName[]): Promise<readonly FileName[] | 'could not ask'>;

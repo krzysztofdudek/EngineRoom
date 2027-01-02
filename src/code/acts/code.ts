@@ -19,8 +19,8 @@ export type Kept = Pick<Picture, 'mark' | 'store' | 'may_go'>;
 export type Code = {
   /** What a typed command is, before anything leaves. Never changes the folder. */
   find(folder: WholePath, words: readonly string[], asked: Asked): Promise<Found | Refused>;
-  /** Whose work this refusal of `find` is about, when others may know that. Only for a file that no job gets, and nothing in any doubt. */
-  knownBy(refused: Refused): KnownBy | null;
+  /** Whose work this refusal of `find` is about, when others may know that. Only for a file that no job gets, and nothing in any doubt. Looks once at each word that may be a name in the repository. */
+  knownBy(refused: Refused): Promise<KnownBy | null>;
   /**
    * The picture of the folder at this moment, for what `find` of this same program gave out as a `copy`. It is kept under `~/.oma/engine-room/cache` until it is dropped.
    * The first look through a project takes a while, and one is looked through at a time: `waits` is called when this one has waited some seconds for its turn.
@@ -57,16 +57,16 @@ export function codeOf(around: Around): Code {
   /** What only `picture` needs. It holds paths of this computer, so it stands in nothing that is handed on. */
   const takes = new WeakMap<Found, Takes>();
   /** Kept beside a refusal, so that no line and no message about it can say it. */
-  const known = new WeakMap<Refused, KnownBy>();
+  const known = new WeakMap<Refused, () => Promise<KnownBy | null>>();
   return {
     async find(at, words, asked) {
       const got = await find(around, at, words, asked);
       if ('refused' in got) return got;
-      if ('no_job' in got) { if (got.known) known.set(got.no_job, got.known); return got.no_job; }
+      if ('no_job' in got) { known.set(got.no_job, got.known); return got.no_job; }
       if (got.takes) takes.set(got.found, got.takes);
       return got.found;
     },
-    knownBy: (refused) => known.get(refused) ?? null,
+    knownBy: async (refused) => await known.get(refused)?.() ?? null,
     async picture(found, waits = () => {}, at = () => {}) {
       const what = takes.get(found);
       if (!what) throw fault('a picture is only taken of what this program has found, and never of what runs in the folder');

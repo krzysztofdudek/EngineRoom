@@ -102,6 +102,15 @@ export function folderOn(person: Person): Folder {
   return {
     sum: markOf,
     where: async (at) => where(at),
+    async staysIn(top, path) {
+      for (let at: string = path; at === top || at.startsWith(`${top}/`); at = at.slice(0, at.lastIndexOf('/'))) {
+        const real = isNoPath(person, at) ? null : leadsTo(person, at);
+        if (real !== null) return real === top || real.startsWith(`${top}/`) ? 'yes' : 'no';
+        const above = leadsTo(person, at.slice(0, at.lastIndexOf('/')));
+        if (above !== null && person.files.get(`${above}/${nameOf(at)}`)?.leads !== undefined) return 'no';
+      }
+      return 'no';
+    },
     async lies(at) {
       if (isNoPath(person, at)) return 'no path';
       const real = leadsTo(person, at);

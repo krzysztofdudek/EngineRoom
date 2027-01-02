@@ -39,6 +39,8 @@ const COUNTED_STAYS = 7 * 24 * 3_600_000;
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
 const isShut = (error: unknown) => ['EACCES', 'EPERM', 'ELOOP', 'EIO', 'ENAMETOOLONG', 'EISDIR', 'EINVAL'].includes(codeOf(error));
+/** Nothing can ever stand at such a path. */
+const orNoPath = (error: unknown): null => { if (['ENAMETOOLONG', 'ENOTDIR', 'ELOOP'].includes(codeOf(error))) return null; throw error; };
 async function there<T>(ask: Promise<T>): Promise<T | 'not there' | 'could not ask'> {
   try { return await ask; } catch (error) { if (isMissing(error)) return 'not there'; if (isShut(error)) return 'could not ask'; throw error; }
 }
@@ -465,8 +467,19 @@ export function foldersOf(cache: WholePath, person: Person): Folder {
   return {
     sum(text) { const sum = createHash('sha256').update(text).digest('hex').slice(0, 24); if (!isMark(sum)) throw fault('a sum has a sign that no mark has'); return sum; },
     where,
+    async staysIn(top, path) {
+      for (let at: string = path; isIn(at, top); at = folderOf(at)) {
+        const real = await there(realpath(at).catch(orNoPath));
+        if (real === 'could not ask') return real;
+        if (real !== null && real !== 'not there') return isIn(real, top) ? 'yes' : 'no';
+        const link = await there(lstat(at).catch(orNoPath));
+        if (link === 'could not ask') return link;
+        if (link !== null && link !== 'not there') return 'no';
+      }
+      return 'no';
+    },
     async lies(path) {
-      const real = await there(realpath(path).catch((error: unknown) => { if (['ENAMETOOLONG', 'ENOTDIR', 'ELOOP'].includes(codeOf(error))) return null; throw error; }));
+      const real = await there(realpath(path).catch(orNoPath));
       if (real === null) return 'no path';
       if (real === 'not there' || real === 'could not ask') return real;
       const it = await there(stat(real));

@@ -165,19 +165,32 @@ const BY_PROJECT: Readonly<Record<string, readonly [Case, (readonly string[])?]>
   'a path of the system behind the script': [withScript(withCard({}), ['/usr/share/dict/words'])],
   'another card whose words the command does not say': [withScript(withCard({}, { client: { ...CLIENT, recognise: { ...CLIENT.recognise, words: ['wader'] } } }))],
   'its own environment, which leads to the Python of the system': [{ async lays(computer) { const its = await withScript(withCard({})).lays(computer); await computer.puts({ '/usr/bin/python3*': '', 'tidebook/.venv/pyvenv.cfg': '' }); await computer.links('tidebook/.venv/bin/python', '/usr/bin/python3'); return { ...its, words: ['.venv/bin/python', computer.path(SCRIPT)] }; } }],
+  ...Object.fromEntries(Object.entries({
+    'a program of hers by its whole path, behind env with a variable': ['env', 'MINUTES=15', '/home/alice/.local/share/found-things/tools/part1a.sh', '17b'],
+    'a program of hers by its whole path alone': ['/home/alice/.local/share/small-things/tools/run-four.sh'],
+    'a program of hers in a folder for programs, which runs the script': ['/home/alice/tools/bin/draw', '*'],
+    'a word behind the script that is the name of nothing': ['node', '*', 'flux', '--out=out.png', 'new/one.png', 'a tower at dusk'],
+    'a word that is a file or a folder of the repository': ['node', '*', 'here.txt', 'parts', './parts/one.txt', '/home/alice/tidebook/parts'],
+    'a word that is a link within the repository': ['node', '*', 'near'],
+  }).map(([what, words]) => [what, [beside(words)]] as const)),
 };
 for (const [what, [one, says]] of Object.entries(BY_PROJECT)) test(`a script that no job gets leaves the job its project: ${what}`, () => onlyItsProject(one, says));
 
 /** Her folder, the script, and a client's folder that its card names. What is typed has the script at the `*`. */
-const beside = (words: readonly string[], client: object = { recognise: { folders: ['/home/alice/osprey/**'], words: ['wader'] } }): Case => ({ async lays(computer) {
-  await tidebook(computer, { 'here.txt': 'a' }, { own: OWN, client: { ...CLIENT, ...client } });
+function beside(words: readonly string[], client: object = { recognise: { folders: ['/home/alice/osprey/**'], words: ['wader'] } }): Case { return { async lays(computer) {
+  await tidebook(computer, { 'here.txt': 'a', 'parts/one.txt': 'a' }, { own: OWN, client: { ...CLIENT, ...client } });
   await computer.repository('booking', { origin: 'git@example.com:osprey/booking.git' });
   await computer.puts({ [SCRIPT]: 'draw()', 'booking/a.ts': 'a', 'booking/bin/tool*': '', 'booking/.git/own.js': '', 'osprey/a.ts': 'a', 'osprey/run.js': '', 'Notes/wader.js': '', '/tmp/x/probe.sh': 'echo' });
   await computer.commits('booking');
   await computer.links('tidebook/data', '/home/alice/booking');
   await computer.links('Notes/link.js', '/home/alice/osprey/run.js');
-  return { words: words.map((word) => word === '*' ? computer.path(SCRIPT) : word) };
-} });
+  await computer.puts({ '.local/share/found-things/tools/part1a.sh*': '', '.local/share/small-things/tools/run-four.sh*': '', 'tools/bin/draw*': '' });
+  await computer.links('tidebook/near', 'parts');
+  await computer.links('tidebook/later', '/home/alice/booking/later.png');
+  await computer.links('booking/mine.js', '/home/alice/Notes/compare.js');
+  await computer.links('booking/bin/drawn', '/home/alice/tools/bin/draw');
+  return { words: words.map((word) => word === '*' ? computer.path(SCRIPT) : word), swaps: { folder: { ...computer.folder, staysIn: async (top, path) => path.endsWith('/shut') ? 'could not ask' : computer.folder.staysIn(top, path) } } };
+} }; }
 const DOUBTS: Readonly<Record<string, Case>> = {
   'the script lies in the folder of a client': beside(['node', '/home/alice/osprey/run.js']), 'a link leads to a script of a client': beside(['node', '../Notes/link.js']),
   'the script lies among the files of the Git of a client': beside(['node', '/home/alice/booking/.git/own.js']), 'the path of the script says a word of a client': beside(['node', '/home/alice/Notes/wader.js']),
@@ -185,15 +198,17 @@ const DOUBTS: Readonly<Record<string, Case>> = {
   'the folder of a client before the script': beside(['node', '-I/home/alice/osprey', '*']), 'a repository of a client, known by its address alone': beside(['node', '*', '/home/alice/booking/a.ts']), 'the same before the script': beside(['node', '/home/alice/booking/a.ts', '*']),
   'a link in the folder that leads to a client, behind the script': beside(['node', '*', 'data']), 'a path inside a text': beside(['sh', '-c', 'cat ../booking/a.ts', '*']), 'a program of a client': beside(['/home/alice/booking/bin/tool', '*']),
   'a word of a client in the command': beside(['node', '*', '--wader']), 'a client whose card has no words': beside(['node', '*'], { recognise: { folders: ['/home/alice/osprey/**'] } }), 'something else that it takes along': beside(['sh', '/tmp/x/probe.sh', '*']), 'a password behind the script': beside(['node', '*', `--key=${KEY}`]),
-  'a file behind the script that nobody has looked for': beside(['node', '*', 'other.txt']),
+  'a link to what does not lie there yet': beside(['node', '*', 'later']), 'such a link before the script': beside(['node', 'later', '*']), 'a way through a link': beside(['node', '*', 'data/new.png']), 'a way back behind a link': beside(['node', '*', 'data/../booking/a.ts']),
+  'a link in an option': beside(['node', '*', '--in=data']), 'a name that nobody can look at': beside(['node', '*', 'shut']), 'a link in a variable': beside(['env', 'IN=data', 'node', '*']), 'a path in a variable': beside(['env', 'IN=../booking', 'node', '*']), 'a folder to begin in': beside(['env', '-C', 'parts', 'node', '*']),
+  'a link of a client to the script': beside(['node', '/home/alice/booking/mine.js']), 'a link of a client to a program': beside(['/home/alice/booking/bin/drawn', '*']), 'a file elsewhere in her home': beside(['node', '*', '/home/alice/Notes/other.js']),
 };
 for (const [what, one] of Object.entries(DOUBTS)) test(`a doubt about anything that the command names ends without a name: ${what}`, () => nothing(one));
 
-test('for the project of a job nobody looks at more than for the refusal of the same command without --here', async () => {
+test('for the project of a job somebody looks once at each word that may be a name, and the refusal of the same command without --here looks at nothing more', async () => {
   const looked: string[] = [];
   const counted: Case = { async lays(computer) {
-    const its = await withScript(withCard({}), ['--steps', '20']).lays(computer);
-    const counts = ([name, its]: readonly [string, unknown]) => [name, (...what: unknown[]) => { const does = its as (...all: unknown[]) => unknown; looked.push(`${name} ${typeof what[0] === 'string' ? what[0] : ''}`.trim()); return does(...what); }] as const;
+    const its = await withScript(withCard({}), ['--steps', '20', '17b', '--out=new/one.png', '/usr/share/dict/words']).lays(computer);
+    const counts = ([name, its]: readonly [string, unknown]) => [name, (...what: unknown[]) => { const does = its as (...all: unknown[]) => unknown; looked.push([name, ...what.filter((one) => typeof one === 'string')].join(' ')); return does(...what); }] as const;
     const folder = Object.fromEntries(Object.entries(computer.folder).map(counts)) as unknown as typeof computer.folder;
     return { ...its, swaps: { folder } };
   } };
@@ -203,7 +218,8 @@ test('for the project of a job nobody looks at more than for the refusal of the 
   assert.equal((await typed(counted, false)).job, undefined);
   const plain = looked.splice(0).filter((one) => !isSum(one));
   const first = ['where /home/alice/tidebook', 'text /home/alice/tidebook/lease.json'];
+  const words = ['17b', 'new/one.png'].map((one) => `staysIn /home/alice/tidebook /home/alice/tidebook/${one}`);
   const forStamp = ['where /home/alice/tidebook'];
-  assert.deepEqual(here, [...first, ...plain, ...forStamp]);
+  assert.deepEqual(here, [...first, ...plain, ...words, ...forStamp]);
   assert.deepEqual([plain.at(-1), plain.filter((one) => one.startsWith('lies') && !one.includes('lock')).length], ['where /home/alice/Notes', 2], 'it ends at the script');
 });

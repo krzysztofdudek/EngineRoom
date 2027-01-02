@@ -1376,20 +1376,22 @@ Its output, command, project and title stay on Gable too: `lease wait` reads the
 Heron cpu (2 of 8 cores given): runs, 2 cores: job 452 of Heron "Tides page" brook/tidebook since 11:20
 ```
 
-**A command that no job can do, because of where its script lies, shows its project alone.** The script lies in your home folder and in no repository, as `/Users/alice/Notes/compare.js` does, and you type the command in a repository whose card lets its jobs be known. Others then see the area, the project and the `run`, where they would see other jobs of that area. They see no title, no command and no `what`, and in `lease report --json` these are `null`. Alice draws pictures on Heron with such a script, and Anvil sees it:
+**A command that no job can do, because of where its script lies, shows its project alone.** The script or the program lies in your home folder and in no repository, as `/Users/alice/Notes/compare.js` does, and you type the command in a repository whose card lets its jobs be known. It may stand behind `node` or `bash`, by itself, or behind `env` with variables such as `MINUTES=15`. Others then see the area, the project and the `run`, where they would see other jobs of that area. They see no title, no command and no `what`, and in `lease report --json` these are `null`. Alice draws pictures on Heron with such a script, and Anvil sees it:
 
 ```
 Heron gpu: runs: job 453 of Heron brook/tidebook since 11:24
 ```
 
-`lease` looks at nothing more for this than for the refusal of the same command without `--here`. So every doubt leaves the job without a name:
+A word of the command such as `data` or `out.png` can be the name of a link. So `lease` looks once where each such name leads, and reads nothing. A name of nothing, a file or a folder of the repository leaves no doubt, and neither do options, numbers and paths of the system. Every doubt leaves the job without a name:
 
 - The command takes something else along, or names a path into the folder of another area, a word of one, or a text with a path in it.
+- Behind the script stands a path outside of the repository, such as `/Users/alice/Notes/other.js` or `/tmp/out.png`.
+- A name is a link that leads out of the repository or to nothing, or `lease` cannot look at it.
+- A variable holds a path, or `env` begins in another folder with `-C`.
+- The script or the program is a link that lies in a repository, or a program in a folder `bin` that runs the script lies in one.
 - The card of another area names no `words` under `recognise`, so nobody can tell whether the command says one.
-- Behind the script stands a word that `lease` has not looked for on the disk, such as `data` or `out.png`. It could be a link to the code of somebody else. Options such as `--fast`, numbers and paths of the system leave no doubt.
-- The program is typed by a whole path in your home folder, such as `/Users/alice/tools/bin/draw`.
 
-Nobody reads the script, or compares the code of the repository with what a card keeps. The card that names the repository speaks for it. `lease first` and `lease avoid` do not reach such a job.
+Nobody reads the script, or compares the code of the repository with what a card keeps. The card that names the repository speaks for it. `lease first` and `lease avoid` with that project hold for such a job too.
 
 When anything else keeps the command here, or `lease` cannot tell, the others get a number, cores and times. That holds when no card or two cards name the code, when a card is broken or keeps the code, when something looks like a password, and for a command that cannot be a job at all, such as `docker exec`. It also holds when the command or the queue's computer has a version before 0.13.0, or before 0.15.1 for the project alone. Another computer cannot take such a job back by its number, even when it sees the name.
 
