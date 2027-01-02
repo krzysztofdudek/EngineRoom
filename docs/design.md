@@ -1074,7 +1074,7 @@ Whoever may not say a pause or a mode gets a refusal with 1: `lease: only somebo
 lease: job 486 waits for Heron, which is out of the queue since 09:12. It begins by itself when Heron is back. No longer needed: lease cancel 486
 ```
 
-**The card of an area says which computers run its jobs,** under `heavy_on` (part 12). A card of the kind `own` without that field means every computer on which that card lies, but for those that the card of a client lying there names as its own. So a new computer of your own needs no change on any card, and a client's computer runs nothing else. An own card that names such a computer by its name still goes there, and what is typed on it may still run there. `"*"` in the list of an own card means the same as no list, beside the names that stand there. On a client's card it names nobody, and such a card names each computer. `only_for` in `computers.json` (part 14) can take areas away from a computer, and never gives it one. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other.
+**The card of an area says which computers run its jobs,** under `heavy_on` (part 12). A card of the kind `own` without that field means every computer on which that card lies, but for those that the card of a client lying there names as its own. So a new computer of your own needs no change on any card, and a client's computer runs nothing else. An own card that names such a computer by its name still goes there, and what is typed on it may still run there. `"*"` in the list of an own card means the same as no list, beside the names that stand there. On a client's card it names nobody, and such a card names each computer. `only_for` in `computers.json` (part 14) can take areas away from a computer, and never gives it one. A computer runs the jobs of every area whose card names it. Anvil and Heron stand on two cards, that of Own work and that of Larch Press, a client of Alice's. Gable stands only on the card of Osprey Ferries, so it runs nothing else, and Skiff only on Till's. What is typed on a computer that the card does not name goes to one that it names. A client's computer is in the queue like any other. A blank before or after a name on a card does not count.
 
 **A computer changes its name only when nothing of it waits.** The queue knows a job under the name of the computer where it was typed, and gives it to no other name.
 
@@ -1714,6 +1714,14 @@ lease: the disk is full, so the order could not be kept. Until the queue begins 
 lease: the disk is full, so the order could not be kept. Nothing changed
 ```
 
+`limit`, `size` and `on` also stand in `computers.json`. When they cannot be written there, nothing changes, and the command says why:
+
+```
+lease: computers.json is not there, so the order could not be kept. Write the file again, then type the order again. Nothing changed
+lease: nobody can read computers.json, so the order could not be kept. lease check says where the mistake is. Mend it, then type the order again. Nothing changed
+lease: nobody can write computers.json, so the order could not be kept. Look whether the disk is full, or whether its folder takes a change. Nothing changed
+```
+
 **Too small.** A rented computer has 7 GB of memory. A job that needs more goes on by itself, as at 12:05:
 
 ```
@@ -1907,9 +1915,9 @@ All that is said of computers stands in one file where the queue is kept, `~/.om
 - **A value can end at an hour:** `{ "value": 0, "until": "2027-04-16T18:00:00Z", "then": 10, "because": "it renders a film" }`. `then` can be such a value again. For `cores` nobody has to write `then`.
 - **`limits` and `older`** hold the numbers of before 0.16, in `all` and in an entry, and a new computer needs neither. `limits` has `cores`, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds` and `briefCores`, and in `all` also `setAside`. They count only where `room` is `by-limits`, which holds while nobody says otherwise. `older` has `minutes`, `quietMinutes`, `silentSeconds`, `guestDiskGb`, `fullDiskGb`, `copies`, `lastMemoryGb`, `lastDiskGb`, `told` and `takes`, and in `all` `agedMinutes`, `unknownSeconds`, `fillSeconds` and `waitSeconds`.
 - **`lease rent limit` writes `day` and `month` into this file, and `lease rent size` writes `most`.** Each reads the file first and changes nothing else in it. `lease rent on` writes only what is missing. Whoever writes the numbers there by hand gets the same. Without an entry with `rented`, renting is switched off.
-- **Money never rises by itself.** When a version before 0.16 set a number while this file said another one, the lower one holds. `lease status` names it until somebody writes another number there or sets it with `lease rent`.
+- **Money never rises by itself.** When a version before 0.16 set a number while this file said another one, the lower one holds. `lease status` names the difference, whichever of the two is lower, until somebody writes another number there or sets it with `lease rent`.
 
-**A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. Of a mistake in `most` the last number holds. `lease status` and `lease check` name its line:
+**A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. Of a mistake in `most` the last number holds. The same goes for a field that could be meant for it, such as `mots` or `max`, and for a `rented` that is no object. `lease status` and `lease check` name its line:
 
 ```
 computers.json line 9: "computers.Kettle.person" has a wrong value, so it counts as if it were not there
@@ -1921,7 +1929,7 @@ With a mistake in `inside`, `only_for` or `takes`, or in the name of one of them
 computers.json line 8: "computers.Gable.only_for" has a wrong value, so nothing begins on Gable until that is mended
 ```
 
-The same holds for the rented ones when one of the three stands in their entry, because they are all alike: none is rented, and those that are there get no new job. With a mistake in `cores` the computer gives no cores to jobs. When `computers` itself has a wrong name, or something else stands beside it that could be meant for computers, nothing begins anywhere:
+The same holds for the rented ones when one of the three stands in their entry, because they are all alike: none is rented, and those that are there get no new job. With a mistake in `cores` the computer gives no cores to jobs. When `computers` itself has a wrong name, or a block beside it has one of the three or `cores` somewhere inside, nothing begins anywhere. Any other block, such as `notes`, is named and stops nothing. Two wrong letters count as a misspelling of `inside` and `only_for`, and for the short `takes` one, or two that have changed places:
 
 ```
 computers.json line 6: "computers.Anvil.only" is no field that Engine Room knows. "only_for" may be meant, so nothing begins on Anvil until that is mended
@@ -1933,7 +1941,8 @@ computers.json line 3: "Computers" is no field that Engine Room knows. "computer
 
 ```
 computers.json line 5: "computers.anvil" names a computer that the queue does not know. Look whether the name is right
-computers.json line 10: "computers.Rented.rented.day" says more than was set last, so 1 holds until somebody writes another number there or sets it with lease rent
+computers.json line 10: "computers.Rented.rented.day" says more than was set last without this file, so 1 holds until somebody writes another number there or sets it with lease rent
+computers.json line 11: "computers.Rented.rented.month" says less than the 60 that was set last without this file, so 40 holds until somebody writes another number there or sets it with lease rent
 ```
 
 When nobody can read the file, such as after a comma too many, what it said before holds, also after a new start of the queue. So it does when somebody deletes the file. If it never said anything, nothing begins anywhere.
@@ -1947,6 +1956,8 @@ lease: Anvil, line 5: counts as one where nobody ever is
 lease: Skiff, line 7: runs inside Heron and shares its cores
 lease: Mill has no entry: the defaults hold
 ```
+
+Of the rented ones it shows the numbers that hold. Where the file says a higher one, the line about it follows, as in `lease status`. While the queue does not answer it shows those in the file.
 
 Limits that say nothing, because `"room": "by-use"` holds wherever they stand, are named in one more line.
 

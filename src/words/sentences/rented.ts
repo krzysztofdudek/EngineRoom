@@ -124,6 +124,12 @@ export function rentOff({ now, there }: Of<'rent-off'>): string {
 }
 export const rentNotKept = ({ off }: Of<'rent-not-kept'>): string => `lease: the disk is full, so the order could not be kept. ${off === null ? 'Nothing changed'
   : `Until the queue begins anew it holds all the same: nothing new is rented, and what was rented goes ${off === 'now' ? 'now' : 'when its jobs have ended'}. Make room, and type it again`}`;
+const NOT_WRITTEN = {
+  'computers-not-there': ['computers.json is not there', 'Write the file again, then type the order again'],
+  'computers-unread': ['nobody can read computers.json', 'lease check says where the mistake is. Mend it, then type the order again'],
+  'computers-not-written': ['nobody can write computers.json', 'Look whether the disk is full, or whether its folder takes a change'],
+} as const;
+export const rentNotWritten = ({ why }: Of<'rent-not-written'>): string => `lease: ${NOT_WRITTEN[why][0]}, so the order could not be kept. ${NOT_WRITTEN[why][1]}. Nothing changed`;
 export const rentAlone = (): string => 'lease: with one computer nothing is rented. Renting needs a queue, and is switched on the computer that keeps it. Nothing changed';
 export const onlyQueueRents = (): string => 'lease: what rented computers cost is said and switched only on the computer that keeps the queue. Nothing changed';
 export const asksKey = (): string => 'Computers are rented at boat.dev. Paste the key of your account there; it is not shown: ';

@@ -84,7 +84,9 @@ test('a limit of money that a command sets stands in the file, and one that some
   await queue.later(10_000);
   assert.deepEqual(await money(queue), [true, 2.5, 40]);
   queue.place.sets('{');
-  assert.deepEqual(await queue.asks.rent(KETTLE, { ...LIMIT, key: null }), { refused: 'not-kept' }, 'nobody writes into a file that nobody can read');
+  assert.deepEqual(await queue.asks.rent(KETTLE, { ...LIMIT, key: null }), { refused: 'computers-unread' }, 'nobody writes into a file that nobody can read');
+  queue.place.removes('computers');
+  for (const order of [{ do: 'size', most: 1 }, { ...LIMIT, key: null }, { do: 'on', until: null }] as const) assert.deepEqual(await queue.asks.rent(KETTLE, order), { refused: 'computers-not-there' }, order.do);
   queue.place.sets('{"form":1}');
   await queue.later(10_000);
   assert.equal((await money(queue))?.[0], false, 'without an entry for rented ones none is rented');
@@ -139,6 +141,26 @@ test('a file that somebody deletes takes nothing away and is named, also after a
   await queue.types(HERON, own('j9'));
   assert.deepEqual([(await queue.begins(ANVIL)).length, await wrongNow(queue)], [1, []]);
 });
+test('a computer that somebody has taken out stays out through the first start, every later one and the way back', async () => {
+  const queue = await desk({ self: KETTLE, computers: [[HERON, FACTS], [ANVIL, FACTS], [KETTLE, FACTS]], tuning: '{"form":1,"computers":{"Anvil":{"person":"never"}}}' });
+  const end = queue.clock.now() + 2 * 3_600_000;
+  const out = { do: 'out', until: null, as: null, because: null } as const;
+  assert.deepEqual([await queue.asks.order(ANVIL, { ...out, of: null }), await queue.asks.order(KETTLE, { ...out, of: HERON, until: end }), await queue.asks.order(KETTLE, { ...out, of: null, as: name('Notes') })], ['done', 'done', 'done']);
+  await queue.types(HERON, own('j1'));
+  const held = async () => (await queue.status(KETTLE)).groups.map((group) => [group.name, group.held?.map(({ by, until }) => [by, until])]);
+  const was = await held();
+  assert.deepEqual(was.map(([, its]) => its?.length), [1, 1, 1]);
+  const older = () => { for (const one of ['computers', 'moved'] as const) queue.place.removes(one); was015(queue, {}); };
+  for (const [what, before] of [['the first start', older], ['a later one', () => {}], ['after the way back and forward', () => was015(queue, {})], ['the file is gone', () => queue.place.removes('computers')]] as const) {
+    before();
+    await queue.again();
+    await queue.later(10_000);
+    assert.deepEqual([await held(), (await queue.begins(ANVIL)).length + (await queue.begins(HERON)).length + (await queue.begins(KETTLE)).length], [was, 0], what);
+    if (what === 'the first start') assert.deepEqual(said(queue)?.computers?.Anvil, { person: 'never' }, 'the new file was made');
+  }
+  await queue.later(end - queue.clock.now());
+  assert.deepEqual((await held()).filter(([, its]) => its?.length === 0).map(([of]) => of), [HERON], 'an end that was said still comes');
+});
 test('a name that the queue does not know is said, and holds again for nobody once it is mended', async () => {
   const queue = await desk({ self: KETTLE, computers: [[HERON, FACTS], [ANVIL, FACTS]] });
   queue.place.sets('{\n"form":1,"computers":{\n"anvil":{"only_for":["Osprey"]},\n"Heron":{"inside":"Anvli"},\n"Rented":{"rented":{"service":"boat"}}\n}}');
@@ -173,12 +195,30 @@ test('money never rises by itself: after a way back and forward the lower number
     await queue.again();
     await queue.later(10_000);
     assert.deepEqual([await money(queue), (await queue.status(KETTLE)).rented?.wanted], [[true, 1, 40], 1]);
-    assert.deepEqual((await wrongNow(queue)).map(([path, why, holds]) => [path, why, holds]), [['computers.Rented.rented.day', 'more-than-set', 1], ['computers.Rented.rented.most', 'more-than-set', 1]]);
+    assert.deepEqual((await wrongNow(queue)).map(([path, why, holds]) => [path, why, holds]), [['computers.Rented.rented.day', 'more-than-set', 1], ['computers.Rented.rented.month', 'less-than-set', 40], ['computers.Rented.rented.most', 'more-than-set', 1]]);
   }
   queue.place.sets((queue.place.lies('computers') ?? '').replace('"day": 6', '"day": 5'));
   await queue.asks.rent(KETTLE, { do: 'size', most: 2 });
   await queue.later(10_000);
-  assert.deepEqual([await money(queue), await wrongNow(queue)], [[true, 5, 40], []], 'a person wrote the one and typed the other');
+  assert.deepEqual([await money(queue), (await wrongNow(queue)).map(([path, why]) => [path, why])], [[true, 5, 40], [['computers.Rented.rented.month', 'less-than-set']]], 'a person wrote the one and typed the other');
+});
+test('a higher number that was set without the file is named as long as the lower one of the file holds', async () => {
+  const queue = await desk({ self: KETTLE });
+  await queue.asks.rent(KETTLE, LIMIT);
+  await queue.asks.rent(KETTLE, { do: 'size', most: 1 });
+  await queue.later(10_000);
+  was015(queue, { limits: { day: 10_000_000, month: 40_000_000 }, wanted: 2 });
+  const names = async () => (await queue.status(KETTLE)).wrong_tuning.map(({ path, why, holds, set }) => [path.at(-1), why, holds, set]);
+  for (const _ of [1, 2, 3]) {
+    await queue.again();
+    await queue.later(10_000);
+    assert.deepEqual([await money(queue), (await queue.status(KETTLE)).rented?.wanted, (await names()).toSorted()], [[true, 6, 40], 1, [['day', 'less-than-set', 6, 10], ['most', 'less-than-set', 1, 2]]]);
+  }
+  await queue.asks.rent(KETTLE, { ...LIMIT, key: null });
+  assert.deepEqual(await names(), [['most', 'less-than-set', 1, 2]], 'whoever types the lower one means it');
+  queue.place.sets((queue.place.lies('computers') ?? '').replace('"most": 1', '"most": 2'));
+  await queue.later(10_000);
+  assert.deepEqual([(await queue.status(KETTLE)).rented?.wanted, await names()], [2, []]);
 });
 test('an order writes only its own number, and one that somebody has just written stays', async () => {
   const queue = await desk({ self: KETTLE });
@@ -198,12 +238,21 @@ test('a mistake in how many may be rented keeps the last number, also after a ne
   const text = (most: string) => `{"form":1,"computers":{"Rented":{"rented":{"service":"boat",${most},"day":6,"month":40}}}}`;
   queue.place.sets(text('"most":1'));
   await queue.later(10_000);
-  for (const most of ['"most":"1"', '"mst":1', '"most":-1']) for (const again of [false, true]) {
+  for (const most of ['"most":"1"', '"mst":1', '"most":-1', '"mots":1', '"max":1']) for (const again of [false, true]) {
     queue.place.sets(text(most));
     if (again) await queue.again();
     await queue.later(10_000);
-    assert.deepEqual([(await queue.status(KETTLE)).rented?.wanted, (await wrongNow(queue)).map(([, why]) => why)], [1, [most.startsWith('"most') ? 'wrong-value' : 'unknown-field']], most);
+    assert.deepEqual([(await queue.status(KETTLE)).rented?.wanted, (await wrongNow(queue)).map(([, why, holds]) => [why, holds])], [1, [[most.startsWith('"most') ? 'wrong-value' : 'unknown-field', 1]]], most);
   }
+  for (const its of ['5', 'null', '["boat"]', '"boat"']) for (const again of [false, true]) {
+    queue.place.sets(`{"form":1,"computers":{"Rented":{"rented":${its}}}}`);
+    if (again) await queue.again();
+    await queue.later(10_000);
+    assert.deepEqual([await money(queue), (await queue.status(KETTLE)).rented?.wanted, await wrongNow(queue)], [[true, 6, 40], 1, [['computers.Rented.rented', 'wrong-value', 1, 1]]], its);
+  }
+  queue.place.sets('{"form":1,"computers":{"Rented":{"rented":{"service":"boat","dya":6,"month":40}}}}');
+  await queue.later(10_000);
+  assert.equal((await queue.status(KETTLE)).rented?.wanted, 3, 'a slip in the name of another field leaves most unsaid, so the default holds');
 });
 test('a folder that takes no file is said, what was said before holds, and a start that was cut off in between still tells its lines', async () => {
   const queue = await desk({ self: KETTLE, tuning: '{"form":1}' });

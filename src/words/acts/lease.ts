@@ -153,6 +153,7 @@ async function rent(typed: RentTyped | null, shown: Show, { receiver, queue, ter
   if (mine.lone && typeof came === 'object' && 'unsure' in came) return cannot({ say: 'order-unsure', silent: 'queue', look: 'rent' });
   if (came === 'no answer' || 'unsure' in came) return notDone(shown, came, null, clock, look);
   if ('refused' in came && came.refused === 'not-kept') return cannot({ say: 'rent-not-kept', off: order?.do !== 'off' ? null : order.now ? 'now' : 'later' });
+  if ('refused' in came && (came.refused === 'computers-not-there' || came.refused === 'computers-unread' || came.refused === 'computers-not-written')) return cannot({ say: 'rent-not-written', why: came.refused });
   if ('refused' in came) return came.refused === 'may-not-steer' ? cannot({ say: 'only-queue-rents' }) : notDone(shown, came, null, clock, mine.lone ? null : look);
   const form = JSON.parse(new TextDecoder().decode(came.form)) as RentForm;
   const { rented } = form;

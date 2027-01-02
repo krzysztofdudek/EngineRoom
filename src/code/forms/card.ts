@@ -9,6 +9,9 @@ export const FORM = 1;
 
 const wrongs = (field: string, wants: Wants): Wrong => ({ why: 'wrong-value', field: isName(field) ? field : null, wants });
 
+/** Nobody sees a blank before or after a name, and with it the name would be that of another one. */
+function asName(some: unknown): Name | undefined { const its = typeof some === 'string' ? some.trim() : ''; return isName(its) ? its : undefined; }
+
 /** `called` is the name of its file without the ending, which counts when the card cannot be read. */
 export function readCard(text: string, called: string, home: WholePath): Card | Broken {
   const name = isName(called) ? called : null;
@@ -20,7 +23,7 @@ export function readCard(text: string, called: string, home: WholePath): Card | 
   if (!isObject(said)) return { name, broken: { why: 'wrong-value', field: null, wants: 'object' } };
   if (said.area === undefined) return { name, broken: { why: 'missing', field: 'area' as Name } };
   if (said.area !== FORM) return { name, broken: { why: 'unknown-form', field: 'area' as Name } };
-  const mine = typeof said.name === 'string' && isName(said.name) ? said.name : name;
+  const mine = asName(said.name) ?? name;
   if (mine === null) return { name, broken: wrongs('name', 'text') };
 
   const recognise = said.recognise ?? {};
@@ -32,7 +35,7 @@ export function readCard(text: string, called: string, home: WholePath): Card | 
 
   const wrong: Wrong[] = [];
   const or = <T>(field: string, wants: Wants, got: T | undefined, strict: T): T => { if (got !== undefined) return got; wrong.push(wrongs(field, wants)); return strict; };
-  if (said.name !== undefined && said.name !== mine) wrong.push(wrongs('name', 'text'));
+  if (said.name !== undefined && asName(said.name) === undefined) wrong.push(wrongs('name', 'text'));
   const words = or('recognise.words', 'texts', listOf(recognise.words, asWord), []);
   const kind = or('kind', 'kind', said.kind === undefined ? 'client' : said.kind === 'own' || said.kind === 'client' ? said.kind : undefined, 'client');
   const rented = or('rented', 'yes-or-no', said.rented === undefined ? false : typeof said.rented === 'boolean' ? said.rented : undefined, false);
@@ -40,7 +43,7 @@ export function readCard(text: string, called: string, home: WholePath): Card | 
     name: mine, repositories, folders,
     words: words.length ? words : null,
     kind,
-    heavy_on: said.heavy_on === undefined ? null : or('heavy_on', 'names', listOf(said.heavy_on, (one) => typeof one === 'string' && isName(one) ? one : undefined), []),
+    heavy_on: said.heavy_on === undefined ? null : or('heavy_on', 'names', listOf(said.heavy_on, asName), []),
     // Read in one place, so that nobody who asks a card can forget whose code it is.
     rented: kind === 'own' && rented,
     stays: or('stays', 'addresses', listOf(said.stays, asPattern), ['*' as Name]),

@@ -176,6 +176,8 @@ export const REFUSED = [
   'not-for-here',
   /** Nothing can be rented before somebody gives the key of the renting service, or another one, and before somebody has set a limit. */
   'needs-key', 'no-limit',
+  /** An order about renting that stands in `computers.json` too. */
+  'computers-not-there', 'computers-unread', 'computers-not-written',
   /** Nobody knows whether a rented computer is left, because what was kept of them cannot be read, or whether something was done, because renting had a fault. */
   'rent-unknown', 'rent-fault',
   /** What was red in a job cannot be repeated: it is not over, nothing of it was red, it has no result, or its words looked like a password and were not kept. */

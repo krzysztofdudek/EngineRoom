@@ -16,9 +16,30 @@ export type Computers = { readonly all: readonly SaidNow[]; readonly each: reado
 /** What is there of the files. `unread`: from this line on nobody can read it, or nobody can read it at all. */
 export type Stands = Computers | 'absent' | { readonly unread: number | null };
 
+/** As many as the queue rents when nobody has said a number. */
+const MOST_RENTED = 3;
+/** What holds for the rented ones, as the queue says it. `null` for each of which it says nothing. */
+export type RentHolds = Readonly<Record<'most' | 'day' | 'month', number | null>>;
+/** The file, with the numbers of the rented ones that hold. A higher one in the file is named. */
+function withHolds(said: SaidOfComputers, holds: RentHolds): Pick<SaidOfComputers, 'rented'> & { readonly wrong: readonly Wrong[] } {
+  const { rented, tuned: { wrong } } = said;
+  if (!rented) return { rented, wrong };
+  const written = { most: rented.unsure_most ? null : rented.most ?? MOST_RENTED, day: rented.money?.day ?? null, month: rented.money?.month ?? null };
+  const higher = (['most', 'day', 'month'] as const).flatMap((what): readonly Wrong[] => {
+    const [its, number] = [written[what], holds[what]];
+    return its === null || number === null || its <= number ? [] : [{ path: ['computers', rented.name, 'rented', what] as readonly string[] as Wrong['path'], why: 'more-than-set', holds: number, line: rented.lines[what] }];
+  });
+  const { day, month } = holds;
+  return {
+    rented: { ...rented, most: holds.most ?? rented.most, money: day !== null && month !== null ? { day, month } : rented.money },
+    wrong: [...wrong.map((one) => one.keeps && holds.most !== null ? { ...one, holds: holds.most } : one), ...higher].toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)),
+  };
+}
+
 /** `known`: those that have a key here. A computer without an entry is shown with them. */
-export function computersIn(said: SaidOfComputers, known: readonly Name[], now: number): Computers {
-  const { tuned: { entries, wrong, places }, lines, own_programs, rented } = said;
+export function computersIn(said: SaidOfComputers, known: readonly Name[], now: number, holds: RentHolds): Computers {
+  const { tuned: { entries, places }, lines, own_programs } = said;
+  const { rented, wrong } = withHolds(said, holds);
   const inNow = (all: readonly Entry[], from: number) => all.flatMap((entry): readonly SaidNow[] => {
     const { value, until } = saysAt(entry, now);
     return value === null ? [] : [{ what: entry.path.slice(from).join('.'), value, until }];

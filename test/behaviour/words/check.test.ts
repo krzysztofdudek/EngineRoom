@@ -19,12 +19,12 @@ const KEY = { bytes: () => new Uint8Array(32) };
 const ASKS = '{"server":{"address":"kettle.example.com:4600","key_file":"~/.oma/engine-room/config/key"}}';
 type There = {
   readonly laid?: Partial<Laid>; readonly settings?: string | 'absent'; readonly tuning?: string | 'absent' | 'could not ask'; readonly computers?: string | 'absent' | 'could not ask'; readonly moved?: string | 'absent'; readonly key?: 'right' | 'absent' | 'open-to-others';
-  readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent'; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>;
+  readonly peeked?: Peeked; readonly queue?: 'answers' | 'silent' | { readonly limit_day: number; readonly limit_month: number; readonly wanted: number }; readonly keys?: Awaited<ReturnType<KeyFiles['all']>>;
 };
 const unchanged = (lies: string): SettingsFile => ({ read: async () => lies === 'absent' || lies === 'could not ask' ? lies : { text: lies }, write: async () => assert.fail('a check changes nothing'), make: async () => assert.fail('a check changes nothing') });
 const WHOLE: Partial<Laid> = { laid: { version: nameOf('1.0.0') } };
 function look({ laid = WHOLE, settings = 'absent', tuning = 'absent', computers = 'absent', moved = 'absent', key = 'right', peeked = 'nobody', queue = 'answers', keys = 'absent' }: There = {}): Promise<Checked> {
-  const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new Uint8Array() }, order: async () => 'nobody' };
+  const own: ToOwnQueue = { rent: async () => queue === 'silent' ? { refused: 'connection-ended' } : { form: new TextEncoder().encode(JSON.stringify({ form: 1, at: '2027-04-14T12:00:00Z', fault_at: null, rented: typeof queue === 'object' ? queue : null })) }, order: async () => 'nobody' };
   return checked({
     home: HOME, memory: 32 * 2 ** 30, installed: inventedInstalled(laid), settings: unchanged(settings),
     tuning: unchanged(tuning), computers: unchanged(computers), moved: unchanged(moved),
@@ -107,6 +107,20 @@ test('each mistake in the file says what holds until it is mended, and what may 
     'line 6: "computers.Heron.core" is no field that Engine Room knows. "cores" may be meant, so 0 holds until that is mended', 'line 7: "computers.Rented.only_for" has a wrong value, so nothing begins on Rented until that is mended',
   ]);
   assert.deepEqual(await wrongIn('"Computers": { "Anvil": { "takes": "own" } }'), ['line 3: "Computers" is no field that Engine Room knows. "computers" may be meant, so nothing begins on any computer until that is mended']);
+});
+test('of the rented ones the number that holds is shown, and why it is not the one in the file', async () => {
+  const file = (rented: string) => `{\n"form": 1,\n"computers": { "Rented": { "rented": {\n${rented}\n} } }\n}`;
+  const said = async (rented: string, queue: NonNullable<There['queue']>) => (await linesOf({ computers: file(rented), queue, laid: KEEPS })).filter((line) => line.includes('Rented')).map((line) => line.slice('lease: '.length));
+  const shows = (most: number, day: number) => `Rented, line 3: stands for the rented ones: at most ${most} at once, for at most $${day} a day and $40 a month`;
+  const holds = (line: number, field: string, number: number) => `computers.json line ${line}: "computers.Rented.rented.${field}" says more than was set last without this file, so ${number} holds until somebody writes another number there or sets it with lease rent`;
+  const text = '"service": "boat",\n"most": 3,\n"day": 10,\n"month": 40';
+  assert.deepEqual(await said(text, { limit_day: 6, limit_month: 40, wanted: 1 }), [shows(1, 6), holds(5, 'most', 1), holds(6, 'day', 6)]);
+  assert.deepEqual(await said(text, { limit_day: 10, limit_month: 40, wanted: 3 }), [shows(3, 10)]);
+  assert.deepEqual(await said(text, 'answers'), [shows(3, 10)], 'a queue that has set nothing yet says no number');
+  const slip = '"service": "boat",\n"mots": 3,\n"day": 6,\n"month": 40';
+  const isNone = 'computers.json line 5: "computers.Rented.rented.mots" is no field that Engine Room knows. "most" may be meant, so';
+  assert.deepEqual(await said(slip, { limit_day: 6, limit_month: 40, wanted: 1 }), [shows(1, 6), `${isNone} 1 holds until that is mended`]);
+  assert.equal((await said(slip, 'answers'))[1], `${isNone} what held last holds until that is mended`);
 });
 test('each thing that is not whole has its code', async () => {
   assert.deepEqual(await wrong({ laid: {} }), ['not-installed']);

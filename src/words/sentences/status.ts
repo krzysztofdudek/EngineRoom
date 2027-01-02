@@ -148,7 +148,7 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
 }
 const [FILE, OLD_FILE] = ['computers.json', 'tuning.json'];
 /** One thing in `computers.json` that is none. A queue before 0.16 says no line, because it read another file. */
-export function tuning({ path, why, holds, line, meant, shuts }: Status['wrong_tuning'][number]): string {
+export function tuning({ path, why, holds, set, keeps, line, meant, shuts }: Status['wrong_tuning'][number]): string {
   const where = line === undefined || line === null ? '' : ` line ${line}`;
   if (why === 'not-there') return `${FILE} is not there, so what it said before holds until somebody writes it again`;
   if (why === 'not-written') return `nobody can write ${FILE} into its folder, so what was said before it holds`;
@@ -157,8 +157,9 @@ export function tuning({ path, why, holds, line, meant, shuts }: Status['wrong_t
   }
   const its = `${where ? FILE : 'tuning'}${where}: "${path.join('.')}"`;
   if (why === 'unknown-name') return `${its} names a computer that the queue does not know. Look whether the name is right`;
-  if (why === 'more-than-set') return `${its} says more than was set last, so ${holds} holds until somebody writes another number there or sets it with lease rent`;
-  const so = shuts ? `nothing begins on ${shuts.on ?? 'any computer'} until that is mended` : holds !== null ? `${holds} holds ${where ? 'until that is mended' : 'as before'}` : where ? 'it counts as if it were not there' : 'the default holds';
+  if (why === 'more-than-set') return `${its} says more than was set last without this file, so ${holds} holds until somebody writes another number there or sets it with lease rent`;
+  if (why === 'less-than-set') return `${its} says less than the ${set} that was set last without this file, so ${holds} holds until somebody writes another number there or sets it with lease rent`;
+  const so = shuts ? `nothing begins on ${shuts.on ?? 'any computer'} until that is mended` : holds !== null ? `${holds} holds ${where ? 'until that is mended' : 'as before'}` : keeps ? 'what held last holds until that is mended' : where ? 'it counts as if it were not there' : 'the default holds';
   return `${its} ${why === 'unknown-field' ? 'is no field that Engine Room knows' : 'has a wrong value'}${meant ? `. "${meant}" may be meant` : ''}, so ${so}`;
 }
 

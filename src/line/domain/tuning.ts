@@ -147,11 +147,11 @@ export type Entry = {
 };
 type Later = Pick<Entry, 'until' | 'then' | 'later'>;
 /**
- * `unknown-name`: the queue knows no computer that is called so. `more-than-set`: a lower number was set last, and holds. `not-there` and `not-written` are said of the file itself.
+ * `unknown-name`: the queue knows no computer that is called so. `more-than-set`: a lower number was set last without the file, and holds. `less-than-set`: a higher one was, `set`, and that in the file holds. `not-there` and `not-written` are said of the file itself.
  * `holds`: what holds instead. `null`: the default. `line`: where it stands in `computers.json`. `meant`: the field that it may be a misspelling of.
- * `shuts`: until it is mended nothing begins on this computer, or on any when it has no name.
+ * `keeps`: what held last holds, and only the queue knows that number. `shuts`: until it is mended nothing begins on this computer, or on any when it has no name.
  */
-export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value' | 'unknown-name' | 'more-than-set' | 'not-there' | 'not-written'; readonly holds: Entry['value'] | null; readonly meant?: Name; readonly line?: number; readonly shuts?: { readonly on: Name | null } };
+export type Wrong = { readonly path: Entry['path']; readonly why: 'unknown-field' | 'wrong-value' | 'unknown-name' | 'more-than-set' | 'less-than-set' | 'not-there' | 'not-written'; readonly holds: Entry['value'] | null; readonly set?: number; readonly keeps?: true; readonly meant?: Name; readonly line?: number; readonly shuts?: { readonly on: Name | null } };
 export type Tuned = { readonly entries: readonly Entry[]; readonly wrong: readonly Wrong[]; readonly places?: Places };
 export const UNTUNED: Tuned = { entries: [], wrong: [] };
 

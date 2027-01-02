@@ -25,7 +25,8 @@ All that is said of computers now stands in one file, and a new computer needs o
 - `lease status` names an entry whose name is that of no computer in the queue.
 - When nobody can read the file, or somebody has deleted it, what it said last holds, also after a new start of the queue.
 - `lease rent limit` and `lease rent size` write their numbers into `computers.json`. Whoever writes them there by hand gets the same.
-- When the file and an older version have set two numbers for renting, the lower one holds, and `lease status` names it.
+- When the file and an older version have set two numbers for renting, the lower one holds, and `lease status` says so.
+- A name on a card, under `name` or `heavy_on`, is read without a blank before or after it. Until now `"Anvil "` named another computer than `"Anvil"`.
 - Renting needs an entry with `rented` in `computers.json`. The first start makes one when renting was set up. Whoever takes it out switches renting off.
 - `emptyMinutes` is now `empty_minutes`, and a line about an empty rented computer says it so.
 - A job that waits for a limit somebody has set says `by computers.json`. Until now it said `by the tuning` or `by tuning.json`.

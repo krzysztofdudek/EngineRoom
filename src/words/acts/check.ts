@@ -3,7 +3,8 @@ import { isName, isWholePath, type Name, type WholePath } from '../../shared/dom
 import { fault } from '../../shared/domain/fault.ts';
 import { knownFrom, lacksAddress, type KeyFiles, type Peek, type SettingsFile, type ToOwnQueue } from '../../talk/offers.ts';
 import { readComputers, readMoved } from '../../line/offers.ts';
-import { changedSince, computersIn, type OfQueue } from '../domain/computers.ts';
+import type { RentForm } from '../../telling/offers.ts';
+import { changedSince, computersIn, type OfQueue, type RentHolds } from '../domain/computers.ts';
 import { judged, type ComputerKey, type Found, type Unusable } from '../domain/check.ts';
 import type { Check } from '../forms/check.ts';
 import type { Installed } from '../ports/installed.ts';
@@ -26,12 +27,16 @@ async function keysOf(keys: KeyFiles, folder: WholePath): Promise<NonNullable<Fo
 
 const DAY_MS = 86_400_000;
 const parsed = (text: string): unknown => { try { return JSON.parse(text); } catch (error) { if (error instanceof SyntaxError) return undefined; throw error; } };
-async function ofQueue({ computers, moved, tuning }: Pick<ToCheck, 'computers' | 'moved' | 'tuning'>, known: readonly Name[], runs: boolean, now: number): Promise<OfQueue> {
+function rentHolds(own: Awaited<ReturnType<ToOwnQueue['rent']>> | null): RentHolds {
+  const its = typeof own === 'object' && own && 'form' in own ? (parsed(new TextDecoder().decode(own.form)) as RentForm | undefined)?.rented : null;
+  return { most: its?.wanted ?? null, day: its?.limit_day ?? null, month: its?.limit_month ?? null };
+}
+async function ofQueue({ computers, moved, tuning }: Pick<ToCheck, 'computers' | 'moved' | 'tuning'>, known: readonly Name[], runs: boolean, holds: RentHolds, now: number): Promise<OfQueue> {
   const [said, once, old] = [await computers.read(), await moved.read(), await tuning.read()];
   const made = typeof once === 'object' ? readMoved(parsed(once.text)) ?? null : null;
   const its = typeof said === 'object' ? readComputers(said.text, now) : null;
   return {
-    stands: said === 'absent' ? said : its && 'tuned' in its ? computersIn(its, known, now) : { unread: its && 'line' in its ? its.line : null },
+    stands: said === 'absent' ? said : its && 'tuned' in its ? computersIn(its, known, now, holds) : { unread: its && 'line' in its ? its.line : null },
     made, isNew: made !== null && now - made.at < DAY_MS, changed: made && typeof said === 'object' ? changedSince(made, said.text) : [], hasOld: typeof old === 'object', runs, now,
   };
 }
@@ -59,5 +64,5 @@ export async function checked({ home, memory, installed, settings, computers, mo
     receiver: typeof peeked === 'object' ? { version: running, trouble: peeked.trouble, queue: peeked.queue } : peeked,
   });
   const all = kept === 'could not ask' && !wrong.some(({ code }) => code === 'could-not-ask') ? [...wrong, { code: 'could-not-ask' as const, of: null }] : wrong;
-  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed, queue: keeps && await ofQueue({ computers, moved, tuning }, typeof keeps.computers === 'object' ? keeps.computers.map(({ name }) => name) : [], keeps.answers, now()) };
+  return { form: { version, receiver_version: running, whole: !all.length, wrong: all, computers: keeps && typeof keeps.computers === 'object' ? keeps.computers : null }, faults, number, unaddressed, queue: keeps && await ofQueue({ computers, moved, tuning }, typeof keeps.computers === 'object' ? keeps.computers.map(({ name }) => name) : [], keeps.answers, rentHolds(own), now()) };
 }

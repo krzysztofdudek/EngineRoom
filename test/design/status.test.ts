@@ -245,11 +245,12 @@ test('a wrong value of the tuning says what holds instead', async () => {
 });
 test('what only the queue can tell of the file of the computers is said in the status', async () => {
   const file = (why: string) => ({ path: ['computers.json'], why, holds: null });
-  const wrong_tuning = [{ path: ['computers', 'anvil'], why: 'unknown-name', holds: null, line: 5 }, { path: ['computers', 'Rented', 'rented', 'day'], why: 'more-than-set', holds: 1, line: 9 }, file('not-there'), file('not-written')];
+  const wrong_tuning = [{ path: ['computers', 'anvil'], why: 'unknown-name', holds: null, line: 5 }, { path: ['computers', 'Rented', 'rented', 'day'], why: 'more-than-set', holds: 1, line: 9 }, { path: ['computers', 'Rented', 'rented', 'month'], why: 'less-than-set', holds: 40, set: 60, line: 10 }, file('not-there'), file('not-written')];
   const { screen } = await types(['status', '--all'], { time: '14:10', form: JSON.stringify({ ...saved, wrong_tuning }) });
   assert.deepEqual(screen.out.split('\n').filter((line) => line.includes('computers.json') && !line.includes('held to')), [
     'computers.json line 5: "computers.anvil" names a computer that the queue does not know. Look whether the name is right',
-    'computers.json line 9: "computers.Rented.rented.day" says more than was set last, so 1 holds until somebody writes another number there or sets it with lease rent',
+    'computers.json line 9: "computers.Rented.rented.day" says more than was set last without this file, so 1 holds until somebody writes another number there or sets it with lease rent',
+    'computers.json line 10: "computers.Rented.rented.month" says less than the 60 that was set last without this file, so 40 holds until somebody writes another number there or sets it with lease rent',
     'computers.json is not there, so what it said before holds until somebody writes it again', 'nobody can write computers.json into its folder, so what was said before it holds',
   ]);
 });

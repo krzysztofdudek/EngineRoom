@@ -202,7 +202,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     good = { text, said: { ...said, tuned } };
     isNews = true;
     wrongTuning = tuned.wrong;
-    rentTuned = { wrong: [], tuning: { most: said.rented?.wrong_most ? rentTuned.tuning.most : said.rented?.most ?? TUNING.most, waitSeconds: said.wait_seconds ?? TUNING.waitSeconds, emptyMinutes: said.rented?.empty_minutes ?? TUNING.emptyMinutes } };
+    rentTuned = { wrong: [], tuning: { most: said.rented?.unsure_most ? rentTuned.tuning.most : said.rented?.most ?? TUNING.most, waitSeconds: said.wait_seconds ?? TUNING.waitSeconds, emptyMinutes: said.rented?.empty_minutes ?? TUNING.emptyMinutes } };
   }
   async function tunes(): Promise<void> {
     const now = await file.read();
@@ -285,16 +285,24 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   });
   await movesKey();
   const renter = rent = holdRent({ holding, clock, chance: holds.chance, renting: renting(serviceKey), tuning: () => ({ ...rentTuned.tuning, ...rentedShut(tuned.places) !== null && { shut: true as const } }), settings, lets: () => ({ has: (mark) => letsRent(jobOf(holding.state, mark)) }) });
+  type NoFile = 'computers-not-there' | 'computers-unread';
+  /** The file as a command may write into it. `not yet`: it was never made. */
+  async function toWrite(): Promise<{ readonly text: string; readonly said: SaidOfComputers } | 'not yet' | NoFile> {
+    const now = await file.read();
+    if (now === 'absent') return good ? 'computers-not-there' : 'not yet';
+    const said = typeof now === 'string' ? undefined : readComputers(now.text, clock.now());
+    return typeof now === 'string' || !said || !('tuned' in said) ? 'computers-unread' : { text: now.text, said };
+  }
   /**
    * What a person has said of rented ones in a command stands in the file too. Without the file the command says so, and nothing is different. Nothing else
    * in the file changes, whoever has just written it, and only what an entry needs to be one is added.
    */
-  const writesRented = (order: Exclude<RentOrder, { readonly do: 'off' }>) => inTurn('computers', async (): Promise<'kept' | 'could not ask'> => {
-    const now = await file.read();
+  const writesRented = (order: Exclude<RentOrder, { readonly do: 'off' }>) => inTurn('computers', async (): Promise<'kept' | 'computers-not-written' | NoFile> => {
+    const now = await toWrite();
     // As long as the files of before hold, the state alone says it, and the new file is made from that.
-    if (now === 'absent' && !good) return 'kept';
-    const said = typeof now === 'string' ? undefined : readComputers(now.text, clock.now());
-    if (typeof now === 'string' || !said || !('tuned' in said)) return 'could not ask';
+    if (now === 'not yet') return 'kept';
+    if (typeof now === 'string') return now;
+    const { said } = now;
     const { wanted } = renter.state;
     const numbers = {
       ...!said.rented && wanted !== null && { most: wanted }, ...(!said.rented || (order.do === 'on' && !said.rented.money)) && inDollars(),
@@ -302,7 +310,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     };
     if (Object.keys(numbers).length === 0) return 'kept';
     const next = withRented(now.text, numbers);
-    return next !== undefined && await file.write(next) === 'kept' ? 'kept' : 'could not ask';
+    return next !== undefined && await file.write(next) === 'kept' ? 'kept' : 'computers-not-written';
   });
   /** Dollars that are kept, as the file says them. */
   const inDollars = () => { const { limits } = renter.state; return limits && { day: limits.day / DOLLAR, month: limits.month / DOLLAR }; };
@@ -324,20 +332,21 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     isMade = true;
   });
   let isMade = false;
-  /** Numbers in the file that are higher than what holds. */
+  /** Numbers in the file that are higher than what holds, or lower than what was set without it. */
   let higher: Tuned['wrong'] = [];
   /**
    * Brings the file and the state together. Whichever of the two somebody has changed since they were compared last holds. When the state was changed without
    * the file, as by a version before 0.16, or nobody can tell, the lower number holds, because money never rises by itself. Without an entry none is rented.
+   * `ordered`: what somebody has just set with a command.
    */
-  async function rentsAsSaid(): Promise<void> {
+  async function rentsAsSaid(ordered: readonly Money[] = []): Promise<void> {
     higher = [];
     if (!good || unread !== null || renter.state.unread) return;
     const { said: { rented: its } } = good;
     const { limits, wanted, on } = renter.state;
     if (!its) { if (on) await renter.order({ do: 'off', now: false }); return; }
-    const last = lies<{ readonly file: Numbers; readonly kept: Numbers }>(COMPARED);
-    const said: Numbers = { most: its.wrong_most ? null : its.most ?? TUNING.most, day: its.money && Math.round(its.money.day * DOLLAR), month: its.money && Math.round(its.money.month * DOLLAR) };
+    const last = lies<{ readonly file: Numbers; readonly kept: Numbers; readonly passed?: Partial<Numbers> }>(COMPARED);
+    const said: Numbers = { most: its.unsure_most ? null : its.most ?? TUNING.most, day: its.money && Math.round(its.money.day * DOLLAR), month: its.money && Math.round(its.money.month * DOLLAR) };
     const kept: Numbers = { most: wanted, day: limits?.day ?? null, month: limits?.month ?? null };
     const lower: Money[] = [];
     const holds = (what: Money): number | null => {
@@ -348,14 +357,23 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     };
     const now: Numbers = { most: holds('most'), day: holds('day'), month: holds('month') };
     if (lower.length) says?.({ lower_holds: lower });
+    /** Higher ones that were set without the file, as long as nobody has said another number since. */
+    const passed: Partial<Record<Money, number>> = {};
+    for (const what of MONEY) {
+      const [written, set] = [said[what], lower.includes(what) ? kept[what] : last?.file[what] === said[what] && !ordered.includes(what) ? last.passed?.[what] : null];
+      if (written !== null && set != null && now[what] === written && set > written) passed[what] = set;
+    }
     if (now.most !== null && now.most !== wanted && (wanted !== null || its.most !== null)) await renter.order({ do: 'size', most: now.most });
     if (now.day !== null && now.month !== null && (limits ? limits.day !== now.day || limits.month !== now.month : await serviceKey() !== null)) await renter.order({ do: 'limit', limits: { day: now.day, month: now.month } });
-    higher = MONEY.flatMap((what) => {
-      const [written, number] = [said[what], now[what]];
-      return written === null || number === null || written <= number ? [] : [{ path: ['computers', its.name, 'rented', what] as readonly string[] as Tuned['wrong'][number]['path'], why: 'more-than-set' as const, holds: what === 'most' ? number : number / DOLLAR, line: its.lines[what] }];
+    higher = MONEY.flatMap((what): Tuned['wrong'] => {
+      const [written, number, set] = [said[what], now[what], passed[what]];
+      const at = { path: ['computers', its.name, 'rented', what] as readonly string[] as Tuned['wrong'][number]['path'], line: its.lines[what] };
+      const shown = (some: number) => what === 'most' ? some : some / DOLLAR;
+      if (written === null || number === null) return [];
+      return written > number ? [{ ...at, why: 'more-than-set', holds: shown(number) }] : set !== undefined ? [{ ...at, why: 'less-than-set', holds: shown(written), set: shown(set) }] : [];
     });
     const { limits: money, wanted: size } = renter.state;
-    const compared = JSON.stringify({ file: { ...said, most: said.most ?? last?.file.most ?? null }, kept: { most: size, day: money?.day ?? null, month: money?.month ?? null } });
+    const compared = JSON.stringify({ file: { ...said, most: said.most ?? last?.file.most ?? null }, kept: { most: size, day: money?.day ?? null, month: money?.month ?? null }, ...Object.keys(passed).length > 0 && { passed } });
     if (holding.beside.get(COMPARED) !== compared) await holding.keep({ puts: new Map([[COMPARED, compared]]) });
   }
   /** What is wrong in the file, with what only the queue can tell: whether it knows a computer by its name, and which number holds. */
@@ -364,9 +382,8 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     if (!isThere) return wrongTuning;
     const { said: { names, rented: its } } = good;
     const known = new Set<Name | null>([self(), its?.name ?? null, ...holding.state.expects, ...holding.state.computers.map(({ name }) => name)]);
-    const isMost = ({ path }: Tuned['wrong'][number]) => its?.wrong_most != null && path.length === 4 && path[1] === its.name && path[3] === its.wrong_most;
     return [
-      ...wrongTuning.map((one) => isMost(one) ? { ...one, holds: renter.state.wanted ?? rentTuned.tuning.most } : one),
+      ...wrongTuning.map((one) => one.keeps ? { ...one, holds: renter.state.wanted ?? rentTuned.tuning.most } : one),
       ...names.filter(({ name }) => !known.has(name)).map(({ path, line }) => ({ path, why: 'unknown-name' as const, holds: null, line })), ...higher,
     ].toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0));
   }
@@ -810,14 +827,16 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const { limits, stopped } = renter.state;
     if (order.do === 'limit' && order.key === null && (await serviceKey() === null || stopped?.why === 'refuses-key')) return no('needs-key');
     if ((order.do === 'on' || order.do === 'size') && !limits) return no('no-limit');
+    if (order.do !== 'off') { const may = await toWrite(); if (may === 'computers-not-there' || may === 'computers-unread') return no(may); }
     if (order.do === 'limit' && order.key !== null) { const kept = await writesKey(order.key); if (kept !== 'kept') return notOrdered(kept === 'no-room' ? kept : 'fault'); }
     if (order.do !== 'off') {
-      if (await writesRented(order) !== 'kept') return no('not-kept');
+      const wrote = await writesRented(order);
+      if (wrote !== 'kept') return no(wrote);
       await tunes();
     }
     const how = await renter.order(order.do === 'limit' ? { do: order.do, limits: { day: order.day, month: order.month } } : order);
     if (how !== 'kept') return notOrdered(how);
-    await rentsAsSaid();
+    await rentsAsSaid(order.do === 'limit' ? ['day', 'month'] : order.do === 'size' ? ['most'] : []);
     // The service hears of it now, and not with the next look at the clock.
     await renter.tick();
     // What these two change shows at once, so nobody waits for the service.

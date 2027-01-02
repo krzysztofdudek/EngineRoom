@@ -136,6 +136,9 @@ test('with a mistake in what keeps something away from a computer it gets nothin
   assert.deepEqual(wrongs(read({ form: 1, Anvil: { only_for: ['Osprey'] } })).map(([path, why, , on]) => [path, why, on]), [['Anvil', 'unknown-field', 'Anvil']], 'also beside the others');
   assert.deepEqual(wrongs(read({ form: 1, computers: [] })).map(([path, , , on]) => [path, on]), [['computers', null]], 'and none gets anything when nobody can tell of whom it speaks');
   for (const block of ['computer', 'Computers', 'machines']) assert.deepEqual(wrongs(read({ form: 1, [block]: { Anvil: { only_for: ['Osprey'] } } })).map(([path, why, , on]) => [path, why, on]), [[block, 'unknown-field', null]]);
+  assert.deepEqual(wrongs(read({ form: 1, old: { machines: { Anvil: { inside: 'Heron' } } } })).map(([path, , , on]) => [path, on]), [['old', null]], 'however deep it stands');
+  for (const some of [{ a: 'b' }, 'Anvil is loud', { Anvil: { colour: 'red', tags: ['loud'] } }, []]) assert.deepEqual(wrongs(read({ form: 1, notes: some, computers: {} })).map(([path, why, , on]) => [path, why, on]), [['notes', 'unknown-field', undefined]], `nothing in it keeps anything away: ${JSON.stringify(some)}`);
+  for (const [field, on] of [['tags', undefined], ['name', undefined], ['takse', 'Anvil'], ['taeks', 'Anvil'], ['taken', 'Anvil'], ['insdie', 'Anvil']] as const) assert.deepEqual(wrongs(of({ Anvil: { [field]: 'own' } })).map(([path, why, , shuts]) => [path, why, shuts]), [[`computers.Anvil.${field}`, 'unknown-field', on]], field);
   assert.deepEqual(wrongs(read({ form: 1, al: { room: 'by-use' } })).map(([path, why, , on]) => [path, why, on]), [['al', 'unknown-field', undefined]], 'what is said for all keeps nothing away');
 });
 test('a computer whose word on its cores is a mistake gives none', () => {

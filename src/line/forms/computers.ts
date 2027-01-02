@@ -11,7 +11,7 @@ export type OwnPrograms = readonly { readonly program: Name; readonly with?: rea
 /** A computer that is named, and the way to where that is. */
 export type Names = { readonly name: Name; readonly path: Entry['path']; readonly line: number };
 /** What is said of the rented ones, which are all alike. `day` and `month` are dollars, and `null` while nobody has said both. `empty_minutes` is `null` without a word. */
-export type SaidOfRented = { readonly name: Name; readonly most: number | null; /** The field that should say `most`, when that is a mistake. */ readonly wrong_most: Name | null; readonly money: { readonly day: number; readonly month: number } | null; readonly empty_minutes: number | null; /** Where each number stands, or its entry. */ readonly lines: Readonly<Record<'most' | 'day' | 'month', number>> };
+export type SaidOfRented = { readonly name: Name; readonly most: number | null; /** Somebody has tried to say `most`, and nobody can tell which number. */ readonly unsure_most: boolean; readonly money: { readonly day: number; readonly month: number } | null; readonly empty_minutes: number | null; /** Where each number stands, or its entry. */ readonly lines: Readonly<Record<'most' | 'day' | 'month', number>> };
 export type Said = { readonly tuned: Tuned; readonly own_programs: ReadonlyMap<Name, OwnPrograms>; readonly rented: SaidOfRented | null; readonly wait_seconds: number | null; /** Where the entry of each computer begins. */ readonly lines: ReadonlyMap<Name, number>; /** Every computer of which something is said, and every one inside which another one runs. */ readonly names: readonly Names[] };
 
 /** What judges one value. */
@@ -43,7 +43,12 @@ function isNear(name: string, meant: string, most = 2): boolean {
   for (const [at, letter] of [...name.toLowerCase()].entries()) row = row.reduce<number[]>((next, above, to) => [...next, to === 0 ? at + 1 : Math.min(above + 1, (next[to - 1] ?? 0) + 1, (row[to - 1] ?? 0) + (letter === meant[to - 1] ? 0 : 1))], []);
   return (row.at(-1) ?? 0) <= most;
 }
-const guardMeantBy = (field: string) => field.toLowerCase().startsWith('only') ? 'only_for' : GUARDS.find((guard) => isNear(field, guard));
+/** One letter is wrong, too many or too few, or two that stand side by side have changed places. */
+const isSlip = (name: string, meant: string) => isNear(name, meant, 1) || [...meant].some((letter, at) => name.toLowerCase() === `${meant.slice(0, at)}${meant[at + 1] ?? ''}${letter}${meant.slice(at + 2)}`);
+/** `takes` is so short that two wrong letters make another word of it, such as `tags`. */
+const guardMeantBy = (field: string) => field.toLowerCase().startsWith('only') ? 'only_for' : GUARDS.find((guard) => guard === 'takes' ? isSlip(field, guard) : isNear(field, guard));
+/** Something that keeps work away from a computer stands in it, however deep. */
+const guards = (some: unknown): boolean => fieldsOf(some)?.some(([field, its]) => guardMeantBy(field) !== undefined || isNear(field, 'cores', 1) || guards(its)) === true;
 
 /** `line`: nobody can read it from there on. */
 export function read(written: string, now: number): Said | NoJson {
@@ -59,7 +64,7 @@ export function read(written: string, now: number): Said | NoJson {
   const lines = new Map<Name, number>();
   const names_: Names[] = [];
   const shownWay = (path: readonly string[]) => path.filter((name): name is Name => isName(name));
-  function bad(path: readonly string[], why: Wrong['why'], on?: Name | null, more: Pick<Wrong, 'meant'> & { readonly holds?: number } = {}): void {
+  function bad(path: readonly string[], why: Wrong['why'], on?: Name | null, more: Pick<Wrong, 'meant' | 'keeps'> & { readonly holds?: number } = {}): void {
     if (wrong.some((one) => one.path.join('\n') === shownWay(path).join('\n'))) return;
     if (on === null) all_shut = now; else if (on !== undefined) shut.set(on, now);
     wrong.push({ path: shownWay(path), why, holds: null, line: lineOf(path), ...more, ...on !== undefined && { shuts: { on } } });
@@ -101,16 +106,22 @@ export function read(written: string, now: number): Said | NoJson {
     if (rented) return bad(path, 'wrong-value');
     const its: { most: number | null; empty_minutes: number | null; day: number | null; month: number | null } = { most: null, empty_minutes: null, day: null, month: null };
     const reads = { most, day: dollars, month: dollars, empty_minutes: minutes };
-    const isMost = (way: Entry['path']) => way.length === path.length + 1 && isNear(way.at(-1) ?? '', 'most', 1);
-    each(path, value, (way, some, field) => {
+    const fields = fieldsOf(value);
+    const isSaid = fields?.some(([field]) => field === 'most') === true;
+    const isOther = (field: string) => ['service', 'day', 'month', 'empty_minutes'].some((one) => isSlip(field, one) || field.toLowerCase().startsWith(one));
+    let unsure_most = false;
+    const unsure = (way: readonly string[], why: Wrong['why'], meant?: Name) => { unsure_most = true; bad(way, why, undefined, { keeps: true, ...meant && { meant } }); };
+    if (!fields) unsure(path, 'wrong-value'); else if (isTwice([...path, 'most'])) unsure([...path, 'most'], 'wrong-value');
+    if (fields) each(path, value, (way, some, field) => {
       if (field === 'service') { if (some !== 'boat') bad(way, 'wrong-value'); return; }
-      if (!(field in reads)) return bad(way, 'unknown-field');
+      // Without a word on `most` the default holds, and that can be more than what somebody has tried to say.
+      if (!(field in reads)) return isSaid || isOther(field) ? bad(way, 'unknown-field') : unsure(way, 'unknown-field', isSlip(field, 'most') ? 'most' as Name : undefined);
       const number = reads[field as keyof typeof reads](some);
-      if (number === undefined) bad(way, 'wrong-value'); else its[field as keyof typeof reads] = number;
+      if (number !== undefined) its[field as keyof typeof reads] = number; else if (field === 'most') unsure(way, 'wrong-value'); else bad(way, 'wrong-value');
     });
     const { day, month } = its;
     if ((day === null) !== (month === null)) bad(path, 'wrong-value');
-    rented = { name, most: its.most, wrong_most: its.most === null ? wrong.find((one) => isMost(one.path))?.path.at(-1) as Name | undefined ?? null : null, lines: { most: lineOf([...path, 'most']), day: lineOf([...path, 'day']), month: lineOf([...path, 'month']) }, empty_minutes: its.empty_minutes, money: day !== null && month !== null ? { day, month } : null };
+    rented = { name, most: its.most, unsure_most, lines: { most: lineOf([...path, 'most']), day: lineOf([...path, 'day']), month: lineOf([...path, 'month']) }, empty_minutes: its.empty_minutes, money: day !== null && month !== null ? { day, month } : null };
   }
   function ofOne(path: readonly string[], value: unknown, name: Name): void {
     const as = (...rest: readonly string[]) => ['computers', name, ...rest] as readonly string[] as Entry['path'];
@@ -155,9 +166,9 @@ export function read(written: string, now: number): Said | NoJson {
   function besides(name: string, its: ReturnType<typeof fieldsOf>): void {
     if (isNear(name, 'computers')) return bad([name], 'unknown-field', null, { meant: 'computers' as Name });
     if (!its?.length || isNear(name, 'all', 1)) return bad([name], 'unknown-field');
-    // Whoever writes a computer beside the others meant it to be one of them. Of anything else nobody can tell of which ones it speaks.
+    // Whoever writes a computer beside the others meant it to be one of them. Of another block nobody can tell of which ones it speaks, and that harms only when it keeps something away.
     const isComputer = its.some(([field]) => (FIELDS_OF_ONE as ReadonlySet<string>).has(field) || guardMeantBy(field));
-    bad([name], 'unknown-field', isComputer && isName(name) ? name : null);
+    bad([name], 'unknown-field', isComputer ? isName(name) ? name : null : its.some(([, one]) => guards(one)) ? null : undefined);
   }
   for (const [name, value] of all) {
     if (name === 'form') continue;

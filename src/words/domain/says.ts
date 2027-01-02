@@ -156,6 +156,7 @@ export type Says =
   | { readonly say: 'rent-off'; readonly now: boolean; /** Those of which the service has not said that they are gone. */ readonly there: readonly Name[] }
   /** `off`: what was ordered was `off`, and whether with `--now`. */
   | { readonly say: 'rent-not-kept'; readonly off: 'now' | 'later' | null }
+  | { readonly say: 'rent-not-written'; readonly why: 'computers-not-there' | 'computers-unread' | 'computers-not-written' }
   | { readonly say: 'rent-alone' | 'only-queue-rents' | 'asks-key' }
   | { readonly say: 'no-key'; readonly why: 'nobody' | 'no-key' | 'cut' }
   | { readonly say: 'wrong-words'; readonly wrong: WrongWords }

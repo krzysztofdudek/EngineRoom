@@ -38,6 +38,9 @@ test('what is wrong on a card is read in the way that lets nothing out', () => {
   }
   for (const kind of ['client', undefined, 'mine']) assert.equal((card({ ...OWN, kind, rented: true }) as Card).rented, false, `no card of a client lets code go to a rented computer: ${kind}`);
   assert.deepEqual((card({ area: 1 }, 'fresh') as Card).kind, 'client', 'a card that says nothing is that of a client');
+  const blank = card({ ...OWN, name: ' Own work ', heavy_on: ['Anvil ', '\u00a0Heron'] }) as Card;
+  assert.deepEqual([blank.name, blank.heavy_on, blank.wrong], ['Own work', ['Anvil', 'Heron'], []], 'nobody sees a blank before or after a name');
+  assert.deepEqual((card({ ...OWN, heavy_on: ['Anvil', ' '] }) as Card).heavy_on, [], 'a blank alone is no name');
   const words = (said: unknown) => { const got = card({ ...OWN, recognise: { ...OWN.recognise, words: said } }) as Card; return [got.words, got.wrong.map((one) => one.field)]; };
   for (const [said, reads, wrong] of [[['Osprey ', 'gull-19'], ['Osprey', 'gull-19'], []], [[], null, []], [undefined, null, []], ['osprey', null, ['recognise.words']], [['osprey', 5], null, ['recognise.words']], [['o'], null, ['recognise.words']]] as const) assert.deepEqual(words(said), [reads, wrong], JSON.stringify(said));
   const broken: readonly (readonly [what: unknown, why: string, field: string | null])[] = [
