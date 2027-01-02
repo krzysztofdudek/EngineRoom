@@ -46,14 +46,19 @@ export function talkOf(way: 'here' | 'wire', form: number | string): { readonly 
 export const savedOf = (form: string, number: number | string): string => readFileSync(new URL(`../saved/${form}/${number}.json`, import.meta.url), 'utf8');
 
 export type LaidDown = { readonly version: string; readonly sum: string; readonly files: readonly { readonly form: string; readonly name: string; readonly text: string }[] };
-/** All examples of each version that has stood on somebody's computer, and one sum over the names and the content of them. */
-export function laidDown(): readonly LaidDown[] {
-  const from = new URL('../saved/laid-down/', import.meta.url);
-  return readdirSync(from).sort().map((version) => {
-    const its = new URL(`${version}/`, from);
-    const files = globSync('*/*/*', { cwd: its }).sort().map((name) => ({ form: name.split('/').slice(0, 2).join('/'), name, text: readFileSync(new URL(encodeURI(name), its), 'utf8') }));
-    return { version, sum: createHash('sha256').update(JSON.stringify(files.map(({ name, text }) => [name, text]))).digest('hex'), files };
-  });
+const LAID = new URL('../saved/laid-down/', import.meta.url);
+/** Each version that has stood on somebody's computer. */
+export const laidVersions = (): readonly string[] => readdirSync(LAID).sort();
+const laid = new Map<string, LaidDown>();
+/** All examples of such a version, and one sum over the names and the content of them. They are read by the first test that asks. */
+export function laidBy(version: string): LaidDown {
+  const known = laid.get(version);
+  if (known) return known;
+  const its = new URL(`${version}/`, LAID);
+  const files = globSync('*/*/*', { cwd: its }).sort().map((name) => ({ form: name.split('/').slice(0, 2).join('/'), name, text: readFileSync(new URL(encodeURI(name), its), 'utf8') }));
+  const all = { version, sum: createHash('sha256').update(JSON.stringify(files.map(({ name, text }) => [name, text]))).digest('hex'), files };
+  laid.set(version, all);
+  return all;
 }
 export const rowsIn = (text: string): readonly string[] => text.split('\n').filter((line) => line.startsWith('{')).map((line) => line.replace(/,$/, ''));
 /** The messages of both sides, one side after the other when an empty line stands between them. */

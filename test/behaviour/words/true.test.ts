@@ -61,7 +61,9 @@ function* states(): Generator<Case> {
     }
   }
 }
-const STATES = [...states()];
+let known: readonly Case[] | null = null;
+/** Made by the first test that asks. Every process that runs tests loads this file, and most of them run none of these. */
+const allStates = () => known ??= [...states()];
 const sentence = (state: Waits) => say({ say: 'waits-for', state, reason: waitsOn(state, null, NOW)?.reason ?? null, now: NOW });
 const isTooBig = (one: Reason) => one.why === 'short-memory' && one.card != null;
 
@@ -115,7 +117,7 @@ function untrue({ uncut, state: { reasons, renting, left_out } }: Case, says: st
 }
 
 test('the sentence is true of all that the queue knows, for each reason alone and beside each other one', () => {
-  const wrong = STATES.flatMap((one) => { const says = sentence(one.state); const why = untrue(one, says); return why ? [`${why}: ${one.uncut.map((its) => `${its.on} ${its.why}`).join(', ')}, ${one.state.renting}, ${one.state.left_out}: ${says}`] : []; });
+  const wrong = allStates().flatMap((one) => { const says = sentence(one.state); const why = untrue(one, says); return why ? [`${why}: ${one.uncut.map((its) => `${its.on} ${its.why}`).join(', ')}, ${one.state.renting}, ${one.state.left_out}: ${says}`] : []; });
   assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} untrue`);
 });
 test('the same from the first word of each computer on, with the reasons that the line finds itself', () => {
@@ -151,7 +153,7 @@ test('the same from the first word of each computer on, with the reasons that th
 });
 test('two states with one sentence are one cause, so nothing is printed twice', () => {
   const keys = new Map<string, string>();
-  for (const renting of [...RENTING, 'none'] as const) for (const never_rented of renting === 'none' ? ['too-large', 'project-says-no', 'gpu', null] as const : [null]) for (const { state } of STATES) {
+  for (const renting of [...RENTING, 'none'] as const) for (const never_rented of renting === 'none' ? ['too-large', 'project-says-no', 'gpu', null] as const : [null]) for (const { state } of allStates()) {
     if (state.renting !== (renting === 'none' ? null : renting)) continue;
     const of = { ...state, never_rented };
     const [says, key] = [sentence(of), waitsOn(of, null, NOW)?.key ?? ''];

@@ -30,7 +30,7 @@ import { readTaken } from '../../../src/talk/forms/taken.ts';
 import { readTyped } from '../../../src/talk/forms/typed.ts';
 import * as wire from '../../../src/talk/forms/wire.ts';
 import { readEnded } from '../../../src/telling/forms/ended.ts';
-import { laidDown, rowsIn, sidesIn, talkOf, type Message } from '../../driver/saved.ts';
+import { laidBy, laidVersions, rowsIn, sidesIn, talkOf, type Message } from '../../driver/saved.ts';
 
 /**
  * One sum for each version. A new one gets a folder with all that lies in `test/saved` on the day on which it is laid down, and its
@@ -104,10 +104,10 @@ const READS: Readonly<Record<string, (text: string, what: string) => void>> = {
 };
 
 test('nobody has changed what a version wrote that was laid down', () => {
-  assert.deepEqual(Object.fromEntries(laidDown().map(({ version, sum }) => [version, sum])), SUMS);
+  assert.deepEqual(Object.fromEntries(laidVersions().map((version) => [version, laidBy(version).sum])), SUMS);
 });
-for (const { version, files } of laidDown()) test(`all that ${version} wrote is understood`, () => {
-  for (const { form, name, text } of files) { const reads = READS[form]; assert.ok(reads, `nobody reads ${form}`); reads(text, `${version}, ${name}`); }
+for (const version of laidVersions()) test(`all that ${version} wrote is understood`, () => {
+  for (const { form, name, text } of laidBy(version).files) { const reads = READS[form]; assert.ok(reads, `nobody reads ${form}`); reads(text, `${version}, ${name}`); }
 });
 
 /** What such a version passes over without a word: a kind of news that it does not know. */
@@ -121,8 +121,8 @@ const hearsOf = (its: readonly Message[], today: readonly Message[]) => {
   const known = new Set(its.map(says));
   return today.filter((one) => known.has(says(one)));
 };
-for (const { version, files } of laidDown()) for (const way of ['here', 'wire'] as const) test(`a program of ${version} at the other end of talk/${way} finds every field that it knows in what is said today`, () => {
-  const [its, now] = [sidesIn(files.find(({ form }) => form === `talk/${way}`)?.text ?? ''), talkOf(way, 1)];
+for (const version of laidVersions()) for (const way of ['here', 'wire'] as const) test(`a program of ${version} at the other end of talk/${way} finds every field that it knows in what is said today`, () => {
+  const [its, now] = [sidesIn(laidBy(version).files.find(({ form }) => form === `talk/${way}`)?.text ?? ''), talkOf(way, 1)];
   for (const [side, all] of [now.questions, now.answers].entries()) {
     const today = hearsOf(its[side] ?? [], all);
     assert.deepEqual(today.map(({ word }) => word), its[side]?.map(({ word }) => word));
