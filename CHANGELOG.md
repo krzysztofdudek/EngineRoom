@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.1
+## 0.15.1 (2027-01-02)
 
 The computer that keeps the queue needs 0.15.1 for this, and so does each computer where such a job is typed. With an older one on either side the job has no name on the other computers, as before.
 
