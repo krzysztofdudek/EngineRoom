@@ -8,7 +8,7 @@ import { says } from '../domain/strangers.ts';
 import { besides, both, whose, type Laid } from '../domain/whose.ts';
 import type { Along } from '../ports/folder.ts';
 import type { Around } from './code.ts';
-import { wordsFor } from './kept.ts';
+import { wordsFor, wordsSaid } from './kept.ts';
 
 /** `areas` are the cards of the repositories from which something goes along. */
 export type Went = { readonly words: readonly Word[]; readonly along: readonly Along[]; readonly ignored: readonly FileName[]; readonly plain: readonly Plain[]; readonly may_go: MayGo; readonly stays: Stays | null; readonly areas: readonly (Card | null)[] };
@@ -84,9 +84,9 @@ export async function goesAlong({ folder, here }: Around, words: readonly string
    * somebody else. A path outside of it behind the file leaves a doubt, and nobody looks for it.
    */
   async function isOurs(file: WholePath, place: number): Promise<boolean> {
-    const others = cards === 'could not ask' ? null : wordsFor(cards, may.area?.name ?? null);
-    if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || says(file, others.all) || says(words.join(' '), others.all)) return false;
-    const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others.all);
+    const others = cards === 'could not ask' ? null : wordsSaid(cards, may.area?.name ?? null);
+    if (!at.isRepository || may_go === 'home' || along.length || isUnclear || !others || says(file, others) || says(words.join(' '), others)) return false;
+    const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others);
     if (!isFree(file) || !unasked.every(isFree)) return false;
     const names = new Set<WholePath>();
     for (const [its, word] of words.entries()) {

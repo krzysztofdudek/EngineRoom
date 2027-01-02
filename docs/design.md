@@ -1389,9 +1389,9 @@ A word of the command such as `data` or `out.png` can be the name of a link. So 
 - A name is a link that leads out of the repository or to nothing, or `lease` cannot look at it.
 - A variable holds a path, or `env` begins in another folder with `-C`.
 - The script or the program is a link that lies in a repository, or a program in a folder `bin` that runs the script lies in one.
-- The card of another area names no `words` under `recognise`, so nobody can tell whether the command says one.
+- Nobody can read a card, or the `words` of another area under `recognise`.
 
-Nobody reads the script, or compares the code of the repository with what a card keeps. The card that names the repository speaks for it. `lease first` and `lease avoid` with that project hold for such a job too.
+A card of another area without `words` leaves no doubt here, because no command, title or path leaves. Nobody reads the script, or compares the code of the repository with what a card keeps. The card that names the repository speaks for it. `lease first` and `lease avoid` with that project hold for such a job too.
 
 When anything else keeps the command here, or `lease` cannot tell, the others get a number, cores and times. That holds when no card or two cards name the code, when a card is broken or keeps the code, when something looks like a password, and for a command that cannot be a job at all, such as `docker exec`. It also holds when the command or the queue's computer has a version before 0.13.0, or before 0.15.1 for the project alone. Another computer cannot take such a job back by its number, even when it sees the name.
 
