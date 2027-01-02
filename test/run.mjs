@@ -3,7 +3,7 @@
 //   node test/run.mjs                 the types, the law, and the tests that a change can reach
 //   … --all                           every test anew
 //   node test/run.mjs <test file>…    while you build: these files alone, without the types and the law
-//   … --jobs <n>                      on fewer cores, when others need the machine
+//   … --jobs <n>                      in so many processes: fewer when others need the machine, more when the clock counts and processor time does not
 //   … --landing                       every test anew and the whole law, as before a landing or a release; the time of the law is shown apart
 //   … --node                          the tests in Node's own runner, to see that both run the same ones and say the same
 //   … --names                         also says the name of each test
@@ -38,7 +38,9 @@ const WAITS_FROM_MS = 200;
 const root = fileURLToPath(new URL('../', import.meta.url));
 const given = process.argv.slice(2);
 const at = given.indexOf('--jobs');
-const jobs = (at >= 0 && Number(given[at + 1])) || Number(process.env.LEASE_CORES) || availableParallelism();
+/** Each process loads the program and has Node make its code of it anew. With 12 of them the same tests take about 40 % more processor time than with 4. */
+const PROCESSES = 4;
+const jobs = (at >= 0 && Number(given[at + 1])) || Math.min(PROCESSES, Number(process.env.LEASE_CORES) || availableParallelism());
 const has = (word) => given.includes(word);
 const only = given.filter((one, index) => !one.startsWith('--') && (at < 0 || index !== at + 1));
 const HERE = createHash('sha256').update(root).digest('hex').slice(0, 12);
