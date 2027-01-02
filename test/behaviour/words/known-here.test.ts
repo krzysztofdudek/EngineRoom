@@ -161,6 +161,9 @@ const BY_PROJECT: Readonly<Record<string, readonly [Case, (readonly string[])?]>
   ...Object.fromEntries(['its card names another computer', 'its card lets others see all of it', 'its card lets others count it', 'a client\'s code, as its card says'].map((what) => [what, [withScript(MAY[what] as Case)] as const])),
   'it does not say which system it needs, where there are several': [{ lays: async (computer) => ({ ...await withScript(withCard({})).lays(computer), more: { several: true } }) }],
   'it does not say what it does': [withScript(withCard({})), []],
+  'an own card that names no computer': [withScript(withCard({ heavy_on: undefined }))],
+  'an own card that names one and every other': [withScript(withCard({ heavy_on: ['Anvil', '*'] }))],
+  'an own card that names no computer, beside that of a client that names this one': [withScript(withCard({ heavy_on: undefined }, { client: { ...CLIENT, heavy_on: ['Heron'] } }))],
   'options and numbers behind the script': [withScript(withCard({}), ['--steps', '20', '--fast', '-n', '0.5'])],
   'a path of the system behind the script': [withScript(withCard({}), ['/usr/share/dict/words'])],
   'another card whose words the command does not say': [withScript(withCard({}, { client: { ...CLIENT, recognise: { ...CLIENT.recognise, words: ['wader'] } } }))],
@@ -230,6 +233,7 @@ const DOUBTS: Readonly<Record<string, Case>> = {
   'a program of a client in a hidden folder, to which her own environment leads': hidden('/home/alice/.osprey/bin/py'), 'an environment that leads into a repository': hidden('/home/alice/.tools/bin/py'),
   'more words than anybody looks at': beside(['node', '*', ...Array.from({ length: 50 }, (_, nth) => `w${nth}`)]),
   'the project says a word of a client': named({ project: 'wader-fork' }), 'the folder of the repository says one': named({ folder: 'work/wader-old' }), 'the project has the name of what a card keeps': named({ project: 'booking', stays: ['example.com/osprey/booking'] }), 'its folder has': named({ folder: 'work/booking-copy', stays: ['example.com/osprey/booking'] }),
+  'the same of an own card that names no computer': named({ project: 'osprey-fork', stays: ['example.com/osprey/*'], own: { heavy_on: undefined } }),
   'the project says whose work a card keeps': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'] }), 'the same when the card has no words': named({ project: 'osprey-fork', stays: ['example.com/osprey/booking'], words: undefined }), 'nobody can read what a client keeps': named({ stays: 7 }), 'nobody can read the words of a client': named({ words: 7 }),
   ...Object.fromEntries(Object.entries({
     'all of an owner': { project: 'osprey-fork', stays: ['example.com/osprey/*'] }, 'the same without the host': { project: 'osprey-fork', stays: ['osprey/*'] }, 'everything': { project: 'osprey-fork', stays: ['*'] }, 'everything, said with stars alone': { project: 'osprey-fork', stays: ['example.net/*/*'] },

@@ -94,7 +94,7 @@ export async function goesAlong({ folder, here, clock }: Around, words: readonly
     // What the card of this area keeps says nothing against its own project.
     const ofOthers = wordsSaid(cards.filter(({ card }) => card !== area), area.name);
     if (!ofOthers || says(words.join(' '), others) || says(called.join('\n'), ofOthers) || called.some((one) => saysKept(one, cards, project, area))) return false;
-    const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area) !== 'home' && !says(path, others);
+    const isFree = (path: string) => isWholePath(path) && besides(path, cards, may.area, here.name) !== 'home' && !says(path, others);
     if (!isFree(file) || !unasked.every(isFree) || isOfRunning(joined(at.folder, words[0] ?? '')) || words[place]?.includes('..')) return false;
     const names = new Set<WholePath>();
     for (const [its, word] of words.entries()) {

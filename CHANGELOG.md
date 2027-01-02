@@ -8,7 +8,7 @@ All that is said of computers now stands in one file, and a new computer needs o
 
 - `tuning.json` counts no more. The queue makes `~/.oma/engine-room/config/computers.json` of it at the first start, with the same effect, and leaves the old file where it is. Whatever writes into `tuning.json` has to write into `computers.json` from then on.
 - A card of the kind `own` without `heavy_on` now means every computer on which that card lies, but for those that the card of a client lying there names as its own. Until now its jobs stayed where they were typed. To keep them there, write that one computer under `heavy_on` before you upgrade.
-- Read `lease check` on the computer that keeps the queue after the upgrade. For a day it says each line that was written into the new file and each that was left out. It is also the place to look before you go back to 0.15.0: it names what was changed in `computers.json` since, because 0.15.0 reads only the old files.
+- Read `lease check` on the computer that keeps the queue after the upgrade. For a day it says each line that was written into the new file and each that was left out. It is also the place to look before you go back to 0.15.1: it names what was changed in `computers.json` since, because 0.15.1 reads only the old files.
 - A computer whose group or own programs stand only in `computers.json` needs 0.16.0 itself. An older one does not know them while the queue is silent. Leave `group` and `own_programs` in its `computer.json` until then.
 
 ### Added
