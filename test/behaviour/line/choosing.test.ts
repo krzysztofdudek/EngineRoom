@@ -524,6 +524,21 @@ test('beyond its three a project begins only what is known to be over within ten
     if (!on) assert.deepEqual(whys(queue, 'd'), { Anvil: 'enough-copies' }, what);
   }
 });
+test('beyond its three a project begins a job for the graphics card however long it takes, because it holds no cores', () => {
+  const GB = 1024;
+  const long = { measured: { cores: 1, memory_mb: null, seconds: 3000 } };
+  const begun = (facts: Parameters<typeof queueOf>[0][string], asks: object, others = 0) => {
+    const queue = queueOf({ Anvil: { cores: 6, gpu: true, ...facts } });
+    for (const mark of ['a', 'b', 'c']) queue.hands(mark, { ...long, command: mark });
+    for (let nth = 0; nth < others; nth += 1) queue.hands(`o${nth}`, { ...long, command: `o${nth}`, project: 'brook/harbour' });
+    queue.hands('d', { ...asks, command: 'd' });
+    return queue.on('d') ?? whys(queue, 'd');
+  };
+  const waits = { Anvil: 'enough-copies' };
+  assert.deepEqual([begun({}, { ...long, gpu: true }), begun({}, { measured: null, gpu: true }), begun({}, long)], ['Anvil', 'Anvil', waits]);
+  assert.deepEqual(begun({ disk_free_mb: 31 * GB }, { ...long, gpu: true }), waits, 'its copy needs room as any other');
+  assert.deepEqual(begun({ cores: 4 }, { ...long, gpu: true }, 2), waits, 'another project waits that could run there');
+});
 test('beyond its three a project begins a job only while the disk has room for each copy that may still grow', () => {
   const GB = 1024;
   const queue = queueOf({ Anvil: { cores: 12, disk_free_mb: 52 * GB } });

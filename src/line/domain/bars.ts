@@ -411,17 +411,20 @@ function fullFor(view: View, job: Job, computer: Computer, ...beside: readonly J
 export const BEYOND_SECONDS = 600;
 /** So much room a copy takes with its packages, and so long it may still grow after its run has begun. */
 const [COPY_MB, GROWS_MS] = [5 * 1024, 300_000];
+/** Whether a job would hold cores for longer than another project should wait for them, or takes them in a pause of other work. */
+function holdsCores(view: View, job: Job, computer: Computer): boolean {
+  const seconds = secondsKnown(view, asksOn(job.asks, computer.facts.system), true);
+  const needs = coresFor(view, job, computer);
+  return seconds === null || seconds * wantsFor(view, job.asks, computer) / needs > BEYOND_SECONDS || (needs <= freeOn(view, computer) && needs > freeThroughout(view, computer));
+}
 /**
- * Whether the limit for one project holds there now: for a job that is not known to be over soon, while its cores are free only in a pause
- * of other work, while the disk has too little room for more copies, or while somebody else waits who could begin there once runs are over. One whose own project has as many jobs there does
- * not count, or both would keep the rest empty for each other.
+ * Whether the limit for one project holds there now: for a job that holds cores which others could want, while the disk has too little room
+ * for more copies, or while somebody else waits who could begin there once runs are over. One whose own project has as many jobs there
+ * does not count, or both would keep the rest empty for each other. A job for the graphics card holds no cores.
  */
 function holdsCopies(view: View, job: Job, computer: Computer): boolean {
   const { line, now, settings } = view;
-  const seconds = secondsKnown(view, asksOn(job.asks, computer.facts.system), true);
-  const needs = coresFor(view, job, computer);
-  if (seconds === null || seconds * wantsFor(view, job.asks, computer) / needs > BEYOND_SECONDS) return true;
-  if (needs <= freeOn(view, computer) && needs > freeThroughout(view, computer)) return true;
+  if (!job.asks.gpu && holdsCores(view, job, computer)) return true;
   const growing = besides(line, computer).reduce((sum, one) => sum + strangersOn(view, one).length
     + heldOn(view, one.name).filter((held) => !isOwn(held.job) && (held.run.begun === null || now.awake - held.run.begun < GROWS_MS)).length, 1);
   if (lately(view, computer).some(({ disk_free_mb }) => disk_free_mb !== null && disk_free_mb - growing * COPY_MB < on(settings, computer.name).guestDiskGb * 1024)) return true;
