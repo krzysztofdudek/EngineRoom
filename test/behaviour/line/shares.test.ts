@@ -23,7 +23,7 @@ function yard(its: Readonly<Record<string, Partial<Facts>>>, settings = DEFAULTS
   const markOf = (mark: string, k: number) => { const one = shares(mark).find(({ share }) => share?.k === k); if (!one) throw new Error(`no share ${k} of ${mark}`); return one.asks.mark as string; };
   const own = Object.assign(queue, {
     says_all: says, away, shares, markOf,
-    waits(minutes: number) { for (let nth = 0; nth < minutes * 2; nth += 1) { queue.pass(30); says(); } },
+    waits(minutes: number, every = 30) { for (let left = minutes * 60; left > 0; left -= every) { queue.pass(every); says(); } },
     /** All that have their place begin. */
     allStart() { for (const { asks, run, over } of queue.state.jobs) if (run && !run.begun && !run.end && !over) queue.starts(asks.mark); },
     running: (mark: string) => shares(mark).flatMap(({ run, over, share }) => run && !run.end && !over && share ? [share.k] : []),
@@ -138,7 +138,7 @@ test('of work that nobody has measured there are as many shares as free places, 
   queue.allStart(); queue.waits(2);
   queue.hands('check', large());
   assert.equal(queue.job('check').split, undefined);
-  queue.starts('check'); queue.waits(50); queue.ends('check', RED, { core_seconds: 2_100, memory_mb: 500 }); queue.waits(1);
+  queue.starts('check'); queue.waits(50, 60); queue.ends('check', RED, { core_seconds: 2_100, memory_mb: 500 }); queue.waits(1);
   queue.hands('again', large());
   assert.equal(queue.job('again').split?.n, 6);
 });
@@ -162,7 +162,7 @@ test('the next share takes the last place of its job before any other job, and e
   const [first] = queue.running('check'), on = queue.on(queue.markOf('check', first ?? 0));
   queue.waits(1);
   for (const mark of ['old', 'landing']) queue.hands(mark, { project: 'brook/other', command: mark, landing: mark === 'landing', ...needs(1, 1_800) });
-  queue.waits(40);
+  queue.waits(40, 60);
   queue.ends('before'); queue.waits(1);
   const other = queue.on('landing');
   assert.ok(other !== null && other !== on, 'the place that the job never had goes to whoever is next');
@@ -193,7 +193,7 @@ test('a landing in shares, or one that has waited for long, keeps no computer wh
     for (const on of two) for (const [cores, which] of [[3, 'wide'], [1, 'thin']] as const) queue.hands(`${which} ${on}`, { project: `brook/${which}`, command: `${which} ${on}`, may_go: [on], ...needs(cores, 9_000) });
     queue.allStart(); queue.says_all();
     queue.hands('check', large({ landing, ...needs(4, 1_200), shares: { ...SHARES, only: { n: 4, ks: [1, 2, 3, 4] } } }));
-    queue.allStart(); queue.waits(landing ? 1 : 32);
+    queue.allStart(); queue.waits(landing ? 1 : 32, 60);
     if (!runs) { queue.away.add('Anvil'); queue.waits(10); }
     assert.equal(queue.running('check').length, runs ? 1 : 0);
     for (const on of two) queue.ends(`thin ${on}`);
@@ -463,7 +463,7 @@ test('the parts of a check that was cut by hand wait since they were handed in, 
   queue.ends('part 1');
   assert.equal(queue.on('part 2'), 'Anvil', 'the other one has only just come');
   assert.equal(queue.job('part 3').since, since);
-  queue.starts('part 2'); queue.waits(40); queue.ends('part 2');
+  queue.starts('part 2'); queue.waits(40, 60); queue.ends('part 2');
   assert.equal(queue.on('other'), 'Anvil');
   queue.starts('other'); queue.ends('other');
   assert.equal(queue.on('part 3'), 'Anvil');
@@ -497,7 +497,7 @@ test('another job of the same project that has waited as long does not wait behi
   for (let k = 1; k <= 3; k += 1) queue.hands(`part ${k}`, { command: `npm run check -- --share ${k}/3`, tree: TREE, ...needs(1, 600) });
   queue.starts('part 1'); queue.waits(1);
   queue.hands('own', { command: 'own', ...needs(1, 600) }); queue.waits(1);
-  queue.hands('other', { project: 'brook/other', command: 'other', ...needs(1, 600) }); queue.waits(40);
+  queue.hands('other', { project: 'brook/other', command: 'other', ...needs(1, 600) }); queue.waits(40, 60);
   const order: string[] = [];
   for (let last = 'part 1', nth = 0; nth < 4; nth += 1) {
     queue.ends(last);
