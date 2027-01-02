@@ -51,6 +51,19 @@ test('a reason that has a code of the status stands there, any other one beside 
   assert.deepEqual([said({ on: false }, 'project-says-no'), said({ wanted: 0 }, 'project-says-no')], [[null], [null]]);
 });
 
+test('the status has a code for each reason why nothing more is rented, and none for renting that is off or has stopped', async () => {
+  const queue = await desk();
+  const why = (its: Partial<State>, ...waits: readonly number[]) => {
+    const job = (minutes: number) => ({ mark: 'j1', number: '1', project: 'brook/tidebook', area: null, size: 'default', waits_seconds: 60, expected_seconds: 120, minutes, cores: 2, small: false, others_can: false, programs: [], not: null });
+    const state: State = { ...NOTHING_RENTED, on: true, limits: { day: 60 * PRICE, month: 600 * PRICE }, listed_at: NOW, billed: { spent: 0, ends_at: null, at: NOW }, ...its };
+    const now = rentedNow(state, { listens: false, waits: waits.map(job) as never, rented: new Map(), too_large: [], taken: () => 'Rented 1' as Name }, { now: NOW, offer, tuning: TUNING }, 20);
+    return moneyOf(queue.line, { now, areas: [], jobs: [] })?.whyNotMore;
+  };
+  const pause = (starts: boolean) => ({ pause: { until: NOW + MINUTE, starts } });
+  assert.deepEqual([why({}), why({}, 20), why({}, 300), why({ billed: null }), why(pause(false)), why(pause(true))], [null, null, 'over-the-limit', 'unknown-money', 'service-pauses', 'starts-of-the-day']);
+  assert.deepEqual([why({ on: false }), why({ stopped: { why: 'refuses-key', since: NOW } })], [null, null]);
+});
+
 test('that a job waits for a rented computer is known only of one that such a computer would take', async () => {
   const queue = await desk();
   const now = rentedNow({ ...NOTHING_RENTED, limits: { day: 1, month: 1 } }, { listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 1' as Name }, { now: NOW, offer, tuning: TUNING }, 20);

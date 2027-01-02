@@ -241,3 +241,9 @@ test('with an empty one there nobody reads that one has to end first', async () 
   assert.equal(await says({ why_not: 'most-at-once' }), 'no more are rented at once, and an empty one goes for a job that needs its place');
   assert.equal(await says({ why_not: 'money-set-aside', aside: 0.9 }), '$0.90 more is set aside for what is there, and an empty one goes for a job that needs its money');
 });
+test('a code that only a newer queue knows changes nothing of what the status says', async () => {
+  const wanted = JSON.parse(await savedOf('telling/status', '1.wanted')) as { rented: object };
+  const shown = async (why_not_more: string | null) => { const { exit, screen } = await types(['status'], { time: '14:10', form: JSON.stringify({ ...wanted, rented: { ...wanted.rented, why_not_more } }) }); assert.equal(exit, 0); return screen.out; };
+  const plain = await shown(null);
+  for (const code of ['over-the-limit', 'unknown-money', 'service-pauses', 'the-moon-is-full']) assert.equal(await shown(code), plain, code);
+});

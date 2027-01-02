@@ -10,7 +10,7 @@ export const HELD_BY = ['person', 'program'] as const;
 export const LIMITS = ['short-memory', 'short-disk', 'on-battery', 'hot', 'only-landings', 'one-at-a-time'] as const;
 export const WHY_WAITING = ['no-free-cores', 'no-free-memory', 'no-free-mac', 'one-computer-only', 'after-other-work', 'needs-quiet', 'starts-now', 'nobody-takes-work'] as const;
 export const NOT_RENTED = ['needs-a-mac', 'project-says-no', 'too-large'] as const;
-export const WHY_NOT_MORE = ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'] as const;
+export const WHY_NOT_MORE = ['starts-of-the-day', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once', 'over-the-limit', 'unknown-money', 'service-pauses'] as const;
 export const UNUSUAL = ['computer-silent', 'held-without-need', 'money-ends', 'renting-stopped'] as const;
 export const ENDS = ['by-itself', 'needs-a-person'] as const;
 /** Why one computer could not take a job for which nobody was there: the codes of the line. */
@@ -80,7 +80,7 @@ export type NotSet = typeof NOT_SET[number];
 export type MendedWhy = typeof MENDED_WHY[number];
 
 // The codes of `lease rent`. A new one may come.
-export const WHY_NOTHING_RENTED = ['off', 'unknown-money', 'stopped', 'pause', 'over-the-limit', ...WHY_NOT_MORE] as const satisfies readonly WhyNot[];
+export const WHY_NOTHING_RENTED = ['off', 'unknown-money', 'stopped', 'starts-of-the-day', 'pause', 'over-the-limit', 'money-set-aside', 'money-of-the-day', 'money-of-the-month', 'most-at-once'] as const satisfies readonly WhyNot[];
 export const WHY_STOPPED = ['refuses-key', 'does-not-start'] as const satisfies readonly Stopped['why'][];
 export const MONEY_OF = ['day', 'month'] as const satisfies readonly NonNullable<Rented['money_ends']>['of'][];
 export type WhyNothingRented = typeof WHY_NOTHING_RENTED[number];

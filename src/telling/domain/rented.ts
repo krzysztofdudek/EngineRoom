@@ -26,7 +26,7 @@ export function moneyOf(line: Line, renting: Renting): Money | null {
     areas: [...new Set([...renting.areas, ...theirs])].toSorted(), on, currency: 'USD',
     works: busy.size,
     spentToday: dollars(today.spent), limitDay: dollars(limits.day), spentMonth: dollars(month.spent), limitMonth: dollars(limits.month),
-    endsAt: ends.length ? Math.min(...ends) : null, whyNotMore: WHY_NOT_MORE.find((code) => code === why_not) ?? null,
+    endsAt: ends.length ? Math.min(...ends) : null, whyNotMore: WHY_NOT_MORE.find((code) => code === (why_not === 'pause' ? 'service-pauses' : why_not)) ?? null,
     priceHour: Math.round(dollars(price_hour) * 100) / 100, switched,
     more: {
       until, aside: dollars(Math.max(today.aside, month.aside)), monthEnds: month_ends.at, isBilled: month_ends.billed, moneyEnds: money_ends?.at ?? null, moneyOf: money_ends?.of ?? null,

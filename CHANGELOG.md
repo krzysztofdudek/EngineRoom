@@ -41,6 +41,7 @@ All that is said of computers now stands in one file, and what changes from day 
 - `emptyMinutes` is now `empty_minutes`, and a line about an empty rented computer says it so.
 - A job that waits for a limit somebody has set says `by computers.json`. Until now it said `by the tuning` or `by tuning.json`.
 - In `lease status --json` an entry of `wrong_tuning` has `line`, and `shuts` with the name of the computer on which nothing begins because of it.
+- In `lease status --json` `why_not_more` can also be `over-the-limit`, `unknown-money` or `service-pauses`. Until now it was `null` then.
 - The line that the record gets for a changed setting says who changed it with a command, on which computer, and until when. For a change by hand in `computers.json` these fields stay `null`. Switching renting on or off, and taking a computer out or in, now leave such a line too.
 - `lease help agents` says when to write `any` and when `linux`, and that an agent changes what costs money only when its person asked for exactly that.
 
