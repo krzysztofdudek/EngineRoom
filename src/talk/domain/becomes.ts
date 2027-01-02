@@ -1,5 +1,6 @@
 // What a tell of the line means for the command that waits: the state or the end that it hears.
 import type { Name } from '../../shared/domain/texts.ts';
+import type { Kind } from '../../shared/domain/ways.ts';
 import { isForGood, type Because, type NeverRented, type Note } from '../../line/offers.ts';
 import type { Found, knownHere, Was } from './handed.ts';
 import type { Trouble } from './key.ts';
@@ -35,6 +36,12 @@ export function stateOf(tell: Standing, code: Was | null, found: ReturnType<type
     case 'given': return { what: 'given', number, on: tell.on };
     case 'begun': return { what: 'begun', number, on: tell.on, ...tell.system && { system: tell.system }, run: tell.run, again: tell.again, folder: tell.own_folder ? 'own' : 'copy', code, fewer: tell.fewer, smaller: tell.smaller, ...tell.shares !== undefined && { shares: tell.shares } };
   }
+}
+
+/** The queue never hears that a job that stays at home has a way for each system, so it does not say which one it took. This computer does. */
+export function ranHere<T extends ToComputer>(tell: T, here: Name, system: Kind): T {
+  if (tell.tell === 'begun') return tell.on === here && !tell.system && tell.shares === undefined ? { ...tell, system } : tell;
+  return tell.tell === 'over' && 'run' in tell.over && tell.over.on === here && !tell.over.system && !tell.over.shares ? { ...tell, over: { ...tell.over, system } } : tell;
 }
 
 /** The same for whoever asks how it stands. */

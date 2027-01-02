@@ -72,7 +72,8 @@ export type Handed = {
   /** Of a job that stays only because of `--here`. The line decides nothing by it, so all else of such a job is as nameless as of any other that stays. */
   readonly known_as?: KnownAs;
 };
-export type WayNeeds = { readonly programs: readonly Program[]; readonly docker: boolean };
+/** `to_rented`, only on Linux: what holds of rented computers in place of the one of the job. That one says no, so that an older queue, which gives the job to nobody, rents none for it. */
+export type WayNeeds = { readonly programs: readonly Program[]; readonly docker: boolean; readonly to_rented?: ToRented };
 /** `words` go behind the command, with `{k}` and `{n}` in them. `only`: these shares of so many, and no others. `on`: those of them that run again on that system, because they were red there. */
 export type Shares = { readonly words: CommandWord; readonly most: number; readonly only?: { readonly n: number; readonly ks: readonly number[]; readonly on?: On<readonly number[]> } };
 /**

@@ -63,7 +63,7 @@ export async function hold(holds: Holds): Promise<Holding | 'held' | 'no-room' |
   const kept: Kept = opened;
   const lay = opened.rows;
   const rows = (kind: string) => [...lay].filter(([name]) => name.startsWith(`${kind} `)).map(([, text]) => parsed(text));
-  const found = lay.has(HEAD) ? read(parsed(lay.get(HEAD) ?? ''), { jobs: rows('job'), computers: rows('computer'), known: rows('known') }) : undefined;
+  const found = lay.has(HEAD) ? read(parsed(lay.get(HEAD) ?? ''), { jobs: rows('job'), computers: rows('computer'), known: [...rows('known'), ...rows('known-on')] }) : undefined;
   if (found === 'newer') { await opened.close(); return 'newer'; }
 
   const before = found?.line;

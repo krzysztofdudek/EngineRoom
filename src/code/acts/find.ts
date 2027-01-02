@@ -1,7 +1,7 @@
 import { isFileName, isName, isWholePath, type FileName, type FolderName, type Mark, type Name, type WholePath } from '../../shared/domain/texts.ts';
 import { namesShare } from '../../shared/domain/named.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../shared/domain/volumes.ts';
-import { each, KINDS, KNOWS_WAYS, only, QUEUE_KNOWS_WAYS, type Kind, type On } from '../../shared/domain/ways.ts';
+import { each, KINDS, KNOWS_WAYS, only, QUEUE_KNOWS_WAYS, WAYS_ARE_GONE, type Kind, type On } from '../../shared/domain/ways.ts';
 import { canBeBehind, settingsAddress } from '../domain/address.ts';
 import { actsOutside, areTooLong, isForRest, isInContainer, LOCKS, namedBy, systemOf } from '../domain/command.ts';
 import type { Asked, Found, KnownBy, MadeThere, Prepare, Program, Refused, Stays, System, ToRented, Way, Word } from '../domain/found.ts';
@@ -9,12 +9,12 @@ import { isIn } from '../domain/folders.ts';
 import { folderOf, isOfMany, nameOf, relative } from '../domain/paths.ts';
 import { secretInWords } from '../domain/secrets.ts';
 import type { Named, NamedWay, Settings } from '../domain/settings.ts';
-import { behind } from '../domain/ways.ts';
+import { behind as withTyped } from '../domain/ways.ts';
 import { together, unrented, whose, type Laid } from '../domain/whose.ts';
 import { readCard } from '../forms/card.ts';
 import { readProject } from '../forms/project.ts';
 import type { Along, Where } from '../ports/folder.ts';
-import { goesAlong } from './along.ts';
+import { goesAlong, type At } from './along.ts';
 import type { Around, Here } from './code.ts';
 
 /** What a picture has to be taken of. */
@@ -72,7 +72,7 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const ways = named?.on ?? null;
   // What was typed is not what runs then, so it has nothing of its own that a computer could need.
   const volumes = ways ? [] : named?.volumes ?? [];
-  const variables = withVolumes(ways ? [] : named?.variables ?? [], volumes);
+  const variables = ways ? [WAYS_ARE_GONE] : withVolumes(named?.variables ?? [], volumes);
   const what = {
     project: projectOf(theirs.repository, repository?.main ?? from.top), repository: theirs.repository, in_repository: repository !== null, area: area?.name ?? null, ...together([area]), system, system_by: named && named.system !== 'any' ? 'settings' : 'typed',
     needs: { ...ways ? { programs: [{ name: QUEUE_KNOWS_WAYS, least: null }], docker: false } : neededBy(named ?? { programs: [], volumes }), arm: needs('arm'), memory: needs('memory') },
@@ -101,8 +101,11 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   const prepared = await preparedBy(around, from, named, settings, system);
   if ('refused' in prepared) return prepared;
   const to_rented: ToRented = says !== 'no' && says !== 'unknown' && prepared.packages.length && !prepared.made_there && theirs.may_go !== 'home' && theirs.may_go.rented ? 'packages' : says;
-  const may = secretInWords(words) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'default' || to_rented === 'large' ? theirs : unrented(theirs, here.name);
-  const went = await goesAlong(around, words, { top: from.top, folder: typedAt, isRepository: repository !== null }, cards, { ...may, area });
+  const at = { top: from.top, folder: typedAt, isRepository: repository !== null };
+  const own = await ownWords(around, ways, system === 'any' && theirs.may_go === 'home' ? here.system : system, at, cards, { ...theirs, area });
+  if ('refused' in own) return own;
+  const may = [words, ...KINDS.flatMap((kind) => { const way = own[kind]?.command; return way && named ? [withTyped(way, words, named.command)] : []; })].some(secretInWords) && theirs.may_go !== 'home' ? { may_go: 'home', stays: { why: 'command-looks-like-password' } } as const : to_rented === 'default' || to_rented === 'large' ? theirs : unrented(theirs, here.name);
+  const went = await goesAlong(around, words, at, cards, { ...may, area });
   if ('refused' in went) return went;
   if ('outside' in went) return { no_job: went.outside, known: async () => area && await went.isOurs(what.project, [from.top, ...repository ? [repository.main] : []]) ? { project: what.project, area: area.name, seen_outside: what.seen_outside } : null };
   // What the job keeps on one of its systems is made there, and has no place in the picture that both get.
@@ -116,18 +119,19 @@ export async function find(around: Around, path: WholePath, words: readonly stri
   if (refused) return refused;
 
   const also = [...new Set(went.areas.flatMap((one) => one && one.name !== area?.name ? [one.name] : []))];
-  const typed = { command: went.words, folder: inside };
-  const job = ways ? { ...NOTHING_OWN, ...typed } : { ...typed, prepare: prepared.prepare, keep: prepared.keep, variables, docker: what.needs.docker, bring: named?.bring ?? [] };
+  // The sum of all this is the name of a green result, so the order of the fields is never changed.
+  const job = { prepare: ways ? null : prepared.prepare, keep: ways ? [] : prepared.keep, command: went.words, folder: inside, variables, docker: what.needs.docker, bring: ways ? [] : named?.bring ?? [] };
   const copyOf = (...of: readonly unknown[]) => folder.sum(JSON.stringify([from.top, named?.command ?? null, ...of]));
-  const on = ways && named && waysFor(ways, system !== 'any' ? system : went.may_go === 'home' ? here.system : null, named, went.words, inside, copyOf);
+  const on = ways && named && waysFor({ ...ways, ...own }, system !== 'any' ? system : went.may_go === 'home' ? here.system : null, named, went.words, inside, copyOf);
   if (on && 'refused' in on) return on;
+  if (on && KINDS.some((kind) => on[kind] && isInContainer(on[kind].job.command.map(asText)))) return { refused: 'command-in-a-container' };
   return {
     found: { ...what, to_rented, ...prepared.made_there && { made_there: prepared.made_there }, ...together([area, ...went.areas]), ...also.length && { also }, runs, may_go: went.may_go, stays: went.stays, copy: on ? null : copyOf(prepared.prepare, prepared.keep), job, ...on && { on } },
     takes: { from, store: folder.sum(theirs.repository ?? repository?.main ?? from.top), ignored, left: [...new Set(plain.filter(({ name }) => behind.includes(name)).map(({ typed }) => typed))], along: went.along, packages: prepared.packages, out: prepared.out ?? [], cards, area: area?.name ?? null, settings, written },
   };
 }
 
-const NOTHING_OWN = { prepare: null, keep: [], variables: [], docker: false, bring: [] } as const;
+const NOTHING_OWN = { prepare: null, keep: [], variables: [WAYS_ARE_GONE], docker: false, bring: [] } as const;
 /** Docker is no program that a computer looks for by its name. */
 const neededBy = ({ programs, volumes }: Pick<Named, 'programs' | 'volumes'>): { readonly programs: readonly Program[]; readonly docker: boolean } => ({
   programs: [...programs.filter(({ name }) => name !== 'docker'), ...volumes.length ? [{ name: KNOWS_VOLUMES, least: null }] : []], docker: programs.some(({ name }) => name === 'docker'),
@@ -137,15 +141,29 @@ function waysFor(ways: Readonly<Record<Kind, NamedWay>>, kind: Kind | null, { co
   const all = kind === null ? ways : only(ways, kind);
   const on = each(all, (way, its): Way => {
     const { programs, docker } = neededBy(way);
-    const command = way.command ? behind(way.command, typed, entry) : typed;
+    const command = way.command ? withTyped(way.command, typed, entry) : typed;
     return {
       programs: [{ name: KNOWS_WAYS, least: null }, ...programs], docker, copy: copyOf(its, way.command, way.prepare, way.keep),
       job: { prepare: way.prepare, keep: way.keep, command, folder, variables: withVolumes(way.variables, way.volumes), docker, bring: way.bring },
     };
   });
-  const words = KINDS.flatMap((its) => on[its] ? [on[its].job.command.map((word) => typeof word === 'string' ? word : word.brought)] : []);
-  if (words.some(areTooLong)) return { refused: 'long-words' };
-  return words.some(isInContainer) ? { refused: 'command-in-a-container' } : on;
+  return KINDS.some((its) => on[its] && areTooLong(on[its].job.command.map(asText))) ? { refused: 'long-words' } : on;
+}
+const asText = (word: Word) => typeof word === 'string' ? word : word.brought;
+/** The ways that may run, with the words of their commands as a job has them. What such a word names is judged as in a typed command, but nothing goes along for it. */
+async function ownWords(around: Around, ways: Readonly<Record<Kind, NamedWay>> | null, system: System, at: At, cards: Parameters<typeof goesAlong>[3], may: Parameters<typeof goesAlong>[4]): Promise<{ readonly [kind in Kind]?: NamedWay } | Refused> {
+  const all: { [kind in Kind]?: NamedWay } = {};
+  for (const kind of KINDS) {
+    const way = ways?.[kind];
+    if (!way?.command || (system !== 'any' && system !== kind)) continue;
+    const went = await goesAlong(around, way.command.words, at, cards, may);
+    if ('refused' in went) return went;
+    if ('outside' in went) return went.outside;
+    const [out] = went.along;
+    if (out) return { refused: 'way-takes-nothing', path: out.path };
+    all[kind] = { ...way, command: { words: went.words.filter((word) => typeof word === 'string') } };
+  }
+  return all;
 }
 
 /** Work that has to stay runs here, whatever the cards name, unless this computer cannot run it. */

@@ -109,6 +109,7 @@ export function refused({ why, mine }: Of<'refused'>): string {
       return `lease: ${whose}, and ${computer(mine)} ${runs}. Type the command on another computer that has this code, or here with --here: ${IN_FOLDER}. Nothing ran`;
     }
     case 'names-a-place': return `lease: this command cannot be a job: its script names ${why.path}, and a job works on a copy elsewhere. ${notHere}`;
+    case 'way-takes-nothing': return `lease: this command cannot be a job: "on" in its settings names ${why.path}, which is not in the repository, and nothing goes along for it. ${notHere}`;
     case 'nobody-gets-it': return `lease: this command cannot be a job: ${why.path} lies in no temporary folder and in no repository, so no job gets it. ${notHere}`;
     case 'not-there': return `lease: this command cannot be a job: ${why.path} is not there, and what a job writes there stays with the job. ${notHere}`;
     case 'large-file': return `lease: this command cannot be a job: ${why.path} is too large to go along. ${notHere}`;

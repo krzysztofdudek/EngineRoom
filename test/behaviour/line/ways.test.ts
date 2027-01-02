@@ -4,9 +4,12 @@ import test from 'node:test';
 import { called, hand, setting } from '../../../sim/things/queued.ts';
 import { DEFAULTS, newLine, sharesOf, toRent, type Facts, type Handed, type Line, type Rents } from '../../../src/line/offers.ts';
 import { changed, read } from '../../../src/line/forms/state.ts';
-import { expectedOf, endedOf } from '../../../src/telling/domain/line.ts';
+import { expectedOf, endedOf, standsOf } from '../../../src/telling/domain/line.ts';
+import { statusFor } from '../../../src/telling/domain/status.ts';
+import { endedForm, readEnded } from '../../../src/telling/forms/ended.ts';
+import { statusForm } from '../../../src/telling/forms/status.ts';
 import type { CommandWord, Mark } from '../../../src/shared/domain/texts.ts';
-import { KNOWS_WAYS, QUEUE_KNOWS_WAYS } from '../../../src/shared/domain/ways.ts';
+import { KNOWS_WAYS, QUEUE_KNOWS_WAYS, TYPED_KNOWS_WAYS } from '../../../src/shared/domain/ways.ts';
 
 type Queue = ReturnType<typeof hand>;
 type Asks = NonNullable<Parameters<Queue['hands']>[1]>;
@@ -56,20 +59,24 @@ test('an older computer never gets it, and one that knows it does', () => {
   queue.hands('b', WAYS);
   assert.equal(queue.on('b'), 'Anvil');
 });
-test('a queue that passes over the ways gives the job to nobody', () => {
-  const queue = queueOf({ Anvil: { ...LINUX, programs: [...LINUX.programs ?? [], program(QUEUE_KNOWS_WAYS, null)] }, Gable: { ...MAC, programs: [...MAC.programs ?? [], program(QUEUE_KNOWS_WAYS, null)] } });
+test('a job whose ways were lost before this queue heard of it goes to nobody, and the computer where it was typed is named', () => {
+  const queue = queueOf({ Anvil: LINUX, Gable: MAC });
   const { on: _, ...older } = WAYS;
   queue.hands('a', older);
   const { over } = queue.job('a');
-  assert.deepEqual(over?.how === 'did-not-run' && over.reasons.map((one) => one.why === 'lacks' && one.program), [QUEUE_KNOWS_WAYS, QUEUE_KNOWS_WAYS]);
+  assert.deepEqual(over?.how === 'did-not-run' && over.reasons.map((one) => one.why === 'lacks' && one.program), [TYPED_KNOWS_WAYS, TYPED_KNOWS_WAYS]);
 });
-test('nobody says that the other system is free to a job that has a way there', () => {
-  const queue = queueOf({ Heron: { ...MAC, cores: 1 }, Anvil: LINUX });
+test('whoever named one system hears that the other is free, whatever the way there needs, and nobody hears it who named none', () => {
+  const speaksAlone = (asks: Asks) => {
+    const queue = queueOf({ Heron: MAC, Anvil: LINUX });
+    for (let nth = 0; nth < 20; nth += 1) { queue.pass(20); queue.says('Heron', MAC); }
+    queue.hands('a', { ...asks, measured: { cores: 2, memory_mb: 100, seconds: 300 } });
+    return queue.stands('Heron').flatMap((one) => one.tell === 'waits' ? [one.other_system] : []);
+  };
   const narrowed: Asks = { ...WAYS, system: 'linux', on: { linux: ON.linux as never } };
-  for (let nth = 0; nth < 20; nth += 1) { queue.pass(20); queue.says('Heron', MAC); }
-  queue.hands('a', WAYS); queue.hands('b', narrowed);
-  const other = (mark: string) => queue.stands('Heron').flatMap((one) => one.tell === 'waits' && one.mark === mark ? [one.other_system] : []);
-  assert.deepEqual([queue.on('a'), queue.on('b'), other('b')], ['Heron', null, [undefined]], 'the way was typed away, and a hint would only bring back what the project says anyway');
+  assert.deepEqual(speaksAlone(narrowed), [{ has: 'macos', free: ['Heron'] }]);
+  const red: Asks = { ...WAYS, shares: { words: '--share {k}/{n}' as CommandWord, most: 4, only: { n: 4, ks: [1], on: { linux: [1] } } } };
+  assert.deepEqual(speaksAlone(red).filter(Boolean), [], 'the queue itself keeps a red share on its system');
 });
 
 test('what it takes is learned for each system by itself', () => {
@@ -167,6 +174,8 @@ test('a rented computer may come for the way of Linux, and for no job that is on
   queue.hands('a', WAYS);
   queue.hands('b', { ...WAYS, system: 'macos', on: { macos: ON.macos as never } });
   const asks = toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, setting({ rents }));
+  const [away] = (() => { queue.hands('kept', { ...WAYS, command: 'kept', rent: 'no', to_rented: 'no', on: { ...ON, linux: { programs: [], docker: true, to_rented: 'large' } } as never }); return toRent(queue.state, { now: 0, awake: queue.awake, key: '' }, setting({ rents })).filter(({ mark }) => mark === 'kept'); })();
+  assert.deepEqual([away?.not, away?.size], [null, 'large'], 'what its way says holds');
   const of = (name: string) => { const its = asks.find(({ mark }) => mark === name); return [its?.not, its?.programs]; };
   assert.deepEqual([of('a'), of('b')[0]], [[null, [KNOWS_WAYS, 'git']], 'needs-a-mac']);
 });
@@ -182,9 +191,33 @@ test('a queue that begins anew reads all of it back: both ways, what was learned
   queue.hands('c', { ...WAYS, shares: { ...SHARES, only: { n: 4, ks: [3], on: { macos: [3] } } } });
   const puts = changed(null, queue.state).puts.map((row) => JSON.parse(JSON.stringify(row)) as { kind: string; holds: unknown });
   const of = (kind: string) => puts.filter((row) => row.kind === kind).map(({ holds }) => holds);
-  const found = read(of('line')[0], { jobs: of('job'), computers: of('computer'), known: of('known') });
+  const found = read(of('line')[0], { jobs: of('job'), computers: of('computer'), known: of('known-on') });
+  assert.deepEqual(of('known'), [], 'an older queue reads these, and would take them for one command');
   assert.ok(found && found !== 'newer' && found.wrong === 0);
   assert.deepEqual(found.line.jobs.map(({ asks: { on }, over }) => [on, over && 'system' in over && over.system]), queue.state.jobs.map(({ asks: { on }, over }) => [on, over && 'system' in over && over.system]));
   assert.deepEqual(found.line.known, queue.state.known);
   assert.deepEqual(found.line.known.map(({ system }) => system), ['linux', 'macos']);
+});
+test('the status and the record say on which system a job runs or ran, and what it asked for stays as it was', () => {
+  const queue = queueOf({ Anvil: LINUX, Gable: { ...MAC, cores: 1 } });
+  const { on: _, needs: _needs, ...plain } = WAYS;
+  queue.hands('a', { ...WAYS, area: called('Own work') }); queue.hands('plain', { ...plain, system: 'linux', command: 'other' });
+  for (const mark of ['a', 'plain']) queue.starts(mark);
+  const now = { now: 2_000_000_000, awake: queue.awake, key: '' as never };
+  const runs = (self: string | null) => statusForm(statusFor({ self: self === null ? null : called(self), areas: [], steers: self !== null }, standsOf(queue.state, [], now, setting({})))).groups.flatMap((group) => group.runs);
+  assert.deepEqual(runs('Heron').map((one) => [one.number, one.on, one.on_system, one.system]), [[1, 'Anvil', 'linux', 'any'], [2, 'Anvil', undefined, 'linux']]);
+  for (const mark of ['a', 'plain']) queue.ends(mark);
+  const ended = (mark: string) => endedOf(queue.job(mark), now, null, [], queue.state);
+  assert.deepEqual(ended('a').known?.runs.map(({ on, onSystem }) => [on, onSystem]), [['Anvil', 'linux']]);
+  const form = JSON.parse(JSON.stringify(endedForm(ended('a')))) as { runs?: unknown };
+  assert.ok(JSON.stringify(form).includes('"on":"Anvil","on_system":"linux"'));
+  assert.deepEqual(readEnded(form), ended('a'));
+  assert.ok(!JSON.stringify(endedForm(ended('plain'))).includes('on_system'));
+});
+test('no job that waits goes through what is known of other commands', () => {
+  let looked = 0;
+  const others = Array.from({ length: 20 }, (_, nth) => { const one = row({ command: `other ${nth}` as CommandWord }); return Object.defineProperty(one, 'system', { enumerable: true, get() { looked += 1; return 'linux'; } }); });
+  const queue = queueOf({ Anvil: { ...LINUX, cores: 1 }, Gable: { ...MAC, cores: 1 } }, others);
+  for (let nth = 0; nth < 10; nth += 1) queue.hands(`w${nth}`, { ...WAYS, command: `waits ${nth}` });
+  assert.equal(looked, 0, 'each message would cost as much as jobs times commands');
 });

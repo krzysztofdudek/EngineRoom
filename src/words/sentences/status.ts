@@ -6,7 +6,7 @@ import { shownOf } from '../domain/typed.ts';
 import { barely, beside, isFull, neverRented, ONLY_OWN, waitsForCard } from './because.ts';
 import { heldAlone, isAllPaused, PAUSED, avoidLines, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { areFree, atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, quoted, sharesOver, sinceTime } from './pieces.ts';
+import { areFree, atTime, called, clock, dayAfter, gigabytes, inGigabytes, joined, listed, long, many, placed, quoted, sharesOver, sinceTime } from './pieces.ts';
 import { money, rentedLine, runLines } from './rented.ts';
 import { whyNotIn } from './waiting.ts';
 
@@ -92,7 +92,7 @@ function cardLines({ name, computers, runs, hidden: { gpu_jobs = 0 }, held, limi
   const isShort = !!limits?.some((one) => CLOSED.includes(one));
   const isOut = (name: Name) => !!held?.some(({ on }) => !on || on.includes(name));
   return [
-    ...those.map((one) => `${computers.some((its) => its.name === one.on) ? one.on : name ?? 'a computer of another area'} gpu: ${one.state === 'starts' ? 'starts' : 'runs'}: ${job(one, own, now)}`),
+    ...those.map((one) => `${computers.some((its) => its.name === one.on) ? one.on : name ?? 'a computer of another area'} gpu: ${one.state === 'starts' ? 'starts' : 'runs'}${one.on_system ? ` on ${called(one.on_system)}` : ''}: ${job(one, own, now)}`),
     ...untold.map((one) => `${one.name} gpu: runs: ${others(1)}`),
     ...elsewhere > 0 ? [`${name ?? 'a computer of another area'} gpu: runs: ${others(elsewhere)}`] : [],
     ...computers.filter(({ name: its, gpu, state }) => gpu === 'free' && !isShort && !isOut(its) && state !== 'silent' && state !== 'asleep').map((one) => `${one.name} gpu: free`),
@@ -113,7 +113,7 @@ function groupLines(form: Status, group: Group, own: OwnJobs, now: number): stri
   const sharesHere = ({ shares }: Runs) => { const those = shares?.running.filter(({ on }) => isHere(on)) ?? []; return { count: those.length, cores: those.reduce((sum, one) => sum + one.cores, 0) }; };
   const beside = form.groups.flatMap((one) => one === group ? [] : one.runs).flatMap((one) => { const its = sharesHere(one); return its.count ? [`${front}runs, ${many(its.cores, 'core')}: ${many(its.count, 'share')} of job ${one.number}`] : []; });
   const lines = [
-    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) ? ` on ${one.on}` : ''}, ${many(one.shares ? sharesHere(one).cores : one.cores, 'core')}: ${job(one, own, now)}${one.shares ? `, ${many(sharesHere(one).count, 'share')} here, ${sharesOver(one.shares)}` : ''}`),
+    ...runs.map((one) => `${front}${one.state === 'starts' ? 'starts' : 'runs'}${isNamed(one.on) && one.on ? ` on ${placed(one.on, one.on_system)}` : one.on_system ? ` on ${called(one.on_system)}` : ''}, ${many(one.shares ? sharesHere(one).cores : one.cores, 'core')}: ${job(one, own, now)}${one.shares ? `, ${many(sharesHere(one).count, 'share')} here, ${sharesOver(one.shares)}` : ''}`),
     ...beside,
     ...jobs ? [`${front}runs, ${many(hidden.cores, 'core')}: ${others(jobs)}`] : [],
   ];

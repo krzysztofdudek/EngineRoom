@@ -1,7 +1,7 @@
 // A job may have a way of its own on each system: `on` in the settings of its project. An older version passes over that field, and its
 // computers would run what was typed, without the preparation and the programs of either way. So two programs stand among what such a job
 // needs that nobody can have, as with the volumes.
-import type { Name } from './texts.ts';
+import type { Name, Variable } from './texts.ts';
 
 export type Kind = 'linux' | 'macos';
 export const KINDS = ['linux', 'macos'] as const;
@@ -12,8 +12,12 @@ export type On<T> = { readonly [kind in Kind]?: T };
 export const KNOWS_WAYS = 'engine-room-with-ways' as Name;
 /** Where only a line looks that knows no ways. No computer ever says that it has it, so an older queue gives the job to nobody. */
 export const QUEUE_KNOWS_WAYS = 'engine-room-with-ways-at-the-queue' as Name;
+/** What a line that knows ways says in place of that one: then only the receiver can have left them out, on the computer where it was typed. */
+export const TYPED_KNOWS_WAYS = 'engine-room-with-ways-where-typed' as Name;
 /** What a person reads is no program. */
-export const isSign = (name: Name): boolean => name === KNOWS_WAYS || name === QUEUE_KNOWS_WAYS;
+export const isSign = (name: Name): boolean => name === KNOWS_WAYS || name === QUEUE_KNOWS_WAYS || name === TYPED_KNOWS_WAYS;
+/** Among the variables of what was typed, when that is not what runs. A queue that passes over the ways hands it on, and nobody may run it then. */
+export const WAYS_ARE_GONE = 'LEASE_WAYS=gone' as Variable;
 
 /** The same for each system that is there. */
 export const each = <T, U>(on: On<T>, make: (part: T, kind: Kind) => U): On<U> =>

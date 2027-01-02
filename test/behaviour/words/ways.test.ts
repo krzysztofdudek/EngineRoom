@@ -7,7 +7,7 @@ import type { Found } from '../../../src/code/offers.ts';
 import { written } from '../../../src/shared/domain/noted.ts';
 import { isCommandWord, isVolumeName, isWholePath } from '../../../src/shared/domain/texts.ts';
 import { KNOWS_VOLUMES, withVolumes } from '../../../src/shared/domain/volumes.ts';
-import { KNOWS_WAYS, QUEUE_KNOWS_WAYS } from '../../../src/shared/domain/ways.ts';
+import { KNOWS_WAYS, QUEUE_KNOWS_WAYS, TYPED_KNOWS_WAYS } from '../../../src/shared/domain/ways.ts';
 import type { Reason } from '../../../src/talk/offers.ts';
 import { cardsIn } from '../../../sim/ports/code/cards.ts';
 import { folderOn } from '../../../sim/ports/code/folder.ts';
@@ -70,6 +70,7 @@ test('a computer and a queue that are too old are named as that, and no sign sta
   const last = async (...reasons: Reason[]) => (await shown(over('418', { how: 'did-not-run', why: 'nowhere', on: null, exit: null, reasons }))).trimEnd().split('\n').at(-1);
   assert.equal(await last(lacks('Gable', KNOWS_WAYS)), 'lease: job 418 can never run: Gable has an older Engine Room, which does not know "on" in lease.json. Withdrawn');
   assert.equal(await last(lacks('Gable', QUEUE_KNOWS_WAYS), lacks('Anvil', QUEUE_KNOWS_WAYS)), 'lease: job 418 can never run: the queue is kept by an older Engine Room, which does not know "on" in lease.json. Withdrawn');
+  assert.equal(await last(lacks('Gable', TYPED_KNOWS_WAYS), lacks('Anvil', TYPED_KNOWS_WAYS)), 'lease: job 418 can never run: this computer still runs an older Engine Room, which does not know "on" in lease.json. Withdrawn');
   assert.match(await shown(waits('418', { reasons: [lacks('Gable', KNOWS_WAYS), { on: nameOf('Anvil'), why: 'chip' }] }), { rest: 120_000 }, over('418')), /^lease: job 418 waits, and no computer can run it now: Gable has an older Engine Room, which does not know "on" in lease\.json, and Anvil has another processor\. /m);
 });
 test('lease --red goes to the system where the job was red', async () => {
@@ -94,4 +95,13 @@ test('when nobody keeps the line the way of this system runs in the folder, with
   const brings: Found = { ...BOTH, job: along(BOTH.job), on: { linux: { ...linux, job: along(linux.job) }, macos: { ...macos, job: along(macos.job) } } };
   const line = [...typed.slice(0, -1), '/tmp/quick.json'];
   assert.deepEqual([await ran(line, brings, 'linux'), await ran(line, brings, 'macos')], [[[...'sh tools/in-container.sh check --only'.split(' '), '/tmp/quick.json']], [line]]);
+});
+test('lease status --all names the system beside each job that has a way for each, and beside no other', async () => {
+  const run = (number: string, more: object) => ({ number, project: 'brook/harbour', title: null, typed_on: 'Heron', typed_at: '2027-04-14T12:00:00Z', session: null, kind: null, own: false, shared_by: 1, gpu: false, run: `r${number}`, state: 'runs', since: '2027-04-14T12:05:00Z', cores: 2, expected_seconds: null, fewer_cores: null, ...more });
+  const group = (name: string, computers: readonly string[], runs: readonly object[]) => ({ name, cores: 8, given: 4, limits: null, held: null, only_own_jobs: null, processors: 12, used_cores: null, used_by_jobs: null, ceiling: 8, used_at: null, mode: null, computers: computers.map((its) => ({ name: its, state: 'works', gpu: null, since: null })), runs, hidden: { jobs: 0, cores: 0, computers: 0, gpu_jobs: 0 } });
+  const form = JSON.stringify({ form: 1, at: '2027-04-14T12:10:00Z', waiting: [], waiting_hidden: 0, rented: null, unusual: [], groups: [group('Anvil', ['Anvil'], [run('418', { on: 'Anvil', on_system: 'linux' }), run('419', { on: 'Anvil' })]), group('Harbour', ['Gable', 'Kettle'], [run('420', { on: 'Gable', on_system: 'macos' })])] });
+  const out = (await types(['status', '--all'], { form })).screen.out;
+  assert.match(out, /^Anvil cpu \(4 of 8 cores given\): runs on Linux, 2 cores: .*418/m);
+  assert.match(out, /^Anvil cpu \(4 of 8 cores given\): runs, 2 cores: .*419/m);
+  assert.match(out, /^Harbour cpu \(4 of 8 cores given\): runs on Gable \(macOS\), 2 cores: .*420/m);
 });

@@ -34,7 +34,7 @@ export type Rents = {
    */
   readonly pays: { readonly [when in 'now' | 'day' | 'month' | 'ever']: Readonly<Record<Size, number>> } | null;
   /** Why no other one is rented now, whatever it costs. */
-  readonly halts: Halts | null;
+  readonly halts: Halts | 'none-wanted' | null;
   /** The hour at which renting ends. */
   readonly until: number | null;
   /** Commands that needed more memory than a rented computer has. */
@@ -78,7 +78,7 @@ const SYSTEM_MB = 512;
 /** Only whoever rents gives such names, and the runs of one that has gone are known by it. */
 export const isRentedName = (name: Name): boolean => /^Rented [1-9]\d*$/.test(name);
 /** `older`: an older version typed it, and its project does not name it. By the rule of that version it stays away. */
-export function rentOf({ rent, to_rented }: Handed): ToRented | 'older' { return to_rented ?? (rent === 'no' ? 'older' : rent); }
+export function rentOf(asks: Handed): ToRented | 'older' { const { rent, to_rented } = asksOn(asks, 'linux'); return to_rented ?? (rent === 'no' ? 'older' : rent); }
 /** Only Linux is rented, so of a job with a way for each system that one counts. */
 const expectedSeconds = (view: View, asks: Handed) => secondsOf(view, asksOn(asks, 'linux'));
 const wantsLarge = (asks: Handed) => rentOf(asks) === 'large';
@@ -210,6 +210,8 @@ export function rentingOnceWaited(view: View, job: Job): Renting | null {
   if (!mayBeRented(view, job)) return null;
   if (isComing(view, job)) return 'comes';
   const { pays, halts } = rents ?? { pays: null, halts: null };
+  // Then no other one comes when one has ended either.
+  if (halts === 'none-wanted') return null;
   if (!pays || halts) return halts;
   const minutes = paidMinutes(view, job);
   const isShort = (when: 'now' | 'day' | 'month') => minutes > pays[when][sizeFor(settings, job.asks)];

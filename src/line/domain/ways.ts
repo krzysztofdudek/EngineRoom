@@ -8,7 +8,7 @@ import type { Line } from './line.ts';
 const made = new WeakMap<Handed, On<Handed>>();
 function make(asks: Handed): On<Handed> {
   const { on, ...rest } = asks;
-  return on ? each(on, (needs, way): Handed => ({ ...rest, way, needs: { ...asks.needs, ...needs } })) : {};
+  return on ? each(on, ({ to_rented, ...needs }, way): Handed => ({ ...rest, way, needs: { ...asks.needs, ...needs }, ...to_rented && { to_rented } })) : {};
 }
 /**
  * The same job as if it had only the way of this system. It is the very same object when it has no ways, when it has none there, and when
@@ -34,7 +34,7 @@ export function programsOf({ asks, also_needs }: Pick<Job, 'asks' | 'also_needs'
 }
 
 /** Where no computer is meant, the system whose runs are the latest tells most of the job. */
-export function latestWay({ known }: Pick<Line, 'known'>, asks: Handed): Handed {
+export function latestWay(known: Line['known'], asks: Handed): Handed {
   const { on, project, command, entry } = asks;
   if (!on) return asks;
   const last = known.reduce<Line['known'][number] | undefined>((so, one) => one.system !== undefined && on[one.system] && one.project === project && (one.command === command || one.command === entry) && (!so || one.at > so.at) ? one : so, undefined);

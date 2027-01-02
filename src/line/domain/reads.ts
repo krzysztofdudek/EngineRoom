@@ -33,7 +33,7 @@ const readRentable = withLater<Omit<Handed, 'to_rented' | Since>, Required<Pick<
 }), 'to_rented', readToRented);
 const ks = list(count);
 export const readShares: Read<Shares> = withLater<Omit<Shares, 'only'>, Required<Pick<Shares, 'only'>>>(shape<Omit<Shares, 'only'>>({ words: command, most: count }), 'only', withLater<Omit<NonNullable<Shares['only']>, 'on'>, { readonly on: NonNullable<NonNullable<Shares['only']>['on']> }>(shape<Omit<NonNullable<Shares['only']>, 'on'>>({ n: count, ks }), 'on', readOn(ks)));
-const readNameless = withLater<Omit<Handed, 'known_as' | 'on' | 'way'>, Required<Pick<Handed, 'on'>>>(withLater<Omit<Handed, 'known_as' | 'shares' | 'on' | 'way'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, Since>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares), 'on', readOn(shape<WayNeeds>({ programs, docker: flag })));
+const readNameless = withLater<Omit<Handed, 'known_as' | 'on' | 'way'>, Required<Pick<Handed, 'on'>>>(withLater<Omit<Handed, 'known_as' | 'shares' | 'on' | 'way'>, Required<Pick<Handed, 'shares'>>>(withLater<Omit<Handed, Since>, Required<Pick<Handed, 'also'>>>(readRentable, 'also', names), 'shares', readShares), 'on', readOn(withLater<Omit<WayNeeds, 'to_rented'>, Required<Pick<WayNeeds, 'to_rented'>>>(shape<Omit<WayNeeds, 'to_rented'>>({ programs, docker: flag }), 'to_rented', readToRented)));
 const readNamedAs = shape<NamedAs>({ project: name, area: name, command: orNull(command), title: orNull(name), what: orNull(name), seen_outside: one('nothing', 'counts', 'all'), programs: names });
 const readKnownBy = shape<KnownBy>({ project: name, area: name, seen_outside: one('nothing', 'counts', 'all') });
 const OF_COMMAND = ['command', 'title', 'what', 'programs'] as const;

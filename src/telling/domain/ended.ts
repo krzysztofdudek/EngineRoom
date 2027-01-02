@@ -1,4 +1,5 @@
 // One job that has ended, for whoever measures the queue. It is written once, and cut for each reader when he asks.
+import type { Kind } from '../../shared/domain/ways.ts';
 import type { CommandWord, CommitNumber, Mark, Name, Sum } from '../../shared/domain/texts.ts';
 import type { CeilingBy, LastResort } from '../../line/offers.ts';
 import type { Because, CouldNot, Fault, How, HoldsBack, RunEndedBy, Stays, WaitedFor } from './codes.ts';
@@ -17,7 +18,7 @@ export type HeldFor = {
 /** A job was cut into so many shares, and ran these of them. `notRun`: these ended without a result. Its `runs` are those of all. */
 export type RanInShares = { readonly of: number; readonly ran: readonly number[]; readonly red: readonly number[]; readonly notRun: readonly number[] };
 /** `share`: which one of a job in shares it was. */
-export type Try = { readonly share?: number; readonly run: Mark | null; readonly on: Name; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
+export type Try = { readonly share?: number; readonly run: Mark | null; readonly on: Name; /** That of `on`, for a job with a way for each system, while the queue knew that computer. */ readonly onSystem?: Kind; readonly givenAt: number; readonly begunAt: number | null; readonly endedAt: number; readonly cores: number; readonly endedBy: RunEndedBy };
 
 /** All null: it began before the other rule would have let it. */
 export type WouldBegin = { readonly at: number | null; readonly on: Name | null; readonly cores: number | null };

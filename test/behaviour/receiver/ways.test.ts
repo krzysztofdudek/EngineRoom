@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inventedClock } from '../../../sim/things/clock.ts';
-import { passing } from '../../../sim/things/passing.ts';
+import { passes, passing } from '../../../sim/things/passing.ts';
 import { computerIn, type Computer } from '../../../sim/things/receiving.ts';
 import { given, type Script } from '../../../sim/worlds/one-job.ts';
 import { ANVIL, HERON, name } from '../../../sim/worlds/two-computers.ts';
-import type { HandIn } from '../../../src/talk/offers.ts';
+import { asksOf, type HandIn } from '../../../src/talk/offers.ts';
 import { isCommandWord, isFileName, isMark, isVariable } from '../../../src/shared/domain/texts.ts';
-import { KINDS, KNOWS_WAYS, only, QUEUE_KNOWS_WAYS, type Kind } from '../../../src/shared/domain/ways.ts';
+import { KINDS, KNOWS_WAYS, only, QUEUE_KNOWS_WAYS, WAYS_ARE_GONE, type Kind } from '../../../src/shared/domain/ways.ts';
 import { COMPUTES, its, networkless, SCRIPT, two, typed } from '../../driver/two.ts';
 
 type Ways = NonNullable<HandIn['found']['on']>;
@@ -25,7 +25,7 @@ const MAC: NonNullable<Ways['macos']> = {
 };
 function both(mark = 'a1', more: Partial<HandIn['found']> = {}): HandIn {
   const job = typed(mark);
-  const plain = { ...job.found.job, prepare: null, keep: [], variables: [], docker: false, bring: [], command: MAC.job.command };
+  const plain = { ...job.found.job, prepare: null, keep: [], variables: [WAYS_ARE_GONE], docker: false, bring: [], command: MAC.job.command };
   return { ...job, typed: { ...job.typed, words: ['cpu', '--', 'npm', 'run', 'check'].map(word) }, found: { ...job.found, same: given(isMark, 'same1'), needs: { ...job.found.needs, programs: [{ name: QUEUE_KNOWS_WAYS, least: null }] }, copy: null, job: plain, on: { linux: LINUX, macos: MAC }, ...more } };
 }
 const on = (system: Kind, more: Partial<Computer> = {}): Partial<Computer> => ({ facts: { ...COMPUTES, system }, docker: () => ({ answers: system === 'linux', starts: system === 'linux' }), ...more });
@@ -80,4 +80,30 @@ test('a job with only one way goes to its system alone', async () => {
   const world = await two({ anvil: on('linux') });
   const over = await passing(world.clock, world.heron.types(both('a1', { system: 'macos', on: only({ linux: LINUX, macos: MAC }, 'macos') })).over);
   assert.deepEqual(howOf(over).slice(0, 2), ['did-not-run', null]);
+});
+test('a job that stays at home says on which system it runs, and what was red there goes first the next time', async () => {
+  const red: Script = { ...SCRIPT, steps: [{ print: 'out', text: 'LEASE_RED: low tide\n' }], exit: 1, made: [] };
+  const world = await two({ script: red, heron: on('macos') });
+  for (const mark of ['h1', 'h2']) {
+    const job = both(mark, { may_go: 'home' });
+    const typing = world.heron.types({ ...job, picture: job.picture && { ...job.picture, may_go: 'home' } });
+    assert.deepEqual(howOf(await passing(world.clock, typing.over)), ['ran', HERON, 'macos', 1]);
+    assert.deepEqual(typing.said.flatMap((said) => 'what' in said && said.what === 'begun' ? [said.system] : []), ['macos']);
+  }
+  const reds = [...world.heron.really.values()].map(({ job }) => job?.variables.filter((one) => one.startsWith('LEASE_RED_LAST')));
+  assert.deepEqual(reds, [[], ['LEASE_RED_LAST=low tide']]);
+});
+test('an older queue, which passes over the ways, reads that no rented computer may take the job', () => {
+  const asks = asksOf(both('a1', { rent: 'large', to_rented: 'packages' }), HERON, 0, null);
+  assert.deepEqual([asks.rent, asks.to_rented, asks.on?.linux?.to_rented, 'to_rented' in (asks.on?.macos ?? {})], ['no', 'no', 'packages', false]);
+});
+test('work that lost its ways at a queue that went back to an older version is done by nobody', async () => {
+  const lost = async (more: Partial<HandIn['found']>) => {
+    const world = await two({ anvil: on('linux') });
+    const { on: _, ...found } = both('a1', { needs: typed('a1').found.needs, ...more }).found;
+    void passing(world.clock, world.heron.types({ ...both(), found }).over);
+    await passes(world.clock, 60_000);
+    return world.anvil.really.size;
+  };
+  assert.deepEqual([await lost({}), await lost({ job: typed('a1').found.job })], [0, 1]);
 });

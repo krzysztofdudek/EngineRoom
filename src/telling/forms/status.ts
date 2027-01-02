@@ -1,4 +1,5 @@
 // What `lease status --json` prints. Another program reads it, so a field keeps its name and its meaning, and new ones only come.
+import type { Kind } from '../../shared/domain/ways.ts';
 import type { HeldTo, LastResort, Mode, NeverRented } from '../../line/offers.ts';
 import { isInstant, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { fault } from '../../shared/domain/fault.ts';
@@ -20,7 +21,7 @@ type Common = {
 /** A job in shares is one job. `of` is into how many it was cut, `done` how many are over, `red` how many of these were red, `did_not_run` how many ended without a result, and `running` where each one is that runs. Older queues do not cut a job. */
 type SharesForm = {
   readonly of: number; readonly done: number; readonly red: number; readonly did_not_run: number; readonly waits: number;
-  readonly running: readonly { readonly share: number; /** `null` when the reader may not see that computer. */ readonly on: Name | null; readonly cores: number; readonly since: Instant; readonly run: Mark }[];
+  readonly running: readonly { readonly share: number; /** `null` when the reader may not see that computer. */ readonly on: Name | null; readonly on_system?: Kind; readonly cores: number; readonly since: Instant; readonly run: Mark }[];
 };
 export type RunForm = Common & {
   /** Then `on`, `run` and `given_at` are of the first share that runs, and `cores` are those of all that run. Only for a job in shares. */
@@ -28,6 +29,8 @@ export type RunForm = Common & {
   /** `null` when the reader may not see that computer. */
   readonly number: JobNumber; readonly on: Name | null; readonly project: Name | null; readonly title: Name | null; readonly since: Instant; readonly usual_seconds: number | null; readonly state: JobState;
   readonly cores: number; readonly given_at: Instant; readonly began_at: Instant | null;
+  /** The system of `on`, by which the job is done in its own way. Only for a job that has a way for each system, and not when `on` is `null`. */
+  readonly on_system?: Kind;
   /** What its programs have in `LEASE_RUN`. Older queues do not say it. */
   readonly run?: Mark;
   /** How long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. Older queues do not say it. */
@@ -132,10 +135,10 @@ export function instant(at: number): Instant {
 export const orNull = (at: number | null): Instant | null => at === null ? null : instant(at);
 
 const common = ({ typedOn, typedAt, system, gpu, landing, stays, tree, commandSum }: Job): Common => ({ typed_on: typedOn, typed_at: instant(typedAt), system, gpu, landing, stays, tree, command_sum: commandSum });
-const inShares = (shares: SeenShares | undefined): { readonly shares?: SharesForm } => shares ? { shares: { of: shares.of, done: shares.done, red: shares.red, did_not_run: shares.notRun, waits: shares.waits, running: shares.running.map(({ share, on, cores, givenAt, beganAt, run }) => ({ share, on, cores, since: instant(beganAt ?? givenAt), run })) } } : {};
+const inShares = (shares: SeenShares | undefined): { readonly shares?: SharesForm } => shares ? { shares: { of: shares.of, done: shares.done, red: shares.red, did_not_run: shares.notRun, waits: shares.waits, running: shares.running.map(({ share, on, onSystem, cores, givenAt, beganAt, run }) => ({ share, on, ...onSystem && { on_system: onSystem }, cores, since: instant(beganAt ?? givenAt), run })) } } : {};
 export const runs = (all: readonly SeenRuns[]): readonly RunForm[] => all.map((one) => ({
   number: one.number, on: one.on, project: one.project, title: one.title, since: instant(one.beganAt ?? one.givenAt), usual_seconds: one.usualSeconds, state: one.state,
-  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one), ...inShares(one.shares),
+  cores: one.cores, given_at: instant(one.givenAt), began_at: orNull(one.beganAt), run: one.run, ...one.onSystem && { on_system: one.onSystem }, expected_seconds: one.expectedSeconds, fewer_cores: one.fewerCores, ...common(one), ...inShares(one.shares),
 }));
 
 export const noMore = ({ whyNot, aside, nextCost, mustGo, goesOnAt, stopped, stoppedAt }: MoreMoney): NoMore =>

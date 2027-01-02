@@ -277,6 +277,7 @@ test('a job that waits hears why no rented computer comes for it now', () => {
     [{ pays: money(0, 0, 60) }, {}, 'money-of-the-day'],
     [{ pays: money(0, 0, 0) }, {}, 'money-of-the-month'],
     [{ pays: PAYS, halts: 'most-at-once' }, { rent: 'no' }, null],
+    [{ pays: PAYS, halts: 'none-wanted' }, {}, null],
     [{ halts: 'service-pauses' }, {}, null],
   ];
   for (const [rents, some, renting] of cases) {

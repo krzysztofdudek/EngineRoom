@@ -121,12 +121,14 @@ function jobOf({ number, asks: its }: Of): Job {
     stays: onlyThere(asks), tree: asks.tree, commandSum: null, typedAt: asks.typed_at,
   };
 }
+/** Where a run is, with the system when the job has a way for each. */
+function placeOf(line: Pick<Line, 'computers'>, { asks }: Of, run: Pick<Run, 'on'>): Pick<Runs, 'on' | 'onSystem'> { const { way } = asksOfRun(line, asks, run); return { on: run.on, ...way && { onSystem: way } }; }
 function runOf(line: Line, job: Of, run: Run, now: Moment): Runs {
   const usual = usualOf(line, asksOfRun(line, job.asks, run));
   const drags = usual !== null && run.begun !== null && (now.awake - run.begun) / 1_000 > dragsAfter(usual);
   const isFewer = run.cores > 0 && run.cores < run.wants;
   return {
-    ...jobOf(job), run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at, usualSeconds: usual, fewerCores: isFewer, expectedSeconds: usual === null ? null : Math.round(isFewer ? usual * run.wants / run.cores : usual),
+    ...jobOf(job), run: run.run, ...placeOf(line, job, run), cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at, usualSeconds: usual, fewerCores: isFewer, expectedSeconds: usual === null ? null : Math.round(isFewer ? usual * run.wants / run.cores : usual),
     state: run.begun === null ? 'starts' : drags ? 'drags' : 'runs',
   };
 }
@@ -137,7 +139,7 @@ function inShares(line: Line, job: Of): InShares | null {
   const all = sharesOf(line, job), here = all.filter(isHere);
   return {
     of: job.split.n, done: all.filter((one) => one.over && !isHere(one)).length, red: all.filter((one) => one.over && isRed(one, one.over)).length, notRun: all.filter((one) => one.over?.how === 'did-not-run').length, waits: all.filter((one) => !one.over && !one.run).length,
-    running: here.flatMap(({ share, run }) => share && run ? [{ share: share.k, run: run.run, on: run.on, cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at }] : []),
+    running: here.flatMap(({ share, run, asks }) => share && run ? [{ share: share.k, run: run.run, ...placeOf(line, { ...job, asks }, run), cores: run.cores, givenAt: run.given_at, beganAt: run.begun_at }] : []),
   };
 }
 /** All that run, a job in shares once. */
@@ -148,7 +150,7 @@ function runsOf(line: Line, now: Moment): readonly Runs[] {
     if (!shares || !first) return [];
     const began = sharesOf(line, job).flatMap(({ run, before }) => [...run ? [run] : [], ...before]).flatMap(({ begun_at }) => begun_at ?? []);
     return [{
-      ...jobOf(job), shares, run: first.run, on: first.on, cores: shares.running.reduce((sum, { cores }) => sum + cores, 0), givenAt: first.givenAt, beganAt: began.length ? Math.min(...began) : null,
+      ...jobOf(job), shares, run: first.run, on: first.on, ...first.onSystem && { onSystem: first.onSystem }, cores: shares.running.reduce((sum, { cores }) => sum + cores, 0), givenAt: first.givenAt, beganAt: began.length ? Math.min(...began) : null,
       usualSeconds: null, fewerCores: false, expectedSeconds: null, state: began.length ? 'runs' : 'starts',
     }];
   });
@@ -184,7 +186,7 @@ const waitsOf = (line: Line, told: readonly Tell[], notRented: ReturnType<typeof
   // Of a job in shares the first that waits stands for all.
   const its = sharesOf(line, job).find(({ run, over }) => !run && !over) ?? job, { mark } = its.asks;
   const shares = inShares(line, job);
-  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, latestWay(line, job.asks)), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
+  return [{ ...jobOf(job), ...shares && { shares }, why: WHY[one.why].status, on: one.why === 'one-computer-only' || one.why === 'no-free-memory' ? its.waited.at(-1)?.on ?? null : null, ahead: one.place - 1, notRented: notRented.get(mark)?.not ?? null, neverRented: notRented.get(mark)?.never ?? null, startsAbout: one.starts?.at ?? null, ...one.other_system && { otherSystem: one.other_system }, sinceAt: sinceOf(job), usualSeconds: usualOf(line, latestWay(line.known, job.asks)), mayBeRented: rentable.has(mark), onlyRented: one.reasons.every(cannotEver), reasons: one.reasons.flatMap(notThere(line)) }];
 }).toSorted((a, b) => a.ahead - b.ahead);
 
 /** A computer that gives no cores by itself and has no card for jobs only types and keeps the queue. All others are shown, whatever the tuning says. */
@@ -277,7 +279,7 @@ function howOf({ how }: NonNullable<Of['over']>): How {
 const mostAtOnce = (runs: readonly Run[]): number => Math.max(0, ...runs.map(({ given }) => runs.filter((one) => one.given <= given && (one.ended ?? Infinity) > given).reduce((sum, { cores }) => sum + cores, 0)));
 const ranIn = ({ n, ks }: NonNullable<Of['split']>, shares: RanShares | undefined): RanInShares => ({ of: n, ran: ks.filter((k) => !shares?.not_run.includes(k)), red: shares?.red ?? [], notRun: shares?.not_run ?? [] });
 /** The line of the record for a job that is over. `usual` is what was expected of it before it ran. With `shares` its runs are theirs, and it is still one line. */
-export function endedOf(job: Of, now: Moment, usual: number | null, shares: readonly Of[] = []): Ended {
+export function endedOf(job: Of, now: Moment, usual: number | null, shares: readonly Of[] = [], line: Pick<Line, 'computers'> | null = null): Ended {
   const { over } = job, asks = toldOf(job.asks);
   const all = [job, ...shares].flatMap((one) => [...one.before, ...one.run ? [one.run] : []].map((run) => ({ run, k: one.share?.k }))).toSorted((a, b) => shares.length ? a.run.given - b.run.given : 0);
   const runs = all.map(({ run }) => run);
@@ -297,7 +299,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null, shares: read
       area: asks.area, outside: asks.seen_outside, mark: asks.mark, project: asks.project, command: commandOf(asks), what: asks.what, title: asks.title, system: asks.system, landing: asks.landing,
       folder: null, thread: null, loose: null, typedOn: asks.typed_on, limitMinutes: asks.limits.minutes, needs: needsOf(asks), expectedSeconds: usual,
       waited: waitedOf(job, runs, now.awake), ...job.held && { heldBy: heldFor(job, runs, now.awake) }, ...job.by_use && { byUse: { at: job.by_use.from_at, on: job.by_use.on, cores: job.by_use.cores } },
-      runs: all.map(({ run: one, k }): Try => ({ ...k !== undefined && { share: k }, run: one.run, on: one.on, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
+      runs: all.map(({ run: one, k }): Try => ({ ...k !== undefined && { share: k }, run: one.run, ...line ? placeOf(line, job, one) : { on: one.on }, givenAt: one.given_at, begunAt: one.begun_at, endedAt: one.ended_at ?? endedAt, cores: one.cores, endedBy: one.end ? ENDED_BY[one.end.how] : 'withdrawn' })),
       coresTold: last?.told ?? null, coresUsed: cpu !== null && lasted > 0 ? Math.round(cpu / lasted * 10) / 10 : null, cpuSeconds: cpu, memoryMb: used.length ? used.reduce<number | null>((most, { memory_mb }) => memory_mb === null ? most : Math.max(most ?? 0, memory_mb), null) : null,
       how: howOf(over), exit: 'exit' in over ? over.exit : null, because: becauseOf(over), stays: asks.runs === 'asked' ? 'here' : asks.runs === 'card' ? 'as-you' : null, hereAfterFence: null,
       ...job.split && { shares: ranIn(job.split, 'shares' in over ? over.shares : undefined) },
@@ -307,7 +309,7 @@ export function endedOf(job: Of, now: Moment, usual: number | null, shares: read
     },
   };
 }
-export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, latestWay(line, job.asks));
+export const expectedOf = (line: Line, job: Of): number | null => usualOf(line, latestWay(line.known, job.asks));
 
 const OF_RENTED: readonly Reason['why'][] = ['lacks', 'rented-in-vain', 'over-the-limit', 'kept-off'];
 /** Without what this reader may not see: computers and jobs of other areas. Nothing when nothing of it is left. */

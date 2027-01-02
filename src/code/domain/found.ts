@@ -165,7 +165,7 @@ export type Refused =
   | { readonly refused: 'another-system'; readonly needs: System; readonly asked: System }
   | { readonly refused: 'acts-outside'; readonly words: Name }
   /** Neither in a temporary folder nor in a repository. */
-  | { readonly refused: 'nobody-gets-it' | 'not-there' | 'large-file' | 'not-one-job' | 'cannot-read' | 'names-a-place'; readonly path: WholePath }
+  | { readonly refused: 'nobody-gets-it' | 'not-there' | 'large-file' | 'not-one-job' | 'cannot-read' | 'names-a-place' | /** Only for a typed word something goes along. */ 'way-takes-nothing'; readonly path: WholePath }
   /** What changed while the picture was taken, or stands in no commit of a repository inside this one. */
   | { readonly refused: 'still-changes' | 'changed-inside'; readonly names: readonly FileName[] }
   | { readonly refused: 'could-not-ask'; readonly what: 'git' | 'disk' };

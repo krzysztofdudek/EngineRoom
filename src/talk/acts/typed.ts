@@ -8,7 +8,7 @@ import type { Handed, Tell } from '../../line/offers.ts';
 import type { Clock } from '../../shared/ports/clock.ts';
 import type { Disk } from '../../shared/ports/disk.ts';
 import type { Shelf } from '../../shared/ports/shelf.ts';
-import { noteOf, overOf, ownStateOf, silentOf, stateOf, type Quiet, type Standing } from '../domain/becomes.ts';
+import { noteOf, overOf, ownStateOf, ranHere, silentOf, stateOf, type Quiet, type Standing } from '../domain/becomes.ts';
 import { asksOf, forQueue, knownHere, staysHome, type Found, type HandIn, type JobPart, type Picture, type Way } from '../domain/handed.ts';
 import { redIn } from '../domain/red.ts';
 import type { Order } from '../domain/asked.ts';
@@ -35,7 +35,7 @@ export type OwnRun = {
   readonly noWorker: Over['no_worker'] | null;
 };
 export type Around = {
-  readonly name: Name; readonly queue: ToQueue; readonly shelf: Shelf; readonly disk: Disk; readonly clock: Clock;
+  readonly name: Name; readonly system: Kind; readonly queue: ToQueue; readonly shelf: Shelf; readonly disk: Disk; readonly clock: Clock;
   /** What came back lies in a folder below this one, named by the number of its job. */
   readonly results: WholePath;
   /** The files of one more job lie there now. */
@@ -318,7 +318,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
     const last = ran.toSorted((one, other) => (one.over_at ?? 0) - (other.over_at ?? 0)).at(-1);
     const { how, exit } = last?.over ?? {};
     if (!last?.result || (how === 'ran' && (exit === 0 || exit === found.gap))) return its;
-    const red = redIn(await lastOf(shelf, last.result, READS * (last.over?.shares?.ks.length ?? 1)));
+    const red = redIn(await lastOf(shelf, last.result, READS * (last.over?.shares?.ks.length ?? 1), last.over?.shares && kind));
     return red ? { ...its, variables: [...its.variables, red] } : its;
   }
 
@@ -415,9 +415,10 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
       for (const tell of tells) {
         const one = 'mark' in tell ? all.get(tell.mark) : undefined;
         if (!one || isOver(one)) continue;
+        const withWay = <T extends ToComputer>(its: T): T => one.row.now.job.found.on?.[around.system] ? ranHere(its, name, around.system) : its;
         if ('number' in tell && tell.number !== one.row.now.number) void one.row.change({ number: tell.number });
         switch (tell.tell) {
-          case 'waits': case 'given': case 'begun': stands(one, tell); break;
+          case 'waits': case 'given': case 'begun': stands(one, withWay(tell)); break;
           case 'note': {
             const note = noteOf(tell);
             if (!note || one.notes.has(tell.nth)) break;
@@ -427,7 +428,7 @@ export function typedHere(known: ReadonlyMap<Mark, Typed>, around: Around): Type
             break;
           }
           case 'hand-in': case 'code': void carry(one); break;
-          case 'over': void ends(one, tell); break;
+          case 'over': void ends(one, withWay(tell)); break;
           case 'start': case 'end': case 'look-for': break;
         }
       }

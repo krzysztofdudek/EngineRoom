@@ -7,7 +7,7 @@ import type { Says } from '../domain/says.ts';
 import { heldAlone, isAllPaused, PAUSED, avoidLines, firstLine, modeOf, noCoresLines, pauseLine } from './by-hand.ts';
 import { barely } from './because.ts';
 import { faultIn, WAITS_TO_CHANGE } from './begin.ts';
-import { called, clock, dayAfter, listed, long, sharesOver } from './pieces.ts';
+import { called, clock, dayAfter, listed, long, placed, sharesOver } from './pieces.ts';
 import { money } from './rented.ts';
 import { otherSystems, tuning, unusual } from './status.ts';
 import { whyNotIn } from './waiting.ts';
@@ -18,8 +18,9 @@ const DOT = ' \u00b7 ';
 /** Of so many jobs a line says how they stand, and of the others only how many they are. */
 const MOST = 4;
 
-function runs({ number, on, state, began_at, usual_seconds: usual, shares }: Runs, now: number): string {
+function runs({ number, on: where, on_system, state, began_at, usual_seconds: usual, shares }: Runs, now: number): string {
   if (shares) return `${number} runs, ${sharesOver(shares)}, ${shares.running.length} ${shares.running.length === 1 ? 'runs' : 'run'} now${shares.waits ? `, ${shares.waits} ${shares.waits === 1 ? 'waits' : 'wait'}` : ''}`;
+  const on = where && placed(where, on_system);
   if (state === 'starts' || began_at === null) return `${number} starts${on === null ? '' : ` on ${on}`}`;
   const since = Math.max(0, now - Date.parse(began_at)) / 1000;
   const whole = usual === null ? '' : ` of about ${long(usual)}`;

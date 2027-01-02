@@ -362,7 +362,7 @@ type Shown = Pick<Known, 'seconds' | 'red_seconds'> & {
 const HELD = 0.75;
 const knownBy = once(({ line }, _: void) => Map.groupBy(line.known, ({ command }) => command));
 const shownBy = once((view, asks: Handed): { readonly sure: Shown | null; readonly shown: Shown | null } => {
-  if (asks.on) return shownBy(view, latestWay(view.line, asks));
+  if (asks.on) return shownBy(view, latestWay([asks.command, asks.entry].flatMap((words) => words === null ? [] : knownBy(view).get(words) ?? []), asks));
   const { project, command, entry, gpu, needs: { arm }, way } = asks;
   const all = (words: Handed['command']) => project === null || words === null ? [] : knownBy(view).get(words)?.filter((one) => one.project === project && one.arm === arm) ?? [];
   const find = (words: Handed['command']) => all(words).find(({ system }) => system === way);

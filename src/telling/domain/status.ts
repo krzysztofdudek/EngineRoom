@@ -1,4 +1,5 @@
 // How the computers stand, as one reader may see it.
+import type { Kind } from '../../shared/domain/ways.ts';
 import type { Name } from '../../shared/domain/texts.ts';
 import { calls, seenJob, seesArea, seesComputer, seesGroup, seesMoney, seesProject, type Sees } from './sees.ts';
 import type { Alone, Avoids, Braked, Computer, Group, Held, InShares, MemoryBraked, Money, OfProject, OneShare, ResortedTo, Runs, Stands, Unusual, Waits } from './stands.ts';
@@ -36,7 +37,8 @@ const coresOf = (runs: readonly Runs[], isThere: (on: Name) => boolean) => runs.
 
 function runSeen(sees: Sees, stands: Stands, { shares, ...one }: Runs): SeenRuns {
   const on = (name: Name) => calls(sees, stands, name) ? name : null;
-  return { ...one, on: on(one.on), ...shares && { shares: { ...shares, running: shares.running.map((its) => ({ ...its, on: on(its.on) })) } } };
+  const seenOn = <T extends { readonly on: Name; readonly onSystem?: Kind }>({ onSystem, ...its }: T) => ({ ...its, on: on(its.on), ...onSystem && on(its.on) && { onSystem } });
+  return { ...seenOn(one), ...shares && { shares: { ...shares, running: shares.running.map(seenOn) } } };
 }
 function groupSeen(sees: Sees, stands: Stands, group: Group, all: readonly Runs[]): SeenGroup {
   const isThere = (on: Name) => group.computers.some(({ name }) => name === on);

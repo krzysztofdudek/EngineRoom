@@ -1,5 +1,6 @@
 // A line of the record, as it lies on the disk and as `lease report --json` prints it. Whoever measures the queue leans on it: a
 // field keeps its name and its meaning, and new ones only come.
+import { KINDS, type Kind } from '../../shared/domain/ways.ts';
 import { readLastResort, type CeilingBy, type LastResort } from '../../line/offers.ts';
 import { isCommandWord, isCommitNumber, isMark, isName, isSum, type CommandWord, type CommitNumber, type Instant, type Mark, type Name, type Sum } from '../../shared/domain/texts.ts';
 import { BECAUSE, CEILING_BY, COULD_NOT, HOLDS_BACK, HOW, RUN_ENDED_BY, STAYS, WAITED_FOR, type Because, type CouldNot, type Fault, type How, type HoldsBack, type RunEndedBy, type Stays, type WaitedFor } from '../domain/codes.ts';
@@ -17,7 +18,7 @@ type HeldForm = {
   readonly ceiling: number | null; readonly ceiling_by: CeilingBy | null; readonly free_memory_mb: number | null; readonly needs_memory_mb: number | null; /** So many entries were made into this one. */ readonly joined?: number;
 };
 /** `run`: what its programs had in `LEASE_RUN`, as `lease status --json` shows it while it runs. `null`: an older queue wrote it down. */
-type RunForm = { /** Which one of a job in shares it was. */ readonly share?: number; readonly run: Mark | null; readonly on: Name; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
+type RunForm = { /** Which one of a job in shares it was. */ readonly share?: number; readonly run: Mark | null; readonly on: Name; /** The system of `on`. Only for a job that has a way for each system. */ readonly on_system?: Kind; readonly given_at: Instant; readonly from_at: Instant | null; readonly to_at: Instant; readonly cores: number; readonly ended_by: RunEndedBy };
 type Whole = Bare & {
   readonly mark: Mark; readonly area: Name; readonly seen_outside: SeenOutside; readonly project: Name; readonly command: CommandWord | null; readonly what: Name | null; readonly title: Name | null;
   readonly system: System; readonly landing: boolean; readonly folder: Sum | null; readonly thread: Sum | null; readonly loose: boolean | null;
@@ -46,7 +47,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
     ...bare, mark: known.mark, area: known.area, seen_outside: known.outside, project: known.project, command: known.command, what: known.what, title: known.title,
     system: known.system, landing: known.landing, folder: known.folder, thread: known.thread, loose: known.loose,
     typed_on: known.typedOn, limit_minutes: known.limitMinutes, needs: known.needs, expected_seconds: known.expectedSeconds, waited: known.waited,
-    runs: known.runs.map(({ share, run, on, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ ...share !== undefined && { share }, run, on, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
+    runs: known.runs.map(({ share, run, on, onSystem, givenAt, begunAt, endedAt: to, cores, endedBy }) => ({ ...share !== undefined && { share }, run, on, ...onSystem && { on_system: onSystem }, given_at: instant(givenAt), from_at: orNull(begunAt), to_at: instant(to), cores, ended_by: endedBy })),
     cores_told: known.coresTold, cores_used: known.coresUsed, cpu_seconds: known.cpuSeconds, memory_mb: known.memoryMb,
     how: known.how, exit: known.exit, because: known.because, fault: faultOf(known), stays: known.stays, here_after_fence: known.hereAfterFence,
     from_memory: known.fromMemory, with: known.runsWith, tree: known.tree, command_sum: known.commandSum, ...known.shares && { shares: { of: known.shares.of, ran: known.shares.ran, red: known.shares.red, did_not_run: known.shares.notRun } }, ...known.lastResort && { last_resort: known.lastResort },
@@ -55,7 +56,7 @@ export function endedForm({ job, coresSetAside, typedAt, startedAt, endedAt, kno
 }
 
 const called = (some: unknown) => isNumber(some) ? some : undefined;
-const readTry = objectOf((one) => { const share = count(one.share); const its = every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }); return its && { ...its, ...share !== undefined && { share } }; });
+const readTry = objectOf((one) => { const share = count(one.share), onSystem = code(KINDS)(one.on_system); const its = every<Try>({ run: one.run === undefined ? null : or(text(isMark))(one.run), on: text(isName)(one.on), givenAt: moment(one.given_at), begunAt: or(moment)(one.from_at), endedAt: moment(one.to_at), cores: count(one.cores), endedBy: code(RUN_ENDED_BY)(one.ended_by) }); return its && { ...its, ...share !== undefined && { share }, ...onSystem && { onSystem } }; });
 const readShares = objectOf((one) => every<RanInShares>({ of: count(one.of), ran: list(count)(one.ran), red: list(count)(one.red), notRun: list(count)(one.did_not_run) }));
 const readNobody = objectOf((one) => every<Nobody>({ on: text(isName)(one.on), why: code(COULD_NOT)(one.why) }));
 const readWaited = objectOf((one) => {

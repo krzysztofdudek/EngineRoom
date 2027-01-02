@@ -425,7 +425,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   const writeOwed = () => inTurn('record', async () => {
     while (owed[0]) {
       const [{ job, usual, shares }, ...rest] = owed;
-      if (await writeDown(record, endedOf(job, moment(), usual, shares), clock.now()) === 'not kept') return;
+      if (await writeDown(record, endedOf(job, moment(), usual, shares, holding.state), clock.now()) === 'not kept') return;
       owed = rest;
     }
   });

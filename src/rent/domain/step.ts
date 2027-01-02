@@ -485,6 +485,7 @@ const isSameEnd = (one: number | null, other: number | null) => one === other ||
 
 function haltsNow(state: State, around: Around): Rents['halts'] {
   const why = whyNot(state, around.now, 0, around);
+  if (why === 'most-at-once' && mostOf(state, around.tuning) === 0) return 'none-wanted';
   return why === 'starts-of-the-day' || why === 'most-at-once' ? why : why === 'pause' || why === 'unknown-money' || why === 'stopped' ? 'service-pauses' : null;
 }
 /** What the line hears before each of its moves. */

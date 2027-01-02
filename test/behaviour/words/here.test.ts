@@ -19,7 +19,7 @@ const REFUSED: { readonly [K in Refused['refused']]: Extract<Refused, { refused:
   'runs-nowhere': { refused: 'runs-nowhere', project: FOUND.project, stays: { why: 'stays' } as Extract<Refused, { refused: 'runs-nowhere' }>['stays'], here: 'runs-none' },
   'another-system': { refused: 'another-system', needs: 'linux', asked: 'macos' }, 'acts-outside': { refused: 'acts-outside', words: nameOf('git push') },
   'nobody-gets-it': { refused: 'nobody-gets-it', path: PATH }, 'not-there': { refused: 'not-there', path: PATH }, 'large-file': { refused: 'large-file', path: PATH }, 'not-one-job': { refused: 'not-one-job', path: PATH },
-  'cannot-read': { refused: 'cannot-read', path: PATH }, 'names-a-place': { refused: 'names-a-place', path: PATH }, 'still-changes': { refused: 'still-changes', names: [] }, 'changed-inside': { refused: 'changed-inside', names: [] },
+  'cannot-read': { refused: 'cannot-read', path: PATH }, 'names-a-place': { refused: 'names-a-place', path: PATH }, 'way-takes-nothing': { refused: 'way-takes-nothing', path: PATH }, 'still-changes': { refused: 'still-changes', names: [] }, 'changed-inside': { refused: 'changed-inside', names: [] },
   'could-not-ask': { refused: 'could-not-ask', what: 'git' },
 };
 

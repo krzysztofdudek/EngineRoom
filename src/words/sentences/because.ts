@@ -1,15 +1,16 @@
 // Why one computer does not take a job, in a few words behind its name.
 import { isTunedOut, rankOf, type Bar, type NeverRented } from '../../line/offers.ts';
 import { KNOWS_VOLUMES } from '../../shared/domain/volumes.ts';
-import { KNOWS_WAYS, QUEUE_KNOWS_WAYS } from '../../shared/domain/ways.ts';
+import { KNOWS_WAYS, QUEUE_KNOWS_WAYS, TYPED_KNOWS_WAYS } from '../../shared/domain/ways.ts';
 import type { Reason } from '../../talk/offers.ts';
 import { begun, BEHIND_FOLDER, called, gigabytes, joined, listed, many, sinceTime, untilTime } from './pieces.ts';
 
 const [SHORT_MEMORY, NO_TOOLS, NOT_NOW, NO_VOLUMES] = ['has too little free memory', "lacks Apple's command line tools", 'does not take it now', 'has an older Engine Room, which knows no "volumes"'];
 /** What stands among the programs of a job and is none: only an older version lacks it. */
-const OLDER = new Map<string, string>([[KNOWS_VOLUMES, NO_VOLUMES], [KNOWS_WAYS, 'has an older Engine Room, which does not know "on" in lease.json'], [QUEUE_KNOWS_WAYS, 'gets no such job from this queue: an older Engine Room keeps it, which does not know "on" in lease.json']]);
+const OLDER = new Map<string, string>([[KNOWS_VOLUMES, NO_VOLUMES], [KNOWS_WAYS, 'has an older Engine Room, which does not know "on" in lease.json'], [QUEUE_KNOWS_WAYS, 'gets no such job from this queue: an older Engine Room keeps it, which does not know "on" in lease.json'], [TYPED_KNOWS_WAYS, 'does not get it: the computer where it was typed has an older Engine Room, which does not know "on" in lease.json']]);
 export const isOlder = (program: string): boolean => OLDER.has(program);
-const OLDER_QUEUE = 'the queue is kept by an older Engine Room, which does not know "on" in lease.json';
+/** These are no lack of any computer, so each is said once. */
+const SAID_ONCE = new Map<string, string>([[QUEUE_KNOWS_WAYS, 'the queue is kept by an older Engine Room, which does not know "on" in lease.json'], [TYPED_KNOWS_WAYS, 'this computer still runs an older Engine Room, which does not know "on" in lease.json']]);
 const FOR_PERSON = "kept for the person's own work there";
 export const ONLY_OWN = 'takes only its own jobs';
 const BARS: Readonly<Record<Bar | 'gpu-busy' | 'group-waits' | 'with-its-pair' | 'needs-quiet' | 'kept-for-another' | 'no-jobs', string>> = {
@@ -126,10 +127,9 @@ export const brakesOf = (all: readonly Reason[]) => all.flatMap((one) => one.why
 /** A system alone says nothing to whoever does not know what the job needs. Those with the other one stand together, behind the rest. */
 export const otherSystem = (on: readonly (string | null)[], has: 'linux' | 'macos'): string =>
   `${listed(on.map(name))} ${on.length === 1 ? 'runs' : 'run'} ${called(has)}, and the job needs ${called(has === 'linux' ? 'macos' : 'linux')}`;
-const isOfQueue = (one: Reason) => one.why === 'lacks' && one.program === QUEUE_KNOWS_WAYS;
+const saidOnce = (one: Reason) => one.why === 'lacks' ? SAID_ONCE.get(one.program) : undefined;
 export function reasons(all: readonly Reason[], now: number): string {
-  // That is no lack of any computer, so it is said once.
-  const rest = joined([...all.some(isOfQueue) ? [OLDER_QUEUE] : [], ...all.flatMap((one) => one.why === 'system' || isOfQueue(one) ? [] : [`${name(one.on)} ${because(one, now)}`])]);
+  const rest = joined([...new Set(all.flatMap((one) => saidOnce(one) ?? [])), ...all.flatMap((one) => one.why === 'system' || saidOnce(one) ? [] : [`${name(one.on)} ${because(one, now)}`])]);
   const systems = (['linux', 'macos'] as const).flatMap((has) => { const on = all.flatMap((one) => one.why === 'system' && one.has === has ? [one.on] : []); return on.length ? [otherSystem(on, has)] : []; });
   return [...rest ? [rest] : [], ...systems].map((one, at) => at ? begun(one) : one).join('. ');
 }

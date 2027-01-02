@@ -11,9 +11,9 @@ One command can now be done in another way on Linux and on a Mac. A check that r
 
 ### Added
 
-- An entry of `lease.json` with `"system": "any"` may have `on` with `linux` and `macos`. Each may have `command`, `programs`, `prepare`, `prepareAgainFor`, `keep`, `volumes`, `bring` and `env`, and `linux` also `rent`. What a system leaves out holds as the entry says it.
+- An entry of `lease.json` with `"system": "any"` may have `on` with `linux` and `macos`. Each may have `command`, `programs`, `prepare`, `prepareAgainFor`, `keep`, `volumes`, `bring` and `env`, and `linux` also `rent`. Where a system says nothing, the entry holds.
 - The words behind the `*` of such a command go to the command of either system as they were typed, and no shell reads them.
-- `lease` says on which computer and system such a job begins and ends, as in `job 418 runs on Anvil (Linux)`. Each share says it too.
+- `lease` says on which computer and system such a job begins and ends, as in `job 418 runs on Anvil (Linux)`. Each share says it too. `lease status` names the system of such a job while it runs. Its `--json` has it in the new field `on_system`, and so has the record.
 - The queue keeps the cores, the memory, the time and the tests that failed last of such a job for each system.
 - A green result from either system counts for the same command on the same files. Type `--system macos` when it has to come from a Mac.
 - `lease --red` runs what was red in such a job again on the system where it was red.
@@ -22,6 +22,7 @@ One command can now be done in another way on Linux and on a Mac. A check that r
 ### Fixed
 
 - A job that waits for a computer that is not on also begins when a rented computer becomes free. The command now says so while no more may be rented.
+- While the settings want no rented computer at all, a job that waited was told that one more comes when a rented one has ended. It no longer is.
 
 ## 0.18.1 (2027-01-02)
 

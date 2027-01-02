@@ -4,7 +4,7 @@ import { fixedIn } from '../../shared/domain/named.ts';
 import type { Kind } from '../../shared/domain/ways.ts';
 
 const CANNOT_BE_A_JOB: Readonly<Record<Refused['refused'], boolean>> = {
-  'command-in-a-container': true, 'runs-nowhere': true, 'names-a-place': true, 'nobody-gets-it': true, 'not-there': true, 'large-file': true, 'not-one-job': true,
+  'command-in-a-container': true, 'runs-nowhere': true, 'names-a-place': true, 'way-takes-nothing': true, 'nobody-gets-it': true, 'not-there': true, 'large-file': true, 'not-one-job': true,
   'settings-wrong': false, 'no-system': false, 'another-system': false, 'acts-outside': false, stays: false, 'too-large': false, 'no-room': false, gone: false, 'no-files': false,
   'no-command': false, 'long-words': false, 'cannot-read': false, 'still-changes': false, 'changed-inside': false, 'could-not-ask': false,
 };

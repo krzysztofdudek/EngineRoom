@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NOTHING_RENTED, rentedNow, TUNING, type Computer, type State } from '../../../src/rent/offers.ts';
+import { rentsFor } from '../../../src/rent/domain/step.ts';
 import { expectedWith, type Other } from '../../../src/rent/domain/what-if.ts';
 import type { Mark, Name } from '../../../src/shared/domain/texts.ts';
 import { AFTERNOON, desk } from '../../driver/renting.ts';
@@ -72,4 +73,9 @@ test('what would follow of another limit names no less than what is spent and se
   assert.deepEqual([first({ limits: low }, 2), first({ limits: low }, 4), first({ on: false, limits: day }, 30)], [MIDNIGHT + 12 * HOUR, NOW + 3 * HOUR, MIDNIGHT + 36 * HOUR], 'what holds only for a while counts only as long as it does');
   const now = told({ computers: [one(1)], went: [went(60)], limits: day });
   assert.deepEqual([now.money_ends, now.ends_with_these], [null, null], 'and no end of the month is told that a day comes before');
+});
+
+test('where none is wanted, a job that waits is not told that one more comes when another has ended', () => {
+  const halts = (most: number, computers: State['computers']) => rentsFor(state({ computers }), { now: NOW, offer, tuning: { ...TUNING, most } })?.halts;
+  assert.deepEqual([halts(0, []), halts(1, [one(1)]), halts(2, [one(1)])], ['none-wanted', 'most-at-once', null]);
 });

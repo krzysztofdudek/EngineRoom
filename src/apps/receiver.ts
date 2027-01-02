@@ -12,7 +12,7 @@ import { rowOf, type Row } from '../shared/domain/row.ts';
 import { inOne, roomTogether } from '../shared/domain/together.ts';
 import { isMark, type Bytes, type Mark, type Name, type WholePath } from '../shared/domain/texts.ts';
 import { KNOWS_VOLUMES } from '../shared/domain/volumes.ts';
-import { KNOWS_WAYS } from '../shared/domain/ways.ts';
+import { KNOWS_WAYS, WAYS_ARE_GONE } from '../shared/domain/ways.ts';
 import type { Chance } from '../shared/ports/chance.ts';
 import type { Clock } from '../shared/ports/clock.ts';
 import type { Disk } from '../shared/ports/disk.ts';
@@ -424,7 +424,7 @@ export async function receiver(around: Around): Promise<Stopped> {
   /** Of a job that stays here the queue hears that a program was missing, and not which. */
   const endFor = (end: RunEnd, isHome: boolean): RunEnd => isHome && end.how === 'lacks' ? { ...end, program: markOf(end.program) } : end;
   const typed = typedHere(rows('typed', readTyped), {
-    left, name, queue: far, shelf, disk, clock, results: around.results, came: () => { void fitsNow(); }, isLed, isFull, order,
+    left, name, system: around.own().system, queue: far, shelf, disk, clock, results: around.results, came: () => { void fitsNow(); }, isLed, isFull, order,
     silent: () => line.state.queue?.silent ? { runs_on: groupHere()?.alone ?? null, trouble: far.trouble() } : null,
     again,
     measured: (asks) => line.measured(asks, facts, [...taken.values()].filter((one) => !one.row.now.over).map(thereOf)),
@@ -580,7 +580,8 @@ export async function receiver(around: Around): Promise<Stopped> {
     while (!isWithdrawn(one)) {
       const work = one.row.now.work ?? await far.work(start.mark);
       if (work === 'no answer') { await rest(SECOND); continue; }
-      if ('refused' in work) { await letsPass(one); return null; }
+      // From a queue that went back to a version without ways comes what was typed, and that is not what runs.
+      if ('refused' in work || work.on || work.job.variables.includes(WAYS_ARE_GONE)) { await letsPass(one); return null; }
       if (one.row.now.work || await one.row.change({ work })) return theirJob(one.run, seconds, work);
       await rest(LATER);
     }
@@ -1255,7 +1256,7 @@ export async function receiver(around: Around): Promise<Stopped> {
     for (const job of line.state.jobs) {
       const { asks: { mark }, over, run } = job;
       if (!over || written.has(mark) || (run && !run.gone && !run.end)) continue;
-      if (await writeDown(around.record, endedOf(job, moment(), expectedOf(line.state, job)), clock.now()) === 'not kept') return;
+      if (await writeDown(around.record, endedOf(job, moment(), expectedOf(line.state, job), [], line.state), clock.now()) === 'not kept') return;
       written.add(mark);
     }
   }

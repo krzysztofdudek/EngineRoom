@@ -144,7 +144,7 @@ const jobIn = (where: Read<FolderName | WholePath>): Read<JobPart> => withLater<
 const readPrograms = listOf(record<Program>({ name, least: orNull(name) }));
 /** Only the folder of a job tells where it works, and it is the same for all ways. */
 const waysOf = (where: Read<FolderName | WholePath>): Read<On<Way>> => readOn(record<Way>({ programs: readPrograms, docker: yesOrNo, copy: orNull(mark), job: jobIn(where) }));
-const NEEDS_ON = { on: readOn(record<Pick<Way, 'programs' | 'docker'>>({ programs: readPrograms, docker: yesOrNo })) } as const;
+
 type NeedsOn = Required<Pick<Handed, 'on'>>;
 const FOUND = {
   project: name, repository: orNull(text(isAddress)), in_repository: orUnsaid(yesOrNo), area: orNull(name), of_client: ofClient, may_go: mayGo, seen_outside: oneOf('nothing', 'counts', 'all'), runs, system,
@@ -154,6 +154,7 @@ const FOUND = {
 } as const;
 type Rentable = Required<Pick<Handed, 'to_rented'>>;
 const RENTABLE = { to_rented: readToRented } as const;
+const NEEDS_ON = { on: readOn(withLater<Pick<Way, 'programs' | 'docker'>, Rentable>(record({ programs: readPrograms, docker: yesOrNo }), RENTABLE)) } as const;
 type Also = Required<Pick<Handed, 'also'>>;
 type InShares = Required<Pick<Handed, 'shares'>>;
 const ALSO = { also: listOf(name) } as const;
@@ -211,7 +212,7 @@ export function asksOf(job: HandIn, typed_on: Name, typed_at: number, measured: 
   const { to_rented } = saysOfRented(job);
   return {
     mark: its, typed_on, typed_at, gpu: on === 'gpu', project, command: wordsOf(found), entry: entryOf(found), ...typed, tree: picture?.tree ?? null, area, ...also && { also }, client: of_client, may_go: staysHome(job) ? 'home' : (picture ?? found).may_go, seen_outside,
-    runs: found.runs, system: found.system, needs, ...found.on && { on: each(found.on, ({ programs, docker }) => ({ programs, docker })) }, limits, rent, ...to_rented && { to_rented }, gap,
+    runs: found.runs, system: found.system, needs, ...found.on && { on: each(found.on, ({ programs, docker }, kind) => ({ programs, docker, ...kind === 'linux' && to_rented && { to_rented } })) }, limits, ...found.on?.linux && to_rented ? { rent: 'no', to_rented: 'no' } : { rent, ...to_rented && { to_rented } }, gap,
     // What only some of its shares say is no result of the command, and takes the place of none.
     same: only ? null : same, exactly: remember && picture && !only ? picture.exactly : null, measured, ...known_as && found.runs === 'asked' && { known_as },
   };

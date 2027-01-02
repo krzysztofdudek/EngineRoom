@@ -2,6 +2,7 @@
 import type { Name } from '../../shared/domain/texts.ts';
 import { avoidOf } from './by-hand.ts';
 import type { Computer } from './computer.ts';
+import { QUEUE_KNOWS_WAYS, TYPED_KNOWS_WAYS } from '../../shared/domain/ways.ts';
 import { BARS, type Alone, type Bar, type HeldTo, type Job, type Reason, type Run } from './job.ts';
 import type { Line } from './line.ts';
 import { isLanding } from './order.ts';
@@ -71,6 +72,7 @@ function lacking(job: Job, computer: Computer): Reason | null {
   if (missed?.how === 'lacks') return { on: computer.name, why: 'lacks', program: missed.program, least: null, has: null };
   for (const { name, least } of programsOf(job, computer.facts.system)) {
     const has = computer.facts.programs.find((one) => one.name === name);
+    if (name === QUEUE_KNOWS_WAYS) return { on: computer.name, why: 'lacks', program: TYPED_KNOWS_WAYS, least: null, has: null };
     if (has && (has.version === null || (least !== null && isOlder(has.version, least)))) return { on: computer.name, why: 'lacks', program: name, least, has: has.version };
   }
   return null;

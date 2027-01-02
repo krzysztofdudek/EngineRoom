@@ -49,7 +49,7 @@ test('whoever passes over the ways finds a job that no computer can take, and no
   const computer = await alice();
   const { needs, job, copy, system } = await finds(typing(computer, { several: true }), computer, TYPED);
   assert.deepEqual([system, names(needs.programs), needs.docker, copy], ['any', [QUEUE_KNOWS_WAYS], false, null]);
-  assert.deepEqual(job, { prepare: null, keep: [], command: TYPED, folder: '', variables: [], docker: false, bring: [] });
+  assert.deepEqual(job, { prepare: null, keep: [], command: TYPED, folder: '', variables: ['LEASE_WAYS=gone'], docker: false, bring: [] });
 });
 test('a job of a project without ways carries nothing of them', async () => {
   const { on: _, ...plain } = ENTRY;
@@ -104,4 +104,34 @@ test('the command of a way is split at its blanks and quotes, and what only a sh
 test('a way does nothing outside, and no word of it is a password', async () => {
   const computer = await alice({ command: 'npm run check', system: 'any', on: { linux: { command: 'docker exec web npm test', programs: ['docker'] } } });
   assert.deepEqual(await refusal(typing(computer, { several: true }), computer, ['npm', 'run', 'check']), { refused: 'command-in-a-container' });
+});
+test('a password in the command of a way keeps the job at home, as one that is typed does', async () => {
+  for (const secret of ['--password=abcd1234', '--password abcd1234', '--token abcd1234']) for (const kind of KINDS) {
+    const computer = await alice({ command: 'make check', system: 'any', on: { [kind]: { command: `make check ${secret}` } } });
+    const { found, picture } = await pictures(typing(computer, { several: true }), computer, ['make', 'check']);
+    assert.deepEqual([found.may_go, found.stays, picture.may_go], ['home', { why: 'command-looks-like-password' }, 'home'], `${kind} ${secret}`);
+  }
+});
+test('a way that names what lies outside the repository is refused, as the same words typed are', async () => {
+  const of = async (path: string) => {
+    const computer = await alice({ command: 'make check', system: 'any', on: { linux: { command: `make check ${path}` } } });
+    await computer.puts({ '/tmp/there.json': '{}' });
+    return { way: await refusal(typing(computer, { several: true }), computer, ['make', 'check']), computer };
+  };
+  const gone = await of('/tmp/gone.json');
+  assert.deepEqual(gone.way, await refusal(typing(gone.computer, { several: true }), gone.computer, ['make', 'check', '/tmp/gone.json'], 'tidebook', { system: 'linux' }));
+  assert.equal(gone.way.refused, 'not-there');
+  assert.deepEqual((await of('/tmp/there.json')).way, { refused: 'way-takes-nothing', path: '/tmp/there.json' });
+});
+test('a way that goes on in a container is refused on a copy only, and runs in the folder of whoever asks for that', async () => {
+  const computer = await alice({ command: 'npm run check', system: 'any', on: { linux: { command: 'docker exec web npm test', programs: ['docker'] } } });
+  const { on } = await finds(typing(computer, { several: true }), computer, ['npm', 'run', 'check'], 'tidebook', { here: true });
+  assert.deepEqual(on?.linux?.job.command, ['docker', 'exec', 'web', 'npm', 'test']);
+});
+test('the name of a green result never changes from one version to the next', async () => {
+  const computer = invented(folderOn, cardsIn);
+  await tidebook(computer, { '.gitignore': 'node_modules/\n', 'package-lock.json': '{}' });
+  const { found, picture } = await pictures(typing(computer, { several: true }), computer, ['npm', 'test', '--only', 'high tide']);
+  // Both are as 0.18.0 makes them. With another one no result of before would be found, nor any copy that is prepared already.
+  assert.deepEqual([picture.exactly, found.copy], ['b077fc095643ad6774ff29ed', '47c533365c38fc057682c570']);
 });

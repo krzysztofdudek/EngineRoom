@@ -837,19 +837,21 @@ lease: job 418 ran on Anvil (Linux)
 ```
 
 - **What may stand there:** `command`, `programs`, `prepare`, `prepareAgainFor`, `keep`, `env`, `volumes` and `bring` under both systems, and `rent` only under `linux`, because no Mac is ever rented. All else is said of the command, not of a system, and stands in the entry.
-- **What a system leaves out holds from the entry,** field by field. A field that stands there replaces that of the entry and is not added to it: `"keep": []` keeps nothing. A system that is missing in `on` runs as the entry says.
-- **Each way is judged as an entry of its own.** The same rules hold for it as for the entry: no password, no command that acts outside, and volumes only with `docker`. Docker under `macos` is a mistake, also when it comes from the entry. Without `on`, `docker` in an entry means Linux, and with `on` it means that for `linux` alone.
+- **Where a system says nothing, the entry holds,** field by field. A field that stands there replaces that of the entry and is not added to it: `"keep": []` keeps nothing. A system that is missing in `on` runs as the entry says.
+- **Each way is judged as an entry of its own.** The same rules hold for it as for the entry: no password, no command that acts outside, and volumes only with `docker`. A way whose command has what looks like a password keeps the whole job at home, whichever system it is for. A way may name files of the repository alone, because nothing goes along for it: a path outside is refused as a typed one is (`not-there`), or with the sentence below. A way that goes on in a container with `docker exec` is refused on a copy, and runs with `--here`. Docker under `macos` is a mistake, also when it comes from the entry. Without `on`, `docker` in an entry means Linux, and with `on` it means that for `linux` alone.
 - **The words that the agent typed go over as they were typed.** When `command` of the entry ends with `*`, that of each way has to as well, and the other way round. What stood for the star is put behind the other command word by word, each as one argument, and no shell reads it again: `--only "high tide"` stays two words. A way with `*` alone runs what was typed.
 - **The command of a way is split into words at its blanks, and no shell reads it.** Quotes hold a word together. What only a shell understands, such as `&&`, `>`, `$HOME` or `CI=1` before the command, is a mistake in the file. Whoever needs it writes the shell down: `sh -c 'npm run build && npm test -- "$@"' sh *`.
 - **Each way is prepared, kept and measured by itself.** The copies that stay for the next job differ for each system. So do the cores, the memory and the time that earlier runs have shown, and what was red last (`LEASE_RED_LAST`). What one system has shown counts on the other only as a guess, while nothing is known there. The first run there replaces it.
 - **Nothing of one way reaches the other.** When a job goes back to the queue, because its computer is gone or its memory was too little, it may begin on the other system. It gets a fresh copy there with the other preparation, variables and files. What it lacked in memory was learned on one system, so the other starts with what is known of it there.
-- **The words that are typed decide first.** `--system linux` or `--system macos` takes only that way, and `--here` takes that of the computer where it is typed. Code that may not leave its computer runs in the way of that computer. The guard (part 8) looks at what was typed, as before. Inside another job the command runs as it was typed, like any other there. When no queue can be reached and the command runs in the folder, it takes the way of that computer, and nothing is prepared.
+- **The words that are typed decide first.** `--system linux` or `--system macos` takes only that way, and `--here` takes that of the computer where it is typed. Code that may not leave its computer runs in the way of that computer. The guard (part 8) looks at what was typed, as before. A job that stays at home names its system too, and what was red there goes first the next time. Inside another job the command runs as it was typed, like any other there. When no queue can be reached and the command runs in the folder, it takes the way of that computer, and nothing is prepared.
 
 **What has passed already** is asked for the same words and the same files. Whoever types the command without `--system` has said that either system will do, so a green of either counts, and the line names the system: `lease: a result from the queue's memory, not a new run: the same command on exactly this code ended green on Anvil (Linux), as job 418. For a new run: lease --again`. With `--system macos` only a green that was asked for with `--system macos` counts. So whoever needs to know of the Mac can ask for it, and never hears of Linux.
 
-**In shares** each share goes to either system, and is prepared for the one that it gets. Its line says which: `lease: share 3 of 8, on Anvil (Linux), 2 min 10 s, red`. The result is one. `lease --red` runs each red share again on the system where it was red, and a share that did not run on either. A job without shares runs again on the system where it was red.
+**In shares** each share goes to either system, and is prepared for the one that it gets. Its line says which: `lease: share 3 of 8, on Anvil (Linux), 2 min 10 s, red`. The result is one. `lease --red` runs each red share again on the system where it was red, and a share that did not run on either. A job without shares runs again on the system where it was red. What goes first in the next run (`LEASE_RED_LAST`) comes for each system from the shares that ran there.
 
-**While it waits** the job says what it waits for, as any job does. Each computer is judged by the way of its own system: `it has no swift` is said of a Mac, and never of Anvil. That a computer of the other system is free (part 3) is not said of such a job, because that computer may take it.
+**While it waits** the job says what it waits for, as any job does. Each computer is judged by the way of its own system: `it has no swift` is said of a Mac, and never of Anvil. That a computer of the other system is free (part 3) is said only when `--system` was typed, because without it that computer may take the job anyway. The queue does not know then what the way there needs, so it says only that the computer is free. A share that `--red` runs again on its system says nothing of it.
+
+**While it runs** `lease status` names the system beside the computer: `runs on Anvil (Linux)`. In `--json` and in the record this is `on_system` (part 15). `system` stays what the job asked for, `any`, so no reader of it has to change.
 
 **A rented computer** takes the way of Linux. Its `rent` counts, and without one that of the entry.
 
@@ -858,7 +860,10 @@ lease: job 418 ran on Anvil (Linux)
 ```
 lease: job 418 can never run: Gable has an older Engine Room, which does not know "on" in lease.json. Withdrawn
 lease: job 418 can never run: the queue is kept by an older Engine Room, which does not know "on" in lease.json. Withdrawn
+lease: job 418 can never run: this computer still runs an older Engine Room, which does not know "on" in lease.json. Withdrawn
 ```
+
+The third one comes when only the program in the background of the computer where the command was typed is older. An older queue rents nothing for such a job. When a queue goes back to an older version while a job with `on` is there, the computer that gets it does not run what was typed: it lets the run pass, and the job ends as one that can never run. What was learned for each system is passed over by 0.18.0 and never mixed into its own numbers, so there is nothing to do before going back.
 
 **Both ways can be looked at** before anything runs:
 
@@ -876,6 +881,12 @@ Project brook/harbour, job "npm run check *", settings in lease.json
     runs as it was typed, prepared with "npm ci"
     needs node 24 or newer and swift
 Nothing ran
+```
+
+A path of a way that lies outside is named when the command is typed:
+
+```
+lease: this command cannot be a job: "on" in its settings names /tmp/quick.json, which is not in the repository, and nothing goes along for it. Hand it in with --here: it then runs in your folder. Nothing ran
 ```
 
 A mistake is named with its place:
@@ -1300,7 +1311,7 @@ A computer counts as silent after a minute. The job starts again on the same cop
 lease: job 712 waits for Heron, which is not on. It begins by itself when Heron is back. No longer needed: lease cancel 712
 ```
 
-When the rented computers work for others and no more may be rented, it can begin on one of those too, and the sentence says so: `It begins by itself when Heron is back or a rented computer is free.`
+When the rented computers work for others and no more may be rented, it can begin on one of those too, and the sentence says so: `It begins by itself when Heron is back or a rented computer is free.` Where the settings want no rented computer at all, nothing of them is said.
 
 What began in the person's own folder there (`--here`) is the exception: it is never begun a second time, so it ends when Heron is back and says what became of it. It holds up nobody else for longer than it may take, also not another landing.
 
@@ -2290,6 +2301,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `no_cores`, of a computer | only while `computers.json` gives jobs no cores there: `{ "until": "2027-04-14T10:00:00Z" }`, or `null` as `until` when it has no end. `ceiling` of its group is 0 then, unless others that share the processor give some. A computer whose `computer.json` names no `cores` never has it: it still runs one job at a time |
 | `mode`, of a group | what holds for that processor (part 9). `by` is `seen` when nobody has said a word, and then `since` and `until` are `null`. `cores` says how many cores jobs may have in each mode when nothing else is in the way. `null` for a group whose computers the reader may not see |
 | `expected_seconds`, `fewer_cores`, of a run | how long this run will probably take on the cores that it got, and whether they are fewer than it usually takes. `usual_seconds` stays the time on its usual cores |
+| `on_system`, of a run and of each of `running` in `shares` | `linux` or `macos`, the system of `on`, since 0.19.0. Only for a job with [a way for each system](#one-command-and-another-way-on-each-system), and not when the reader may not see `on`. `system` says what the job needs, and is `any` then also while it runs. Each run in the record has the same field |
 | `shares`, of a run or a job that waits | only for a job in shares, since 0.15.0: how they stand. The job has one entry, under the computer of the first share that runs, or among those that wait while none runs. See below |
 | `renews_at`, in `rented` | the moment from which the money of the month counts anew, as `lease rent` says it in words, since 0.14.0. It is the end of the month that the renting service bills. `null` while the service has not said what was spent, and when it names no end: nobody knows it then, whether renting is on or off |
 | `mends`, in `rented` | the settings that would let another computer come, since 0.18.0. See above |

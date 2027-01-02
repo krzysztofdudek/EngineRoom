@@ -75,7 +75,7 @@ const FIELDS: readonly (readonly [field: string, says: string, among?: 'several'
   ['  command', 'the command as it is typed in the root, with * at the end for any more words; * alone is every command that no other entry names'],
   ['  name', 'what it is, in a few words'],
   ['  system', 'linux, macos, or any for what runs the same everywhere', 'several'],
-  ['  on', 'for a command that is done in another way on each system: what differs there, such as { "linux": { "command": "sh tools/in-container.sh check *", "programs": ["git", "docker"] }, "macos": { "prepare": "npm ci" } }. Each may have command, programs, prepare, prepareAgainFor, keep, volumes, bring and env, and linux also rent. What it leaves out holds as the entry says it. It needs "system": "any"', 'several'],
+  ['  on', 'for a command that is done in another way on each system: what differs there, such as { "linux": { "command": "sh tools/in-container.sh check *", "programs": ["git", "docker"] }, "macos": { "prepare": "npm ci" } }. Each may have command, programs, prepare, prepareAgainFor, keep, volumes, bring and env, and linux also rent. Where a system says nothing, the entry holds. It needs "system": "any"', 'several'],
   ['  needs', 'arm, memory (over 7 GB)'],
   ['  programs', 'what has to be there, such as "node>=24"; docker means Linux'],
   ['  prepare', 'what runs in the copy before the first job there'],
