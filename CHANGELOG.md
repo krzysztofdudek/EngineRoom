@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.19.0
+## 0.19.0 (2027-01-02)
 
 One command can now be done in another way on Linux and on a Mac. A check that runs directly on a Mac and in a container on Linux is one job, and the first computer that can take it gets it. A project that does not use this has nothing to do.
 
