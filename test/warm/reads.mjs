@@ -35,6 +35,9 @@ function starts(what = ALL) {
   add(current, what);
   for (const [, path] of calls().matchAll(OURS)) if (path.startsWith('test/') && !path.startsWith(HERE)) add(path, what);
 }
+let loading = 0;
+/** What Node itself reads while it looks for a module or brings it is no reading of a test. Without this each of those reads would pay for a stack. */
+export function loads(does) { loading += 1; try { return does(); } finally { loading -= 1; } }
 function notes(what) {
   const stack = calls();
   // Without a module of ours in the stack nobody knows whose it was, so it counts for all.
@@ -46,6 +49,7 @@ function notes(what) {
   add(by, what);
 }
 function path(given) {
+  if (loading) return;
   if (typeof given !== 'string' && !(given instanceof URL)) return;
   let text;
   try { text = given instanceof URL || given.startsWith('file:') ? fileURLToPath(given) : given; } catch { return; }

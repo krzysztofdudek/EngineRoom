@@ -100,7 +100,7 @@ const merged = () => spawnSync('git', ['log', '-1', '--merges', '--format=%P'], 
 const base = process.env.LAWCHECK_BASE ? null : merged();
 const law = has('--landing') ? ['check', '--full', '--strict'] : ['check', ...base ? ['--base', base] : []];
 const beside = only.length ? {} : { types: timed(types()), law: timed(run('lawcheck', law)) };
-const { told, broken, ended } = has('--node') ? await byNode() : await runs({ files: anew, jobs: Math.min(jobs, anew.length), cwd: root, env: { TZ: ZONE, NODE_COMPILE_CACHE: MODULES }, times: known });
+const { told, broken, ended } = has('--node') ? await byNode() : await runs({ files: anew, jobs: Math.min(jobs, anew.length), cwd: root, env: { TZ: ZONE, NODE_COMPILE_CACHE: MODULES }, times: known, warms: true });
 const tested = performance.now() - began;
 const ran = [...told];
 told.push(...[...before.values()].flat());

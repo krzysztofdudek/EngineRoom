@@ -3,10 +3,10 @@
 import child from 'node:child_process';
 import { subscribe } from 'node:diagnostics_channel';
 import { readFileSync } from 'node:fs';
-import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from 'node:module';
+import { flushCompileCache, registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { middle, round } from '../measure.mjs';
-import { noted, runsNow } from './reads.mjs';
+import { loads, noted, runsNow } from './reads.mjs';
 import { gathers } from './tests.mjs';
 
 const root = new URL('../../', import.meta.url).href;
@@ -38,14 +38,14 @@ let planted = null;
 registerHooks({
   resolve(name, context, next) {
     if (name === 'node:test') return { url: TESTS, format: 'module', shortCircuit: true };
-    const out = next(name, context);
+    const out = loads(() => next(name, context));
     if (!out.url.startsWith(root) || context.parentURL === undefined) return out;
     const url = bare(out.url);
     (importers.get(url) ?? importers.set(url, new Set()).get(url)).add(bare(context.parentURL));
     return planted?.above.has(url) ? { ...out, url: `${url}?planted=${planted.number}` } : out;
   },
   load(url, context, next) {
-    if (!url.includes('?planted=') || url.includes('.json?')) return next(url, context);
+    if (!url.includes('?planted=') || url.includes('.json?')) return loads(() => next(url, context));
     return { format: 'module', shortCircuit: true, source: planted.at === bare(url) ? stripped(planted.text) : plain(bare(url)) };
   },
 });
@@ -67,7 +67,7 @@ const files = new Map();
 async function loaded(file) {
   const url = pathToFileURL(fileURLToPath(new URL(file, root))).href;
   const key = planted?.above.has(url) ? `${url}?planted=${planted.number}` : url;
-  if (!files.has(key)) { const its = gathers(); files.set(key, its); await import(key); }
+  if (!files.has(key)) { const its = gathers(); files.set(key, its); try { await import(key); } catch (error) { files.delete(key); throw error; } }
   return files.get(key);
 }
 
@@ -161,6 +161,12 @@ async function run({ file, nth, most, clock }) {
   if (left.length) error ??= new Error(`it leaves this behind for the next test: ${left.join(', ')}`);
   return { ...out, ok: error === null, ms: performance.now() - from, stood: performance.eventLoopUtilization(began).idle, programs: programs - before, ...error && { why: why(error) }, late: late.splice(0).map(why), ...isSpoiled && { isSpoiled } };
 }
+/** Loads these files and lays down what Node has made of them, so that the processes after this one need not make it again. */
+async function warm({ files: those }) {
+  for (const file of those) { runsNow(file); try { await loaded(file); } catch { /* Whoever runs it hears why. */ } }
+  flushCompileCache();
+  return {};
+}
 async function list({ file }) {
   try { return { tests: (await loaded(file)).tests.map(({ name, skip }) => ({ name, skip })) }; } catch (error) { return { broken: why(error) }; }
 }
@@ -189,6 +195,7 @@ async function judge({ at, text, tests }) {
   return { ...out, isSpoiled, holds: process.memoryUsage().rss / 1e6 };
 }
 async function ends() {
+  flushCompileCache();
   // What a test has left running may still throw.
   await new Promise((resolve) => { watches(resolve); setTimeout(resolve, LEFT_MS).unref(); });
   watches(null);
@@ -216,7 +223,7 @@ async function measures() {
   measured = (then.user + then.system) / 1000;
 }
 for (let nth = 0; nth < 4; nth += 1) await measures();
-const deeds = { run, list, judge, ends };
+const deeds = { run, list, warm, judge, ends };
 process.on('message', async ({ do: what, slow: times, ...asked }) => { slow = times ?? 1; if (what === undefined) return; process.send(await deeds[what](asked)); if (what === 'run') await measures(); });
 // Whoever gives the tests is gone, so nobody hears any more how they end.
 process.once('disconnect', () => process.exit(1));

@@ -56,16 +56,18 @@ export async function lists({ files, cwd, env, is }) {
   } finally { its.kill(); }
   return all;
 }
-/** `times`: what each test took last, by file and name order. `chosen`: by file, the numbers of the only tests to run. With `firstRed` nothing begins any more once one is red. */
-export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, most, clock, chosen, firstRed = false }) {
+/** `warms`: the first process loads all files before the others begin, so that Node makes its code of them once and not in each. `times`: what each test took last, by file and name order. `chosen`: by file, the numbers of the only tests to run. With `firstRed` nothing begins any more once one is red. */
+export async function runs({ files, jobs, cwd, env, times = {}, silent, slow, most, clock, chosen, firstRed = false, warms = false }) {
   const cost = (file) => (times[file] ?? [100]).reduce((sum, ms) => sum + ms, 0);
   const open = files.toSorted((a, b) => cost(b) - cost(a)).map((file) => ({ file, next: 0, count: chosen ? Math.max(...chosen.get(file)) + 1 : Infinity, broken: false }));
   const left = ({ file, next }) => (times[file] ?? []).slice(next).reduce((sum, ms) => sum + ms, 0);
   const [told, broken, ended] = [[], [], []];
   const isOver = () => firstRed && (broken.length > 0 || told.some((one) => one.ok === false));
-  await Promise.all(Array.from({ length: jobs }, async () => {
-    const begins = () => worker({ cwd, env, silent, slow });
-    let its = begins();
+  const begins = () => worker({ cwd, env, silent, slow });
+  const first = warms && jobs > 1 ? begins() : null;
+  await first?.asks({ do: 'warm', files });
+  await Promise.all(Array.from({ length: jobs }, async (_, at) => {
+    let its = (at === 0 && first) || begins();
     let ran = new Set();
     /** Its last deeds, and what it has used. */
     const closes = async () => {
