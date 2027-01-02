@@ -214,17 +214,18 @@ typed in the root of the repository:
     lease cpu -- npm test
     lease gpu -- <command>      when it needs the graphics card
 
-- Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
-- It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
+- Start it in the background and go on with other work. It ends with the result, and says what it waits for. Do not ask in between.
+- It runs on a copy of your files, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: `ran` is green, and `failed` came to its own end and is red.
+- The exit code is that of your command. The last line says how it ended: `ran` is green, `failed` is red.
 - When your command was cut, the job goes on: `lease wait <number>`.
 - A job runs as this account, with its keys and sign-ins.
-- Red, and you doubt it? Repeat only what failed, in your own folder: `lease --here cpu -- <the failed test>`.
-- Work inside a container that you started yourself: `lease --here cpu -- docker exec <container> <command>`.
+- Red, and you doubt it? Repeat what failed in your own folder: `lease --here cpu -- <the failed test>`.
+- Work in a container that you started: `lease --here cpu -- docker exec <container> <command>`.
 - One test file, or a check of a few seconds, needs no lease.
-- Whatever acts on the outside, such as a push or a release, never goes through it.
-- The rest, such as a run of more than 30 minutes: `lease help`.
+- A push, a release, or whatever acts on the outside never goes through it.
+- Change what costs money, such as the limits or the number of rented computers, only when your person asked for exactly that.
+- The rest, such as a run over 30 minutes: `lease help`.
 - `lease` itself does something wrong: `lease help fault`.
 ```
 
@@ -232,7 +233,7 @@ With several computers two lines more stand before the last one, and another one
 
 ```markdown
 - There are several computers. Say what a command needs, never which computer: `lease cpu --system any|linux|macos -- …`. Write `any` whenever the command runs on macOS too, and `linux` only for what really needs it. A command that lease.json names needs none of it, and `lease gpu` neither.
-- A large test may run in shares, on several computers. It is still one job with one number and one result. When some were red, `lease --red <number>` runs only these again.
+- A large test may run in shares, on several computers. It is still one job with one result. `lease --red <number>` runs only what was red again.
 - The queue does not answer just now. Hand in all the same: the job runs here, or keeps its place until the queue is back.
 ```
 
@@ -1250,7 +1251,7 @@ lease: the queue does not answer. Job 706 goes on without it, and its output com
 lease: the queue answers again
 ```
 
-**A computer that runs inside another one,** such as a virtual machine on a Mac, has `"inside": "Heron"` in its entry in `computers.json` (part 14). The two share one processor, and all their jobs together get at most its cores. A computer can also say it itself, as all did before 0.16, in its `computer.json`: `"group": { "name": "Desk", "cores": 8, "alone": "Heron" }`. That counts where `computers.json` says nothing, and its name and its 8 cores hold as long as one of them says them. Work outside the queue counts for all of them, whichever it runs on. While the queue is silent, only Heron runs jobs, and the others keep asking:
+**A computer that runs inside another one,** such as a virtual machine on a Mac, has `"inside": "Heron"` in its entry in `computers.json` (part 14). The two share one processor, and all their jobs together get at most its cores. A computer can also say it itself, as all did before 0.18, in its `computer.json`: `"group": { "name": "Desk", "cores": 8, "alone": "Heron" }`. That counts where `computers.json` says nothing, and its name and its 8 cores hold as long as one of them says them. Work outside the queue counts for all of them, whichever it runs on. While the queue is silent, only Heron runs jobs, and the others keep asking:
 
 ```
 lease: the queue does not answer (no answer for 30 s), and Heron runs the jobs of this processor meanwhile. This command keeps asking
@@ -1929,10 +1930,10 @@ All that is said of computers stands in one file where the queue is kept, `~/.om
 | `room`, `last_resort` | what `all` says, for this one alone | what `all` says |
 
 - **A value can end at an hour:** `{ "value": 0, "until": "2027-04-16T18:00:00Z", "then": 10, "because": "it renders a film" }`. `then` can be such a value again. For `cores` nobody has to write `then`.
-- **`limits` and `older`** hold the numbers of before 0.16, in `all` and in an entry, and a new computer needs neither. `limits` has `cores`, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds` and `briefCores`, and in `all` also `setAside`. They count only where `room` is `by-limits`, which holds while nobody says otherwise. `older` has `minutes`, `quietMinutes`, `silentSeconds`, `guestDiskGb`, `fullDiskGb`, `copies`, `lastMemoryGb`, `lastDiskGb`, `told` and `takes`, and in `all` `agedMinutes`, `unknownSeconds`, `fillSeconds` and `waitSeconds`.
+- **`limits` and `older`** hold the numbers of before 0.18, in `all` and in an entry, and a new computer needs neither. `limits` has `cores`, `jobs`, `leaveCores`, `outsideMinutes`, `guessCores`, `briefSeconds` and `briefCores`, and in `all` also `setAside`. They count only where `room` is `by-limits`, which holds while nobody says otherwise. `older` has `minutes`, `quietMinutes`, `silentSeconds`, `guestDiskGb`, `fullDiskGb`, `copies`, `lastMemoryGb`, `lastDiskGb`, `told` and `takes`, and in `all` `agedMinutes`, `unknownSeconds`, `fillSeconds` and `waitSeconds`.
 - **`lease rent limit` writes `day` and `month` into this file, and `lease rent size` writes `most`.** Each reads the file first and changes nothing else in it. `lease rent on` writes only what is missing. Whoever writes the numbers there by hand gets the same. Without an entry with `rented`, renting is switched off.
 - **`lease set` writes `most`, `day`, `month`, `empty_minutes`, `person` and `gives.shared`** in the same way (part 15).
-- **Money never rises by itself.** When a version before 0.16 set a number while this file said another one, the lower one holds. `lease status` names the difference, whichever of the two is lower, until somebody writes another number there or sets it with `lease rent`.
+- **Money never rises by itself.** When a version before 0.18 set a number while this file said another one, the lower one holds. `lease status` names the difference, whichever of the two is lower, until somebody writes another number there or sets it with `lease rent`.
 
 **A mistake harms one field.** It counts as if it was not there, and the rest of the file holds. Of a mistake in `most` the last number holds. The same goes for a field that could be meant for it, such as `mots` or `max`, and for a `rented` that is no object. `lease status` and `lease check` name its line:
 
@@ -1978,7 +1979,7 @@ Of the rented ones it shows the numbers that hold. Where the file says a higher 
 
 Limits that say nothing, because `"room": "by-use"` holds wherever they stand, are named in one more line.
 
-**The first start of 0.16 makes this file** of what was said before: of `tuning.json`, of the `group` and `last` in the `computer.json` of each computer that the queue knows, and of what was set for renting. Every job is decided as before. Only what differs from the defaults is written. The old files stay as they are and count no more. When nobody can write into the folder, the old files hold on, and `lease status` says so. Nothing is made of a `tuning.json` that nobody can read. `lease status` names it, the defaults hold as in 0.15, and the new file is made once somebody has mended it. For a day `lease check` says each line that was written and each that was left out:
+**The first start of 0.18 makes this file** of what was said before: of `tuning.json`, of the `group` and `last` in the `computer.json` of each computer that the queue knows, and of what was set for renting. Every job is decided as before. Only what differs from the defaults is written. The old files stay as they are and count no more. When nobody can write into the folder, the old files hold on, and `lease status` says so. Nothing is made of a `tuning.json` that nobody can read. `lease status` names it, the defaults hold as in 0.15, and the new file is made once somebody has mended it. For a day `lease check` says each line that was written and each that was left out:
 
 ```
 lease: the first start made computers.json:
@@ -1988,13 +1989,13 @@ lease: left out "ahead" of tuning.json: it has no meaning any more
 
 These fields have no meaning any more and are left out: `leaveMemoryGb`, `cardSpareGb`, `guessMemoryGb`, `guessCardMemoryGb`, `calmMinutes`, `memoryBrake`, `brakeMemoryOnceGb`, `brakeMemoryGb`, `brakeMemoryMinutes`, `brakeMemoryMostMinutes`, `easeMemoryGb`, `easeMemorySeconds`, `brakeLoad`, `brakeSeconds`, `easeLoad`, `easeMinutes`, `easeCoreSeconds` and `ahead`.
 
-**The way back** to 0.15 needs nothing: it reads the old files. It knows nothing of what was changed in `computers.json` since, apart from the limits of money and the number of rented ones, which the queue also keeps itself. `lease check` names those changes, so ask it before you go back:
+**The way back** to 0.15.1 needs nothing: it reads the old files. It knows nothing of what was changed in `computers.json` since, apart from the limits of money and the number of rented ones, which the queue also keeps itself. `lease check` names those changes, so ask it before you go back:
 
 ```
-lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.person"
+lease: changed in computers.json since it was made, and unknown to a version before 0.18: "computers.Anvil.person"
 ```
 
-When 0.16 comes back later, `computers.json` counts as it lies there, without what was said in the old files meanwhile. Only of the money and the number of rented ones the lower number holds. To have it made anew, move it and `computers.made.json` away before that start.
+When 0.18 comes back later, `computers.json` counts as it lies there, without what was said in the old files meanwhile. Only of the money and the number of rented ones the lower number holds. To have it made anew, move it and `computers.made.json` away before that start.
 
 A computer that has room, and gets no more only because `computers.json` gives it so many `jobs` or `cores`, says that in place of free cores: `job 485 of Heron since 14:12, waits for a place (Anvil is held to 1 job at once by computers.json)`. With both in the way it names both: `is held to 1 job at once and to 4 cores for jobs by computers.json`. The command that waits says it too:
 
@@ -2064,14 +2065,14 @@ With `--json` each entry has all that a page needs:
   { "id": "rent.month", "of": { "kind": "rented", "name": null }, "label": "Money for rented computers in a month", "says": "No other computer is rented once this is used up, until the month of the bill ends.",
     "value": 40, "default": null, "kind": "number", "min": 0, "max": 1000, "step": 0.5, "unit": "money", "currency": "USD", "decimals": 2, "used": 21.4,
     "spends": true, "daily": true, "can": true, "why_not": null, "why_says": null,
-    "set": { "by": "person", "on": "Anvil", "since": "2027-04-12T07:30:00Z", "from": "page" }, "until": null } ] }
+    "set": { "by": "person", "on": "Anvil", "since": "2027-04-12T07:30:00Z", "from": "page" }, "until": null, "then": null } ] }
 ```
 
 | `id` | `of.kind` | What | Bounds | Where it stands |
 |---|---|---|---|---|
 | `rent.on` | `rented` | whether any is rented | on, off | the state of the queue |
 | `rent.most` | `rented` | how many at once; `used` is how many are there | 0 to 100, default 3 | `most` in `computers.json` |
-| `rent.day`, `rent.month` | `rented` | dollars, to the cent; `used` is what is spent | 0 to 1,000, no default | `day`, `month` there |
+| `rent.day`, `rent.month` | `rented` | dollars; `used` is what is spent | 0 to 1,000, no default | `day`, `month` there |
 | `rent.stays` | `rented` | whether an empty one stays until somebody needs its place or its money | on, off, default off | `empty_minutes` there: on is 0, and off takes the field away |
 | `in_queue` | `computer` | whether new jobs begin there | on, off, default on | the state of the queue, as with `lease out` and `lease in` |
 | `gives.shared` | `computer` | % of the cores for jobs while somebody works there | 10 to 100, default 70 | `gives` there |
@@ -2079,6 +2080,8 @@ With `--json` each entry has all that a page needs:
 | `rented` | `area` | whether its work may go to a rented one | only shown | the card of the area |
 
 - **Order and groups.** The rented ones come first, then each computer, then each area. `of` makes the groups. `daily` is `false` for `rent.stays`, `person` and `rented`.
+- **`step`** is only the stride of a button. `lease set` takes each whole number between the bounds, and of money each sum to the cent, such as 2.90.
+- **`then`** is the value that comes back at `until`, and `null` without an `until`. Of money it is the limit that will really hold.
 - **`max` is never under `value`.** `lease rent limit` takes more than 1,000 dollars, so a limit that stands higher is its own highest.
 - **`spends`** means that more of it raises the most that can be spent: `rent.day` and `rent.month` alone.
 - **`can: false`** comes with `why_not`, and with `why_says` where the code is not enough. `may-not-steer`: this reader decides only about the computer where it types, and of that only `in_queue`. `card-says-no`: the card of the area does not allow it. `no-effect-now`: it would change nothing, as `gives.shared` while `room` is `by-limits` there, each of the rented ones before the first `lease rent limit`, and `rented` of an area that may already.
@@ -2099,15 +2102,15 @@ With `--json` each entry has all that a page needs:
 
 ```
 $ lease set rent.month 60 --until saturday --json
-{ "form": 1, "at": "2027-04-14T12:10:00Z", "setting": { "id": "rent.month", "value": 60, "until": "2027-04-16T22:00:00Z", … } }
+{ "form": 1, "at": "2027-04-14T12:10:00Z", "setting": { "id": "rent.month", "value": 60, "until": "2027-04-16T22:00:00Z", "then": 40, … } }
 $ lease set rent.month 60 --try --json
-{ "form": 1, "at": "2027-04-14T12:10:00Z", "ends_at": "2027-04-14T12:58:00Z", "costs_at_most": 60, "until": "2027-04-27T09:00:00Z", "currency": "USD" }
+{ "form": 1, "at": "2027-04-14T12:10:00Z", "ends_at": "2027-04-14T12:58:00Z", "costs_at_most": 60, "until": "2027-04-27T09:00:00Z", "currency": "USD", "then": null }
 $ lease set rent.month 60 --was 30 --json
 { "form": 1, "refused": "changed-meanwhile", "setting": { "id": "rent.month", "value": 40, … } }
 [1]
 ```
 
-**`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already: the limit of the month, or less when the limits of its days that are left come to less. `until` is when that month ends. `ends_at` is when the money ends if as many work then as jobs need now. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
+**`--try`** is refused like the change itself. `costs_at_most` is the most that the month of the bill can cost then, with what is spent already: the limit of the month, or less when the limits of its days that are left come to less. `until` is when that month ends. `then` is the value that would come back at the end of the order, and `null` when it has no `--until`. `ends_at` is when the money ends if as many work then as jobs need now. Each is `null` when nobody knows it, and for a setting that has nothing to do with money.
 
 | `refused` | When |
 |---|---|
@@ -2125,7 +2128,7 @@ $ lease set rent.month 60 --was 30 --json
 - **When `--until` comes, what stood there before comes back.** The queue keeps that beside the line from the moment of the change. It comes back only while the value of the change still holds: whoever has said another one meanwhile, in any way, has the last word. A second change with an end before that of the first one goes back to the first one, and with a later end it takes its place. When the queue was not running at that moment, it puts the value back at its next start, before it rents anything. The same value without `--until` stays for good.
 - **Money never rises by itself.** The one higher limit that comes back at an end is the one that somebody had set, and that a lower one took the place of for a while. An update changes no limit. `--default` never touches `rent.day` and `rent.month`, because they have none.
 - **Nothing ends a running job.** Fewer rented computers, less money or `rent.on` with `off` let those that are there finish, also at the end of `--until`. (`lease rent on --until` is another order: it ends them at its hour, as part 13 says.)
-- **A version before 0.18.0** does not know the ends. After a way back a changed value stays until somebody changes it, so change a limit of money back before you go back.
+- **The way back to 0.15.1.** It reads the old files and not `computers.json`, so `person`, `gives.shared` and `rent.stays` are again what those files say. Renting on or off, the limits of money, the number of rented ones and `in_queue` stay as they are, also those set with `--until`, because 0.15.1 does not know the ends. So set such a limit of money back before you go back.
 
 **`mends`, in `rented` of the status,** names the settings that keep the next computer away while a job needs one, the nearest first: `[{ "id": "rent.month", "why": "money-of-the-month", "at_least": 23.5 }]`. With several each of them is needed. `why` is `off`, `most-at-once`, `money-of-the-day` or `money-of-the-month`. `at_least` is the lowest value that does, in steps of the setting, and `null` for `rent.on`. It is empty when no job needs one, when one comes anyway, and when no setting would help, as while the renting service does not answer.
 
@@ -2194,7 +2197,7 @@ A group is one computer, or several that share a processor (part 11). `only_own_
 | `waiting_since`, in `state` | since when the oldest job waits, also one that this reader may not see |
 | `paused`, in `state` | while all work is paused, whatever `is` says: `{ "until": "2027-04-14T16:00:00Z" }`, or `null` as `until` when no end was said. Everybody gets it. At any other time it is not there |
 | `standing` | the jobs that wait, put together by project, reason and computer, the largest group first. `since` and the numbers of cores are those of the job that waits longest. `on` is `null` when it is no single computer, when the reader may not see it, and for a rented one. `standing_hidden` is the same number as `waiting_hidden` |
-| `other_system` | only while jobs wait for a system of which no computer is on and a computer of the other system is free for them (part 3), since 0.17.0: `[{ "needs": "linux", "has": "macos", "count": 3, "since": "2027-04-14T06:12:00Z", "on": ["Heron"] }]`. At most one entry for each system. `count` is how many of the jobs that this reader may see by name would begin there, each judged alone, `since` is when the oldest of them began to wait, and `on` names the free computers that the reader may see. At any other time it is not there |
+| `other_system` | only while jobs wait for a system of which no computer is on and a computer of the other system is free for them (part 3), since 0.18.0: `[{ "needs": "linux", "has": "macos", "count": 3, "since": "2027-04-14T06:12:00Z", "on": ["Heron"] }]`. At most one entry for each system. `count` is how many of the jobs that this reader may see by name would begin there, each judged alone, `since` is when the oldest of them began to wait, and `on` names the free computers that the reader may see. At any other time it is not there |
 | `today` | the jobs that were typed since midnight, by the clock of the computer that keeps the queue. `usual_by_now` is the middle of what the last seven days had by this hour, and `null` with fewer than four days that had jobs. `hidden` counts jobs without a name |
 | `pause` | only for whoever may pause. `on`; then also `by`, `since`, `until` and `running`, how many jobs still run. `reaches` says how many computers a pause stops, and how many of these the reader may not see. One that gives no cores by its own settings and has no graphics card for jobs is not counted |
 | `first` | the project that goes first (part 9), since 0.14.0: `{ "project": "brook/harbour", "by": "person", "typed_on": "Heron", "since": "2027-04-14T08:12:00Z", "until": "2027-04-14T16:00:00Z" }`, and `null` while none does. `project` and `typed_on` are `null` when the reader may not see them |

@@ -14,6 +14,6 @@ export const HOLDS: HoldsNow = {
 };
 /** With another area, a computer that takes no jobs until the evening, and one whose share counts. */
 export const MORE: HoldsNow = {
-  ...HOLDS, computers: [...HOLDS.computers, one('Heron', FERRIES, { in_queue: { value: false, until: at('18:00:00') }, 'gives.shared': { value: 50 }, person: { value: 0 } })],
-  areas: [...HOLDS.areas, { name: FERRIES, rented: false }], ends: new Map([['rent.month', at('22:00:00')]]),
+  ...HOLDS, computers: [...HOLDS.computers, one('Heron', FERRIES, { in_queue: { value: false, until: at('18:00:00'), then: true }, 'gives.shared': { value: 50 }, person: { value: 0 } })],
+  areas: [...HOLDS.areas, { name: FERRIES, rented: false }], ends: new Map([['rent.month', { until: at('22:00:00'), then: 30 }]]),
 };

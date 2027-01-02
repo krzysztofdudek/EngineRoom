@@ -72,7 +72,7 @@ test('what would follow is said, and only what is known', async () => {
   assert.match((await tried(all)).out, /^nothing changed\. This month costs at most \$60\.00 then; it ends .+\. With as many at work as jobs need now the money lasts until .+\n$/);
   assert.equal((await tried({ ends_at: null, costs_at_most: 60_000_000, until: null })).out, 'nothing changed. This month costs at most $60.00 then\n');
   assert.equal((await tried(null)).out, 'nothing changed\n');
-  assert.deepEqual(JSON.parse((await tried(all, ' --json')).out), { form: 1, at: '2027-04-14T12:10:00Z', ends_at: '2027-04-14T12:58:00Z', costs_at_most: 60, until: '2027-04-27T09:00:00Z', currency: 'USD' });
+  assert.deepEqual(JSON.parse((await tried(all, ' --json')).out), { form: 1, at: '2027-04-14T12:10:00Z', ends_at: '2027-04-14T12:58:00Z', costs_at_most: 60, until: '2027-04-27T09:00:00Z', currency: 'USD', then: null });
 });
 test('each refusal ends with 1, says that nothing changed, and is a form for a program', async () => {
   for (const why of NOT_SET) {

@@ -57,7 +57,7 @@ async function refuses(came: SetForm, typed: SetTyped | null, lacks: Lacks, json
   return NOT_DONE;
 }
 /** The words stand before the value, where a person who reads the form looks for them. */
-function withWords({ id, of, why_not, set, until, ...rest }: SettingForm, { say }: Speaks): object {
+function withWords({ id, of, why_not, set, until, then, ...rest }: SettingForm, { say }: Speaks): object {
   const part = (what: 'label' | 'says' | 'why') => say({ say: 'setting-words', id, part: what, why: why_not });
-  return { id, of, label: part('label'), says: part('says'), ...rest, why_not, why_says: part('why') || null, set, until };
+  return { id, of, label: part('label'), says: part('says'), ...rest, why_not, why_says: part('why') || null, set, until, then };
 }

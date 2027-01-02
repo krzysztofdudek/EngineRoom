@@ -25,7 +25,7 @@ export function entryOf(path: Entry['path'], some: unknown, reads: Reads, may: M
   return { path, value, until, then, on, ...next && next.until !== null && { later: { until: next.until, then: next.then, ...next.later && { later: next.later } } } };
 }
 export const readerOf = (all: Readonly<Record<string, Reads>>, name: unknown): Reads | undefined => typeof name === 'string' && Object.hasOwn(all, name) ? all[name] : undefined;
-/** The ways to the fields in a file of before 0.16 that have no meaning any more. */
+/** The ways to the fields in a file of before 0.18 that have no meaning any more. */
 export function goneWays(some: unknown): readonly { readonly path: readonly CommandWord[]; readonly name: Gone }[] {
   const goneOf = (path: readonly string[], all: unknown) => (fieldsOf(all) ?? []).flatMap(([field]) => GONE.filter((name) => name === field).map((name) => ({ path: [...path, field] as readonly string[] as readonly CommandWord[], name })));
   const computers = Object.fromEntries(fieldsOf(some) ?? []).computers;

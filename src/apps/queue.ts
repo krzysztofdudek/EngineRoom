@@ -197,7 +197,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   const heard = new Map<Name, string>();
   /** What stands in the file of before, as long as no new one is made of it. `null`: it cannot be read. */
   let old: { readonly written: unknown; readonly tuned: Tuned } | null = null;
-  /** As before 0.16, so that nothing changes while the new file is made. */
+  /** As before 0.18, so that nothing changes while the new file is made. */
   async function readsOld(): Promise<void> {
     const said = await oldFile.read();
     const some = said === 'absent' ? { form: 1 } : typeof said === 'string' ? undefined : parsed(said.text);
@@ -350,7 +350,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   let higher: Tuned['wrong'] = [];
   /**
    * Brings the file and the state together. Whichever of the two somebody has changed since they were compared last holds. When the state was changed without
-   * the file, as by a version before 0.16, or nobody can tell, the lower number holds, because money never rises by itself. Without an entry none is rented.
+   * the file, as by a version before 0.18, or nobody can tell, the lower number holds, because money never rises by itself. Without an entry none is rented.
    * `ordered`: what somebody has just set with a command.
    */
   async function rentsAsSaid(ordered: readonly Money[] = []): Promise<void> {
@@ -420,7 +420,7 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
   const writesSettings = (word: (name: string) => Word | undefined = endedBy) => inTurn('record', async () => {
     // The names of some are new in the new file, and what they say is not.
     const [last, at] = [isMade ? undefined : lies<readonly Setting[]>(SET), clock.now()];
-    const now = settingsSet({ entries: tuned.entries, rent: rentTuned.tuning, limits: renter.state.limits, size: renter.state.wanted, computers: holding.state.computers.filter(({ name }) => !isRentedName(name)), on: { is: renter.state.on, until: renter.state.until }, ends: new Map(Object.entries(ends()).flatMap(([key, pile]) => { const until = pile.at(-1)?.until; return until === undefined ? [] : namesOf(key).map((name) => [name, until] as const); })) }, last ?? [], at);
+    const now = settingsSet({ entries: tuned.entries, rent: rentTuned.tuning, limits: renter.state.limits, size: renter.state.wanted, computers: holding.state.computers.filter(({ name }) => !isRentedName(name)), on: { is: renter.state.on, until: renter.state.until }, ends: new Map(Object.keys(ends()).length ? [...holdsNow().ends].flatMap(([key, { until }]) => namesOf(key).map((name) => [name, until] as const)) : []) }, last ?? [], at);
     // The first look has nothing to compare with, and only what somebody sets just then is a change.
     const changes = changedIn(last ?? [], now, at, word).filter(({ name }) => last || word(name));
     if (last && changes.length === 0 && now.length === last.length) return;
@@ -857,19 +857,20 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const own = holding.state.computers.filter(({ name }) => !isRentedName(name));
     const known = new Map((lies<readonly Setting[]>(SET) ?? []).flatMap(({ name, set }) => set ? [[name, set]] : []));
     const saidUntil = (...path: readonly string[]) => tuned.entries.find((one) => one.path.join('\n') === path.join('\n'))?.until ?? null;
+    const saidEnd = (id: SettingId, of: Name, until: number | null) => ({ until, then: until === null || !good ? null : inFile(good.text, id, of, until) });
     const ofOne = (one: InLine) => {
       const { person, gives } = tuning.computers.get(one.name) ?? {};
       const out = outUntil(one, now);
       // Inside another one nobody sits, and that one alone says how much of the processor jobs may have.
       const isInner = one.facts.group !== null && one.facts.group.alone !== one.name;
       return {
-        in_queue: { value: out === undefined, until: out ?? null }, 'gives.shared': { value: gives?.shared ?? GIVES.shared, until: ahead(saidUntil('computers', one.name, 'gives', 'shared'), now), idle: isInner || !tuning.rooms?.has(one.name) },
-        person: { value: person === 'never' ? 0 : person ?? PERSON_MINUTES, until: ahead(saidUntil('computers', one.name, 'person'), now), idle: isInner },
+        in_queue: { value: out === undefined, until: out ?? null, then: true }, 'gives.shared': { value: gives?.shared ?? GIVES.shared, ...saidEnd('gives.shared', one.name, ahead(saidUntil('computers', one.name, 'gives', 'shared'), now)), idle: isInner || !tuning.rooms?.has(one.name) },
+        person: { value: person === 'never' ? 0 : person ?? PERSON_MINUTES, ...saidEnd('person', one.name, ahead(saidUntil('computers', one.name, 'person'), now)), idle: isInner },
       } satisfies Record<string, Holds>;
     };
     const all: Omit<HoldsNow, 'sets' | 'ends'> = {
       rented: { areas, holds: {
-        'rent.on': { value: on, until, idle }, 'rent.most': { value: wanted ?? rentTuned.tuning.most, used: computers.length, idle },
+        'rent.on': { value: on, until, then: false, idle }, 'rent.most': { value: wanted ?? rentTuned.tuning.most, used: computers.length, idle },
         'rent.day': { value: limits && limits.day / DOLLAR, used: money ? money.today.spent / DOLLAR : null, idle }, 'rent.month': { value: limits && limits.month / DOLLAR, used: money ? money.month.spent / DOLLAR : null, idle },
         'rent.stays': { value: rentTuned.tuning.emptyMinutes === 0, idle },
       } },
@@ -878,9 +879,32 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     };
     const keys = [...(['rent.on', 'rent.most', 'rent.day', 'rent.month', 'rent.stays'] as const).map((id) => keyOf(id, null)), ...own.flatMap(({ name }) => (['in_queue', 'gives.shared', 'person'] as const).map((id) => keyOf(id, name)))];
     return {
-      ...all, ends: new Map(Object.entries(ends()).flatMap(([key, pile]) => pile.at(-1) ? [[key, pile.at(-1)?.until ?? 0] as const] : [])),
+      ...all, ends: new Map(Object.entries(ends()).flatMap(([key, pile]) => { const end = pile.at(-1), one = nowOf(all, key); return end && one && one.value === end.value ? [[key, { until: end.until, then: thenOf(one.id, one.of, end.back, end.until) }] as const] : []; })),
       sets: new Map(keys.flatMap((key) => { const its = namesOf(key).flatMap((name) => known.get(name as Name) ?? []).toSorted((a, b) => b.since - a.since)[0]; return its ? [[key, its] as const] : []; })),
     };
+  }
+  /** One of them by its key, without its end. */
+  function nowOf({ rented: money, computers }: Pick<HoldsNow, 'rented' | 'computers'>, key: string): { readonly id: SettingId; readonly of: Name | null; readonly value: SettingValue | null } | undefined {
+    const all = [...Object.entries(money.holds).map(([id, { value }]) => ({ id: id as SettingId, of: null, value })), ...computers.flatMap(({ name, holds }) => Object.entries(holds).map(([id, { value }]) => ({ id: id as SettingId, of: name, value })))];
+    return all.find((one) => keyOf(one.id, one.of) === key);
+  }
+  /** What such a file would say of it at that moment. */
+  function inFile(text: string, id: SettingId, of: Name | null, at: number): SettingValue | null {
+    const said = readComputers(text, clock.now());
+    if (!('tuned' in said)) return null;
+    if (id === 'rent.stays') return said.rented?.empty_minutes === 0;
+    const { person, gives } = (of && settingsAt(said.tuned, at).computers.get(of)) || {};
+    return id === 'person' ? person === 'never' ? 0 : person ?? PERSON_MINUTES : gives?.shared ?? GIVES.shared;
+  }
+  /** The value that holds from that moment on, once this is back. */
+  function thenOf(id: SettingId, of: Name | null, back: Back, until: number): SettingValue | null {
+    const lasts = (end: number | null) => end === null || end > until;
+    if ('on' in back) return back.on && lasts(back.until);
+    if ('outs' in back) return !back.outs.some((out) => lasts(out.until));
+    const way = wayOf(id, of);
+    if (!way) return typeof back.written === 'number' ? back.written : null;
+    const text = good && withField(good.text, way, back.written);
+    return text ? inFile(text, id, of, until) : null;
   }
   /** Whoever keeps the queue sees all of them. */
   const standingOf = (key: string) => listed({ self: self(), areas: 'all', steers: true }, holdsNow()).settings.find((one) => keyOf(one.id, one.of) === key);
@@ -898,9 +922,13 @@ export async function holdLine({ shelf, store, judge: judges, record, self, keye
     const may = judged(one, order, clock.now());
     if (!one || 'refused' in may) return notSetForm('refused' in may ? may.refused : 'unknown-setting', one);
     const { value } = may, { id } = one, { until } = order;
-    if (order.tries) return triedForm(one.row.of === 'rented' ? renter.expected(otherwise(id, value)) : null, clock.now());
-    if (value === one.value && until === one.until) return setForm(one, clock.now());
     const [key, before, back] = [keyOf(id, one.of), ends(), backOf(id, one)];
+    if (order.tries) {
+      // Taken out once more by a person, only what a program has said stays beside it.
+      const stays = id === 'in_queue' && !value && 'outs' in back ? { outs: back.outs.filter(({ as }) => as !== null) } : piled(before[key] ?? [], { value, until, back }).at(-1)?.back;
+      return triedForm(one.row.of === 'rented' ? renter.expected(otherwise(id, value)) : null, clock.now(), until === null || !stays ? null : thenOf(id, one.of, stays, until));
+    }
+    if (value === one.value && until === one.until) return setForm(one, clock.now());
     // The word to take a computer out has an end of its own.
     const pile = id === 'in_queue' && !value ? [] : piled(before[key] ?? [], { value, until, back });
     // First what comes back, so that a stop in between leaves no higher limit without its end.

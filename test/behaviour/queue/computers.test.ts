@@ -117,7 +117,7 @@ test('each computer hears of its own entry alone, and only what it needs while t
 });
 
 const wrongNow = async (queue: Queue) => (await queue.status(KETTLE)).wrong_tuning.map(({ path, why, holds, line, shuts }) => [path.join('.'), why, holds, line, ...shuts ? [shuts.on] : []]);
-/** What a version before 0.16 leaves: it knows none of the newer rows, and keeps what was ordered there. */
+/** What a version before 0.18 leaves: it knows none of the newer rows, and keeps what was ordered there. */
 function was015(queue: Queue, rent: object) {
   const { state } = queue.place;
   const rows = new Map([...state.rows].filter(([one]) => one !== 'beside computers' && one !== 'beside money').map(([one, text]) => [one, one === 'beside rent' ? JSON.stringify({ ...JSON.parse(text), ...rent }) : text] as const));

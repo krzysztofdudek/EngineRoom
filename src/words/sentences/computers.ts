@@ -54,8 +54,8 @@ function since({ made, isNew, changed, hasOld }: OfQueue): readonly string[] {
     ...made && isNew ? [
       `the first start made ${FILE}:`, ...made.wrote.map(({ path, from }) => `wrote "${path.join('.')}", ${FROM[from]}`), ...made.dropped.map(({ path, why }) => `left out "${path.join('.')}" of tuning.json: ${WHY[why]}`),
     ] : [],
-    ...hasOld ? ['tuning.json has no effect any more. It stays for the way back to a version before 0.16'] : [],
-    ...changed.length ? [`changed in ${FILE} since it was made, and unknown to a version before 0.16: ${ways(changed)}`] : [],
+    ...hasOld ? ['tuning.json has no effect any more. It stays for the way back to a version before 0.18'] : [],
+    ...changed.length ? [`changed in ${FILE} since it was made, and unknown to a version before 0.18: ${ways(changed)}`] : [],
   ];
 }
 export function computersSaid(queue: OfQueue): readonly string[] {

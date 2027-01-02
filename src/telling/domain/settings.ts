@@ -29,24 +29,24 @@ export const SETTINGS = [
 export type SettingId = typeof SETTINGS[number]['id'];
 
 /** What holds of one setting. `until`: when it ends by itself. `used`: what there is of it. */
-export type Holds = { readonly value: SettingValue | null; readonly until?: number | null; readonly used?: number | null; /** It would change nothing. */ readonly idle?: boolean };
+export type Holds = { readonly value: SettingValue | null; readonly until?: number | null; /** What holds after that. */ readonly then?: SettingValue | null; readonly used?: number | null; /** It would change nothing. */ readonly idle?: boolean };
 type Of<O extends SettingOf> = Extract<typeof SETTINGS[number], { of: O }>['id'];
-/** All that holds now. `areas` of the rented ones: those whose card lets work go there. `sets`: who set what last, and `ends`: when it ends by itself, by the key of `keyOf`. */
+/** All that holds now. `areas` of the rented ones: those whose card lets work go there. `sets`: who set what last, and `ends`: when it ends by itself and what comes back then, by the key of `keyOf`. */
 export type HoldsNow = {
   readonly rented: { readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'rented'>, Holds>> };
   readonly computers: readonly { readonly name: Name; readonly areas: readonly Name[]; readonly holds: Readonly<Record<Of<'computer'>, Holds>> }[];
   readonly areas: readonly { readonly name: Name; readonly rented: boolean }[];
-  readonly sets: ReadonlyMap<string, SetBy>; readonly ends: ReadonlyMap<string, number>;
+  readonly sets: ReadonlyMap<string, SetBy>; readonly ends: ReadonlyMap<string, { readonly until: number; readonly then: SettingValue | null }>;
 };
 /** One of them as a reader sees it. */
-export type Standing = { readonly row: Row; readonly id: SettingId; readonly of: Name | null; readonly value: SettingValue | null; readonly max: number | null; readonly used: number | null; readonly whyNot: WhyFixed | null; readonly set: SetBy | null; readonly until: number | null };
+export type Standing = { readonly row: Row; readonly id: SettingId; readonly of: Name | null; readonly value: SettingValue | null; readonly max: number | null; readonly used: number | null; readonly whyNot: WhyFixed | null; readonly set: SetBy | null; readonly until: number | null; readonly then: SettingValue | null };
 export const keyOf = (id: SettingId, of: Name | null) => of === null ? id : `${id} ${of}`;
 
 /** What this reader may see of them, in the order of the table, and how many more there are. */
 export function listed(sees: Sees, { rented, computers, areas, sets, ends }: HoldsNow): { readonly settings: readonly Standing[]; readonly hidden: number } {
   const rows: readonly (Row & { readonly id: SettingId })[] = SETTINGS;
-  const stands = (row: typeof rows[number], of: Name | null, { value, until = null, used = null }: Holds, whyNot: WhyFixed | null): Standing =>
-    ({ row, id: row.id, of, value, max: row.max === undefined ? null : Math.max(row.max, typeof value === 'number' ? value : 0), used, whyNot, set: sets.get(keyOf(row.id, of)) ?? null, until: ends.get(keyOf(row.id, of)) ?? until });
+  const stands = (row: typeof rows[number], of: Name | null, { value, until = null, then = null, used = null }: Holds, whyNot: WhyFixed | null): Standing =>
+    ({ row, id: row.id, of, value, max: row.max === undefined ? null : Math.max(row.max, typeof value === 'number' ? value : 0), used, whyNot, set: sets.get(keyOf(row.id, of)) ?? null, ...ends.get(keyOf(row.id, of)) ?? { until, then: until === null ? null : then } });
   const every = [
     ...rows.filter(({ of }) => of === 'rented').map((row) => { const holds = rented.holds[row.id as Of<'rented'>]; return { isSeen: seesMoney(sees, rented), its: stands(row, null, holds, !sees.steers ? 'may-not-steer' : holds.idle ? 'no-effect-now' : null) }; }),
     ...computers.flatMap((one) => rows.filter(({ of }) => of === 'computer').map((row) => {

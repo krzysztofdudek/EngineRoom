@@ -149,7 +149,7 @@ function until({ reasons }: Waits, running: readonly Runs[], now: number): strin
   return running.length ? `, until ${joined(running.map(({ number }) => `job ${number}`))} ends` : '';
 }
 const [FILE, OLD_FILE] = ['computers.json', 'tuning.json'];
-/** One thing in `computers.json` that is none. A queue before 0.16 says no line, because it read another file. */
+/** One thing in `computers.json` that is none. A queue before 0.18 says no line, because it read another file. */
 export function tuning({ path, why, holds, set, keeps, line, meant, shuts }: Status['wrong_tuning'][number]): string {
   const where = line === undefined || line === null ? '' : ` line ${line}`;
   if (why === 'not-there') return `${FILE} is not there, so what it said before holds until somebody writes it again`;

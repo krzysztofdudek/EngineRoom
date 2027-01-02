@@ -55,7 +55,7 @@ test('the list has every setting in its order, each with its bounds, and what ho
     ['rented', FERRIES], ['rented', OWN],
   ]);
   const { set, ...month } = await one(queue, 'rent.month');
-  assert.deepEqual(month, { id: 'rent.month', of: { kind: 'rented', name: null }, value: 40, default: null, kind: 'number', min: 0, max: 1000, step: 0.5, unit: 'money', currency: 'USD', decimals: 2, used: 0, spends: true, daily: true, can: true, why_not: null, until: null });
+  assert.deepEqual(month, { id: 'rent.month', of: { kind: 'rented', name: null }, value: 40, default: null, kind: 'number', min: 0, max: 1000, step: 0.5, unit: 'money', currency: 'USD', decimals: 2, used: 0, spends: true, daily: true, can: true, why_not: null, until: null, then: null });
   assert.deepEqual([set?.by, set?.on, set?.from], ['person', KETTLE, null], 'the command of before is known too');
   assert.deepEqual((await one(queue, 'rent.most')).set, null, 'what nobody has changed names nobody');
   assert.deepEqual(settings.filter(({ spends }) => spends).map(({ id }) => id), ['rent.day', 'rent.month'], 'only these raise the most that can be spent');
@@ -314,4 +314,33 @@ test('the commands of before and the page show the same, whichever of them was u
   assert.equal(Date.parse((await one(queue, 'rent.on')).until ?? ''), at);
   await until(queue, at);
   assert.equal(await value(queue, 'rent.on'), false);
+});
+test('the value that comes back is said beside the end, in the list, after a change and when one only tries', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  const thens = async (id: string, to: SettingOrder['value'], more: Wish) => {
+    const [tried, done] = [await sets(queue, id, to, { ...more, tries: true }) as TriedForm, await sets(queue, id, to, more)];
+    return [tried.then, 'setting' in done ? done.setting?.then : done, (await one(queue, id, more.of ?? null)).then];
+  };
+  for (const [id, to, back, of] of [['rent.month', 90, 40], ['rent.day', 2.9, 6], ['rent.most', 9, 3], ['rent.stays', true, false], ['rent.on', false, true], ['person', 0, 10, ANVIL], ['in_queue', false, true, ANVIL]] as const)
+    assert.deepEqual(await thens(id, to, { ...of && { of }, until: at }), [back, back, back], id);
+  assert.deepEqual(await thens('rent.month', 20, { until: at - 10 * MINUTE }), [90, 90, 90], 'the one below it');
+  assert.deepEqual(await thens('rent.month', 30, { until: null }), [null, null, null], 'without an end nothing comes back');
+});
+test('a value that ends in the file says what comes then, and one that somebody has changed since has no end', async () => {
+  const queue = await kettle();
+  const at = queue.clock.now() + HOUR;
+  queue.place.sets(JSON.stringify({ ...file(queue), computers: { ...file(queue).computers, Anvil: { person: { value: 30, until: new Date(at).toISOString().replace('.000', ''), then: 15 } } } }));
+  await queue.later(10_000);
+  const now = await one(queue, 'person', ANVIL);
+  assert.deepEqual([now.value, Date.parse(now.until ?? ''), now.then], [30, at, 15]);
+  await sets(queue, 'rent.month', 90, { until: at });
+  await rent(queue, { ...LIMIT, month: 20_000_000, key: null });
+  const month = await one(queue, 'rent.month');
+  assert.deepEqual([month.value, month.until, month.then], [20, null, null]);
+  assert.equal(told(queue, 'rent.limit.month').at(-1)?.[2], null, 'and the record names no end either');
+});
+test('a sum is taken to the cent, whatever the stride of a button is', async () => {
+  const queue = await kettle();
+  for (const sum of [2.9, 0.01, 999.99]) { await sets(queue, 'rent.day', sum); assert.deepEqual([await value(queue, 'rent.day'), (await queue.status(KETTLE)).rented?.limit_day], [sum, sum]); }
 });

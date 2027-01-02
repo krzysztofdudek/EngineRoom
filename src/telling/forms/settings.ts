@@ -18,23 +18,24 @@ export type SettingForm = {
   readonly used: number | null; readonly spends: boolean; readonly daily: boolean; readonly can: boolean; readonly why_not: WhyFixed | null;
   /** `by`, `on` and `from` are `null` for a change that somebody made in the file. `null` for all of it: nobody has changed it since 0.18. */
   readonly set: { readonly by: HeldBy | null; readonly on: Name | null; readonly since: Instant; readonly from: Name | null } | null;
-  readonly until: Instant | null;
+  /** `then`: the value that comes back at `until`. */
+  readonly until: Instant | null; readonly then: SettingValue | null;
 };
 export type SettingsForm = { readonly form: number; readonly at: Instant; readonly settings: readonly SettingForm[]; readonly hidden: number };
 /** What came of an order. `setting`: how it stands now, also beside a refusal when the reader may see it. */
 export type SetForm = { readonly form: number; readonly at: Instant; readonly setting: SettingForm } | { readonly form: number; readonly refused: NotSet; readonly setting?: SettingForm } | TriedForm;
-/** What would follow. Money is in whole units of the currency. */
-export type TriedForm = { readonly form: number; readonly at: Instant; readonly ends_at: Instant | null; readonly costs_at_most: number | null; readonly until: Instant | null; readonly currency: Currency | null };
+/** What would follow. Money is in whole units of the currency. `until`: when the month of the bill ends. `then`: the value that would come back at the end of the order, and `null` when it has none. */
+export type TriedForm = { readonly form: number; readonly at: Instant; readonly ends_at: Instant | null; readonly costs_at_most: number | null; readonly until: Instant | null; readonly currency: Currency | null; readonly then: SettingValue | null };
 
 const DECIMALS = 2;
-const settingForm = ({ row, id, of, value, max, used, whyNot, set, until }: Standing): SettingForm => ({
+const settingForm = ({ row, id, of, value, max, used, whyNot, set, until, then }: Standing): SettingForm => ({
   id, of: { kind: row.of, name: of }, value, default: row.default, kind: row.kind,
   ...row.unit && { min: row.min ?? 0, ...max !== null && { max }, step: row.step ?? 1, unit: row.unit }, ...row.unit === 'money' && { currency: 'USD', decimals: DECIMALS },
-  used, spends: row.spends, daily: row.daily, can: whyNot === null, why_not: whyNot, set: set && { by: set.by, on: set.on, since: instant(set.since), from: set.from }, until: orNull(until),
+  used, spends: row.spends, daily: row.daily, can: whyNot === null, why_not: whyNot, set: set && { by: set.by, on: set.on, since: instant(set.since), from: set.from }, until: orNull(until), then,
 });
 export const settingsForm = ({ settings, hidden }: { readonly settings: readonly Standing[]; readonly hidden: number }, at: number): SettingsForm => ({ form: FORM, at: instant(at), settings: settings.map(settingForm), hidden });
 export const setForm = (one: Standing, at: number): SetForm => ({ form: FORM, at: instant(at), setting: settingForm(one) });
 export const notSetForm = (refused: NotSet, one?: Standing): SetForm => ({ form: FORM, refused, ...one && { setting: settingForm(one) } });
 /** Money in millionths, as it is reckoned. Nothing for a setting that has nothing to do with money. */
-export const triedForm = (its: { readonly ends_at: number | null; readonly costs_at_most: number | null; readonly until: number | null } | null, at: number): TriedForm =>
-  ({ form: FORM, at: instant(at), ends_at: orNull(its?.ends_at ?? null), costs_at_most: its && its.costs_at_most !== null ? Math.round(its.costs_at_most / 10_000) / 100 : null, until: orNull(its?.until ?? null), currency: its && 'USD' });
+export const triedForm = (its: { readonly ends_at: number | null; readonly costs_at_most: number | null; readonly until: number | null } | null, at: number, then: SettingValue | null = null): TriedForm =>
+  ({ form: FORM, at: instant(at), ends_at: orNull(its?.ends_at ?? null), costs_at_most: its && its.costs_at_most !== null ? Math.round(its.costs_at_most / 10_000) / 100 : null, until: orNull(its?.until ?? null), currency: its && 'USD', then });

@@ -78,7 +78,7 @@ test('a computer without an entry, a mistake, and a limit without any effect are
     'lease: every computer: gives cores by what is really used, and "limits.guessCores" is 3',
     'lease: Heron, line 5: gets nothing until the mistake is mended. Apart from that it counts as one where nobody ever is', 'lease: Gable, line 6: the defaults hold', 'lease: Anvil has no entry: the defaults hold', DEFAULTS,
     'lease: computers.json line 5: "computers.Heron.only_for" has a wrong value, so nothing begins on Heron until that is mended', 'lease: computers.json line 6: "computers.Gable.person" has a wrong value, so it counts as if it were not there',
-    'lease: computers.json: "limits.guessCores" has no effect where "room" is "by-use"', 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.16',
+    'lease: computers.json: "limits.guessCores" has no effect where "room" is "by-use"', 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.18',
   ]);
   assert.deepEqual(await linesOf({ computers: '{\n "form": 1,,\n}' }), ['lease: computers.json line 2: from here on nobody can read it. What it said before holds. If it said nothing before, nothing begins on any computer until that is mended']);
   assert.deepEqual(await linesOf({}), ['lease: computers.json is not there, though the queue runs. Either nobody can write into ~/.oma/engine-room/config, or nobody can read tuning.json, or the queue has not started anew since this version came. What was said before holds']);
@@ -94,11 +94,11 @@ test('for a day each line of the first start is said, and for good what was chan
     ...['service', 'most', 'day', 'month'].map((one) => `lease: wrote "computers.Rented.rented.${one}", from what was set for rented computers`),
     'lease: left out "ahead" of tuning.json: it has no meaning any more', 'lease: left out "computers.Gable.cores" of tuning.json: it was a mistake and had no effect', 'lease: left out "copies" of tuning.json: it says what holds without it',
   ];
-  const stays = 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.16';
+  const stays = 'lease: tuning.json has no effect any more. It stays for the way back to a version before 0.18';
   assert.deepEqual(await since(text), [...first, stays]);
   const next = text.replace('"jobs": 3', '"jobs": 4').replace('"takes": "last"', '"person": 20').replace('"day": 6', '"day": 9');
   const old = moved.replace(/"at": \d+/, '"at": 1000');
-  assert.deepEqual(await since(next, { moved: old }), [stays, 'lease: changed in computers.json since it was made, and unknown to a version before 0.16: "computers.Anvil.limits.jobs", "computers.Skiff.takes", and "computers.Skiff.person"']);
+  assert.deepEqual(await since(next, { moved: old }), [stays, 'lease: changed in computers.json since it was made, and unknown to a version before 0.18: "computers.Anvil.limits.jobs", "computers.Skiff.takes", and "computers.Skiff.person"']);
 });
 test('each mistake in the file says what holds until it is mended, and what may be meant', async () => {
   const wrongIn = async (...lines: readonly string[]) => (await linesOf({ computers: ['{', '"form": 1,', ...lines, '}'].join('\n') })).filter((line) => line.startsWith('lease: computers.json line')).map((line) => line.slice('lease: computers.json '.length));

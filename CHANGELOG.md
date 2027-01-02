@@ -2,57 +2,32 @@
 
 ## 0.18.0
 
-The computer that keeps the queue needs 0.18.0 for the settings, and so does each computer where somebody types them. With an older one on either side the command names the one to update, and changes nothing.
-
-### Before you upgrade
-
-- A value that was set with `--until` stays for good when you go back to 0.17.0 before its hour, because 0.17.0 does not know that hour. Set such a limit of money back first.
-
-### Added
-
-- `lease settings` lists what is changed from day to day: renting on or off, how many rented computers at once, the money for a day and for a month, and whether an empty one stays. For each computer it lists whether it takes new jobs, its share of cores while you work there, and after how many minutes nobody is there. For each area it says whether its work may go to rented computers.
-- `lease settings --json` gives a page all that it has to draw: a label, a sentence, the value, the bounds, who changed it last, and whether it can be changed from there.
-- `lease set <id> <value>` changes one of them, such as `lease set rent.month 60`. `--of "<computer>"` names a computer, and `--default` puts back what holds without a word. A running job goes on to its end.
-- `lease set` with `--until <hour or weekday>` lets a value hold for a while. Then the earlier one comes back.
-- `lease set` with `--try` changes nothing. For renting it says what the month can cost at most, and when the money ends.
-- `lease set` with `--was <value>` changes a setting only while that value holds. So two people do not overwrite each other.
-- `lease status --json` names in `rented.mends` the settings that keep the next rented computer away while a job needs one.
-
-### Changed
-
-- The line that the record gets for a changed setting says who changed it with a command, on which computer, and until when. For a change by hand in `computers.json` these fields stay `null`. Switching renting on or off, and taking a computer out or in, now leave such a line too.
-
-## 0.17.0
-
-The computer that keeps the queue needs 0.17.0 for this, and so does each computer where such a job is typed. With an older one on either side the command says what it said before.
-
-### Added
-
-- A job can wait for Linux while no computer with Linux is on and a Mac stands free. After a minute the command now names the free computer and says what to do when the command runs there too. The same holds for a job that waits for a Mac beside a free computer with Linux. The job keeps its system, and the queue never changes it.
-- `lease status` says in one line how many jobs wait like that, and which computer is free. `lease status --json` has the same in `other_system`.
-
-### Changed
-
-- `lease help agents` says when to write `any` and when `linux`.
-
-## 0.16.0
-
-All that is said of computers now stands in one file, and a new computer needs one entry or none. The computer that keeps the queue needs 0.16.0 for it. The others can follow later.
+All that is said of computers now stands in one file, and what changes from day to day is set with one command. The computer that keeps the queue needs 0.18.0 for it, and so does each computer where somebody types `lease settings` or `lease set`. With an older one on either side these two commands name the one to update, and change nothing.
 
 ### Before you upgrade
 
 - `tuning.json` counts no more. The queue makes `~/.oma/engine-room/config/computers.json` of it at the first start, with the same effect, and leaves the old file where it is. Whatever writes into `tuning.json` has to write into `computers.json` from then on.
 - A card of the kind `own` without `heavy_on` now means every computer on which that card lies, but for those that the card of a client lying there names as its own. Until now its jobs stayed where they were typed. To keep them there, write that one computer under `heavy_on` before you upgrade.
-- Read `lease check` on the computer that keeps the queue after the upgrade. For a day it says each line that was written into the new file and each that was left out. It is also the place to look before you go back to 0.15.1: it names what was changed in `computers.json` since, because 0.15.1 reads only the old files.
-- A computer whose group or own programs stand only in `computers.json` needs 0.16.0 itself. An older one does not know them while the queue is silent. Leave `group` and `own_programs` in its `computer.json` until then.
+- Read `lease check` on the computer that keeps the queue after the upgrade. For a day it says each line that was written into the new file and each that was left out.
+- Before you go back to 0.15.1, read `lease check` there too: it names what was changed in `computers.json` since, because 0.15.1 reads only the old files. The limits of money and the number of rented computers stay as they are. A limit that was set with `--until` then stays for good, because 0.15.1 does not know that hour, so set it back first.
+- A computer whose group or own programs stand only in `computers.json` needs 0.18.0 itself. An older one does not know them while the queue is silent. Leave `group` and `own_programs` in its `computer.json` until then.
 
 ### Added
 
 - `computers.json` has one entry for a computer: `inside` for a virtual machine, `takes`, `only_for`, `gives`, `person`, `cores`, `own_programs`, and `rented` for the rented ones. Most computers need no entry.
 - `"*"` under `heavy_on` of an own card means the same as no list, beside the names that stand there.
 - `only_for` lets a computer work for some areas alone, such as `"only_for": ["Osprey Ferries"]`, whatever the cards allow.
-- `lease check` on the computer that keeps the queue says in plain words what holds for each computer, and on which line of the file that is said.
 - A value that ends at an hour can be followed by another one that ends too.
+- `lease check` on the computer that keeps the queue says in plain words what holds for each computer, and on which line of the file that is said.
+- `lease settings` lists what is changed from day to day: renting on or off, how many rented computers at once, the money for a day and for a month, and whether an empty one stays. For each computer it lists whether it takes new jobs, its share of cores while you work there, and after how many minutes nobody is there. For each area it says whether its work may go to rented computers.
+- `lease settings --json` gives a page all that it has to draw: a label, a sentence, the value, the bounds, who changed it last, and whether it can be changed from there.
+- `lease set <id> <value>` changes one of them, such as `lease set rent.month 60`. `--of "<computer>"` names a computer, and `--default` puts back what holds without a word. A running job goes on to its end.
+- `lease set` with `--until <hour or weekday>` lets a value hold for a while. Then the earlier one comes back, and in `--json` `then` says which.
+- `lease set` with `--try` changes nothing. For renting it says what the month can cost at most, and when the money ends.
+- `lease set` with `--was <value>` changes a setting only while that value holds. So two people do not overwrite each other.
+- `lease status --json` names in `rented.mends` the settings that keep the next rented computer away while a job needs one.
+- A job can wait for Linux while no computer with Linux is on and a Mac stands free. After a minute the command now names the free computer and says what to do when the command runs there too. The same holds for a job that waits for a Mac beside a free computer with Linux. The job keeps its system, and the queue never changes it. The computer where the job is typed needs 0.18.0 too.
+- `lease status` says in one line how many jobs wait like that, and which computer is free. `lease status --json` has the same in `other_system`.
 
 ### Changed
 
@@ -66,6 +41,8 @@ All that is said of computers now stands in one file, and a new computer needs o
 - `emptyMinutes` is now `empty_minutes`, and a line about an empty rented computer says it so.
 - A job that waits for a limit somebody has set says `by computers.json`. Until now it said `by the tuning` or `by tuning.json`.
 - In `lease status --json` an entry of `wrong_tuning` has `line`, and `shuts` with the name of the computer on which nothing begins because of it.
+- The line that the record gets for a changed setting says who changed it with a command, on which computer, and until when. For a change by hand in `computers.json` these fields stay `null`. Switching renting on or off, and taking a computer out or in, now leave such a line too.
+- `lease help agents` says when to write `any` and when `linux`, and that an agent changes what costs money only when its person asked for exactly that.
 
 ### Removed
 

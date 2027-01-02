@@ -61,19 +61,20 @@ typed in the root of the repository:
     lease cpu -- npm test
     lease gpu -- <command>      when it needs the graphics card
 
-- Start it in the background and go on with other work. It ends when the result is there, and says by itself what it waits for. Do not ask in between.
-- It runs on a copy of your files as they are now, so you may go on editing. Its output comes back, and the files that lease.json names.
+- Start it in the background and go on with other work. It ends with the result, and says what it waits for. Do not ask in between.
+- It runs on a copy of your files, so you may go on editing. Its output comes back, and the files that lease.json names.
 - Make all your changes first, then hand in once.
-- The exit code is that of your command. The last line says how it ended: \`ran\` is green, and \`failed\` came to its own end and is red.
+- The exit code is that of your command. The last line says how it ended: \`ran\` is green, \`failed\` is red.
 - When your command was cut, the job goes on: \`lease wait <number>\`.
 - A job runs as this account, with its keys and sign-ins.
-- Red, and you doubt it? Repeat only what failed, in your own folder: \`lease --here cpu -- <the failed test>\`.
-- Work inside a container that you started yourself: \`lease --here cpu -- docker exec <container> <command>\`.
+- Red, and you doubt it? Repeat what failed in your own folder: \`lease --here cpu -- <the failed test>\`.
+- Work in a container that you started: \`lease --here cpu -- docker exec <container> <command>\`.
 - One test file, or a check of a few seconds, needs no lease.
-- Whatever acts on the outside, such as a push or a release, never goes through it.
-- The rest, such as a run of more than 30 minutes: \`lease help\`.${lone ? '' : `
+- A push, a release, or whatever acts on the outside never goes through it.
+- Change what costs money, such as the limits or the number of rented computers, only when your person asked for exactly that.
+- The rest, such as a run over 30 minutes: \`lease help\`.${lone ? '' : `
 - There are several computers. Say what a command needs, never which computer: \`lease cpu --system any|linux|macos -- …\`. Write \`any\` whenever the command runs on macOS too, and \`linux\` only for what really needs it. A command that lease.json names needs none of it, and \`lease gpu\` neither.
-- A large test may run in shares, on several computers. It is still one job with one number and one result. When some were red, \`lease --red <number>\` runs only these again.`}${silent ? `
+- A large test may run in shares, on several computers. It is still one job with one result. \`lease --red <number>\` runs only what was red again.`}${silent ? `
 - ${SILENT}` : ''}
 - \`lease\` itself does something wrong: \`lease help fault\`.`;
 /** The same for whoever has not asked: in one piece, as each session begins with it. */
