@@ -44,6 +44,22 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   /** What somebody writes by hand once the file was read so many times more. */
   let byHand: { readonly written: string; after: number } | null = null;
   const reads = (path: WholePath) => { const now = files.get(path) ?? 'absent'; if (path === starts.computers && byHand && (byHand.after -= 1) === 0) { files.set(path, byHand.written); byHand = null; } return now; };
+  /** The next writes of the queue into its state and `computers.json`, counted. `stops`: the program is gone right after so many. `fails`: the one after them fails, and `full`: all after them. */
+  let writes: { left: number; readonly then: 'stops' | 'fails' | 'full' } | null = null;
+  let isGone = { now: false };
+  const counts = async <T>(program: typeof isGone, does: () => Promise<T>, gone: T, failed: T): Promise<T> => {
+    if (program.now) return gone;
+    if (!writes) return does();
+    if (writes.left > 0) { writes.left -= 1; return does(); }
+    if (writes.then === 'stops') { program.now = true; return gone; }
+    if (writes.then === 'fails') writes = null;
+    return failed;
+  };
+  const counted = (program: typeof isGone): Around['keeper'] => ({ async open() {
+    const kept = await state.keeper.open();
+    return typeof kept === 'string' ? kept : { ...kept, keep: (change) => counts(program, () => kept.keep(change), 'another-holder' as const, 'no-room' as const), close: async () => { if (!program.now) await kept.close(); } };
+  } });
+  const countedFile = (program: typeof isGone, its: ReturnType<typeof settingsAt>): typeof its => ({ ...its, write: (text) => counts(program, () => its.write(text), 'could not ask' as const, 'could not ask' as const) });
   const settingsAt = (path: WholePath) => ({ ...inventedSettings(() => reads(path), (text) => { files.set(path, text); }), ...isLocked && { write: async () => 'could not ask' as const, make: async () => 'could not ask' as const } });
   const listed = new Set(expects);
   const keys: KeyFiles = { one: async () => 'absent', all: async (folder) => folder !== KEYS || !hasKeys ? 'absent' : keysOf([...listed].map((name) => ({ name, key: net.keyOf(name) }))), drop: async (_, name) => { if (isFixed) return 'could not ask'; listed.delete(name); return 'gone'; } };
@@ -54,12 +70,16 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
   };
   /** Those that have lost their key with their place. */
   const dropped = new Set<Name>();
-  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: state.keeper, clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), computers: settingsAt(starts.computers), moved: settingsAt(starts.moved), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
+  const around = (): Around => ({ renting, service_key: service_key.file, store: real?.store ?? store, judge: () => (real?.judge ?? judge)(), keeper: counted(isGone), clock: port, chance: keysFrom(chanceOf(begins += 1)), tuning: settingsAt(starts.tuning), computers: countedFile(isGone, settingsAt(starts.computers)), moved: settingsAt(starts.moved), expects, shelf, record, self: () => self, keyed: { has: (name) => !dropped.has(name), drops: async (name) => { dropped.add(name); return 'gone'; } } });
   /** The disk of whoever sits at the computer of the queue. Its cards lie in `/home/alice/cards`. */
   const person = personOf();
   const code: AtDoor['code'] = { folder: folderOn(person), cards: (secrets) => cardsIn(person, { areas: ['/home/alice/cards'], projects: '/home/alice/projects', secrets }), here: { name: self ?? starts.system, system: 'linux', several: true, home: '/home/alice' as WholePath, temporary: ['/tmp' as WholePath] } };
   const atDoor = (): AtDoor => { const { expects: _, judge: __, self: ___, keyed: ____, ...more } = around(); return { ...more, code, wire: net.queue, here: doorway.receiver(doorway.next()), keys, keys_in: starts.keys_in, computer: settingsAt(starts.computer) }; };
   return { person, service, service_key, state, shelf, store, record, net, around, port, /** The file of before 0.18, and the one that holds since. */ tunes(written: string) { files.set(TUNING, written); }, sets(written: string) { files.set(starts.computers, written); }, /** The same after so many looks at the file, so between two steps of the queue. */ setsAfter(after: number, written: string) { byHand = { written, after }; }, lies: (name: 'computers' | 'moved' | 'tuning') => files.get(starts[name]), removes(name: 'computers' | 'moved' | 'tuning') { files.delete(starts[name]); }, /** From its next start on the queue cannot write into the folder of its settings. */ locks(is = true) { isLocked = is; },
+    /** Lets so many writes through. Nothing counts any more with `null`. */
+    afterWrites(left: number | null, then: 'stops' | 'fails' | 'full' = 'stops') { writes = left === null ? null : { left, then }; },
+    /** So many of those are still let through. Nothing when the one to fail has come, or when nothing counts. */
+    get lets() { return isGone.now ? null : writes?.left ?? null; },
     /** Who looks at code from now on. */
     judges(next: Judge | 'could not ask') { judge = async () => next; },
     begin: (more: Partial<AtDoor> = {}) => queue({ ...atDoor(), ...more }),
@@ -69,6 +89,9 @@ export function placeForQueue(clock: Clock, { expects = [], self = null, cut, re
     lists(name: Name) { listed.add(name); }, unlists(name: Name) { listed.delete(name); }, loses() { hasKeys = false; }, /** The disk with the keys takes no change. */ fixes() { isFixed = true; }, keyed: (): readonly Name[] => [...listed], writes(text: string) { files.set(COMPUTER, text); },
     /** The same without a connection: its answers, and what it stirs. */
     async holds(stir: OpenWire['stir'] = () => {}) {
+      // Whoever was gone holds nothing any more.
+      if (isGone.now) { state.vanishes(); writes = null; }
+      isGone = { now: false };
       const held = await holdLine(around(), stir);
       if (typeof held === 'string') throw new Error(held);
       return held;

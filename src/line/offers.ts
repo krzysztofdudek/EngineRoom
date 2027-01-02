@@ -14,7 +14,7 @@ export type { AtQueue, Had, Happened, Known, Line, Meanwhile, Moment, NoLeave, Q
 export { isRed, sharesOf, wordsOf } from './domain/shares.ts';
 export { atRented, tooLargeThere, toRent, type AtRented, type Rentable } from './domain/renting.ts';
 export { ASIDE_MINUTES, freeName, HALTS, isRentedName, NEVER_RENTED, RENTING, START, type Halts, type NeverRented, type Renting, type Rented, type Rents, type Size, type Sizes } from './domain/rents.ts';
-export { countsAgain, endOfOut, holdsFor, jobsWith, meant, mayNotLeave, namedBy, newLine, standing, step } from './domain/step.ts';
+export { countsAgain, endOfOut, holdsFor, isForGroup, jobsWith, meant, mayNotLeave, namedBy, newLine, standing, step } from './domain/step.ts';
 export { isForGood, isTooBig, isTunedOut, rankOf, soonest, STEPS_BACK, TO_MEND, UNHEARD } from './domain/soonest.ts';
 export { coresTogether, mayRunOn, mayRunThere, noCoresOn, settingsFor } from './domain/view.ts';
 export { wholeOf, type InUse, type Whole } from './domain/whole.ts';

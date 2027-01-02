@@ -21,3 +21,16 @@ export function dueIn<Back>(pile: Pile<Back>, value: SettingValue | null, now: n
   const due = pile[rest.length];
   return due ? { back: due.back, rest } : 'nothing';
 }
+
+/** A change whose value and end lie in two places. It is written down before the value, so that the next start can tell whether that came to stand. `next`: the piles that belong to the values in `to`. */
+export type Change<Back> = { readonly was: Readonly<Record<string, SettingValue | null>>; readonly to: Readonly<Record<string, SettingValue>>; readonly next: Readonly<Record<string, Pile<Back>>> };
+/** Which of the two holds, whole. When each value is that of both, nothing was written yet. `neither`: somebody has said something else in the file meanwhile. */
+export function heldOf<Back>({ was, to }: Change<Back>, now: (key: string) => SettingValue | null): 'before' | 'after' | 'neither' {
+  const keys = Object.keys(to);
+  return keys.every((key) => now(key) === was[key]) ? 'before' : keys.every((key) => now(key) === to[key]) ? 'after' : 'neither';
+}
+/** What holds one after the other: each value with the moment until which it holds, and `null` for the last one. `then`: the value of what comes back. */
+export function courseOf<Back>(pile: Pile<Back>, value: SettingValue | null, then: (back: Back, until: number) => SettingValue | null): readonly { readonly value: SettingValue | null; readonly until: number | null }[] {
+  const ends = pile.toReversed();
+  return ends.length === 0 || ends[0]?.value !== value ? [{ value, until: null }] : [{ value, until: ends[0].until }, ...ends.map(({ back, until }, at) => ({ value: then(back, until), until: ends[at + 1]?.until ?? null }))];
+}

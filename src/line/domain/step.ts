@@ -257,7 +257,7 @@ function leavesNone(line: Line, project: Name, now: Moment, settings: Settings):
 const withoutPlaces = (line: Line, project: Name): Line => line.listens !== null ? line : line.jobs.reduce((next, job) =>
   isUnderWay(job) && !isOwn(job) && !job.over && job.run && job.run.begun === null && !job.run.ends && projectOf(job.asks) === project && avoidOf(line, job.asks, job.run.on)
     ? withJob(next, { ...job, run: null, before: [...job.before, { ...job.run, ends: 'not-counting' }] }) : next, line);
-const isForGroup = ({ facts: { group } }: Computer, of: Whom) => group !== null && (typeof of === 'string' ? group.name === of : group.alone === of.itself);
+export const isForGroup = ({ facts: { group } }: Computer, of: Whom) => group !== null && (typeof of === 'string' ? group.name === of : group.alone === of.itself);
 /** Whether such an order has begun a pause that still holds. */
 export const holdsFor = (line: Line, of: Whom, as: Name | null) => meant(line, of).some((one) => one.outs.some((out) => out.as === as && out.of_group === isForGroup(one, of)));
 /** Each computer says itself who else may take it out, so nobody becomes the head of others by saying so. */

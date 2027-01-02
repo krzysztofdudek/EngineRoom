@@ -63,7 +63,7 @@ export function rentedNow(state: State, sees: Sees, around: Around, minutes: num
   const staying = computers.filter(({ phase }) => phase !== 'empties' && phase !== 'goes').reduce((sum, one) => sum + one.per_minute, 0);
   const rate = emptyMinutes === 0 && free.length ? staying / MINUTE_MS : lastHour(state, now) / HOUR_MS;
   const price = computers.reduce((sum, one) => sum + one.per_minute, 0);
-  const endOf = (rate: number) => { const end = moneyEnds(state, now, rate); return end && (end.of === 'month' || end.at < dayOf(now).to) ? end : null; };
+  const endOf = (rate: number) => { const end = limits && moneyEnds(state, now, [{ to: Infinity, limits, rate }]); return end && (end.of === 'month' || end.at < dayOf(now).to) ? end : null; };
   // Without money for one minute more each goes when what is set aside for it is over.
   const isSpent = limits !== null && (limits.day <= day.spent || limits.month <= month.spent);
   const ends_with_these = computers.length === 0 ? null : isSpent ? Math.max(...computers.map(({ paid_until }) => paid_until)) : endOf(price / MINUTE_MS)?.at ?? null;

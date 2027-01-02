@@ -58,7 +58,7 @@ test('while computers are there it is told when the money ends with them, also w
 
 test('what would follow of another limit names no less than what is spent and set aside, and the first hour at which the money ends', () => {
   const HOUR_OF_ONE = 60 * PRICE;
-  const then = (other: Other, its: Partial<State> = {}) => expectedWith(state({ computers: [one(1, { paid_until: NOW + 20 * MINUTE })], went: [went(60)], ...its }), other, () => ({ listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 9' as Name }), { now: NOW, offer, tuning: TUNING });
+  const then = (other: Other, its: Partial<State> = {}) => expectedWith(state({ computers: [one(1, { paid_until: NOW + 20 * MINUTE })], went: [went(60)], ...its }), [{ ...other, to: Infinity }], () => ({ listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 9' as Name }), { now: NOW, offer, tuning: TUNING });
   const few: Other = { limits: { day: 1000 * CENT, month: 10 * PRICE } };
   assert.equal(then(few).costs_at_most, 80 * PRICE, 'an hour is spent, and twenty minutes are set aside');
   assert.equal(then({ limits: { day: 0, month: 1000 * CENT } }).costs_at_most, 80 * PRICE);
@@ -67,6 +67,9 @@ test('what would follow of another limit names no less than what is spent and se
   assert.equal(then({ limits: day }).ends_at, MIDNIGHT + 12 * HOUR);
   assert.equal(then({ limits: { ...day, day: 24 * HOUR_OF_ONE } }).ends_at, NOW + 29 * HOUR, 'the month, when each day has enough');
   assert.equal(then({ limits: { ...day, day: 9 * HOUR_OF_ONE } }).ends_at, NOW + 8 * HOUR);
+  const first = (other: Other, hours: number) => expectedWith(state({ computers: [one(1, { paid_until: NOW + 20 * MINUTE })], went: [went(60)] }), [{ ...other, to: NOW + hours * HOUR }, { limits: day, to: Infinity }], () => ({ listens: false, waits: [], rented: new Map(), too_large: [], taken: () => 'Rented 9' as Name }), { now: NOW, offer, tuning: TUNING }).ends_at;
+  const low = { ...day, month: 4 * HOUR_OF_ONE };
+  assert.deepEqual([first({ limits: low }, 2), first({ limits: low }, 4), first({ on: false, limits: day }, 30)], [MIDNIGHT + 12 * HOUR, NOW + 3 * HOUR, MIDNIGHT + 36 * HOUR], 'what holds only for a while counts only as long as it does');
   const now = told({ computers: [one(1)], went: [went(60)], limits: day });
   assert.deepEqual([now.money_ends, now.ends_with_these], [null, null], 'and no end of the month is told that a day comes before');
 });

@@ -5,7 +5,7 @@ export { endedOf, expectedOf, firstIn, standsOf, tellFor } from './domain/line.t
 export type { MendedWhy, NotSet, SettingOf, Unit, WhyFixed } from './domain/codes.ts';
 export type { Because, ComputerState, CouldNot, Fault, HeldBy, How, JobState, Limit, NotRented, Refusal, RunEndedBy, Stays, WaitedFor, What, WhyNotMore, WhyWaiting } from './domain/codes.ts';
 export type { Ended, Known, Try, Waited } from './domain/ended.ts';
-export { dueIn, piled, type Pile } from './domain/ends.ts';
+export { courseOf, dueIn, heldOf, piled, type Change, type Pile } from './domain/ends.ts';
 export { judged, keyOf, listed, type Holds, type HoldsNow, type SettingId, type SettingValue, type Standing } from './domain/settings.ts';
 export { notSetForm, setForm, settingsForm, triedForm, type SetForm, type SettingForm, type SettingsForm, type TriedForm } from './forms/settings.ts';
 export { seesProject, type Sees } from './domain/sees.ts';

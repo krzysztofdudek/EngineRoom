@@ -1,5 +1,5 @@
 // Holds renting beside the line: each step is kept first, and only then the service hears of it.
-import { atRented, freeName, isRentedName, tooLargeThere, toRent, type Holding, type Line, type Moment, type Rents, type Settings } from '../../line/offers.ts';
+import { atRented, freeName, isRentedName, tooLargeThere, toRent, type Beside, type Holding, type Line, type Moment, type Rents, type Settings } from '../../line/offers.ts';
 import { fault } from '../../shared/domain/fault.ts';
 import { isMark, type Mark, type Name } from '../../shared/domain/texts.ts';
 import type { Chance } from '../../shared/ports/chance.ts';
@@ -7,6 +7,7 @@ import type { Clock } from '../../shared/ports/clock.ts';
 import { NOTHING_RENTED, type Around, type Does, type Happened, type Order, type Sees, type State, type Wanting } from '../domain/state.ts';
 import { AGAIN_MS, asksFor, rentsFor, step } from '../domain/step.ts';
 import { rentedNow, type Rented } from '../domain/stands.ts';
+import type { Phase } from '../domain/bill.ts';
 import { expectedWith, mendsOf, type Expected, type Mend, type Other } from '../domain/what-if.ts';
 import { read, written } from '../forms/state.ts';
 import type { Renting } from '../ports/renting.ts';
@@ -31,13 +32,17 @@ export type HoldingRent = {
   /** What a person could set otherwise so that another one comes. */
   mends(): readonly Mend[];
   /** What would follow if a person set something otherwise. Nothing changes. */
-  expected(other: Other): Expected | null;
+  expected(others: readonly Phase<Other>[]): Expected | null;
   /** The key of a rented computer that may speak now. */
   keyOf(name: string): Uint8Array | undefined;
   /** Has to come every few seconds. It waits for no answer of the service. */
   tick(): Promise<Kept>;
   /** `fault`: nobody knows whether it was kept. */
-  order(order: Order): Promise<Kept | 'fault'>;
+  order(order: Order, beside?: Beside): Promise<Kept | 'fault'>;
+  /** Keeps something in one move with the state of renting, also one that had no room until now. */
+  keeps(beside: Beside): Promise<Kept | 'fault'>;
+  /** What was to be kept in one move with a word that holds already, and had no room yet. */
+  readonly owes: Beside | null;
   /** Asks the service at once what is there and what it has cost. */
   asks(): void;
   /** All that the service was asked and has not answered. */
@@ -69,10 +74,12 @@ export function holdRent(holds: HoldsRent): HoldingRent {
     rents: () => calmly(its.rents, null),
     now: (minutes) => calmly(() => its.now(minutes), null),
     mends: () => calmly(its.mends, []),
-    expected: (other) => calmly(() => its.expected(other), null),
+    expected: (others) => calmly(() => its.expected(others), null),
     keyOf: (name) => calmly(() => its.keyOf(name), undefined),
     tick: () => calmlyDone(its.tick, 'kept'),
-    order: (order) => calmlyDone(() => its.order(order), 'fault'),
+    order: (order, beside) => calmlyDone(() => its.order(order, beside), 'fault'),
+    keeps: (beside) => calmlyDone(() => its.keeps(beside), 'fault'),
+    get owes() { return its.owes; },
     asks: () => calmly(its.asks, undefined),
     answers: () => calmlyDone(its.answers, undefined),
   };
@@ -135,21 +142,24 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
     for (const [called, at] of unkept) if (clock.awake() - at >= AGAIN_MS) unkept.delete(called);
     for (const called of all) if (!unkept.has(called)) { unkept.set(called, clock.awake()); says({ do: 'end', called }); }
   }
-  const happens = (happened: Happened): Promise<Kept> => inTurn(async () => {
-    const { state: next, does } = step(state, happened, around());
+  let owes: Beside | null = null;
+  const happens = (happened: Happened | null, beside?: Beside): Promise<Kept> => inTurn(async () => {
+    const { state: next, does } = happened ? step(state, happened, around()) : { state, does: [] };
     const text = JSON.stringify(written(next));
-    if (text !== lies) {
-      const puts = new Map([[STATE, text]]);
+    const more: Beside | null = beside || owes ? { puts: new Map([...owes?.puts ?? [], ...beside?.puts ?? []]), drops: [...owes?.drops ?? [], ...beside?.drops ?? []].filter((name) => !beside?.puts?.has(name)) } : null;
+    if (text !== lies || more) {
+      const puts = new Map([...more?.puts ?? [], [STATE, text] as const]);
       for (const one of does) if (one.do === 'rent') puts.set(`${KEY}${one.one.called}`, `${chance.key()}${chance.key()}`.slice(0, 64));
-      const drops = [...holding.beside.keys()].filter((name) => name.startsWith(KEY) && !next.computers.some(({ called, phase }) => phase !== 'goes' && name === `${KEY}${called}`));
+      const drops = [...more?.drops ?? [], ...[...holding.beside.keys()].filter((name) => name.startsWith(KEY) && !next.computers.some(({ called, phase }) => phase !== 'goes' && name === `${KEY}${called}`))];
       const how = await holding.keep({ puts, drops });
       if (how === 'no-room') {
         givesBack(next, does);
         // What stops renting, or says that one is gone, holds from now on and is kept as soon as there is room.
-        if (happened.what === 'ended' || (happened.what === 'ordered' && happened.order.do === 'off')) state = next;
+        if (happened?.what === 'ended') state = next;
+        if (happened?.what === 'ordered' && happened.order.do === 'off') [state, owes] = [next, more];
       }
       if (how !== 'kept') return how;
-      lies = text;
+      [lies, owes] = [text, null];
     }
     state = next;
     for (const one of does) says(one);
@@ -175,7 +185,7 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
     rents,
     now: (minutes) => rentedNow(state, sees(), around(), minutes),
     mends: () => mendsOf(state, sees, around()),
-    expected: (other) => expectedWith(state, other, sees, around()),
+    expected: (others) => expectedWith(state, others, sees, around()),
     keyOf(name) {
       const one = state.computers.find((its) => its.name === name && its.phase !== 'goes');
       const key = one && keyLying(one.called);
@@ -187,8 +197,10 @@ function keepsRent({ holding, clock, chance, renting, tuning, settings, lets }: 
       looks((what, every) => clock.awake() - asked[what] >= every);
       return how === 'kept' ? await leaves() : how;
     },
-    async order(order) {
-      const how = await happens({ what: 'ordered', order });
+    get owes() { return owes; },
+    keeps: (beside) => happens(null, beside),
+    async order(order, beside) {
+      const how = await happens({ what: 'ordered', order }, beside);
       return how === 'kept' ? await leaves() : how;
     },
     asks: () => looks(() => true),

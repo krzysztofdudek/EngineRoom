@@ -30,19 +30,41 @@ export const monthNow = ({ billed }: State, now: number): Period => monthOf(now,
 export const today = (state: State, now: number): Sum => sumOf(state, dayOf(now), now, false);
 export const thisMonth = (state: State, now: number): Sum => sumOf(state, monthNow(state, now), now, true);
 
+/** So long something holds, and `Infinity` of the last one. */
+export type Phase<What> = What & { readonly to: number };
+/** The time until the month is over, cut where a day begins and where something else holds. */
+function* stretches<What>(from: number, over: number, phases: readonly Phase<What>[]): Generator<{ readonly from: number; readonly to: number; readonly isNewDay: boolean; readonly its: What }> {
+  for (let at = from; at < over;) {
+    const its = phases.find(({ to }) => to > at);
+    if (!its) return;
+    const to = Math.min(dayOf(at).to, over, its.to);
+    yield { from: at, to, isNewDay: at !== from && dayOf(at).from === at, its };
+    at = to;
+  }
+}
 /** When the money ends if so much goes on being spent in a millisecond, and which limit ends it. On the days after this one that of the day is whole again. Nothing when a new month comes first. */
-export function moneyEnds(state: State, now: number, rate: number): { readonly at: number; readonly of: 'day' | 'month' } | null {
-  const { limits } = state;
-  if (!limits || rate === 0) return null;
-  const { to: over } = monthNow(state, now);
-  let [day, month] = [limits.day - today(state, now).spent, limits.month - thisMonth(state, now).spent];
-  for (let from = now; from < over; from = dayOf(from).to) {
-    const to = Math.min(dayOf(from).to, over);
-    const at = from + Math.max(0, Math.min(day, month)) / rate;
-    if (at < to) return { at: Math.round(at), of: day <= month ? 'day' : 'month' };
-    [day, month] = [limits.day, month - (to - from) * rate];
+export function moneyEnds(state: State, now: number, phases: readonly Phase<{ readonly limits: Limits; readonly rate: number }>[]): { readonly at: number; readonly of: 'day' | 'month' } | null {
+  let [day, month] = [today(state, now).spent, thisMonth(state, now).spent];
+  for (const { from, to, isNewDay, its: { limits, rate } } of stretches(now, monthNow(state, now).to, phases)) {
+    if (isNewDay) day = 0;
+    if (rate === 0) continue;
+    const [ofDay, ofMonth] = [limits.day - day, limits.month - month];
+    const at = from + Math.max(0, Math.min(ofDay, ofMonth)) / rate;
+    if (at < to) return { at: Math.round(at), of: ofDay <= ofMonth ? 'day' : 'month' };
+    [day, month] = [day + (to - from) * rate, month + (to - from) * rate];
   }
   return null;
+}
+/** The most that this month can have cost at its end. Nobody can say how fast money goes, so each time may use all that its limits leave. */
+export function mostSpent(state: State, now: number, phases: readonly Phase<{ readonly limits: Limits; readonly rents: boolean }>[]): Millionths {
+  const { spent, aside } = thisMonth(state, now);
+  let [day, month] = [today(state, now).spent, spent];
+  for (const { isNewDay, its: { limits, rents } } of stretches(now, monthNow(state, now).to, phases)) {
+    if (isNewDay) day = 0;
+    const more = rents ? Math.max(0, Math.min(limits.day - day, limits.month - month)) : 0;
+    [day, month] = [day + more, month + more];
+  }
+  return Math.max(month, spent + aside);
 }
 
 export type NoMoney = 'money-set-aside' | 'money-of-the-day' | 'money-of-the-month';
