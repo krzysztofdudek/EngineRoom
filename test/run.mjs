@@ -25,8 +25,12 @@ import { runs } from './warm/pool.mjs';
 const BUDGET_MS = 25_000;
 /** How many programs the tests may start. Processor time does not see what those do. */
 const PROGRAMS_MOST = 1;
-/** What that piece took on a calm computer when the limit was set. Where it takes twice as long, the tests may take twice as long too. */
-const PIECE_MS = 7.1;
+/**
+ * What that piece took on a calm computer when the limit was set. Where it takes twice as long, the tests may take twice as long too. It was
+ * 7.1 until the piece began to give a buffer away first. Then the same tests were run on a Linux with nothing beside them, six times with the
+ * old piece and six with the new one, in turn: 7.58, give or take 0.19, makes the means equal, and 7.7 is on the strict side of that.
+ */
+const PIECE_MS = 7.7;
 
 const FILES = { memory: 'test/behaviour/**/*.test.ts', contracts: 'test/contracts/**/*.test.ts', whole: 'test/{design,whole}/**/*.test.ts' };
 /** Far from UTC, so that a day or an hour taken from the zone of the machine shows, whatever that zone is. */

@@ -1,6 +1,11 @@
 // A small fixed piece of work, done again and again in each process of tests. How much processor time it takes says what a second is worth
 // there: on this computer, with this Node, beside whatever else runs. Nothing in it is code of the program, or slow code would make its
 // own limit larger. A change to it changes the limit, so PIECE_MS in test/run.mjs has to be measured again.
+
+// Once a process has given a buffer away, Node works more slowly with the bytes of all others, and this piece takes more than half as long
+// again. Web streams do that in some tests. So it is done here before the first round, or the piece would tell which tests ran before it.
+const given = new ArrayBuffer(8);
+structuredClone(given, { transfer: [given] });
 const next = async (one) => { await undefined; return one + 1; };
 async function promises(count) {
   let sum = 0;
